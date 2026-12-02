@@ -1,0 +1,7 @@
+import {z} from "zod";
+import {worldRequest} from "@/features/worlds/http";
+import {applySourceUpdates,previewSourceUpdates,sourceUpdateDetail,sourceUpdateHistory,sourceUpdatePage} from "@/features/worlds/world-continuity-update-service";
+export const dynamic="force-dynamic";
+type Context={params:Promise<{worldId:string}>};
+export async function GET(request:Request,{params}:Context){return worldRequest(request,false,async userId=>{const worldId=z.string().uuid().parse((await params).worldId),q=new URL(request.url).searchParams,offset=Number(q.get("offset")??0);if(q.get("history")==="1")return sourceUpdateHistory(userId,worldId,offset);if(q.has("unitKey"))return sourceUpdateDetail(userId,worldId,z.string().uuid().parse(q.get("releaseId")),q.get("unitKey")!,offset);return sourceUpdatePage(userId,worldId,{...(q.has("releaseId")?{releaseId:q.get("releaseId")}:{}),offset,search:q.get("search")??"",includeUnchanged:q.get("unchanged")==="1"});});}
+export async function POST(request:Request,{params}:Context){return worldRequest(request,true,async userId=>{const worldId=z.string().uuid().parse((await params).worldId),body=z.discriminatedUnion("action",[z.object({action:z.literal("preview"),config:z.unknown()}).strict(),z.object({action:z.literal("apply"),command:z.unknown()}).strict()]).parse(await request.json());return body.action==="preview"?previewSourceUpdates(userId,worldId,body.config):applySourceUpdates(userId,worldId,body.command);});}

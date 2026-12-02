@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "phase": "1D independent authoring and explicit existing-runtime materialization implemented; selective importing and final combined qualification remain 1E-1F",
+  "phase": "1E selective authorized importing implemented; final combined family, recovery, capacity and release qualification remains 1F",
   "reviewedMain": "732dcdaff46c4fca4f0aae2b10a686401cfb4b54",
   "sourceInventory": "atlas-convergence-source-inventory.json",
   "sourceInventorySha256": "76436a954c840d69d1c333034579bb41135b1d65027e3be80877b14c6c14cd66",
@@ -24,9 +24,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -41,9 +42,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -58,9 +60,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -75,9 +78,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -92,9 +96,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -109,9 +114,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -126,9 +132,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -143,9 +150,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -160,9 +168,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -177,9 +186,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -194,9 +204,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -211,9 +222,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -228,9 +240,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -245,9 +258,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -262,9 +276,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -279,9 +294,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -296,9 +312,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -313,9 +330,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -330,9 +348,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -347,9 +366,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -364,9 +384,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -381,9 +402,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -398,9 +420,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -415,9 +438,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -432,9 +456,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -449,9 +474,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -466,9 +492,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -483,9 +510,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -500,9 +528,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -517,9 +546,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -534,9 +564,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -551,9 +582,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -568,9 +600,10 @@
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
       "status": "PARTIALLY IMPLEMENTED",
-      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "reason": "Typed inheritance/read/edit/create/archive/restore verified for all 33 families. Selective update infrastructure, populated Individual conflict resolution and actual source-update UI pass. Exhaustive per-family imports and combined release qualification remain 1F.",
       "tests": [
-        "scripts/atlas-v2-authoring-disposable.test.ts"
+        "scripts/atlas-v2-authoring-disposable.test.ts",
+        "scripts/atlas-v2-update-journey.ts"
       ]
     },
     {
@@ -16064,7 +16097,7 @@
         "src/features/worlds/world-usage.test.ts",
         "scripts/atlas-v2-usage-disposable.test.ts"
       ],
-      "limits": "Current source versions and initialization are implemented; selective application and final combined qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_usage_change",
@@ -16074,7 +16107,7 @@
       "evidence": [
         "scripts/atlas-v2-usage-disposable.test.ts"
       ],
-      "limits": "Owner-only bounded inspection. No purchased-license or payment policy implemented."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_source_blob",
@@ -16085,7 +16118,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_source_release",
@@ -16096,7 +16129,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_source_record",
@@ -16107,7 +16140,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_campaign_continuity",
@@ -16118,7 +16151,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_continuity_record",
@@ -16129,7 +16162,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_continuity_operation",
@@ -16140,7 +16173,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_continuity_preview",
@@ -16151,7 +16184,7 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
     },
     {
       "table": "world_gameplay_mapping",
@@ -16162,7 +16195,18 @@
         "scripts/atlas-v2-continuity-disposable.test.ts",
         "scripts/atlas-v2-authoring-disposable.test.ts"
       ],
-      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+      "limits": "Initial acquisition, independent authoring, explicit gameplay materialization and selective update lifecycle verified. Final combined capacity, recovery and exact signed-release qualification remains 1F."
+    },
+    {
+      "table": "world_continuity_unit",
+      "owner": "Existing continuity/Campaign owner and active G.O.D./Admin role; current source usage authority and World editor lease",
+      "purpose": "Per-unit accepted source version and content-addressed local comparison checkpoint. Existing immutable operation ledger retains decisions, conflicts, before/after payload hashes and identity mappings.",
+      "status": "IMPLEMENTED BUT NOT FULLY VERIFIED",
+      "evidence": [
+        "scripts/atlas-v2-update-journey.ts",
+        "scripts/atlas-v2-authoring-browser-journey.ts"
+      ],
+      "limits": "Final exhaustive family/capacity/recovery and hosted release qualification remains 1F. No automatic merge or background synchronization."
     }
   ]
 }
