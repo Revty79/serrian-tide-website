@@ -137,6 +137,49 @@ Preserved test findings: the raw retained-Player credential needed the same synt
 
 Release investigation found a genuine earlier blocker: exact D validation run 46820046630 failed the shared appearance contract because B's placeholder used fixed colors. Publisher 46820046544 correctly refused publication with SOURCE_CI_FAILED. The placeholder now consumes shared border, page, surface, text and accent variables. All seven appearance-source cases pass without changing the policy or granting an exception. This small corrective styling change will receive final production/browser proof in F. Nothing in the updater, CI requirements, schema, signature checks, backups, health or rollback safeguards was weakened.
 
+## Pass F - compatibility, production integration and release gates
+
+The current-schema application adds no migration and changes no migration SQL/snapshot, persistent field, authentication setting or deployment safeguard. The [older-backup checklist](atlas-convergence-backup-compatibility.md) explicitly distinguishes verified disposable current-schema behavior from the owner's unspecified pre-Earth backup. No exact backup was available, restored or certified; no Production/owner service was restarted or deployed.
+
+The owned Next.js production build is `f7tXRPhxodbLSQB29nETE`. Twenty-six production browser/database gates passed across the complete connected workflow and its final compatibility/appearance checks. The frozen application source (1,736 files) remained byte-exact while observer-only corrections resumed the same owned database/build; a later fresh-fixture replay also reused the validated build after checking unchanged production inputs. No redundant production rebuild or weakened deadline was used for an observer repair. Initial failures and every continuation remain in ignored artifacts. The corrected hydrated-tab observer avoids an esbuild helper being serialized into browser JavaScript; the terrain absence check uses the actual `world_terrain` table. Neither correction changes product behavior.
+
+The final runtime-schema check covers 168 migrations through 0167, 408 tables, 4,325 columns, 2,527 constraints, 526 explicit indexes and 51 enums. The existing developer checker had accumulated representation mismatches: PostgreSQL JSONB key ordering, SQL operator/comma/array-cast layout, operator classes omitted by column-only `pg_get_indexdef`, and migration 0114's privacy constraint omitted from Drizzle snapshots. These are now compared accurately without altering the database. Quoted data and distinct operators are retained; explicit operator classes and the exact validated privacy restriction are required. JSONB comparisons use PostgreSQL parameters rather than JavaScript numeric coercion. Real PostgreSQL negative cases retain different values, array order and integers above JavaScript's exact range. Four focused compatibility cases additionally cover nonliteral SQL, quoting, operator identity and wrong/missing operator classes. No unknown extra or missing schema is allowed.
+
+Release-pipeline investigation also retained exact E Ubuntu run 46821897217: it could not reach the existing Ubuntu mirror while fetching signed metadata, before the production build. The CI-only dependency helper now retries transient transport failures at the same URL at most three times with bounded timeouts/backoff. TLS, source identity, download bounds, Ubuntu signature, index/package hashes and normal APT authentication remain mandatory. Seven focused Python cases pass, including bounded exhaustion and immediate identity/size/TLS refusal. No mirror/DNS/trust change, fallback package, owner updater change or bypass was introduced. The final head must still pass its own normal Ubuntu build/deployment workflow; this diagnosis is not a substituted green result.
+
+Primary F files: `scripts/atlas-convergence-{disposable.test,journey,integration-journey}.ts`, the developer runtime-schema checker and `runtime-schema-defaults.mjs`, four compatibility cases, CI dependency helper/tests, this report, the backup checklist, architecture notice and AGENTS boundaries. Existing authoritative application interfaces/services from C-E are reused. Public reporting contains no owner environment, database, private map asset, recovery archive or credential.
+
+### Consolidated technical acceptance
+
+| Gate | Actual result |
+| --- | --- |
+| Original source/field/association audit | Versioned A inventory preserves all audited World/map/Shop associations; unsupported original fields are explicitly documented rather than invented. |
+| Atlas entry points | Worlds, nested/native bookmarks and Town shortcuts show Coming Soon; exclusive stale mutations refuse server-side. Protected retained readers remain authorized. |
+| GOD preparation | Existing Campaign, planned Session, roster, two Scenes, descriptive locations/notes and social/combat definitions persist without automatic activation. |
+| NPC/Creature participation | Exact existing Character/NPC identities and two catalog Creature occurrences survive ordinary reload. Replaying the actual Creature-add action produces no duplicate participant/snapshot or Initiative. |
+| Explicit noncombat lifecycle | Session, Scenes and social Encounter start only through deliberate existing lifecycle actions; noncombat completion and Session finalization work. |
+| Split party and transfer | Two Scenes are active simultaneously; a second exact assigned Player sees its own Scene, then receives a live nonspatial membership transfer. No position/distance is invented. |
+| Called Checks and privacy | Player physical result persists in the original ledger; private and secret GOD checks/results and notes are not exposed to another Player, including an Administrator+Player account. |
+| Commerce | Original immediate purchase, sale request, explicit GOD approval and receipts preserve exact inventory/currency changes. No Atlas or Initiative is needed. |
+| Source-use integration | Existing authored manual Item and Spell requests/rulings complete in active social play; concurrent/replayed confirmations consume exactly one stack cost/Mana cost. Foreign Character requests refuse. |
+| Communication | Two actors exchange Campaign messages; global chat and account-private DMs remain in Commons. Outsiders cannot read the DM, and an offline/reconnect gap delivers one stored Campaign message. |
+| Rewards and persistent state | Existing manual Session closeout grants exactly 5 XP once; health is preserved. Planned unused combat remains stored. |
+| Historical combat | Owner-only read-only Encounter ledger shows stored public/secret results and interpretations; Player history shows the public record and excludes the secret record. No historical execution/amendment control is offered. |
+| Combat retirement | All 180 inventoried functions refuse under six authentication/role states; 78 actual compiled stale-action requests and eight mixed paths refuse. No Initiative, attack, effect, movement, round or force-end is resumed. |
+| Legacy blockers and preservation | Unfinished legacy combat still blocks real Session closeout. All 202 retained World/map/association tables and 43 legacy Session/Scene/Encounter/Initiative/action/reaction history tables match pre-gameplay baselines. |
+| Permissions/navigation | Eight assigned-role permutations, roleless and anonymous states, forged parent/Character IDs, all six destinations, representative original management/catalog pages, retired direct URLs, real hydrated tabs/Back and phone-width navigation pass. |
+| World compatibility | Actual owner/viewer/editor/outsider checks pass; a World without terrain/Earth and missing-map bookmarks opens normally. Viewer mutation is denied and editor retired authoring returns Gone. |
+| Runtime schema | Full current-schema verification and negative JSONB comparisons pass with zero new migrations. |
+| Shared appearance | Both actual site presets publish and render the Atlas placeholder with the expected shared colors; screenshots were inspected. |
+| Owner/homeserver boundary | Only owned random loopback app/PostgreSQL listeners and synthetic fixtures were used and stopped. No owner database restoration, service restart, configuration change or deployment occurred. |
+| Final publication | Mandatory live gate: all four exact-main workflows, latest required jobs/steps, production/deployment/recovery results, immutable image/signature/source identity and actual updater selection. The final delivery records those immutable results. |
+
+### Remaining acceptance and stop boundary
+
+No exact older-backup compatibility, physical-device, owner/artistic acceptance, homeserver performance or actual server deployment is claimed. The future combat rebuild must independently audit canon before reusing calculations. Unfinished legacy combat requires a separately authorized safe resolution policy if the owner wants it resolved; it is not silently finalized here. Atlas/Earth authoring and new Atlas/combat implementation remain out of scope.
+
+Local implementation/testing evidence is complete. This source report alone is not a deployment receipt: the final exact commit must satisfy every publication gate, and the final delivery must identify the qualifying workflows, image digest, cryptographic verification and `serrian-update` selection. Stop after that verification; the owner performs deployment.
+
 ## Ordered implementation receipts
 
 | Pass | Scope | Classification | Commit/push and evidence |
@@ -145,7 +188,7 @@ Release investigation found a genuine earlier blocker: exact D validation run 46
 | B | Atlas placeholder, entry paths and mutation retirement | PASS | `cb8ea1b784b12bc2f5609f09583c63d70a7caeff`, pushed to `origin/main`; 9 targeted cases/lint, plus real browser/data proof in C. Final production proof remains in F. |
 | C | G.O.D. preparation, with combat boundaries first | PASS | `2e19ac835fd8352c91afdd4d1f6f8a4521aa2f25`, pushed to `origin/main`; 90 focused cases, both type checks, lint, six final owned browser/DB groups. |
 | D | Active mapless noncombat and Player gameplay | PASS | `e4fcbca0a67325b8f249d22837c0e977eb2ea37d`, pushed to origin/main; 33 focused cases, types/lint and eleven connected browser/DB groups with the documented owned-fixture continuation. |
-| E | Comprehensive combat execution retirement | PASS | Separate tested main commit; 16 retirement cases, 7 appearance cases, types/lint, connected noncombat replay and targeted retained-combat continuation. |
-| F | Compatibility, integration, final signed release | INCOMPLETE | Not implemented yet. |
+| E | Comprehensive combat execution retirement | PASS | `963b7cbdd493858d46f2a107fd7b135515cce9eb`, pushed to origin/main; 16 retirement cases, 7 appearance cases, types/lint, connected noncombat replay and targeted retained-combat continuation. |
+| F | Compatibility, integration, final signed release | LOCAL GATES PASS; EXACT RELEASE REQUIRED | Commit containing this report; 26 production gates, complete fresh schema, focused compatibility/retry tests. Final delivery supplies exact publication/signature/updater evidence. |
 
-Overall implementation is **INCOMPLETE** until the remaining passes and release qualification finish. No claim of restored parity, owner acceptance, device acceptance, selected-backup compatibility or deployment is made by Pass A.
+The implementation and local technical gates above are complete. Deployability is established only by the final exact-source release evidence, not this static table or a Git push. Owner/device acceptance, selected-backup compatibility and actual deployment remain separate as documented.

@@ -1,0 +1,31 @@
+# Atlas retirement and Convergence: older-backup compatibility
+
+The owner chooses and restores the pre-Earth backup separately. No exact archive, paired storage manifest, backup date or schema ledger was supplied. **That particular backup is not verified.** No Production database, backup, private asset or homeserver was restored, changed, removed or restarted.
+
+This is separate from signed-image publication. A release can be eligible under `serrian-update` while a particular restored database still fails its mandatory host/schema/storage preflight. The updater must stop in that situation; publication does not authorize a migration, restore, configuration change or safeguard bypass.
+
+## Current requirements and measured evidence
+
+The assignment adds **zero migrations** and changes no migration SQL, snapshot, persistent field, stored identity or authentication configuration. The journal has 168 entries through `0167_atlas_source_capacity`, timestamp `1795377815794`. A fresh independently owned PostgreSQL 18 database applied it and passed the runtime-schema check: 408 public tables, 4,325 columns, 2,527 primary/unique/foreign/check constraints, 526 explicit indexes and 51 enums.
+
+The developer verifier handles JSONB key ordering through parameterized PostgreSQL JSONB equality, retaining differing values, array order and arbitrary integer precision. It compares SQL layout outside quoted data and requires explicit index operator-class identity. It additionally requires the exact validated World-history visibility constraint installed by migration 0114 but omitted by the historical Drizzle snapshots. Missing/changed constraints and unknown extra schema still fail. No database was altered to obtain parity, and no server deployment gate changed.
+
+`ops/website-check.ts` requires the complete exact migration ledger, accepted migration hashes, schema constraints, authentication/configuration and storage/writer witnesses before cutover. `serrian-update` does not silently migrate or restore an older database. Backups, independent restore, health checks, owner confirmation, accepted-write checks and rollback protections remain mandatory. The final exact release must pass all four workflows and its signed-image policy; a Git push is insufficient.
+
+## Owner's selected-backup checklist
+
+1. Identify the actual database archive and signed recovery manifest, source application identity, PostgreSQL/tool versions and matching private raster/asset storage. Preserve an independent current recovery set before replacing anything. Git is not a database or asset backup.
+2. In a separately authorized disposable restore, verify signatures and hashes through the existing recovery process. Verify successful independent restoration and enumerate the actual migration ledger; do not infer its version from a filename or date.
+3. Compare every restored ledger entry, timestamp and hash with the journal, including accepted line-ending representations. A missing suffix needs a reviewed forward-migration plan. Mismatching existing entries, divergent schema and missing constraints require investigation; never manufacture ledger rows or use `db:push` to hide them.
+4. Review the exact pending migration list and its data/storage impact before authorizing it. This assignment grants no migration or restart. Do not repeat already applied 0165/0166/0167, reuse closed grants or apply parked `973d4f57`. Newly required operations against an older restore need a separate explicit owner decision, disposable test and recovery boundary.
+5. Verify restored users, credentials, roles and account identities alongside the intended existing `BETTER_AUTH_SECRET`, trusted origins, TLS and configuration. Newer accounts/sessions absent from an older backup cannot be assumed to survive restoration. Do not reset users, change secrets or weaken authentication to hide that difference.
+6. Verify Campaign owners/members, exact Player-to-Character assignments, Characters/NPCs/Creatures, catalog/allocation identities, inventory, Mana, health, currency, progression, Shop policies/receipts, messages, awards and history. Matching display names do not establish matching identities.
+7. Inspect Worlds, timelines, protected-content permissions, map/terrain associations and referenced private assets. Absent Earth authoring data is an intended consequence of the owner's selected backup, not permission to delete records manually. Empty Worlds/absent map bookmarks are supported by the retired interface; broken foreign keys or missing required files remain genuine restore problems.
+8. Match private storage to the database and validate containment, manifests and hashes. Orphaned newer files may remain after an older restore; this assignment does not authorize deleting them. Coming Soon does not establish that an unpaired asset archive is recoverable.
+9. Run the existing schema, data-integrity, authentication and storage checks against that disposable restore. Exercise login, GOD preparation and noncombat, exact Character selection, private/secret checks, source costs, commerce, communication, rewards and history. Verify retired direct URLs/actions remain blocked and World narrative content opens.
+10. Inventory restored unfinished combat. Stored Initiative/actions/reactions/history remain intact and may legitimately prevent Scene or Session closeout. Do not force-end, reset or fabricate outcomes. A new mechanically significant resolution policy needs separate owner authorization.
+11. After the selected backup and any explicitly approved migration plan pass, use the normal owner-operated recovery/preflight workflow on the intended host and `serrian-update` for the signed release. If preflight refuses, preserve the old writer and investigate the exact refusal instead of bypassing it.
+
+## Acceptance boundary
+
+Current-schema disposable compatibility and restored workflows have technical evidence. The exact older backup, actual homeserver cutover, owner acceptance and physical-device acceptance remain separate. See [the A-F implementation and acceptance report](atlas-convergence-restoration.md). The final delivery identifies the exact qualified commit, workflow runs, immutable signed image and updater-selection result.

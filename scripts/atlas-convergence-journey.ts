@@ -10,6 +10,7 @@ export type RestorationHarness = {
   stage: string; production: boolean; base: string; out: string; checkout: string; dist: string;
   pool: pg.Pool; browser: Browser; contexts: Map<string, BrowserContext>; fixture: Fixture; retained: Fixture;
   worldId: string; errors: string[]; complete: (name: string) => void;
+  peerCharacterId?: number;
 };
 async function snapshot(pool: pg.Pool, tables: string[], campaignId?: number) {
   const result: Record<string, unknown> = {};
@@ -64,14 +65,14 @@ export async function preparationJourney(h: RestorationHarness) {
     assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1", [sessionId])).rows[0].status, "planned");
     assert.equal(await page.getByRole("button", { name: "Start Session", exact: true }).count(), 0);
     await page.getByRole("button", { name: /^Roster & Prep/ }).click();
-    const characterNames = (await pool.query("SELECT id,name,is_npc FROM campaign_character WHERE id=ANY($1::int[]) ORDER BY id", [[f.heroId, f.defenderId]])).rows;
+    const characterNames = (await pool.query("SELECT id,name,is_npc FROM campaign_character WHERE id=ANY($1::int[]) ORDER BY id", [[f.heroId, f.defenderId, ...(h.peerCharacterId ? [h.peerCharacterId] : [])]])).rows;
     assert.equal(characterNames.find(character => character.id === f.defenderId)?.is_npc, true);
     for (const character of characterNames) {
       const choice = page.locator(".tabletop-available-section article").filter({ hasText: character.name });
       await choice.getByRole("button", { name: "Add", exact: true }).click();
       await page.locator(".tabletop-roster-card").filter({ hasText: character.name }).waitFor();
     }
-    assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_roster WHERE session_id=$1", [sessionId])).rows[0].n), 2);
+    assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_roster WHERE session_id=$1", [sessionId])).rows[0].n), characterNames.length);
     h.complete("G.O.D. creates a planned Session, saves private metadata and references existing Characters/NPCs without activation");
 
     async function createScene(title: string, memberId: number) {
@@ -93,6 +94,10 @@ export async function preparationJourney(h: RestorationHarness) {
     const sceneIds: number[] = [];
     sceneIds.push(await createScene("Market arrival", f.heroId));
     sceneIds.push(await createScene("NPC conversation", f.defenderId));
+    if (h.peerCharacterId) {
+      await page.locator(".tabletop-scene-available article").filter({hasText:"Second Voyager"}).getByRole("button",{name:"Add to Scene",exact:true}).click();
+      await page.locator(".tabletop-scene-member").filter({hasText:"Second Voyager"}).first().waitFor();
+    }
     for (const id of sceneIds) assert.equal((await pool.query("SELECT status FROM campaign_session_scene WHERE id=$1", [id])).rows[0].status, "planned");
     h.complete("two mapless Scenes, descriptive locations, private notes and separate Character/NPC membership are prepared without activation");
 
@@ -120,8 +125,17 @@ export async function preparationJourney(h: RestorationHarness) {
     await page.getByText("Add Creatures", { exact: true }).click();
     await page.getByRole("combobox", { name: /^Creature/ }).selectOption(String(f.templateId));
     await page.getByLabel("Quantity", { exact: true }).fill("2");
+    const spawnRequest = h.stage === "F" ? page.waitForRequest(request => !!request.headers()["next-action"] && !!request.postData()?.includes('"quantity":2')) : null;
     await page.getByRole("button", { name: "Add Creatures to Encounter", exact: true }).click();
     await page.getByText("2 Fixture Goblin added to this Encounter.", { exact: true }).waitFor();
+    if (spawnRequest) {
+      const request = await spawnRequest;
+      const before = (await pool.query("SELECT to_jsonb(p) record FROM campaign_session_encounter_participant p WHERE encounter_id=$1 ORDER BY participant_id",[combatId])).rows;
+      const replay = await god.request.post(request.url(),{headers:{Origin:base,"Next-Action":request.headers()["next-action"],"Content-Type":request.headers()["content-type"]},data:request.postData()!});
+      assert.equal(replay.status(),200);assert.doesNotMatch(await replay.text(),/^\w+:E\{/m);
+      assert.deepEqual((await pool.query("SELECT to_jsonb(p) record FROM campaign_session_encounter_participant p WHERE encounter_id=$1 ORDER BY participant_id",[combatId])).rows,before);
+      h.complete("actual Creature-add request replays its durable identity without duplicate participants, snapshots or Initiative");
+    }
     const creatures = (await pool.query("SELECT participant_id,character_id,local_state_json FROM campaign_session_encounter_participant WHERE encounter_id=$1 AND participant_kind='creature' ORDER BY participant_id", [combatId])).rows;
     assert.equal(creatures.length, 2);
     assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_encounter_initiative WHERE encounter_id=ANY($1::int[])", [[socialId, combatId]])).rows[0].n), 0);
@@ -266,6 +280,7 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
       await godChat.getByText("Restoration Player reply",{exact:true}).waitFor({timeout:30000});
     } finally { await godChat.close(); await playerChat.close(); }
     h.complete("two authenticated actors exchange Campaign messages through the unchanged Convergence communication service");
+    if (h.stage === "F") await (await import("./atlas-convergence-integration-journey")).activeIntegrationJourney(h,{god,player,sessionId,sceneIds,shopId,itemId,active,play});
 
     await god.goto(`${active}&workspace=scenes&encounter=${socialId}`);
     god.once("dialog",d=>d.accept()); await god.getByRole("button",{name:"Complete Noncombat Encounter",exact:true}).click();

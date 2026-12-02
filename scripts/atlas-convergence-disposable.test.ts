@@ -14,10 +14,12 @@ import pg from "pg";
 import { chromium, type APIResponse, type Browser, type BrowserContext } from "playwright-core";
 import { activeJourney, preparationJourney, type RestorationHarness } from "./atlas-convergence-journey";
 import { retirementJourney } from "./atlas-convergence-retirement-journey";
+import { integrationJourney } from "./atlas-convergence-integration-journey";
 
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 assert.ok(["C", "D", "E", "F"].includes(stage));
 const production = stage === "F";
+const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 const out = path.resolve("artifacts/atlas-convergence-restoration", stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
@@ -44,7 +46,20 @@ async function main() {
   await mkdir(checkout, { recursive: true });
   const source = createHash("sha256");
   const inputs = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "scripts", "drizzle", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).sort();
-  for (const file of inputs) { const bytes = await readFile(file), target = path.resolve(checkout, file); assert.ok(target.startsWith(checkout + path.sep)); await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); source.update(file + "\0").update(bytes); }
+  for (const file of inputs) {
+    const bytes = await readFile(file), target = path.resolve(checkout, file);
+    assert.ok(target.startsWith(checkout + path.sep));
+    // Observer-only repairs may reuse a tested production build. All source,
+    // assets, data, migrations, operator code, package and build configuration
+    // inputs must remain exact. Next's own generated type inclusions are omitted.
+    if (reuseProduction && !file.startsWith("scripts/") && file !== "tsconfig.json") assert.deepEqual(await readFile(target),bytes,`Changed production input: ${file}`);
+    if (reuseProduction && file === "tsconfig.json") {
+      const prior=JSON.parse(await readFile(target,"utf8")), current=JSON.parse(bytes.toString("utf8"));
+      prior.include=prior.include.filter((entry:string)=>!entry.startsWith(".next-restoration-"));
+      assert.deepEqual(prior,current,"Changed production TypeScript configuration");
+    }
+    await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); source.update(file + "\0").update(bytes);
+  }
   await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
   const sourceSha256 = source.digest("hex"), dist = production ? ".next-restoration-production" : ".next-restoration-development";
   await writeFile(path.join(out, "owned-environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, sourceSha256 }, null, 2));
@@ -82,6 +97,15 @@ async function main() {
     }
     await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,'admin'),($1,'player') ON CONFLICT DO NOTHING", [retained.godId]);
     for (const id of [...actors.values(), retained.playerId]) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
+    let peerCharacterId: number | undefined;
+    if (stage === "F") {
+      await pool.query("INSERT INTO campaign_player(campaign_id,user_id) VALUES($1,'restoration-admin-player')",[fixture.campaignId]);
+      peerCharacterId = (await pool.query("INSERT INTO campaign_character(campaign_id,player_user_id,name) VALUES($1,'restoration-admin-player','Second Voyager') RETURNING id",[fixture.campaignId])).rows[0].id;
+      await pool.query("INSERT INTO campaign_character_profile(character_id,race_id,hp_multiplier_steps,base_magic_steps,credits_remaining) SELECT $1,race_id,hp_multiplier_steps,base_magic_steps,100 FROM campaign_character_profile WHERE character_id=$2",[peerCharacterId,fixture.heroId]);
+      await pool.query("INSERT INTO campaign_character_attribute(character_id,attribute_key,value) SELECT $1,attribute_key,value FROM campaign_character_attribute WHERE character_id=$2",[peerCharacterId,fixture.heroId]);
+      await pool.query("INSERT INTO campaign_character_active_health(character_id,total_damage) VALUES($1,0)",[peerCharacterId]);
+      for (const [visibility,label] of [["table","Synthetic retained attack roll"],["god-only","HIDDEN HISTORICAL COMBAT RESULT"]]) await pool.query("INSERT INTO campaign_session_roll(campaign_id,session_id,scene_id,encounter_id,roller_character_id,recorded_by_user_id,method,visibility,purpose_kind,label,result_total) VALUES($1,$2,$3,$4,$5,$6,'entered',$7,'attack',$8,60)",[fixture.campaignId,fixture.sessionId,fixture.sceneId,fixture.encounterId,fixture.heroId,fixture.godId,visibility,label]);
+    }
     const chat = await import("../src/features/chat/chat-service");
     for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
@@ -91,22 +115,27 @@ async function main() {
     await writeFile(path.join(out, "environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, fixture, retained, worldId, sourceSha256 }, null, 2));
     if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) { const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"); await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]); }
     await writeFile(cacheFile, JSON.stringify({ checkout, packageLockSha256: createHash("sha256").update(await readFile("package-lock.json")).digest("hex") }));
-    if (production) await execute(["node_modules/next/dist/bin/next", "build"]);
+    if (production && !reuseProduction) await execute(["node_modules/next/dist/bin/next", "build"]);
+    if (reuseProduction) assert.ok((await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim(),"Missing verified production build");
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", production ? "start" : "dev", "--hostname", "127.0.0.1", "--port", String(appPort)], { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
     const deadline = Date.now() + 180_000;
     while (true) { assert.equal(server.exitCode, null); try { if ((await fetch(`${base}/login`)).ok) break; } catch { /* Owned startup. */ } assert.ok(Date.now() < deadline, "Owned app must start"); await new Promise(resolve => setTimeout(resolve, 250)); }
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     const contexts = new Map<string, BrowserContext>();
-    for (const [name, id] of actors) { const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
+    for (const [name, id] of actors) { const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
     contexts.set("anonymous", await browser.newContext());
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
-    const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete };
+    const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
     await preparationJourney(harness);
     if (stage !== "C") await activeJourney(harness);
     if (stage === "E" || stage === "F") await retirementJourney(harness);
+    if (stage === "F") await integrationJourney(harness);
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: 0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: 0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
+  } catch(error) {
+    await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));
+    throw error;
   } finally {
     if (browser) await browser.close();
     if (server?.pid && server.exitCode === null) { if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }); else server.kill("SIGTERM"); }

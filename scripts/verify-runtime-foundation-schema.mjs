@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import dotenv from "dotenv";
 import pg from "pg";
+import { jsonbDefaultLiteral, normalizeSqlOperatorSpacing, indexExpressionForComparison } from "./runtime-schema-defaults.mjs";
 
 dotenv.config({ path: ".env.local", quiet: true });
 
@@ -35,7 +36,10 @@ function assertEqual(actual, expected, label) {
 function assertSet(actual, expected, label) {
   const actualValues = [...actual].sort();
   const expectedValues = [...expected].sort();
-  assertEqual(JSON.stringify(actualValues), JSON.stringify(expectedValues), label);
+  if (JSON.stringify(actualValues) !== JSON.stringify(expectedValues)) {
+    const actualSet = new Set(actualValues), expectedSet = new Set(expectedValues);
+    fail(`${label}: expected ${expectedValues.length}, found ${actualValues.length}; missing ${JSON.stringify(expectedValues.filter(value => !actualSet.has(value)))}; unexpected ${JSON.stringify(actualValues.filter(value => !expectedSet.has(value)))}`);
+  }
 }
 
 function expectedPostgresType(type) {
@@ -49,26 +53,26 @@ function expectedPostgresType(type) {
 function normalizeDefault(value) {
   if (value === null || value === undefined) return null;
   return String(value)
-    .replace(/::(?:[a-z_][a-z0-9_]*|character varying)(?:\(\d+\))?/gi, "")
+    .replace(/::(?:[a-z_][a-z0-9_]*|character varying)(?:\(\d+\))?(?:\[\])*/gi, "")
     .replace(/^\((.*)\)$/s, "$1")
     .trim();
 }
 
 function normalizeExpression(value) {
-  return String(value ?? "")
+  const normalized = String(value ?? "").split(/('(?:[^']|'')*')/g).map((part,index) => index % 2 ? part : part
     .replaceAll('"', "")
-    .replace(/::(?:[a-z_][a-z0-9_]*|character varying)(?:\(\d+\))?/gi, "")
+    .replace(/::(?:[a-z_][a-z0-9_]*|character varying)(?:\(\d+\))?(?:\[\])*/gi, "")
     .replace(/\b[a-z_][a-z0-9_]*\./gi, "")
     .replace(/[()]/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+    .toLowerCase()).join("").trim();
+  return normalizeSqlOperatorSpacing(normalized);
 }
 
 function normalizePredicate(value) {
-  return normalizeExpression(value)
-    .replace(/ = any array\[([^\]]*)\]/g, " in $1")
-    .replace(/,\s+/g, ",");
+  return normalizeSqlOperatorSpacing(normalizeExpression(value)
+    .replace(/\s*=\s*any array\[([^\]]*)\]/g, " in $1")
+    .replace(/,\s+/g, ","));
 }
 
 function key(tableName, objectName) {
@@ -131,9 +135,18 @@ try {
       if (column.type === "serial") {
         if (!actual.default_expression?.startsWith("nextval(")) fail(`${columnKey} lost its serial sequence default`);
       } else {
+        const observedDefault = normalizeDefault(actual.default_expression);
+        const expectedDefault = normalizeDefault(column.default);
+        const observedJson = jsonbDefaultLiteral(observedDefault);
+        const expectedJson = jsonbDefaultLiteral(expectedDefault);
+        if (column.type === "jsonb" && observedJson !== null && expectedJson !== null) {
+          const compared = await client.query("select $1::jsonb = $2::jsonb as equivalent", [observedJson, expectedJson]);
+          assertEqual(compared.rows[0].equivalent, true, `${columnKey} JSONB default`);
+          continue;
+        }
         assertEqual(
-          normalizeDefault(actual.default_expression),
-          normalizeDefault(column.default),
+          observedDefault,
+          expectedDefault,
           `${columnKey} default`,
         );
       }
@@ -182,6 +195,8 @@ try {
            )::text[], array[]::text[]) as columns_to,
            con.confdeltype as delete_action,
            con.confupdtype as update_action
+           , con.convalidated as validated
+           , pg_get_expr(con.conbin, con.conrelid) as check_expression
       from pg_constraint con
       join pg_class t on t.oid=con.conrelid
       join pg_namespace n on n.oid=t.relnamespace
@@ -234,6 +249,17 @@ try {
       if (!actual || actual.constraint_type !== "c") fail(`missing check constraint ${constraintKey}`);
     }
   }
+  // Migration 0114 explicitly installs this privacy constraint. Drizzle's
+  // historical snapshots omit it; require its exact validated restriction in
+  // addition to the snapshot, rather than ignoring an unexpected constraint.
+  const historicalEntry = expectedTables.find(table => table.name === "world_historical_entry");
+  if (historicalEntry?.columns.visibility && !Object.values(historicalEntry.checkConstraints ?? {}).some(check => check.name === "world_entry_visibility_valid")) {
+    const constraintKey = "world_historical_entry.world_entry_visibility_valid";
+    const actual = actualConstraints.get(constraintKey);
+    if (!actual || actual.constraint_type !== "c" || actual.validated !== true) fail(`missing validated privacy constraint ${constraintKey}`);
+    assertEqual(normalizePredicate(actual.check_expression), normalizePredicate("visibility IN ('ordinary','protected')"), `${constraintKey} expression`);
+    expectedConstraintKeys.push(constraintKey);
+  }
   assertSet(actualConstraints.keys(), expectedConstraintKeys, "primary, unique, foreign-key, and check constraints");
 
   const indexRows = await client.query(`
@@ -242,6 +268,8 @@ try {
            i.indisunique as is_unique,
            am.amname as method,
            pg_get_expr(i.indpred, i.indrelid) as predicate,
+           array(select opc.opcname from unnest(i.indclass) with ordinality classes(class_oid, ord)
+             join pg_opclass opc on opc.oid=classes.class_oid order by classes.ord)::text[] as operator_classes,
            array(
              select pg_get_indexdef(i.indexrelid, position, true)
                from generate_series(1, i.indnkeyatts) position
@@ -272,7 +300,7 @@ try {
       assertEqual(actual.is_unique, index.isUnique, `${indexKey} uniqueness`);
       assertEqual(actual.method, index.method, `${indexKey} method`);
       assertEqual(
-        JSON.stringify(actual.expressions.map(normalizeExpression)),
+        JSON.stringify(actual.expressions.map((expression, position) => normalizeExpression(indexExpressionForComparison(expression, index.columns[position]?.expression ?? "", actual.operator_classes[position])))),
         JSON.stringify(index.columns.map((column) => normalizeExpression(column.expression))),
         `${indexKey} columns`,
       );

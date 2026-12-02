@@ -12,6 +12,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+import ssl
+import urllib.error
 import urllib.request
 
 
@@ -47,11 +50,22 @@ def authenticate_index(release, packages):
 
 
 def download(url, limit):
-    with urllib.request.urlopen(url, timeout=30) as response:
-        require(response.url == url and response.status == 200, "UBUNTU_DOWNLOAD_IDENTITY")
-        data = response.read(limit + 1)
-    require(len(data) <= limit, "UBUNTU_DOWNLOAD_BOUNDS")
-    return data
+    # Retry only bounded transport failures at the same authenticated source.
+    # Signature, hash, identity, size and TLS failures remain fail-closed.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                require(response.url == url and response.status == 200, "UBUNTU_DOWNLOAD_IDENTITY")
+                data = response.read(limit + 1)
+            require(len(data) <= limit, "UBUNTU_DOWNLOAD_BOUNDS")
+            return data
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if isinstance(getattr(error, "reason", None), ssl.SSLError) or attempt == 2:
+                raise
+        time.sleep(2 ** attempt)
 
 
 def main():
