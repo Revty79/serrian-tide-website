@@ -32,6 +32,7 @@ export async function importContinuityRows(tx:WorldTransaction,actorId:string,co
     }else if(worldContentHash(comparableWorldRecord(current))!==worldContentHash(comparableWorldRecord(row.payload))){
      if(name==="world_lore_version"||name==="world_history_version"||name==="world_link_version"||"version_id"in row.payload&&!name.endsWith("_head")&&!["world_calendar_preference","world_calendar_adoption"].includes(name))throw new WorldError("A retained immutable edition requires a separate local version. No accepted historical payload was overwritten.",409);
      const protectedColumns=new Set([...plan.primary,"owner_id","creator_id","author_id","created_at"]);
+     if(name==="world_dating_system"&&current.referenced_at)protectedColumns.add("referenced_at");
      if(name==="world_timeline")["parent_id","is_primary","divergence_year"].forEach(k=>protectedColumns.add(k));
      if("revision"in row.payload)row.payload.revision=Number(current.revision)+1;
      if("updated_at"in row.payload)row.payload.updated_at=new Date().toISOString();

@@ -61,6 +61,15 @@ jobs:
           metadata = operator.docker('run', '--rm', '--network', 'none', '--read-only', 'serriantide:' + commit, 'node', '--input-type=module', '-e', "import fs from 'node:fs';console.log(JSON.stringify({receipt:JSON.parse(fs.readFileSync('.serrian-build.json')),metrics:JSON.parse(fs.readFileSync('.serrian-build-metrics.json'))}));")
           print(metadata.stdout.decode())
           PY
+      - name: Browser dependencies for the exact production image
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Atlas V2 Campaign Builder and selective authoring in the exact production image
+        env:
+          SERRIAN_TEST_POSTGRES_BIN: /usr/lib/postgresql/18/bin
+          SERRIAN_ATLAS_V2_TEST_IMAGE: serriantide:${{ github.sha }}
+        run: |
+          node --conditions=react-server --import tsx scripts/atlas-v2-continuity-disposable.test.ts --browser
+          node --conditions=react-server --import tsx scripts/atlas-v2-authoring-disposable.test.ts --updates --deep-updates --browser
       - name: Real PG18, actual Next.js, authentication, cutover and rollback
         run: python3 ops/integration_deployment_a5.py
       - name: Installed one-command updater against two real releases and populated PG18

@@ -34,6 +34,8 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
   await mkdir("artifacts/atlas-v2", { recursive: true });
   await writeFile("artifacts/atlas-v2/last-owned-database.json", JSON.stringify({ root, data, port, databaseUrl, baseline }, null, 2));
   const previousUrl = process.env.DATABASE_URL;
+  const storageVariables={SERRIAN_TERRAIN_ROOT:"terrain",SERRIAN_RASTER_ROOT:"raster",SERRIAN_ASSET_ROOT:"assets"};
+  const previousStorage=Object.fromEntries(Object.keys(storageVariables).map(key=>[key,process.env[key]]));
   try {
     execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
     execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
@@ -42,6 +44,7 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
     pool = new pg.Pool({ connectionString: databaseUrl });
     await migrate(drizzle(pool), { migrationsFolder: await atlasMigrationFolder(root, baseline) });
     process.env.DATABASE_URL = databaseUrl;
+    for(const[key,directory]of Object.entries(storageVariables))process.env[key]=path.join(root,directory);
     await run({ pool, root, port, databaseUrl, migrateCurrent: async () => { await migrate(drizzle(pool!), { migrationsFolder: "drizzle" }); } });
   } catch (error) {
     await writeFile(path.join(root, "failure.txt"), error instanceof Error ? error.stack ?? error.message : String(error));
@@ -50,6 +53,7 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
     // Services import the one process-owned pool only after DATABASE_URL is set.
     if (pool) { const application = await import("../src/db"); await application.pool.end(); await pool.end(); }
     if (previousUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previousUrl;
+    for(const[key,value]of Object.entries(previousStorage))if(value===undefined)delete process.env[key];else process.env[key]=value;
     if (started) {
       const pid = (await readFile(path.join(data, "postmaster.pid"), "utf8")).trimEnd().split(/\r?\n/);
       assert.equal(path.resolve(pid[1]), path.resolve(data), "Owned data mismatch; refuse stopping another service");

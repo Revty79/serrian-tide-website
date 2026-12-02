@@ -159,6 +159,8 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   // optional relationships are removed; dependent required rows are withheld.
   for (let changed = true; changed;) {
     changed = false;
+    const targets=new Map<string,Set<string>>();
+    const hasTarget=(table:string,columns:string[],values:unknown[])=>{const signature=JSON.stringify([table,columns]);let keys=targets.get(signature);if(!keys){keys=new Set(get(table).map(r=>JSON.stringify(columns.map(c=>r[c]))));targets.set(signature,keys);}return keys.has(JSON.stringify(values));};
     for (const [name, rows] of tables) {
       const plan = continuityTables.get(name)!;
       const kept = rows.filter(row => {
@@ -168,7 +170,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
           if (name.endsWith("_head") && fk.columns.some(c => c.startsWith("source_"))) continue;
           if (!tables.has(fk.table) || fk.table === "world") continue;
           if (fk.columns.some(c => row[c] === null)) continue;
-          if (tables.get(fk.table)!.some(target => fk.columns.every((c, i) => row[c] === target[fk.foreignColumns[i]]))) continue;
+          if (hasTarget(fk.table,fk.foreignColumns,fk.columns.map(c=>row[c]))) continue;
           const optionalProjection = name === "world_settlement_profile" || name === "world_shop_location" && fk.columns.includes("place_id");
           const nullable = optionalProjection ? fk.columns.filter(c => plan.columns.find(col => col.name === c)?.nullable && c !== "world_id") : [];
           if (!nullable.length) { changed = true; return false; }
@@ -184,17 +186,20 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   tables.set("world_link_identity",get("world_link_identity").filter(r=>acceptedLinks.has(r.id)));
   tables.set("world_link_version",get("world_link_version").filter(r=>acceptedLinkVersions.has(r.id)));
   const sourceRows = [...tables].flatMap(([tableName, rows]) => rows.map(payload => ({ tableName, payload, ...snapshotRowKey(tableName, payload) })));
+  const sourceTargets=new Map<string,Map<string,typeof sourceRows[number]>>();
+  function sourceTarget(table:string,columns:string[],values:unknown[]){const signature=JSON.stringify([table,columns]);let index=sourceTargets.get(signature);if(!index){index=new Map(sourceRows.filter(r=>r.tableName===table).map(r=>[JSON.stringify(columns.map(c=>r.payload[c])),r]));sourceTargets.set(signature,index);}return index.get(JSON.stringify(values));}
+  const loreVersionsById=new Map(get("world_lore_version").map(r=>[r.id,r])),historyVersionsById=new Map(get("world_history_version").map(r=>[r.id,r])),calendarVersionsById=new Map(get("world_calendar_version").map(r=>[r.id,r])),loreIdentitiesById=new Map(get("world_lore_identity").map(r=>[r.id,r]));
   function unit(tableName: string, row: Row): { family: string; unitKey: string } {
     if (tableName === "world") return { family: "overview", unitKey: "overview" };
     if(tableName==="world_timeline")return{family:"timelines",unitKey:`timeline:${row.id}`};
     if (tableName === "world_lore_identity") return { family: String(row.family), unitKey: `lore:${row.id}` };
     if (tableName === "world_lore_version") return { family: String(row.family), unitKey: `lore:${row.entity_id}` };
-    const loreVersion = get("world_lore_version").find(v => v.id === row.version_id);
+    const loreVersion = loreVersionsById.get(row.version_id);
     if (loreVersion && continuityTables.get(tableName)?.foreignKeys.some(f => f.table === "world_lore_version")) return { family: String(loreVersion.family), unitKey: `lore:${loreVersion.entity_id}` };
-    if (tableName === "world_lore_head") return { family: String(get("world_lore_identity").find(r => r.id === row.entity_id)?.family), unitKey: `lore:${row.entity_id}` };
+    if (tableName === "world_lore_head") return { family: String(loreIdentitiesById.get(row.entity_id)?.family), unitKey: `lore:${row.entity_id}` };
     if (["world_historical_entry", "world_historical_era"].includes(tableName)) return { family: tableName === "world_historical_entry" ? "history" : "eras", unitKey: `history:${row.id}` };
     if (tableName.startsWith("world_history_") || tableName === "world_entry_era" || tableName === "world_calendar_entry_date") {
-      const v = get("world_history_version").find(v => v.id === row.version_id);
+      const v = historyVersionsById.get(row.version_id);
       return { family: v?.era_id || tableName === "world_history_head" && get("world_historical_era").some(e => e.id === row.entity_id) ? "eras" : "history", unitKey: `history:${row.entity_id ?? row.entry_id ?? v?.entity_id}` };
     }
     if (tableName === "world_geography") return { family: "geography", unitKey: `geography:${row.id}` };
@@ -202,7 +207,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
     if (tableName === "world_shop_location" || tableName === "world_shop_offering") return { family: "shops", unitKey: `geography:${row.shop_id}` };
     if (tableName === "world_town_resident") return { family: "residents", unitKey: `resident:${row.id}` };
     if (tableName === "world_link_identity" || tableName === "world_link_version" || tableName === "world_link_head") return { family: "relationships", unitKey: `link:${row.link_id ?? row.id}` };
-    const version = get("world_calendar_version").find(v => v.id === (row.version_id ?? row.id));
+    const version = calendarVersionsById.get(row.version_id ?? row.id);
     if (tableName === "world_calendar" || tableName === "world_calendar_version" || version) return { family: "calendars", unitKey: `calendar:${row.calendar_id ?? version?.calendar_id ?? row.id}` };
     return { family: "chronology", unitKey: `${tableName}:${row.id ?? row.version_id ?? "world"}` };
   }
@@ -217,7 +222,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
       }
       if (row.tableName.endsWith("_head") && fk.columns.some(c => c.startsWith("source_"))) continue;
       if (!tables.has(fk.table) || fk.table === "world" || fk.columns.some(c => row.payload[c] === null)) continue;
-      const target = sourceRows.find(other => other.tableName === fk.table && fk.columns.every((c, i) => row.payload[c] === other.payload[fk.foreignColumns[i]]));
+      const target = sourceTarget(fk.table,fk.foreignColumns,fk.columns.map(c=>row.payload[c]));
       if (target && target.key !== row.key) dependencies.push(target.key);
     }
     return { ...row, ...unit(row.tableName, row.payload), hash: worldContentHash(row.payload), dependencies: [...new Set(dependencies)].sort(), referenceOnly: false };

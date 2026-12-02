@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash,randomUUID } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,16 +12,25 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
  * Never loads owner environment files, uses their .next, or restarts a service. */
 export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
-  const cached = JSON.parse(await readFile("artifacts/atlas-convergence-restoration/runtime-cache.json", "utf8"));
-  assert.equal(cached.packageLockSha256, createHash("sha256").update(await readFile("package-lock.json")).digest("hex"));
-  const checkout = await realpath(cached.checkout);
-  assert.ok(path.basename(checkout) === "runtime" && ["serrian-atlas-convergence-", "serrian-atlas-v2-"].some(prefix => checkout.startsWith(path.join(tmpdir(), prefix))));
+  const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
+  let checkout:string;
+  if(image){
+    assert.equal(process.platform,"linux");assert.equal(process.env.GITHUB_ACTIONS,"true");assert.equal(process.env.RUNNER_ENVIRONMENT,"github-hosted");
+    const commit=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();assert.equal(image,`serriantide:${commit}`);
+    assert.equal(execFileSync("docker",["image","inspect","--format",'{{index .Config.Labels "org.opencontainers.image.revision"}}',image],{encoding:"utf8"}).trim(),commit);
+    checkout=await realpath(process.cwd());
+  }else{
+    const cached = JSON.parse(await readFile("artifacts/atlas-convergence-restoration/runtime-cache.json", "utf8"));
+    assert.equal(cached.packageLockSha256, createHash("sha256").update(await readFile("package-lock.json")).digest("hex"));
+    checkout = await realpath(cached.checkout);
+    assert.ok(path.basename(checkout) === "runtime" && ["serrian-atlas-convergence-", "serrian-atlas-v2-"].some(prefix => checkout.startsWith(path.join(tmpdir(), prefix))));
+  }
   for (const file of [".env", ".env.local", ".env.development", ".env.development.local"]) assert.equal(existsSync(path.join(checkout, file)), false, "Refuse runtime with an inherited environment file");
   assert.ok(existsSync(path.join(checkout, "node_modules/next/dist/bin/next")));
   const inputs = [...new Set(execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "scripts", "drizzle", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean))].sort();
   const digest = createHash("sha256");
-  for (const file of inputs) { const target = path.resolve(checkout, file); assert.ok(target.startsWith(checkout + path.sep)); const bytes = await readFile(file); digest.update(file + "\0").update(bytes); await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); }
-  await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
+  for (const file of inputs) { const target = path.resolve(checkout, file); assert.ok(target.startsWith(checkout + path.sep)); const bytes = await readFile(file); digest.update(file + "\0").update(bytes); if(!image){await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target);} }
+  if(!image)await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
   const port = await atlasFreePort(), base = `http://127.0.0.1:${port}`, dist = ".next-atlas-v2-development";
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "atlas-v2-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
   delete env.NODE_TEST_CONTEXT;
@@ -29,18 +38,30 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
   if (existsSync(fonts)) env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fonts;
   const log = createWriteStream("artifacts/atlas-v2/pass-1c-browser-runtime.log", { flags: "a" });
   let server: ChildProcess | undefined, browser: Browser | undefined;
-  await writeFile("artifacts/atlas-v2/last-owned-browser.json", JSON.stringify({ checkout, root, port, base, dist, sourceSha256: digest.digest("hex") }, null, 2));
+  const container=`serrian-atlas-v2-${randomUUID()}`;
+  await writeFile("artifacts/atlas-v2/last-owned-browser.json", JSON.stringify({ checkout, root, port, base, dist:image?".next":dist,production:!!image,image, sourceSha256: digest.digest("hex") }, null, 2));
   try {
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: checkout, env, windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
+    if(image){
+      const args=["run","--rm","--name",container,"--label",`serrian.atlas-v2-owned=${container}`,"--network","host","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=128m"];
+      const variables:Record<string,string>={DATABASE_URL:databaseUrl,BETTER_AUTH_URL:base,BETTER_AUTH_SECRET:env.BETTER_AUTH_SECRET!,BETTER_AUTH_TRUSTED_ORIGINS:base,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1"};
+      for(const[kind,variable]of [["terrain","SERRIAN_TERRAIN_ROOT"],["assets","SERRIAN_ASSET_ROOT"],["raster","SERRIAN_RASTER_ROOT"]]){const directory=path.join(root,kind);await mkdir(directory,{recursive:true});args.push("--mount",`type=bind,src=${directory},dst=/owned/${kind},readonly`);variables[variable]=`/owned/${kind}`;}
+      for(const[key,value]of Object.entries(variables))args.push("--env",`${key}=${value}`);
+      args.push(image,"node","node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port));
+      server=spawn("docker",args,{cwd:checkout,windowsHide:true,stdio:["ignore","pipe","pipe"]});
+    }else server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port)], { cwd: checkout, env, windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
     server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
     const deadline = Date.now() + 180000; let ready = false;
     while (Date.now() < deadline) { if (server.exitCode !== null) throw Error("Owned Next runtime stopped; inspect pass-1c-browser-runtime.log"); try { ready = (await fetch(`${base}/login`, { signal: AbortSignal.timeout(4000) })).ok; } catch { /* Startup only. */ } if (ready) break; await new Promise(resolve => setTimeout(resolve, 500)); }
     assert.ok(ready, "Owned runtime startup deadline exceeded");
-    browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    const executablePath=process.env.SERRIAN_TEST_CHROME??(process.platform==="win32"?"C:/Program Files/Google/Chrome/Application/chrome.exe":undefined);
+    browser = await chromium.launch({...(executablePath?{executablePath}:{}),headless: true });
     await run(browser, base);
   } finally {
     await browser?.close();
-    if (server?.pid && server.exitCode === null) {
+    if(image&&server?.pid&&server.exitCode===null){
+      assert.equal(execFileSync("docker",["inspect","--format",'{{index .Config.Labels "serrian.atlas-v2-owned"}}',container],{encoding:"utf8"}).trim(),container);
+      execFileSync("docker",["rm","--force",container],{stdio:"ignore"});
+    }else if (server?.pid && server.exitCode === null) {
       if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
       else process.kill(-server.pid, "SIGTERM");
     }

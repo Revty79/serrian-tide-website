@@ -59,7 +59,10 @@ export async function checkWorldUsageDependencies(tx: WorldTransaction, actorId:
     } else {
       if (!Number.isSafeInteger(dep.id) || dep.id < 1) throw worldUnavailable();
       const table = roots[dep.kind], [root] = await tx.select({ ownerId: table.createdByUserId, canon: table.isSystemCanon, archived: table.archivedAt, content: sql<Record<string, unknown>>`to_jsonb(${table})` }).from(table).where(eq(table.id, dep.id)).for("share");
-      const [retained] = !root||campaignId === null ? [] : await tx.select({ id: table.id }).from(table).where(and(eq(table.id, dep.id), campaignReference(dep.kind, campaignId)));
+      // A raw OR predicate must remain one operand of the identity AND. Without
+      // these parentheses a different retained root could authorize this ID.
+      const [retainedRow] = !root||campaignId === null ? [] : await tx.select({ id: table.id }).from(table).where(and(eq(table.id, dep.id), sql`(${campaignReference(dep.kind, campaignId)})`));
+      const retained=retainedRow?.id===dep.id;
       if (root && (!root.archived||retained)) {
         try {
           // Reuse master-catalog access; retained Campaign permission is narrower.
