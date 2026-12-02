@@ -14,17 +14,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import {
-  deleteChatMessageAction,
-  getOrCreateDirectConversationAction,
-  listAccessibleChatRoomsAction,
-  loadChatHistoryAction,
-  loadChatMessageAction,
-  loadOlderChatMessagesAction,
-  postChatMessageAction,
-  searchDirectMessageUsersAction,
-  type ChatActionError,
-} from "./actions";
+import * as scopedActions from "./scoped-actions";
+import type { ChatActionError } from "@/features/chat/chat-action";
 import {
   CHAT_CONTENT_MAX_LENGTH,
   CHAT_DELETION_REASON_MAX_LENGTH,
@@ -55,7 +46,9 @@ import {
 import { ChatLiveConnection } from "@/features/chat/chat-live-connection";
 
 import styles from "./chat.module.css";
-import { commonsHref, globalChatRoomLabel } from "@/features/chat/chat-routes";
+import { globalChatRoomLabel } from "@/features/chat/chat-routes";
+
+import { chatHomeHref, type ChatHome } from "@/features/chat/chat-home";
 
 type RoomLoadState = "empty" | "loading" | "ready" | "error";
 
@@ -138,7 +131,17 @@ function EmptyRoomGroup({ children }: { children: React.ReactNode }) {
   return <p className={styles.roomGroupEmpty}>{children}</p>;
 }
 
-export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWorkspaceBootstrap }) {
+export function ChatWorkspace({ initialBootstrap, home }: { initialBootstrap: ChatWorkspaceBootstrap; home: ChatHome }) {
+  const campaignHome = home.kind === "campaign";
+  const heading = campaignHome ? "Campaign Communication" : "The Commons";
+  const deleteChatMessageAction = scopedActions.deleteChatMessageAction.bind(null, home);
+  const getOrCreateDirectConversationAction = scopedActions.getOrCreateDirectConversationAction.bind(null, home);
+  const listAccessibleChatRoomsAction = scopedActions.listAccessibleChatRoomsAction.bind(null, home);
+  const loadChatHistoryAction = scopedActions.loadChatHistoryAction.bind(null, home);
+  const loadChatMessageAction = scopedActions.loadChatMessageAction.bind(null, home);
+  const loadOlderChatMessagesAction = scopedActions.loadOlderChatMessagesAction.bind(null, home);
+  const postChatMessageAction = scopedActions.postChatMessageAction.bind(null, home);
+  const searchDirectMessageUsersAction = scopedActions.searchDirectMessageUsersAction.bind(null, home);
   const router = useRouter();
   const initialHistory = initialBootstrap.history;
   const [directory, setDirectory] = useState(initialBootstrap.directory);
@@ -244,7 +247,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
   }
 
   function updateRoomUrl(roomSlug: string) {
-    router.replace(commonsHref(roomSlug), { scroll: false });
+    router.replace(chatHomeHref(home, roomSlug), { scroll: false });
   }
 
   async function openRoom(roomSlug: string, focusComposer = false) {
@@ -309,7 +312,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
       setMessages([]);
       setRoomLoadState("empty");
       setWorkspaceNotice("That conversation is no longer available, and no other Chat room is currently accessible.");
-      router.replace("/commons", { scroll: false });
+      router.replace(chatHomeHref(home), { scroll: false });
     }
   }
 
@@ -649,12 +652,12 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
       <main className={styles.page}>
         <div className={styles.shell}>
           <section className={styles.authorizationLoss} role="alert" aria-live="assertive">
-            <p className={styles.eyebrow}>The Commons access changed</p>
+            <p className={styles.eyebrow}>{heading} access changed</p>
             <h1>{terminalDestination === "/login" ? "Sign-in required" : "Access no longer available"}</h1>
             <p>
               {terminalDestination === "/login"
                 ? "Your session is no longer active. Redirecting to sign in."
-                : "Your current role no longer permits Chat access. Redirecting to the access page."}
+                : "Your current permissions no longer permit this conversation. Redirecting to the access page."}
             </p>
           </section>
         </div>
@@ -664,7 +667,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
 
   const roomGroups = (
     <>
-      <section className={styles.roomGroup} aria-labelledby="chat-global-rooms">
+      {!campaignHome ? <section className={styles.roomGroup} aria-labelledby="chat-global-rooms">
         <h2 id="chat-global-rooms">The Commons</h2>
         {directory.globalRooms.length ? directory.globalRooms.map((room) => (
           <RoomButton
@@ -675,10 +678,10 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
             onSelect={() => void openRoom(room.slug)}
           />
         )) : <EmptyRoomGroup>No global rooms are available.</EmptyRoomGroup>}
-      </section>
+      </section> : null}
 
-      <section className={styles.roomGroup} aria-labelledby="chat-campaign-rooms">
-        <h2 id="chat-campaign-rooms">Campaigns</h2>
+      {campaignHome ? <section className={styles.roomGroup} aria-labelledby="chat-campaign-rooms">
+        <h2 id="chat-campaign-rooms">Campaign Channels</h2>
         {directory.campaignRooms.length ? directory.campaignRooms.map((room) => (
           <RoomButton
             key={room.slug}
@@ -689,9 +692,9 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
             onSelect={() => void openRoom(room.slug)}
           />
         )) : <EmptyRoomGroup>No Campaign Chats are available.</EmptyRoomGroup>}
-      </section>
+      </section> : null}
 
-      <section className={styles.roomGroup} aria-labelledby="chat-direct-rooms">
+      {!campaignHome ? <section className={styles.roomGroup} aria-labelledby="chat-direct-rooms">
         <div className={styles.roomGroupHeading}>
           <h2 id="chat-direct-rooms">Direct Messages</h2>
           <button type="button" className={styles.smallAction} onClick={openDirectPanel}>New Message</button>
@@ -706,12 +709,12 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
             onSelect={() => void openRoom(room.slug)}
           />
         )) : <EmptyRoomGroup>No direct conversations yet.</EmptyRoomGroup>}
-      </section>
+      </section> : null}
     </>
   );
 
   return (
-    <main className={styles.page} data-chat-workspace>
+    <main className={styles.page} data-chat-workspace data-chat-home={home.kind}>
       <div className={styles.shell}>
         <header className={styles.hero}>
           <div className={styles.brandBlock}>
@@ -720,14 +723,15 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
           </div>
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>Where paths converge</p>
-            <h1>The Commons</h1>
-            <p>Connect with the Serrian Tide community.</p>
+            <h1>{heading}</h1>
+            <p>{campaignHome ? "Talk with your Campaign. An active gameplay Session is not required." : "Connect with the Serrian Tide community."}</p>
           </div>
           <div className={styles.accountBlock}>
             <span className={styles.identityBlock}>
               <span>Signed in as</span>
               <strong title={initialBootstrap.displayName}>{initialBootstrap.displayName}</strong>
             </span>
+            {campaignHome ? <Link href="/convergence/communication">Choose another Campaign</Link> : <Link href="/convergence/communication">Campaign Communication</Link>}
             <Link href="/access">Return to Paths</Link>
           </div>
         </header>
@@ -741,24 +745,19 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
               onChange={(event) => event.target.value && void openRoom(event.target.value)}
             >
               {!activeRoomSlug ? <option value="">No room available</option> : null}
-              <optgroup label="The Commons">
+              {!campaignHome ? <optgroup label="The Commons">
                 {directory.globalRooms.map((room) => <option key={room.slug} value={room.slug}>{globalChatRoomLabel(room)}{room.archived ? " (Archived)" : ""}</option>)}
-              </optgroup>
-              <optgroup label="Campaigns">
-                {directory.campaignRooms.map((room) => <option key={room.slug} value={room.slug}>{room.campaignName}{room.archived ? " (Archived)" : ""}</option>)}
-              </optgroup>
-              <optgroup label="Direct Messages">
+              </optgroup> : null}
+              {campaignHome ? <optgroup label="Campaign Channels">
+                {directory.campaignRooms.map((room) => <option key={room.slug} value={room.slug}>{room.campaignName} · {room.name}{room.archived ? " (Archived)" : ""}</option>)}
+              </optgroup> : null}
+              {!campaignHome ? <optgroup label="Direct Messages">
                 {directory.directConversations.map((room) => <option key={room.slug} value={room.slug}>{room.partnerName}{room.archived ? " (Archived)" : ""}</option>)}
-              </optgroup>
+              </optgroup> : null}
             </select>
-            <button type="button" onClick={openDirectPanel}>New Message</button>
+            {!campaignHome ? <button type="button" onClick={openDirectPanel}>New Message</button> : null}
           </div>
-          {directory.campaignRooms.length === 0 || directory.directConversations.length === 0 ? (
-            <p className={styles.mobileEmptyHints}>
-              {directory.campaignRooms.length === 0 ? <span>No Campaign Chats available.</span> : null}
-              {directory.directConversations.length === 0 ? <span>No direct conversations yet.</span> : null}
-            </p>
-          ) : null}
+          {!campaignHome && directory.directConversations.length === 0 ? <p className={styles.mobileEmptyHints}>No direct conversations yet.</p> : null}
         </div>
 
         {workspaceNotice ? <p className={styles.workspaceNotice} role="status">{workspaceNotice}</p> : null}
@@ -782,6 +781,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
                     <ChatLiveConnection
                       key={activeRoom.slug}
                       roomSlug={activeRoom.slug}
+                      home={home}
                       onReady={reconcileNewestHistoryFromLive}
                       onMessage={reconcileExactMessageFromLive}
                       onDirectory={refreshDirectoryAfterRoomChange}

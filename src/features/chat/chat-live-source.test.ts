@@ -26,12 +26,14 @@ test("Chat SSE is a Node-only authenticated and room-authorized invalidation rou
   assert.match(route, /"serrian-tide-chat-live-sse"/);
   assert.match(route, /LISTEN \$\{CHAT_LIVE_CHANNEL\}/);
   assert.match(route, /messageInvalidationForRoom\(event, roomSlug\)/);
-  assert.match(route, /send\("message", message\)/);
+  assert.match(route, /send\("message", \{ messageId \}\)/);
+  assert.match(route, /if \(!await confirmAccess\(\)\)/);
   assert.match(route, /send\("directory", \{ refresh: true \}\)/);
 });
 
 test("Chat SSE has heartbeat, no-buffering, and complete dedicated-client cleanup", () => {
-  assert.match(route, /setInterval\([\s\S]*: heartbeat/);
+  assert.match(route, /setInterval\([\s\S]*heartbeatPending = true/);
+  assert.match(route, /if \(beat\) controller\.enqueue\(encoder\.encode\(": heartbeat/);
   assert.match(route, /Content-Type": "text\/event-stream"/);
   assert.match(route, /Cache-Control": "no-cache, no-transform"/);
   assert.match(route, /X-Accel-Buffering": "no"/);
@@ -68,7 +70,8 @@ test("exact live message reload remains session-authenticated and server-authori
 });
 
 test("the browser keeps one selected-room subscription and rejects stale work", () => {
-  assert.match(connection, /new EventSource\(`\/api\/chat\/live\?room=/);
+  assert.match(connection, /new EventSource\(liveHref\)/);
+  assert.match(connection, /chatLiveHref\(roomSlug, home\)/);
   assert.match(connection, /generationRef\.current === generation/);
   assert.match(connection, /pendingMessageIds\.has\(payload\.messageId\)/);
   assert.match(connection, /source\.close\(\)/);
@@ -76,7 +79,7 @@ test("the browser keeps one selected-room subscription and rejects stale work", 
   assert.match(connection, /source\.onerror/);
   assert.match(connection, /accessCheckRequested/);
   assert.match(connection, /callbacksRef\.current\.onDirectory\(roomSlug\)/);
-  assert.match(connection, /\}, \[roomSlug\]\)/);
+  assert.match(connection, /\}, \[roomSlug, liveHref, connectionEpoch\]\)/);
   assert.doesNotMatch(connection, /setInterval|WebSocket|\bpoll(?:ing)?\b/i);
 });
 

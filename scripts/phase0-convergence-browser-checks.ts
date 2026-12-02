@@ -39,6 +39,10 @@ export async function runPhaseZeroBrowserChecks(f: PhaseZeroFixture) {
   await page.close();
   f.complete("Commons identity, canonical URLs, old conversation bookmarks, sending/history and preserved original messages");
   if (f.stage !== "0.2") await convergenceChecks(f);
+  if (f.stage === "0.4" || f.stage === "0.5") {
+    const { communicationChecks } = await import("./phase0-communication-checks");
+    await communicationChecks(f);
+  }
 }
 
 async function convergenceChecks(f: PhaseZeroFixture) {

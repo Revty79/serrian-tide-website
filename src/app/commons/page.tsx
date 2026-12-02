@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { ChatError } from "@/features/chat/chat";
-import { getChatWorkspaceBootstrap } from "@/features/chat/chat-service";
 import { requireSession } from "@/lib/server-access";
 
 import { ChatWorkspace } from "@/app/chat/chat-workspace";
+import { getChatWorkspaceBootstrap, listAccessibleChatRooms } from "@/features/chat/chat-service";
+import { chatHomeHref } from "@/features/chat/chat-home";
 
 export const metadata: Metadata = {
   title: "The Commons | Serrian Tide",
@@ -23,7 +24,10 @@ export default async function ChatPage({
 
   let bootstrap;
   try {
-    bootstrap = await getChatWorkspaceBootstrap(session.user.id, requestedRoomSlug);
+    const directory = await listAccessibleChatRooms(session.user.id);
+    const campaignRoom = directory.campaignRooms.find((room) => room.slug === requestedRoomSlug);
+    if (campaignRoom) redirect(chatHomeHref({ kind: "campaign", campaignId: campaignRoom.campaignId }, campaignRoom.slug));
+    bootstrap = await getChatWorkspaceBootstrap(session.user.id, requestedRoomSlug, { kind: "commons" });
   } catch (error) {
     if (error instanceof ChatError && (
       error.code === "AUTH_REQUIRED" || error.code === "ACCESS_DENIED"
@@ -31,5 +35,5 @@ export default async function ChatPage({
     throw error;
   }
 
-  return <ChatWorkspace initialBootstrap={bootstrap} />;
+  return <ChatWorkspace initialBootstrap={bootstrap} home={{ kind: "commons" }} />;
 }

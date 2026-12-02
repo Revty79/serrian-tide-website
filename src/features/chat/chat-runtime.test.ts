@@ -202,7 +202,8 @@ test("message deletion follows the exact room-scoped moderation matrix", () => {
 
 test("future server actions authenticate centrally, expose narrow inputs, and avoid forbidden runtime behavior", () => {
   const actions = readFileSync(join(process.cwd(), "src/app/chat/actions.ts"), "utf8");
-  assert.match(actions, /const session = await requireSession\(\)/);
+  const authentication = readFileSync(join(process.cwd(), "src/features/chat/chat-action.ts"), "utf8");
+  assert.match(authentication, /const session = await requireSession\(\)/);
   assert.match(actions, /authenticatedChatAction/);
   assert.doesNotMatch(actions, /revalidatePath|EventSource|LISTEN|NOTIFY|poll/i);
   assert.doesNotMatch(actions, /actingUserId|authorName|isAdmin|roles:/);

@@ -44,6 +44,7 @@ import {
   type PostChatMessageResult,
 } from "./chat";
 import { selectInitialChatRoomSlug } from "./chat-interface";
+import { assertChatHomeRoom, chatHomeDirectory, parseChatHome, type ChatHome } from "./chat-home";
 import {
   publishChatDirectoryInvalidationInTransaction,
   publishChatMessageInvalidationInTransaction,
@@ -586,10 +587,12 @@ export async function authorizeChatRoomSubscriptionInTransaction(
   tx: ChatTransaction,
   actorUserId: string,
   roomSlugValue: unknown,
+  home?: ChatHome,
 ): Promise<string> {
   const roomSlug = normalizeChatRoomSlug(roomSlugValue);
   const actor = await resolveChatActor(tx, actorUserId, false);
   const room = await resolveAuthorizedRoom(tx, actor, roomSlug);
+  if (home !== undefined) assertChatHomeRoom(parseChatHome(home), room);
   return room.slug;
 }
 
@@ -765,9 +768,11 @@ export async function getChatWorkspaceBootstrapInTransaction(
   tx: ChatTransaction,
   actorUserId: string,
   requestedRoomSlug: string | null,
+  home?: ChatHome,
 ): Promise<ChatWorkspaceBootstrap> {
   const actor = await resolveChatActor(tx, actorUserId, false);
-  const directory = await listAccessibleChatRoomsInTransaction(tx, actorUserId);
+  const accessible = await listAccessibleChatRoomsInTransaction(tx, actorUserId);
+  const directory = home === undefined ? accessible : chatHomeDirectory(parseChatHome(home), accessible);
   const selectedRoomSlug = selectInitialChatRoomSlug(directory, requestedRoomSlug);
   const history = selectedRoomSlug
     ? await loadChatHistoryInTransaction(tx, actorUserId, { roomSlug: selectedRoomSlug })
@@ -783,8 +788,9 @@ export async function getChatWorkspaceBootstrapInTransaction(
 export function getChatWorkspaceBootstrap(
   actorUserId: string,
   requestedRoomSlug: string | null,
+  home?: ChatHome,
 ): Promise<ChatWorkspaceBootstrap> {
   return db.transaction((tx) => (
-    getChatWorkspaceBootstrapInTransaction(tx, actorUserId, requestedRoomSlug)
+    getChatWorkspaceBootstrapInTransaction(tx, actorUserId, requestedRoomSlug, home)
   ));
 }

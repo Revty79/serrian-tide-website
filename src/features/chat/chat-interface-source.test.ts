@@ -23,7 +23,7 @@ const roleService = source("src/features/authorization/user-role-service.ts");
 
 test("the role-neutral Chat page authenticates on the server and loads only a directory-authorized bootstrap", () => {
   assert.match(page, /const session = await requireSession\(\)/);
-  assert.match(page, /getChatWorkspaceBootstrap\(session\.user\.id, requestedRoomSlug\)/);
+  assert.match(page, /getChatWorkspaceBootstrap\(session\.user\.id, requestedRoomSlug, \{ kind: "commons" \}\)/);
   assert.match(page, /AUTH_REQUIRED/);
   assert.match(page, /ACCESS_DENIED/);
   assert.match(page, /redirect\("\/login"\)/);
@@ -34,10 +34,10 @@ test("the role-neutral Chat page authenticates on the server and loads only a di
 });
 
 test("the complete directory is grouped and room selection stays inside an updated Chat URL", () => {
-  for (const label of ["The Commons", "Campaigns", "Direct Messages", "New Message"]) {
+  for (const label of ["The Commons", "Campaign Channels", "Direct Messages", "New Message"]) {
     assert.ok(workspace.includes(label), `Missing Chat directory label: ${label}`);
   }
-    assert.match(workspace, /router\.replace\(commonsHref\(roomSlug\)/);
+  assert.match(workspace, /router\.replace\(chatHomeHref\(home, roomSlug\)/);
   assert.match(workspace, /setMessages\(\[\]\)[\s\S]*loadChatHistoryAction\(\{ roomSlug \}\)/);
   assert.match(workspace, /isCurrentChatRoomLoad/);
   assert.match(workspace, /campaignName/);
@@ -123,7 +123,8 @@ test("the interface retains manual refresh and responsiveness around the approve
   assert.match(stylesheet, /\.currentBadge/);
   assert.match(stylesheet, /prefers-reduced-motion/);
   assert.match(workspace, /<ChatLiveConnection/);
-  assert.match(liveConnection, /new EventSource\(`\/api\/chat\/live\?room=/);
+  assert.match(liveConnection, /new EventSource\(liveHref\)/);
+  assert.match(liveConnection, /chatLiveHref\(roomSlug, home\)/);
   assert.match(liveConnection, /source\.close\(\)/);
   assert.match(liveEvents, /select pg_notify/);
   assert.match(liveRoute, /LISTEN/);

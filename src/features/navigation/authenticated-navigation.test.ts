@@ -14,6 +14,10 @@ import {
   isNavigationItemActive,
 } from "./authenticated-navigation";
 
+test("Campaign communication has one current breadcrumb inside Convergence", () => {
+  assert.deepEqual(getNavigationBreadcrumbs("/convergence/communication", "convergence").map(({label}) => label), ["Convergence", "Campaign Communication"]);
+});
+
 test("Heavens exposes one consistent set of major destinations", () => {
   assert.deepEqual(
     getContextNavigationItems("heavens").map(({ label }) => label),

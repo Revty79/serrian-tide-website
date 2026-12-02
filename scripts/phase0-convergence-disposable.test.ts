@@ -87,6 +87,12 @@ async function main() {
   }
   await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
   for (const name of [".env", ".env.local", ".env.production", ".env.production.local"]) assert.equal(existsSync(path.join(checkout, name)), false);
+  const sourceSha256 = sourceHash.digest("hex");
+  try {
+    const receipt = JSON.parse(await readFile(path.join(checkout, ".phase0-build-receipt.json"), "utf8"));
+    const existingBuild = (await readFile(path.join(checkout, dist, "BUILD_ID"), "utf8")).trim();
+    if (receipt.sourceSha256 !== sourceSha256 || receipt.buildId !== existingBuild) reuseBuild = false;
+  } catch { reuseBuild = false; }
   const environment: NodeJS.ProcessEnv = {
     ...process.env, NODE_ENV: "production", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base,
     BETTER_AUTH_SECRET: "retirement-owned-production-test-only-secret",
@@ -150,6 +156,7 @@ async function main() {
     if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]);
     if (!reuseBuild) await execute(["node_modules/next/dist/bin/next", "build"]);
     const buildId = (await readFile(path.join(checkout, dist, "BUILD_ID"), "utf8")).trim();
+    await writeFile(path.join(checkout, ".phase0-build-receipt.json"), JSON.stringify({ sourceSha256, buildId }));
     complete("isolated production build with normal TypeScript validation");
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(appPort)], { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
@@ -322,7 +329,11 @@ async function main() {
     await execute(["--conditions=react-server", "--import", "tsx", "--test", "scripts/combat-screens-service-db.test.ts", "scripts/combat-completion-checkpoints-db.test.ts", "scripts/combat-completion-damage-db.test.ts", "scripts/combat-completion-effects-db.test.ts"], process.cwd(), { NODE_ENV: "test", SERRIAN_DISPOSABLE_COMBAT_COMPLETION: "true" });
     complete("current combat screen, declaration checkpoint, damage and effect database integration suites");
     assert.deepEqual(errors, []);
-    const result = { passed: true, groups, errors, sourceSha256: sourceHash.digest("hex"), sourceFiles: files.length, buildId, routeChecks: routeResults.length, preservedTables: tables.length,
+    const currentHash = createHash("sha256");
+    const currentFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).sort();
+    for (const file of currentFiles) currentHash.update(file + "\0").update(await readFile(file));
+    assert.equal(currentHash.digest("hex"), sourceSha256, "Application inputs must remain exact through the completed run");
+    const result = { passed: true, groups, errors, sourceSha256, sourceFiles: files.length, buildId, routeChecks: routeResults.length, preservedTables: tables.length,
       nonAuthRowsUnchangedDuringRetirement: true, newMigrations: 0, ownerDatabaseAccess: false, ownerServicesRestarted: false, productionDeployment: false,
       browser: browser.version(), reusedExactApplicationBuild: reuseBuild, mobile: "390px browser emulation; no physical-device acceptance", fontResponses: environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES ? "cached original Geist responses" : "normal download" };
     await writeFile(path.join(out, "results.json"), JSON.stringify(result, null, 2) + "\n");

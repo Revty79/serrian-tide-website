@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { Client, type Notification } from "pg";
 
 import { db } from "@/db";
@@ -9,6 +9,7 @@ import {
   parseLiveSessionRevocationPayload,
 } from "@/features/authorization/live-session-revocation";
 import { ChatError } from "@/features/chat/chat";
+import { chatHomeFromQuery, type ChatHome } from "@/features/chat/chat-home";
 import {
   CHAT_LIVE_CHANNEL,
   messageInvalidationForRoom,
@@ -41,11 +42,14 @@ export async function GET(request: Request): Promise<Response> {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return new Response("Unauthorized", { status: 401 });
 
-  const requestedRoomSlug = new URL(request.url).searchParams.get("room");
+  const query = new URL(request.url).searchParams;
+  const requestedRoomSlug = query.get("room");
+  let home: ChatHome | undefined;
   let roomSlug: string;
   try {
+    home = chatHomeFromQuery(query);
     roomSlug = await db.transaction((tx) => (
-      authorizeChatRoomSubscriptionInTransaction(tx, session.user.id, requestedRoomSlug)
+      authorizeChatRoomSubscriptionInTransaction(tx, session.user.id, requestedRoomSlug, home)
     ));
   } catch (error) {
     const response = authorizationFailure(error);
@@ -81,21 +85,20 @@ export async function GET(request: Request): Promise<Response> {
   client.on("notification", onRevocationNotification);
 
   let sessionStillActive = false;
+  const confirmAccess = async () => {
+    return db.transaction(async (tx) => {
+      const [activeSession] = await tx.select({ id: authSession.id }).from(authSession).where(and(
+        eq(authSession.id, session.session.id), eq(authSession.userId, session.user.id), gt(authSession.expiresAt, new Date()),
+      )).limit(1);
+      if (!activeSession) throw new ChatError("AUTH_REQUIRED", "You must be signed in.");
+      return await authorizeChatRoomSubscriptionInTransaction(tx, session.user.id, roomSlug, home) === roomSlug;
+    });
+  };
   try {
     await client.connect();
     await client.query(`LISTEN ${CHAT_LIVE_CHANNEL}`);
     await client.query(`LISTEN ${LIVE_SESSION_REVOCATION_CHANNEL}`);
-    const [activeSession] = await db.select({ id: authSession.id })
-      .from(authSession)
-      .where(and(
-        eq(authSession.id, session.session.id),
-        eq(authSession.userId, session.user.id),
-      ))
-      .limit(1);
-    const confirmedRoomSlug = await db.transaction((tx) => (
-      authorizeChatRoomSubscriptionInTransaction(tx, session.user.id, roomSlug)
-    ));
-    sessionStillActive = Boolean(activeSession) && confirmedRoomSlug === roomSlug;
+    sessionStillActive = await confirmAccess();
   } catch (error) {
     await closeUnstartedClient();
     const response = authorizationFailure(error);
@@ -117,16 +120,38 @@ export async function GET(request: Request): Promise<Response> {
           controller.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
         }
       };
+      const pendingIds = new Set<number>();
+      let directoryPending = false, historyPending = false, heartbeatPending = false, checking = false;
+      const flush = async () => {
+        if (checking || closed) return;
+        checking = true;
+        try {
+          while (!closed && (pendingIds.size || directoryPending || historyPending || heartbeatPending)) {
+            const ids = [...pendingIds]; pendingIds.clear();
+            const directory = directoryPending, history = historyPending, beat = heartbeatPending;
+            directoryPending = historyPending = heartbeatPending = false;
+            if (!await confirmAccess()) { await cleanup(); return; }
+            if (closed) return;
+            if (directory) send("directory", { refresh: true });
+            if (history) send("ready", { connected: true }); // Bounded overflow reconciles original authorized history.
+            else for (const messageId of ids) send("message", { messageId });
+            if (beat) controller.enqueue(encoder.encode(": heartbeat\n\n"));
+          }
+        } catch { await cleanup(); } finally { checking = false; }
+      };
       const onNotification = (notification: Notification) => {
         if (notification.channel !== CHAT_LIVE_CHANNEL) return;
         const event = parseChatNotificationPayload(notification.payload);
         if (!event) return;
         if (event.category === "directory") {
-          send("directory", { refresh: true });
-          return;
+          directoryPending = true;
+        } else {
+          const message = messageInvalidationForRoom(event, roomSlug);
+          if (!message) return;
+          if (pendingIds.size >= 64) { historyPending = true; pendingIds.clear(); }
+          pendingIds.add(message.messageId);
         }
-        const message = messageInvalidationForRoom(event, roomSlug);
-        if (message) send("message", message);
+        void flush();
       };
       const cleanup = async () => {
         if (closed) return;
@@ -150,7 +175,8 @@ export async function GET(request: Request): Promise<Response> {
         return;
       }
       heartbeat = setInterval(() => {
-        if (!closed) controller.enqueue(encoder.encode(": heartbeat\n\n"));
+        heartbeatPending = true;
+        void flush();
       }, 20_000);
       controller.enqueue(encoder.encode("retry: 3000\n\n"));
       send("ready", { connected: true });

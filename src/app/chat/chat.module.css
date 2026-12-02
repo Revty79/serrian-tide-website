@@ -16,6 +16,9 @@
   color: var(--chat-text);
 }
 
+:global(body:has(> [data-chat-home="campaign"])) { height: 100dvh; }
+.page[data-chat-home="campaign"] { height: auto; flex: 1 0 0; }
+
 .shell {
   display: flex;
   width: min(100%, 100rem);

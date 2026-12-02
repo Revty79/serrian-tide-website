@@ -23,6 +23,7 @@ const CONTEXT_ITEMS: Record<AuthenticatedContext, AuthenticatedNavigationItem[]>
     CROSSROADS_ITEM,
     { label: "Player", href: "/convergence/play" },
     { label: "G.O.D.", href: "/convergence/god" },
+    { label: "Campaign Communication", href: "/convergence/communication" },
   ],
   admin: [
     { label: "Admin Dashboard", href: "/admin" },
@@ -187,6 +188,7 @@ export function getNavigationBreadcrumbs(
   } else if (context === "convergence" && pathname.startsWith("/convergence/")) {
     const mode = pathname.split("/")[2];
     if (mode === "play" || mode === "god") breadcrumbs.push({ label: mode === "play" ? "Player" : "G.O.D.", href: `/convergence/${mode}` });
+    if (mode === "communication") breadcrumbs.push({ label: "Campaign Communication", href: "/convergence/communication" });
     if (pathname.endsWith("/prepare") || pathname.endsWith("/run-active")) breadcrumbs.push({ label: pathname.endsWith("/prepare") ? "Prepare" : "Run Active", href: pathname });
   } else if (context === "admin" && pathname.startsWith("/admin/users")) {
     breadcrumbs.push({ label: "Users & Roles", href: "/admin/users" });

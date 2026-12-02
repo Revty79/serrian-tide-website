@@ -30,6 +30,7 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
         <Link className={styles.card} href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)}><h2>Prepare</h2><p>Future Campaign and Session preparation, Scenes, Encounters and planning.</p></Link>
         <Link className={styles.card} href={convergenceGodHref("run-active", data.selectedCampaign?.id ?? null)}><h2>Run Active</h2><p>Future live Campaign and Session management.</p></Link>
       </div> : null}
+      {data.selectedCampaign ? <section className={styles.section}><h2>Campaign Communication</h2><p>Use the existing Campaign channels without starting gameplay.</p><Link href={`/convergence/communication?campaign=${data.selectedCampaign.id}`}>Open Campaign Communication</Link></section> : null}
       <section className={styles.section}><h2>{mode === "player" ? "Player gameplay is not available yet" : `${workspace === "run-active" ? "Run Active" : workspace === "prepare" ? "Prepare" : "Gameplay"} tools are not available yet`}</h2><p className={styles.notice}>This is the Convergence foundation. Existing Campaigns, Characters and gameplay history are preserved. No legacy Tabletop workspace is opened here.</p></section>
     </>}
     <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/access">Return to Pathways</Link></nav>

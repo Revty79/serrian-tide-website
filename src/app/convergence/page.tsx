@@ -11,6 +11,6 @@ export default function ConvergencePage() {
       <Link className={styles.card} href="/convergence/god"><h2>I&apos;m Here as G.O.D.</h2><p>Find the preparation and live-session foundations for Campaigns you own.</p></Link>
     </div>
     <section className={styles.section}><h2>A place for the table</h2><p>Gameplay tools are being rebuilt. These entry choices do not change your account roles or Campaign permissions.</p></section>
-    <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/access">Return to Pathways</Link></nav>
+    <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/convergence/communication">Campaign Communication</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;
 }
