@@ -198,3 +198,6 @@ Full hosted validation then identified six failures. Two mechanical source asser
 
 
 A reviewed-but-uninitialized Campaign can retain a source preview without a World context. Lifecycle preview now explicitly counts that retained review as a deletion blocker instead of relying on the eventual restrictive SQL error. The populated fixture exercises both this case and initialized continuities/account attribution. The Windows harness also retains its original ignored startup pipes after a separately preserved pipe-capture hang; only owned startup log diagnostics and the Linux private socket directory are added.
+
+
+The owned same-schema updater/trusted-origin/prebuilt rehearsal baseline is advanced to genuine main source `3b386a5eb58e27355a0afe04cc9ed50171cc9683`, whose exact production build/browser and recovery checks passed. The earlier fixture source had ledger 168 and a different upgrade script, so the retained `FIXTURE_BASELINE_CHANGED` gate correctly made it unsuitable for a 173-entry same-schema comparison. Both fixture-script and migration-journal blob equalities remain mandatory; only the test input commit changes. This never selects a Production release, substitutes CI approval, grants migration permission or allows a schema-changing ordinary update. Separate explicit old-prefix upgrade and mismatch-refusal tests remain required.
