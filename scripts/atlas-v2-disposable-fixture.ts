@@ -38,7 +38,11 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
   const previousStorage=Object.fromEntries(Object.keys(storageVariables).map(key=>[key,process.env[key]]));
   try {
     execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
-    execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
+    // Hosted PG packages default to a postgres-owned /var/run socket path.
+    // This cluster uses its own private temporary socket directory and TCP port.
+    if(process.platform!=="win32")assert.match(root,/^[a-zA-Z0-9_./-]+$/);
+    const sockets=process.platform==="win32"?"":` -k ${root}`;
+    execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}${sockets}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
     const admin = new pg.Pool({ connectionString: `postgresql://postgres@127.0.0.1:${port}/postgres` });
     try { await admin.query("create database serrian_atlas_v2_dev"); } finally { await admin.end(); }
     pool = new pg.Pool({ connectionString: databaseUrl });
@@ -47,6 +51,7 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
     for(const[key,directory]of Object.entries(storageVariables))process.env[key]=path.join(root,directory);
     await run({ pool, root, port, databaseUrl, migrateCurrent: async () => { await migrate(drizzle(pool!), { migrationsFolder: "drizzle" }); } });
   } catch (error) {
+    if(!started)console.error((await readFile(path.join(root,"postgres.log"),"utf8").catch(()=>"No owned PostgreSQL startup log.")).slice(-12000));
     await writeFile(path.join(root, "failure.txt"), error instanceof Error ? error.stack ?? error.message : String(error));
     throw error;
   } finally {

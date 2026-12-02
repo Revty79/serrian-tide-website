@@ -92,6 +92,10 @@ async function exercise(sourceUrl:string,roots:EnvironmentProfile["roots"],rich:
  const buildReceipt=await readFile(path.join(p.application.directory,".serrian-build.json"),"utf8").then(JSON.parse,()=>null);
  if(buildReceipt){target.application.commit=buildReceipt.commit;dev.application.commit=buildReceipt.commit;
  await check("exact build, new secrets, minimal runtime config and signed cutover approval",async()=>{for(const profile of [target,dev]){profile.application.authSecretFile=path.join(out,profile.environmentId+".auth.json");await ops.secretgen(profile.application.authSecretFile,profile.environmentId);}process.env.STRIPE_SECRET_KEY="synthetic-must-not-propagate";const runtime=await ops.runtimeEnvironment(dev);assert.equal(runtime.STRIPE_SECRET_KEY,undefined);assert.equal(runtime.BETTER_AUTH_URL,dev.application.origin);assert.equal(runtime.RENDER,"false");delete process.env.STRIPE_SECRET_KEY;
+ // This restored historical candidate still has ledger 168. The real guard
+ // must refuse it before its separately backed-up, explicit fixture migration.
+ await assert.rejects(ops.prepareCutover(target,snapshot,path.join(out,"source-unchanged"),keyFile,path.join(out,"unmigrated-plan.json"),"owned test"),/explicit additive candidate migration/);
+ const candidateRecovery=path.join(out,"candidate-pre-migration");await snap.backupEnvironment(target,candidateRecovery,keyFile,"owned test",freeze);await ops.migrateCandidate(target,keyFile,candidateRecovery,target.environmentId+"/"+target.database.expectedName,freeze);assert.equal((await restore.checkRestored(target)).migrations,173);
  const plan=await ops.prepareCutover(target,snapshot,path.join(out,"source-unchanged"),keyFile,path.join(out,"plan.json"),"owned test");assert.equal(plan.approved,false);assert.equal(plan.trafficSwitched,false);await assert.rejects(ops.startEnvironment(target,3000,"0.0.0.0"),/approval/i);await assert.rejects(ops.startEnvironment(target,3000,"0.0.0.0",path.join(out,"plan.json"),"0".repeat(64)),/approval/i);});
  }
  await restoredHttp(target,rich);

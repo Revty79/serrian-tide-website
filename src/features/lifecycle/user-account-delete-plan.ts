@@ -18,6 +18,14 @@ export type UserAccountForeignKeyPlanEntry = {
  * database FK would otherwise cascade or set itself to null.
  */
 export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
+  { tableName: "world_continuity_operation", columnName: "actor_id", constraintName: "world_continuity_operation_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable Campaign World operation authorship" },
+  { tableName: "world_continuity_preview", columnName: "actor_id", constraintName: "world_continuity_preview_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained Campaign World review authorship" },
+  { tableName: "world_source_release", columnName: "owner_id", constraintName: "world_source_release_owner_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable World source ownership and attribution" },
+  { tableName: "world_source_release", columnName: "actor_id", constraintName: "world_source_release_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable World source ownership and attribution" },
+  { tableName: "world_gameplay_mapping", columnName: "actor_id", constraintName: "world_gameplay_mapping_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained Campaign World gameplay identity attribution" },
+  { tableName: "world_usage_change", columnName: "actor_id", constraintName: "world_usage_change_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable World usage decision authorship" },
+  { tableName: "world_usage_grant", columnName: "recipient_id", constraintName: "world_usage_grant_recipient_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained World usage entitlement identity" },
+  { tableName: "world_usage_grant", columnName: "issuer_id", constraintName: "world_usage_grant_issuer_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained World usage entitlement identity" },
   { tableName: "world_terrain_transfer", columnName: "actor_id", constraintName: "world_terrain_transfer_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained numerical terrain transfer authorship" },
   { tableName: "world_canon_copy", columnName: "actor_id", constraintName: "world_canon_copy_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained personal canon World preparation" },
   { tableName: "world_access_invitation", columnName: "inviter_id", constraintName: "world_access_invitation_inviter_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "World invitation authorship" },
@@ -179,4 +187,4 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 159;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 167;

@@ -150,7 +150,8 @@ test("11.7 A new NPC snapshot receives copied structured Ability effects", () =>
   const master = ability([effect("venom", { kind: "condition.apply", name: "Poisoned", description: "", duration: { kind: "scene", value: null } })]);
   const snapshot = normalizeCreatureSnapshotAbilities({ abilities: [copyCreatureAbility(master)] });
   assert.deepEqual(snapshot.abilities[0]?.effects, master.effects);
-  assert.match(npcActionsSource, /createCreatureNpcInTransaction/);
+  assert.match(npcActionsSource, /createNpcDefinitionInTransaction/);
+  assert.match(readFileSync("src/features/campaigns/definition-constructor-service.ts", "utf8"), /createCreatureNpcInTransaction/);
   assert.match(npcConstructorSource, /baselineSnapshotJson: JSON\.stringify\(snapshot\)/);
   assert.match(npcConstructorSource, /currentSnapshotJson: JSON\.stringify\(snapshot\)/);
 });

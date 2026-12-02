@@ -279,7 +279,8 @@ test("master save/load, lineage, and NPC snapshots carry all modifier steps", ()
   assert.match(constructor, /core: \{ \.\.\.template\.core \}/);
   assert.match(constructor, /baselineSnapshotJson: JSON\.stringify\(snapshot\)/);
   assert.match(constructor, /currentSnapshotJson: JSON\.stringify\(snapshot\)/);
-  assert.match(npcActions, /createCreatureNpcInTransaction/);
+  assert.match(npcActions, /createNpcDefinitionInTransaction/);
+  assert.match(readFileSync("src/features/campaigns/definition-constructor-service.ts", "utf8"), /createCreatureNpcInTransaction/);
 });
 
 test("master, derived, and NPC persistence remain server-authoritative for HP", () => {

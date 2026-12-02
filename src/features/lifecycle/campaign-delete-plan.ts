@@ -14,7 +14,7 @@ export type CampaignDeleteStep = {
 
 // These belong to standalone Worlds. Linked Campaigns must be archived rather
 // than purging private associations, authoring preferences and audit history.
-export const CAMPAIGN_RETAINED_WORLD_TABLES = ["world_campaign_context", "world_campaign_home", "world_campaign_context_change", "world_authoring_selection"] as const;
+export const CAMPAIGN_RETAINED_WORLD_TABLES = ["world_campaign_context", "world_campaign_home", "world_campaign_context_change", "world_authoring_selection", "world_campaign_continuity", "world_continuity_operation", "world_continuity_preview", "world_continuity_record", "world_continuity_unit", "world_gameplay_mapping"] as const;
 
 /**
  * Child-before-parent order for every table in the Campaign-owned FK closure.
@@ -89,8 +89,8 @@ export const CAMPAIGN_GRAPH_DELETE_STEPS = [
   { tableName: "campaign_inventory_tag", scope: "campaign" },
   { tableName: "shop_staff_assignment", scope: "campaign" },
   { tableName: "town_npc_association", scope: "campaign" },
-  { tableName: "town_place", scope: "campaign" },
   { tableName: "town_shop_membership", scope: "campaign" },
+  { tableName: "town_place", scope: "campaign" },
   { tableName: "campaign_session_called_check_event", scope: "campaign" },
   { tableName: "campaign_session_called_check_request", scope: "campaign" },
   { tableName: "campaign_session_called_check_batch", scope: "campaign" },

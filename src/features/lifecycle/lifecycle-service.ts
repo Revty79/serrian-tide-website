@@ -256,6 +256,7 @@ async function countSerializedFrameworkSkillReferences(
 
 function campaignDependencySpecs(campaignId: number): DependencySpec[] {
   return [
+    { label: "Retained Campaign World source reviews (archive this Campaign to preserve them)", blocking: true, query: sql<CountRow>`select count(*)::int as value from world_continuity_preview where campaign_id = ${campaignId}` },
     { label: "Retained private World and timeline associations (archive this Campaign to preserve them)", blocking: true, query: sql<CountRow>`select count(*)::int as value from world_campaign_context where campaign_id = ${campaignId}` },
     { label: "Campaign Skill exclusions", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_skill_exclusion where campaign_id = ${campaignId}` },
     { label: "Companion Profiles, roles and history", blocking: false, query: sql<CountRow>`select ((select count(*) from companion_profile where campaign_id = ${campaignId}) + (select count(*) from companion_profile_role where character_id in (select character_id from companion_profile where campaign_id = ${campaignId})) + (select count(*) from companion_profile_event where campaign_id = ${campaignId}))::int as value` },
