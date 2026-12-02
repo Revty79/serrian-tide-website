@@ -10,6 +10,7 @@ export const worldScopeLabels: Record<WorldScope, string> = {
 };
 export const worldScopesSchema = z.array(z.enum(worldScopes)).min(1).max(worldScopes.length).transform(values => worldScopes.filter(scope => values.includes(scope))).refine(values => !values.includes("appearances") || values.includes("history"), "Historical map appearances also require History, eras and timelines.");
 export type WorldPermission = {
+  continuity?:{contextId:string;campaignId:number;revision:number;campaignArchived:boolean;detached:boolean};
   canon?: boolean;
   canonRevision?: number;
   actorId: string;

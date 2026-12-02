@@ -112,7 +112,7 @@ export default async function NewCampaignPage() {
           </p>
         </section>
 
-        <CampaignCreateForm references={references} />
+        <CampaignCreateForm key={session.user.id} actorId={session.user.id} references={references} />
       </div>
     </main>
   );

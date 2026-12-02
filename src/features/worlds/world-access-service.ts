@@ -2,6 +2,7 @@ import "server-only";
 import {assertWorldSourceUse,sourceRightsAvailable,retainArtworkSourceUses} from "./source-rights-store";
 import { worldCanonStateSql, type WorldCanonState } from "./world-canon-state";
 import {retainedWorldSourceRead} from "./world-retained-source-authority";
+import {continuityAccessState} from "./world-continuity-state";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -49,7 +50,7 @@ export async function editorLeaseAlive(connection: WorldConnection, parent: type
   if (!await activeWorldSession(connection, lease.holderId, lease.sessionId, now)) return false;
   const roles = await connection.select({ role: userRole.role }).from(userRole).where(eq(userRole.userId, lease.holderId));
   if (!roles.some(row=>["god","admin","player"].includes(row.role))) return false;
-  if (lease.holderId === parent.ownerId) return true;
+  if (lease.holderId === parent.ownerId) {const context=await continuityAccessState(connection,parent.id,lease.holderId);return !context||context.actorManagesCampaign&&!context.campaignArchived&&context.ownerId===context.campaignOwnerId;}
   const [grant] = await connection.select().from(worldParticipant).where(and(eq(worldParticipant.worldId, parent.id), eq(worldParticipant.userId, lease.holderId)));
   return grant?.state === "active" && grant.role === "editor";
 }
@@ -58,11 +59,13 @@ export function editorProofMatches(lease: typeof worldEditorLease.$inferSelect, 
 }
 export async function authorizeWorldRead(userId: string, worldId: string, review = false, requested: WorldOperationScope | readonly WorldOperationScope[] = "owner", connection: WorldConnection = db, fresh=false): Promise<AuthorizedWorld> {
   const retained=retainedWorldSourceRead(worldId,userId);if(retained)return retained;
+  const continuity=await continuityAccessState(connection,worldId,userId);
+  if(continuity&&(continuity.ownerId!==continuity.campaignOwnerId||continuity.ownerId===userId&&!continuity.actorManagesCampaign))throw worldUnavailable();
   const authority=worldRequestAuthority(),scopes=typeof requested==="string"?[requested]:requested,cached=authority?.reads.get(worldId);
   if(connection===db&&!fresh&&authority?.userId===userId&&cached?.row&&review===(cached.permission.role==="administrator-review")){
     if(cached.permission.role!=="owner"&&cached.permission.role!=="administrator-review")await assertWorldSourceUse(connection,worldId,["display","customer-access"],true);
     for(const scope of scopes)if(!hasWorldScope(cached.permission,scope))throw worldUnavailable();
-    for(const scope of scopes)cached.scopes.add(scope);return{...cached.row,permission:cached.permission};
+    for(const scope of scopes)cached.scopes.add(scope);return{...cached.row,permission:{...cached.permission,...(continuity?.campaignArchived?{canEdit:false}:{})}};
   }
   const actor = await worldActor(userId, connection);
   if (!/^[0-9a-f-]{36}$/i.test(worldId)) throw worldUnavailable();
@@ -87,6 +90,7 @@ export async function authorizeWorldRead(userId: string, worldId: string, review
       : { actorId:userId,role:"viewer",scopes:worldScopes.filter(scope=>scope!=="campaigns"),protectedContent:false,canEdit:false,canCreateWorld:actor.canCreate,grantRevision:participant?.revision??0 };
   }
   if (canon.revision) permission = { ...permission, canon: canon.isCanon, canonRevision: canon.revision };
+  if(continuity)permission.continuity={contextId:continuity.contextId,campaignId:continuity.campaignId,revision:continuity.revision,campaignArchived:continuity.campaignArchived,detached:continuity.detached};
   if (canon.isCanon) permission.canEdit = false;
   for (const scope of scopes) if (!hasWorldScope(permission, scope)) throw worldUnavailable();
   if(permission.role!=="owner"&&permission.role!=="administrator-review")await assertWorldSourceUse(connection,worldId,["display","customer-access"],true);
@@ -99,6 +103,7 @@ export async function authorizeWorldRead(userId: string, worldId: string, review
     const used = authority.reads.get(worldId);
     authority.reads.set(worldId, { scopes: new Set([...(used?.scopes ?? []), ...scopes]), permission,row:parent });
   }
+  if(continuity?.campaignArchived)permission.canEdit=false;
   return { ...parent, permission };
 }
 export function worldContentEditor(parent: AuthorizedWorld, userId: string): boolean {
@@ -117,6 +122,8 @@ export function worldProtectedContent(worldId: string): boolean {
 export function worldOrdinaryContent(worldId: string, requested = false): boolean { return requested || !worldProtectedContent(worldId); }
 export async function lockWorldForWrite(tx: WorldTransaction, userId: string, worldId: string, scope: WorldOperationScope | readonly WorldOperationScope[] = "owner", allowArchived = false, sourceReviewOperation = false): Promise<AuthorizedWorld> {
   if(retainedWorldSourceRead(worldId,userId))throw new WorldError("Retained source construction is read-only.",403);
+  const continuity=await continuityAccessState(tx,worldId,userId);
+  if(continuity){await tx.execute(sql`select id from campaign where id=${continuity.campaignId} for share`);const current=await continuityAccessState(tx,worldId,userId);if(!current||current.campaignArchived)throw new WorldError("Restore the Campaign before editing its independent World. Existing content and history are retained.",409);if(current.ownerId!==current.campaignOwnerId||current.ownerId===userId&&!current.actorManagesCampaign)throw worldUnavailable();}
   const [locked] = await tx.select().from(world).where(eq(world.id, worldId)).for("update");
   if (!locked) throw worldUnavailable();
   const access = await authorizeWorldRead(userId, worldId, false, scope, tx);
@@ -167,7 +174,7 @@ export async function revalidateWorldResponse() {
   const reads = [...authority.reads.entries()].map(([id, used]) => ({ id, scopes: [...used.scopes], permission: { ...used.permission } }));
   for (const used of reads) {
     const current = await authorizeWorldRead(authority.userId, used.id, used.permission.role === "administrator-review", used.scopes,db,true);
-    if (current.permission.grantRevision !== used.permission.grantRevision || current.permission.protectedContent !== used.permission.protectedContent || current.permission.canonRevision !== used.permission.canonRevision) throw worldUnavailable();
+    if (current.permission.grantRevision !== used.permission.grantRevision || current.permission.protectedContent !== used.permission.protectedContent || current.permission.canonRevision !== used.permission.canonRevision || JSON.stringify(current.permission.continuity)!==JSON.stringify(used.permission.continuity)) throw worldUnavailable();
   }
   if (!await activeWorldSession(db, authority.userId, authority.sessionId, await databaseClock(db))) throw new WorldError("Sign in again. Your local draft is retained.", 401);
 }

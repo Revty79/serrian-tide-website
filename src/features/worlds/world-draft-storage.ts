@@ -34,9 +34,9 @@ export function bindWorldAccountStorage(store:Storage,actorId:string|undefined,l
 }
 const storageByActor=new Map<string,Storage>();
 const emptyStorage:Storage={length:0,key:()=>null,getItem:()=>null,setItem:()=>{},removeItem:()=>{},clear:()=>{}};
-export function accountWorldStorage(){
+export function accountWorldStorage(actorOverride?:string){
   if(typeof window==="undefined")return emptyStorage;
-  const actor=currentWorldDraftActor();if(!actor)return window.localStorage;
+  const actor=actorOverride??currentWorldDraftActor();if(!actor)return window.localStorage;
   let bound=storageByActor.get(actor);if(!bound){bound=bindWorldAccountStorage(window.localStorage,actor,key=>ownsLegacyWorldDraftKey(key,actor)||ownsLegacyWorldDraftReceipt(key,window.localStorage.getItem(key),id=>ownsLegacyWorldDraftKey(id,actor)));storageByActor.set(actor,bound);}return bound;
 }
 export function accountWorldDatabaseName(name:string){const actor=currentWorldDraftActor();return actor?`${name}:account:${encodeURIComponent(actor)}`:name;}

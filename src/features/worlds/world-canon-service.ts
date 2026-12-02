@@ -15,6 +15,7 @@ import { worldRequestAuthority } from "./world-authorization-context";
 import { readWorldCanon, worldCanonStateSql } from "./world-canon-state";
 import { personalCanonWorldSchema, worldCanonCommandSchema, type CanonSource, type CanonWorldCard } from "./world-canon";
 import { WorldError, worldUnavailable } from "./world-errors";
+import { isCampaignContinuityWorld } from "./world-continuity-state";
 
 async function currentSession(tx: WorldTransaction, userId: string) {
   const authority = worldRequestAuthority();
@@ -30,6 +31,7 @@ export async function changeWorldCanon(userId: string, worldId: string, input: u
   const command = worldCanonCommandSchema.parse(input);
   return db.transaction(async tx => {
     if (!(await worldActor(userId, tx)).admin) throw new WorldError("Only an Administrator may mark a World as canon.", 403);
+    if (command.isCanon && await isCampaignContinuityWorld(tx, worldId)) throw new WorldError("A private Campaign continuity cannot be published as System Canon. Original ownership and acquired rights remain distinct.", 403);
     if (!await collaborationAvailable(tx)) throw new WorldError("Migration 0159 is required for canon management.", 503);
     const [parent] = await tx.select().from(world).where(eq(world.id, worldId)).for("update");
     if (!parent) throw worldUnavailable();

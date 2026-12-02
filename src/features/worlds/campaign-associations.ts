@@ -23,10 +23,11 @@ export type CampaignContext = {
   timelineId: string; timelineName: string; startingYear: number | null; revision: number;
   removed: boolean; worldArchived: boolean; campaignArchived: boolean; timelineArchived: boolean;
   available: boolean; ownershipAvailable: boolean; home: boolean;
+  continuityWorldId?: string | null;
 };
 export type CampaignHome = { campaignId: number; contextId: string | null; revision: number };
 export type AuthoringSelection = { contextId: string | null; viewingYear: number | null; revision: number };
-export type AssociationBundle = { contexts: CampaignContext[]; homes: CampaignHome[]; selection: AuthoringSelection; choices: CampaignChoice[]; canManage: boolean };
+export type AssociationBundle = { contexts: CampaignContext[]; homes: CampaignHome[]; selection: AuthoringSelection; choices: CampaignChoice[]; canManage: boolean; independentRequired?: boolean };
 export function contextUnavailableReason(context: CampaignContext) {
   if (!context.ownershipAvailable) return "Creator ownership is no longer available";
   if (context.removed) return "Association removed; retained for restoration";

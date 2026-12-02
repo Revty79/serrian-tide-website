@@ -11,7 +11,7 @@ export default async function CampaignsPage({
 }: {
   searchParams: Promise<{ campaign?: string }>;
 }) {
-  await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
+  const access=await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
   const query = await searchParams;
   const requestedCampaignId = Number(query.campaign);
   const initialCampaignId = Number.isInteger(requestedCampaignId) && requestedCampaignId > 0
@@ -20,6 +20,8 @@ export default async function CampaignsPage({
   const campaigns = await listCampaignsForGod();
   return (
     <CampaignWorkspace
+      key={access.session.user.id}
+      actorId={access.session.user.id}
       initialCampaigns={campaigns}
       initialCampaignId={initialCampaignId}
     />

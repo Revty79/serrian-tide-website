@@ -12,13 +12,20 @@ export async function worldApi<T>(url: string, method = "GET", body?: unknown, s
   }
   return rawWorldApi<T>(url,method,body,signal,editingHeaders,actor);
 }
-async function rawWorldApi<T>(url:string,method="GET",body?:unknown,signal?:AbortSignal,editingHeaders:Record<string,string>={},actor?:string):Promise<T>{
+/** Heavens binds requests to its server-rendered account without acquiring or
+ * mutating a separate World's editor credentials. The server verifies it again. */
+export async function worldAccountApi<T>(actorId:string,url:string,method="GET",body?:unknown,signal?:AbortSignal):Promise<T>{
+  if(typeof window!=="undefined"&&new URL(url,window.location.href).origin!==window.location.origin)throw new SaveError("World requests must remain on this site.",403);
+  if(!/^\/api\/worlds(?:\/|\?|$)/.test(url))throw new SaveError("This account-bound World request is unavailable.",400);
+  return rawWorldApi<T>(url,method,body,signal,{},actorId,false);
+}
+async function rawWorldApi<T>(url:string,method="GET",body?:unknown,signal?:AbortSignal,editingHeaders:Record<string,string>={},actor?:string,updateWorldCredentials=true):Promise<T>{
   let response: Response;
   try { response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", signal,headers:{...editingHeaders,...(actor?{"X-World-Actor":actor}:{}),...(body?{"Content-Type":"application/json"}:{})}, ...(body ? { body: JSON.stringify(body) } : {}) }); }
   catch { throw new SaveError("The connection failed. Your draft is still here; try again when connected.", 0); }
   const data = await response.json().catch(() => ({ error: "The server response could not be read. Your draft is still here." }));
   if (!response.ok || data?.error) throw new SaveError(data?.error ?? "The request failed. Your draft is still here.", response.status);
-  if(actor){if(response.headers.get("X-World-Actor")!==actor)throw new SaveError("World access or the signed-in account changed. Your draft remains retained.",409);try{acceptWorldResponse(url,actor,data,editingHeaders["X-World-Editor"]?JSON.parse(editingHeaders["X-World-Editor"]).fence:undefined);}catch(error){throw new SaveError((error as Error).message,409);}}
+  if(actor){if(response.headers.get("X-World-Actor")!==actor)throw new SaveError("World access or the signed-in account changed. Your draft remains retained.",409);if(updateWorldCredentials)try{acceptWorldResponse(url,actor,data,editingHeaders["X-World-Editor"]?JSON.parse(editingHeaders["X-World-Editor"]).fence:undefined);}catch(error){throw new SaveError((error as Error).message,409);}}
   const geography=method!=="GET"&&url.match(/\/api\/worlds\/([^/?]+)\/(?:terrain(?:\?|$|\/(?:refinements|shared-relief|hydrology|environment|materials|artwork|labels)(?:\?|$))|towns(?:\?|$)|atlas-history\/conditions(?:\?|$))/);
   if(geography)notifyWorldGeography(geography[1],nativeRequestGeographyContext(url));
   return data as T;

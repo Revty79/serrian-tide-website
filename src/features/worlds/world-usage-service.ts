@@ -11,6 +11,7 @@ import { readWorldCanon } from "./world-canon-state";
 import { WorldError, worldUnavailable } from "./world-errors";
 import { assertWorldSourceUse } from "./source-rights-store";
 import { decideWorldUsage, usageGrantCommandSchema, type UsageGrantPage, type WorldUsageDecision } from "./world-usage";
+import { isCampaignContinuityWorld } from "./world-continuity-state";
 
 export async function worldUsageAvailable(connection: Pick<WorldConnection, "execute"> = db) {
   return !!(await connection.execute<{ available: boolean }>(sql`select to_regclass('public.world_usage_grant') is not null and to_regclass('public.world_usage_change') is not null available`)).rows[0]?.available;
@@ -26,6 +27,7 @@ export async function currentWorldUsageActor(connection: WorldConnection, userId
 }
 export async function assertWorldUsage(connection: WorldConnection, userId: string, worldId: string, options: { releaseId?: string; protectedContent?: boolean } = {}): Promise<WorldUsageDecision> {
   const actor = await currentWorldUsageActor(connection, userId);
+  if (await isCampaignContinuityWorld(connection, worldId)) throw new WorldError("A Campaign continuity is private acquired content, not an independently redistributable original World. Its existing work is retained.", 403);
   const [parent] = await connection.select().from(world).where(eq(world.id, worldId));
   if (!parent) throw worldUnavailable();
   const canon = await collaborationAvailable(connection) ? await readWorldCanon(connection, worldId) : { isCanon: false, revision: 0 };
@@ -42,6 +44,7 @@ async function usageOwner(connection: WorldConnection, userId: string, worldId: 
   const query = connection.select().from(world).where(and(eq(world.id, worldId), eq(world.ownerId, userId)));
   const [parent] = await (lock ? query.for("update") : query);
   if (!parent) throw worldUnavailable();
+  if (await isCampaignContinuityWorld(connection, worldId)) throw new WorldError("Campaign continuities cannot issue original World usage grants.", 403);
   return parent;
 }
 export async function worldUsageGrants(userId: string, worldId: string, offset = 0): Promise<UsageGrantPage> {

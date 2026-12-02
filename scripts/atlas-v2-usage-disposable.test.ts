@@ -97,7 +97,7 @@ async function main() {
     const association = await import("../src/features/worlds/campaign-association-service");
     const timelineId = (await pool.query("select id from world_timeline where world_id=$1 and is_primary", [worldId])).rows[0].id;
     const campaignUpdatedAt = (await pool.query("select updated_at from campaign where id=$1", [campaignId])).rows[0].updated_at.toISOString();
-    await assert.rejects(as("god-a", () => association.changeCampaignAssociation("god-a", worldId, { action: "link", campaignId, campaignUpdatedAt, timelineId, startingYear: null })), /unavailable/);
+    await assert.rejects(as("god-a", () => association.changeCampaignAssociation("god-a", worldId, { action: "link", campaignId, campaignUpdatedAt, timelineId, startingYear: null })), /unavailable|reviewed World selector/);
     assert.equal((await pool.query("select count(*)::int n from world_campaign_context where campaign_id=$1", [campaignId])).rows[0].n, 0);
     groups.push("stored Campaign catalog authority preserved; other Campaign and legacy association API cannot bypass source authorization");
 

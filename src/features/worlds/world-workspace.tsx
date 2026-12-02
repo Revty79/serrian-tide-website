@@ -4,6 +4,7 @@ import { WorldCanonContext } from "./world-canon-client";
 import { useWorldPermission, useWorldEditorBootstrap, WorldCollaborationBar } from "./world-collaboration-client";
 import { WorldPermissionContext } from "./world-permission-context";
 import { WorldAccessPanel } from "./world-access-panel";
+import { WorldSourceReleasePanel } from "./world-source-release-panel";
 import { hasWorldScope, type WorldScope } from "./world-permissions";
 import { ordinaryKnowledge } from "./knowledge-preview";
 import { WorldTownWorkspace } from "./world-town-workspace";
@@ -243,6 +244,7 @@ export function WorldWorkspace({ initialBundle, worlds, tags, review:initialRevi
     {tab === "atlas" && bundleReady && <AtlasComingSoon worldId={world.id} context={worldContext}/>}
     {editor && <WorldEditor active={canWrite(editor.kind==="world"?"overview":"history")} key={`${editorGeneration}:${editor.kind}:${editor.record?.id ?? "new"}:${editor.record?.revision ?? 0}:${editor.kind === "world" ? editor.section : ""}`} target={editor} worldId={world.id} tags={tags} eras={bundle.eras} datingSystems={bundle.datingSystems} displaySystem={displaySystem} onClose={() => setEditor(null)} timelineName={timeline.name} onDirty={setHistoryDirty} onReload={editor.record ? async () => {const fresh = await reload();if(editor.kind === "world") setEditor({...editor,record:fresh.world});else if(editor.kind === "era"){const record = fresh.eras.find((era) => era.id === editor.record!.id);if(!record)throw new SaveError("This era is unavailable. Your draft is retained.",404);setEditor({kind:"era",record});}else{const record = fresh.entries.find((entry) => entry.id === editor.record!.id);if(!record)throw new SaveError("This entry is unavailable. Your draft is retained.",404);setEditor({kind:"entry",record});}setEditorGeneration(value=>value+1);} : undefined} onSave={async (draft) => {if(editor.kind === "world") await worldApi(apiUrl,"PATCH",{action:"save",revision:editor.record!.revision,draft});else await worldApi(`${apiUrl}/history`,"POST",{timelineId:timeline.id,entity:editor.kind,id:editor.record?.id,revision:editor.record?.revision,action:"save",draft});setEditor(null);setNotice("Saved to your private world.");try{await reload();}catch(failure){setError(failure instanceof Error ? `Saved successfully. ${failure.message}` : "Saved; reload history to see the change.");}}}/>}
     </div>
+    {!review&&tab==="overview"&&permission?.canon&&permission.canCreateWorld&&permission.role!=="owner"&&<WorldSourceReleasePanel worldId={world.id} systemCanon/>}
     {accessOpen&&<WorldAccessPanel worldId={world.id} review={review} onClose={()=>setAccessOpen(false)} onGuard={guardCollaboration}/>}
   </div></main></LinkDirtyContext.Provider></WorldAtlasContextProvider></WorldPermissionContext.Provider>;
 }

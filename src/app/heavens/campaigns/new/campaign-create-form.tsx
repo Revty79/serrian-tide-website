@@ -14,6 +14,7 @@ import type { CampaignReferenceData } from "../actions";
 import { CampaignInventorySelector } from "../campaign-inventory-selector";
 import { CampaignRaceSelector } from "../campaign-race-selector";
 import { createCampaign } from "./actions";
+import { CampaignWorldInitializer } from "@/features/worlds/campaign-world-initializer";
 
 const CAMPAIGN_SYSTEM_OPTIONS = [
   "Tier 1",
@@ -36,8 +37,10 @@ type CurrencyRow = {
 
 export function CampaignCreateForm({
   references,
+  actorId,
 }: {
   references: CampaignReferenceData;
+  actorId:string;
 }) {
   const [currencySystem, setCurrencySystem] =
     useState<"Credits" | "Derived Currency">(
@@ -59,6 +62,7 @@ export function CampaignCreateForm({
     ]);
 
   const [skillExclusions, setSkillExclusions] = useState<CampaignSkillExclusion[]>([]);
+  const [worldReady, setWorldReady] = useState(true);
   const [allowedSystems, setAllowedSystems] = useState<CampaignSystem[]>([]);
   const [raceSearch, setRaceSearch] = useState("");
   const [campaignRaceIds, setCampaignRaceIds] = useState<number[]>([]);
@@ -649,6 +653,8 @@ export function CampaignCreateForm({
       </section>
 
       {/* SAVE */}
+      <input type="hidden" name="worldActor" value={actorId}/>
+      <CampaignWorldInitializer key={actorId} actorId={actorId} campaignId={null} onReady={setWorldReady}/>
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <a
           href={getCampaignControlHref()}
@@ -674,6 +680,7 @@ export function CampaignCreateForm({
 
         <button
           type="submit"
+          disabled={!worldReady}
           className="
             rounded-full
             border

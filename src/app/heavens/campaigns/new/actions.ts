@@ -29,6 +29,11 @@ import {
   campaignRace,
 } from "@/db/realm-schema";
 import { auth } from "@/lib/auth";
+import { worldContinuityOperation } from "@/db/world-continuity-schema";
+import { continuityInitializeSchema } from "@/features/worlds/world-continuity";
+import { worldContentHash } from "@/features/worlds/world-continuity-codec";
+import { initializeWorldContinuityInTransaction } from "@/features/worlds/world-continuity-service";
+import { withWorldRequestAuthority } from "@/features/worlds/world-authorization-context";
 
 function readText(formData: FormData, name: string) {
   const value = formData.get(name);
@@ -100,6 +105,20 @@ export async function createCampaign(formData: FormData) {
 
   if (godAccess.length === 0) {
     throw new Error("G.O.D. access is required.");
+  }
+
+  const rawWorld = formData.get("worldContinuity");
+  const worldInitialization = typeof rawWorld === "string" && rawWorld ? continuityInitializeSchema.omit({ campaignId: true }).parse(JSON.parse(rawWorld)) : null;
+  if(worldInitialization&&formData.get("worldActor")!==session.user.id)throw new Error("The signed-in account changed. The original World choices remain retained; reload before creating a Campaign from this account.");
+  const worldCreationHash = worldInitialization ? worldContentHash([...formData.entries()].filter(([key])=>!key.startsWith("$ACTION_")).map(([key, value]) => { if (typeof value !== "string") throw new Error("Campaign creation fields must contain text values."); return [key, value]; })) : undefined;
+  if (worldInitialization) {
+    const [receipt] = await db.select().from(worldContinuityOperation).where(and(eq(worldContinuityOperation.actorId, session.user.id), eq(worldContinuityOperation.requestId, worldInitialization.requestId)));
+    if (receipt) {
+      if (receipt.result.campaignCreationHash !== worldCreationHash) throw new Error("The original Campaign creation request has different details. Review a new World preview for a new Campaign.");
+      const [owned] = await db.select({ id: campaign.id }).from(campaign).where(and(eq(campaign.id, receipt.campaignId), eq(campaign.createdByUserId, session.user.id), isNull(campaign.archivedAt)));
+      if (!owned) throw new Error("The originally created Campaign is unavailable.");
+      redirect(getCampaignControlHref({ campaignId: owned.id }));
+    }
   }
 
   const name = readText(formData, "name");
@@ -515,6 +534,7 @@ export async function createCampaign(formData: FormData) {
       );
     }
 
+    if (worldInitialization) await withWorldRequestAuthority({ userId: session.user.id, sessionId: session.session.id, proof: null, review: false, operationId: worldInitialization.requestId, reads: new Map() }, () => initializeWorldContinuityInTransaction(tx, session.user.id, { ...worldInitialization, campaignId: createdCampaign.id }, worldCreationHash));
     return createdCampaign.id;
   });
 

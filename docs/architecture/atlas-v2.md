@@ -82,9 +82,9 @@ Validated by 11 focused policy tests and 11 disposable database groups, includin
 
 Source snapshots have finite row/byte budgets, indexed record lookup and pagination. Over-budget capture must refuse before exposing an incomplete baseline, retain the previous accepted version and explain recovery. No permanent background worker or second application server is required. Measure representative creation/import/loading/storage behavior in 1F.
 
-### Proposed additive schema extension
+### Additive schema extension
 
-The exact migrations are implemented/tested in later passes; this is not a statement that they exist or have been applied.
+Migrations 0168 and 0169 implement the entitlement, source snapshot and independent initialization foundations and pass populated disposable upgrade checks. They remain unapplied to shared DEV/Production. Gameplay mappings and selective import decisions follow in 1D–1E; full family coverage and final qualification remain 1F work. See the pass report for the exact verified scope.
 
 * `world_usage_grant` / `world_usage_change`: explicit manual usage authority and immutable grant history, separate from collaboration and System Canon decisions.
 * Source snapshot header, content-addressed payload and per-source-record/version/dependency tables: reproducible release scope, hashes, source creator and stable descriptors; immutable accepted data.

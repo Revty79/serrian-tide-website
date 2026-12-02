@@ -59,8 +59,8 @@ export async function checkWorldUsageDependencies(tx: WorldTransaction, actorId:
     } else {
       if (!Number.isSafeInteger(dep.id) || dep.id < 1) throw worldUnavailable();
       const table = roots[dep.kind], [root] = await tx.select({ ownerId: table.createdByUserId, canon: table.isSystemCanon, archived: table.archivedAt, content: sql<Record<string, unknown>>`to_jsonb(${table})` }).from(table).where(eq(table.id, dep.id)).for("share");
-      if (root && !root.archived) {
-        const [retained] = campaignId === null ? [] : await tx.select({ id: table.id }).from(table).where(and(eq(table.id, dep.id), campaignReference(dep.kind, campaignId)));
+      const [retained] = !root||campaignId === null ? [] : await tx.select({ id: table.id }).from(table).where(and(eq(table.id, dep.id), campaignReference(dep.kind, campaignId)));
+      if (root && (!root.archived||retained)) {
         try {
           // Reuse master-catalog access; retained Campaign permission is narrower.
           await assertNewCatalogReferences(tx, actor, dep.kind, [dep.id], retained ? [dep.id] : []);
