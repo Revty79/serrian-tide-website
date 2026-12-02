@@ -1,3 +1,9 @@
+## Permanent shared card and context-selection standard (2026-12-02)
+
+Pathways is the visual reference for destination cards. All new or modified destination/navigation cards must reuse `NavigationCard` from `@/components/cards`; card-style content/form sections use its matching `CardPanel` surface. Keep the shared translucent background, border, rounded corners, typography, category badge, Enter footer, hover, visible keyboard focus and reduced-motion behavior. Page layouts may vary with their function; do not introduce another generic card style or independent page palette. See [Theme development](docs/architecture/theme-development.md) for usage and the shared semantic appearance requirements.
+
+Context-only Campaign/Character dropdowns apply a selection immediately. Reuse `ContextSelectForm` for GET navigation rather than adding a second Choose/Apply button. Preserve authorized parent context, native labels, browser Back and a no-JavaScript fallback. This rule does not authorize automatic saves, purchases, gameplay activation or other mutations.
+
 ## Retired Atlas and combat boundaries after restoration (2026-12-02)
 
 Atlas authoring and the original combat execution engine remain retired behind Coming Soon. Convergence GOD Prepare, Run Active and Player noncombat reuse authoritative models/services; Heavens and Realms retain general management, The Commons retains global/private-account chat, and Convergence retains Campaign communication. Preserve server-side stale-action fences, protected readers, immutable history, persistent Character state and legitimate unfinished-combat lifecycle blockers. Do not start a replacement Atlas/combat engine, resume Earth authoring or silently resolve legacy combat.

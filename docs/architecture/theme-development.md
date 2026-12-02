@@ -17,6 +17,31 @@ Plain CSS and CSS Modules should reference the variables directly. Tailwind clas
 
 When a component needs another reusable appearance role, add a derived semantic variable to the shared root/scope rule and use that variable from the component. Do not introduce an independent page palette.
 
+## Shared cards
+
+Pathways (`/access`) is the approved visual reference for destination cards. Use `NavigationCard` from `@/components/cards` for new or modified navigation choices. Pathways and Convergence share this component; never copy its classes into a new page or replace it with a plain page-specific card.
+
+The shared treatment includes the translucent surface, rounded corners, border/shadow/blur, category badge, title/description hierarchy and Enter/arrow footer. Hover, visible keyboard focus and reduced-motion behavior belong to the shared component. Its Tailwind appearance families resolve through the semantic theme mappings above, so both built-in presets and scoped themes stay consistent. `headingAs` selects `h2` or `h3` to fit the page's heading hierarchy.
+
+Use the matching `CardPanel` for non-navigation content or form sections. It renders a section with the same surface and accepts native section attributes, children and layout classes. Do not add an Enter footer or make the whole panel clickable when it contains controls. Compact records, tables, alerts, print output and specialized workspace controls retain their functional layouts; shared appearance is not permission to redesign them.
+
+```tsx
+import { CardPanel, NavigationCard } from "@/components/cards";
+
+<NavigationCard href="/convergence/play" title="I'm Here to Play"
+  subtitle="Player Access" description="Choose your Campaign and Character." />
+<CardPanel aria-labelledby="campaign-heading">
+  <h2 id="campaign-heading">Choose a Campaign</h2>
+  {/* Authorized context controls */}
+</CardPanel>
+```
+
+## Immediate context selection
+
+Campaign/Character context dropdowns apply their selection immediately; a second Choose/Apply click is redundant. Use `ContextSelectForm` from `@/components/context-select-form` around the existing labeled selects and hidden parent IDs. It submits the existing GET route on a select change through Next.js `Form`, keeping server authorization and browser history without a full document reload. Key native selects to their server-authorized selection so Back/Forward and Campaign changes show the current context, rather than an uncontrolled stale option. Its native GET submit fallback is visible only without JavaScript.
+
+Use this pattern for context navigation only. It must not automatically save edits, start gameplay, consume resources or confirm purchases. Keep those deliberate actions and any existing pending-edit protections intact.
+
 ## Scoped themes
 
 A scoped theme owner supplies the base variables returned by `getAppearanceCssVariables` and carries `data-appearance-theme-scope`. The shared derivation rule then recomputes every dependent surface, text, border, gradient, hover, focus, and selection token within that element. Never override only the base variables on an ordinary descendant because inherited derived values would still belong to the outer theme.

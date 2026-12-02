@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CardPanel } from "@/components/cards";
+import { ContextSelectForm } from "@/components/context-select-form";
 import { notFound, redirect } from "next/navigation";
 import { ChatWorkspace } from "@/app/chat/chat-workspace";
 import { convergenceIdentity } from "@/features/convergence/foundation-service";
@@ -12,7 +14,7 @@ export const metadata = { title: "Campaign Communication | Convergence | Serrian
 
 export default async function CampaignCommunication({ searchParams }: { searchParams: Promise<{ campaign?: string | string[]; room?: string | string[] }> }) {
   const { session, roles } = await convergenceIdentity();
-  if (!roles.length) return <main className={styles.page}><h1>Campaign Communication</h1><section className={styles.section}><h2>Chat access is not assigned</h2><p>This account needs an existing Player, G.O.D. or Administrator role to use Chat.</p></section><Link href="/convergence">Back to Convergence</Link></main>;
+  if (!roles.length) return <main className={styles.page}><h1>Campaign Communication</h1><CardPanel className={styles.section}><h2>Chat access is not assigned</h2><p>This account needs an existing Player, G.O.D. or Administrator role to use Chat.</p></CardPanel><Link href="/convergence">Back to Convergence</Link></main>;
   const query = await searchParams;
   let campaignId: number | null;
   try { campaignId = convergenceSelectionId(query.campaign); } catch { notFound(); }
@@ -23,9 +25,9 @@ export default async function CampaignCommunication({ searchParams }: { searchPa
   const campaigns = [...new Map(directory.campaignRooms.map((room) => [room.campaignId, room.campaignName])).entries()];
   if (campaignId === null) return <main className={styles.page}>
     <header className={styles.header}><p className={styles.eyebrow}>Convergence</p><h1>Campaign Communication</h1></header>
-    <section className={styles.section}><h2>Choose a Campaign</h2><p>Existing Campaign owners and members can use their authorized channels without an active gameplay Session.</p>
-      {campaigns.length ? <form className={styles.form} method="get" action="/convergence/communication"><label>Campaign<select name="campaign" required defaultValue=""><option value="" disabled>Choose a Campaign</option>{campaigns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><button type="submit">Open Campaign Communication</button></form> : <p>No Campaign conversations are currently available to this account.</p>}
-    </section><nav className={styles.links} aria-label="Communication return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/commons">The Commons</Link><Link href="/access">Return to Pathways</Link></nav>
+    <CardPanel className={styles.section}><h2>Choose a Campaign</h2><p>Existing Campaign owners and members can use their authorized channels without an active gameplay Session.</p>
+      {campaigns.length ? <ContextSelectForm className={styles.form} action="/convergence/communication" fallbackLabel="Open Campaign Communication"><label>Campaign<select name="campaign" required defaultValue=""><option value="" disabled>Choose a Campaign</option>{campaigns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></ContextSelectForm> : <p>No Campaign conversations are currently available to this account.</p>}
+    </CardPanel><nav className={styles.links} aria-label="Communication return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/commons">The Commons</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;
   if (!campaigns.some(([id]) => id === campaignId)) notFound();
   const requestedRoomSlug = typeof query.room === "string" ? query.room : null;

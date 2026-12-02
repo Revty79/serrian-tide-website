@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NavigationCard } from "@/components/cards";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -70,83 +71,14 @@ export default async function AccessPage() {
         {availableOptions.length > 0 ? (
           <div className={styles.cardGrid} data-card-count={availableOptions.length}>
             {availableOptions.map((option) => (
-              <Link
+              <NavigationCard
                 key={option.key}
                 href={option.href}
-                className="
-                  group
-                  flex
-                  min-h-[300px]
-                  flex-col
-                  justify-between
-                  rounded-3xl
-                  border
-                  border-white/10
-                  bg-black/35
-                  p-7
-                  shadow-2xl
-                  backdrop-blur-md
-                  transition
-                  duration-300
-                  hover:-translate-y-1
-                  hover:border-amber-300/40
-                  hover:bg-black/45
-                  hover:shadow-2xl
-                "
-              >
-                <div>
-                  <div
-                    className="
-                      mb-6
-                      inline-flex
-                      rounded-full
-                      border
-                      border-purple-400/20
-                      bg-purple-500/10
-                      px-3
-                      py-1
-                      text-xs
-                      tracking-[0.14em]
-                      text-purple-200
-                    "
-                  >
-                    {option.subtitle}
-                  </div>
-
-                  <h3
-                    className="
-                      font-sans
-                      text-3xl
-                      text-slate-100
-                      transition
-                      group-hover:text-amber-200
-                    "
-                  >
-                    {option.title}
-                  </h3>
-
-                  <p className="mt-5 leading-7 text-slate-400">
-                    {option.description}
-                  </p>
-                </div>
-
-                <div className="mt-8 flex items-center justify-between">
-                  <span className="text-sm font-medium text-amber-200">
-                    Enter
-                  </span>
-
-                  <span
-                    className="
-                      text-xl
-                      text-amber-200
-                      transition
-                      group-hover:translate-x-1
-                    "
-                  >
-                    →
-                  </span>
-                </div>
-              </Link>
+                title={option.title}
+                subtitle={option.subtitle}
+                description={option.description}
+                headingAs="h3"
+              />
             ))}
           </div>
         ) : (

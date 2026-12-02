@@ -1,13 +1,10 @@
 .page { width: min(100% - 2rem, 76rem); margin: 2rem auto; padding-bottom: 3rem; color: var(--st-text); }
 .header { margin-bottom: 2rem; }
 .header h1 { font-size: clamp(2rem, 5vw, 3.4rem); margin: .5rem 0; }
-.header p, .card p, .section p { color: var(--st-muted); line-height: 1.6; }
+.header p, .section p { color: var(--st-muted); line-height: 1.6; }
 .eyebrow { text-transform: uppercase; letter-spacing: .15em; color: var(--st-secondary); font-size: .8rem; }
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 1.5rem 0; }
-.card, .section { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--st-border); border-radius: 1.3rem; background: var(--st-surface); }
-.card { display: block; text-decoration: none; transition: border-color .15s; }
-.card:hover, .card:focus-visible { border-color: var(--st-secondary); }
-.card h2, .section h2 { font-size: 1.35rem; margin-bottom: .7rem; }
+.section h2 { font-size: 1.35rem; margin-bottom: .7rem; }
 .section { margin: 1.25rem 0; }
 .links { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.25rem 0; }
 .links a, .section a { color: var(--st-secondary-soft-text); text-decoration: underline; text-underline-offset: .2em; }

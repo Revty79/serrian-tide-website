@@ -81,9 +81,9 @@ async function convergenceChecks(f: PhaseZeroFixture) {
   const player = await f.contexts.get("player")!.newPage();
   await player.goto(f.base + "/convergence/play");
   await player.getByRole("combobox", { name: "Campaign", exact: true }).selectOption(String(f.fixture.campaignId));
-  await player.getByRole("button", { name: "Choose Campaign", exact: true }).click();
+  await player.waitForURL((url) => url.searchParams.get("campaign") === String(f.fixture.campaignId));
   await player.getByRole("combobox", { name: "Character", exact: true }).selectOption(String(f.fixture.heroId));
-  await player.getByRole("button", { name: "Choose Character", exact: true }).click();
+  await player.waitForURL((url) => url.searchParams.get("character") === String(f.fixture.heroId));
   await player.locator("strong").filter({ hasText: /^Rowan$/ }).waitFor();
   await player.getByRole("heading", { name: "Player gameplay is not available yet", exact: true }).waitFor();
   await player.setViewportSize({ width: 390, height: 844 });
