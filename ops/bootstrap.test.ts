@@ -16,9 +16,16 @@ test("bootstrap recovery recognizes the actual shared-erosion release and preser
 });
 
 test("bootstrap recovery recognizes the exact168-entry source-capacity release and refuses unknown current or later schemas",async()=>{
- const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,168);assert.equal(journal.entries[167].tag,"0167_atlas_source_capacity");assert(bootstrapReleaseSupported(journal));
+ const current=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8")),journal={...current,entries:current.entries.slice(0,168)};assert.equal(journal.entries.length,168);assert.equal(journal.entries[167].tag,"0167_atlas_source_capacity");assert(bootstrapReleaseSupported(journal));
  const altered=structuredClone(journal);altered.entries[167].tag="0167_unknown";assert.equal(bootstrapReleaseSupported(altered),false);
  assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0168_unknown"}]}),false);
+});
+
+test("bootstrap recovery recognizes only the reviewed Atlas V2 173-entry release and still refuses changed or future identities",async()=>{
+ const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,173);assert.equal(journal.entries[172].tag,"0172_world_continuity_unit_updates");assert(bootstrapReleaseSupported(journal));
+ const altered=structuredClone(journal);altered.entries[172].tag="0172_unknown";assert.equal(bootstrapReleaseSupported(altered),false);
+ assert.equal(bootstrapReleaseSupported({entries:journal.entries.slice(0,172)}),false);
+ assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0173_unknown"}]}),false);
 });
 
 test("exact LF and Windows CRLF migration bytes are recognized without accepting SQL edits",async()=>{
