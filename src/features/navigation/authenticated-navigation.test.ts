@@ -38,7 +38,6 @@ test("Realms exposes the complete tool set while working inside a Character", ()
     items.map(({ label }) => label),
     [
       "Realms Dashboard",
-      "Player Tabletop",
       "Crossroads",
       "Character Sheet",
       "Advancement",
@@ -62,7 +61,6 @@ test("Realms exposes the complete tool set while working inside a Character", ()
   );
   assert.deepEqual(getContextNavigationItems("realms"), [
     { label: "Realms Dashboard", href: "/realms" },
-    { label: "Player Tabletop", href: "/realms/tabletop" },
     { label: "Crossroads", href: "/chat" },
   ]);
 });
@@ -179,13 +177,11 @@ test("role destinations expose only authorized application contexts", () => {
   assert.equal(getContextHomeHref("heavens"), "/heavens");
 });
 
-test("Player Tabletop is a stable Realms destination with its own breadcrumb", () => {
-  const item = getContextNavigationItems("realms").find(({ href }) => href === "/realms/tabletop");
-  assert.ok(item);
-  assert.equal(isNavigationItemActive("/realms/tabletop", item), true);
+test("retired Tabletop has no Realms navigation item or breadcrumb", () => {
+  assert.equal(getContextNavigationItems("realms").some(({ href }) => href === "/realms/tabletop"), false);
   assert.deepEqual(
     getNavigationBreadcrumbs("/realms/tabletop", "realms").map(({ label }) => label),
-    ["Realms Dashboard", "Player Tabletop"],
+    ["Realms Dashboard"],
   );
 });
 

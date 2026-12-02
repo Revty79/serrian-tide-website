@@ -20,6 +20,7 @@
 
 # testing
 /coverage
+/artifacts/tabletop-retirement-01/
 
 # next.js
 /.next/

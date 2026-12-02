@@ -1,5 +1,7 @@
 # Tabletop Operations Architecture Contract
 
+> **Current interface status — 1 December 2026:** Phase 0, Pass 0.1 retires the legacy Heavens/Realms Tabletop pages and Character encounter bookmark. Their guarded server routes return to Pathways (`/access`). The complete former page implementations remain unmounted as `legacy-page.tsx`; all mechanics, services, reusable components and database contracts below remain preserved for evaluation. See the [Pass 0.1 access audit and verification report](../operations/tabletop-phase0-pass01-retirement.md). Convergence and later preliminary passes are not implemented.
+
 > **Current UI status — 8 September 2026:** the legacy combat/Encounter interfaces have been removed for a full UI rebuild. The backend contracts and database remain preserved. Build-by-build interface descriptions below are historical; see the [combat and Initiative audit](../reports/combat-and-initiative-audit-2026-09-08.md) for the current surfaces, implementation gaps, and database verification.
 
 Tabletop Operations is a tabletop aid. It organizes play, calculates deterministic mechanics, tracks objective state, and supports G.O.D. decisions. It does not run the game, choose tactics, select actions, or make narrative decisions.

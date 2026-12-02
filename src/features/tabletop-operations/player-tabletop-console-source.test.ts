@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const page = readFileSync("src/app/realms/tabletop/page.tsx", "utf8");
+const page = readFileSync("src/app/realms/tabletop/legacy-page.tsx", "utf8");
 const workspace = readFileSync("src/app/realms/tabletop/player-tabletop-workspace.tsx", "utf8");
 const clientActions = readFileSync("src/app/realms/tabletop/player-tabletop-actions.tsx", "utf8");
 const serverActions = readFileSync("src/app/realms/tabletop/actions.ts", "utf8");
@@ -13,7 +13,7 @@ const liveRoute = readFileSync("src/app/api/tabletop/live/route.ts", "utf8");
 const characterPage = readFileSync("src/app/realms/characters/[characterId]/page.tsx", "utf8");
 const css = readFileSync("src/app/realms/tabletop/player-tabletop.module.css", "utf8");
 
-test("the stable Realms route resolves every selection server-side", () => {
+test("the preserved Realms implementation resolves every selection server-side", () => {
   assert.match(page, /searchParams: Promise/);
   assert.match(page, /resolvePlayerTabletopSelection/);
   assert.match(page, /readPlayerTabletopState/);

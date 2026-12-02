@@ -6,8 +6,8 @@ import { isTabletopReferenceRoll, TABLETOP_ROLL_PURPOSES } from "./tabletop-ui-p
 
 const source = (path: string) => readFileSync(path, "utf8");
 
-test("G.O.D. combat entry replaces retired workspaces while retaining Scene tools", () => {
-  const page = source("src/app/heavens/tabletop/page.tsx");
+test("preserved G.O.D. combat entry retains Scene tools", () => {
+  const page = source("src/app/heavens/tabletop/legacy-page.tsx");
   const workspace = source("src/app/heavens/tabletop/tabletop-workspace.tsx");
   const scene = source("src/app/heavens/tabletop/scene-workspace.tsx");
   assert.doesNotMatch(page + workspace + scene, /<(?:EncounterWorkspace|InitiativeTracker|CombatAid|ActionDeclarationWorkspace|DefenseInterventionWorkspace|ActionEffectWorkspace|FirearmReadinessWorkspace|FirearmAttackWorkspace|PlayerCombatRulingWorkspace|WeaponGovernanceWorkspace)\b/);
@@ -34,7 +34,7 @@ test("the dedicated combat components are removed from the application", () => {
 test("Player pages retain shared tools without combat panels, state cards, or alerts", () => {
   const workspace = source("src/app/realms/tabletop/player-tabletop-workspace.tsx");
   const character = source("src/app/realms/characters/[characterId]/page.tsx");
-  const page = source("src/app/realms/tabletop/page.tsx");
+  const page = source("src/app/realms/tabletop/legacy-page.tsx");
   assert.doesNotMatch(workspace + character, /PlayerCombatConsole|PlayerCombatIntentButton|ActiveEncounterCard|PlayerLiveNotificationCenter|view\.encounter|view\.combat|item\.firearmState/);
   assert.match(workspace, /PlayerShopVisit/);
   assert.match(workspace, /PlayerCalledCheckPanel/);
@@ -53,10 +53,11 @@ test("page state reads skip combat projections while backend runtime reads remai
   assert.match(service, /readPlayerCombatConsole\(tx, state\.identity, state\.hierarchy, playerUserId\)/);
 });
 
-test("old encounter bookmarks redirect to the remaining Player Tabletop", () => {
+test("old encounter bookmarks redirect to Pathways without reopening Player Tabletop", () => {
   const page = source("src/app/realms/characters/[characterId]/encounter/page.tsx");
   assert.match(page, /requirePlayer/);
-  assert.match(page, /redirect\(`\/realms\/tabletop\?character=\$\{id\}`\)/);
+  assert.match(page, /redirect\("\/access"\)/);
+  assert.doesNotMatch(page, /\/realms\/tabletop/);
   assert.doesNotMatch(page, /PlayerEncounterConsole/);
 });
 

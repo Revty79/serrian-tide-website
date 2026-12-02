@@ -1,3 +1,7 @@
+## Tabletop Phase 0, Pass 0.1 only (2026-12-01)
+
+The owner explicitly resumes bounded Tabletop work to retire legacy interface access before the future Convergence rebuild. The [Pass 0.1 report](docs/operations/tabletop-phase0-pass01-retirement.md) records the complete audit, guarded route retirement, preservation and verification. Preserve complete original page implementations as unmounted references, shared services/APIs, mechanics, permission enforcement and all persistent gameplay/World/message data. No destructive migration, owner-service restart, shared database operation or Production deployment is authorized. Commit and push the tested review branch; stop for independent review before Pass 0.2. Do not create Convergence, rename Crossroads, restructure messaging or implement later gameplay work. Atlas/U.S. Pass 2 remains paused at the checkpoint below.
+
 ## Atlas paused at the owner's stopping point (2026-11-25)
 
 The owner changed direction after the interruption: reach a workable stopping point and close out Atlas for now. Atlas and U.S. Pass 2 are **paused, not complete**. This instruction supersedes every earlier automatic continuation, including work during documentation CI. Do not resume terrain authoring, new sources, reusable-tool repairs, 2B/2C/2D, politics, later Atlas or Tabletop until the owner explicitly resumes that work. Preserve the entire original roadmap and every accepted or parked result.

@@ -523,7 +523,6 @@ export function CharacterEditor({
     }
   }
   const returnHref = backHref ?? (accessAsManager ? "/heavens" : "/realms");
-  const tabletopHref = `/realms/tabletop?character=${aggregate.character.id}`;
   function confirmNavigation(event: MouseEvent<HTMLAnchorElement>, destination: string) {
     if (!dirty) return;
     event.preventDefault();
@@ -886,7 +885,7 @@ export function CharacterEditor({
           <h1 className="font-sans">{draft.name || (isNpc ? "New NPC" : "New Character")}</h1>
           <span>Campaign: {aggregate.campaign.name} · {isNpc ? `Role: ${draft.npcRoleLabel || "Not set"} · ${archivedNpc ? "Archived NPC" : "Active NPC"}` : `Player: ${aggregate.character.playerUsername}`}</span>
         </div>
-        <div className="character-header__actions">{!accessAsManager ? <Link href={tabletopHref} onClick={(event) => confirmNavigation(event, tabletopHref)}>Player Tabletop</Link> : null}<Link href={returnHref} onClick={(event) => confirmNavigation(event, returnHref)}>← {backLabel}</Link></div>
+        <div className="character-header__actions"><Link href={returnHref} onClick={(event) => confirmNavigation(event, returnHref)}>← {backLabel}</Link></div>
       </header>
 
       <CharacterPrintCenter aggregate={aggregate} dirty={dirty} godMode={accessAsManager} />

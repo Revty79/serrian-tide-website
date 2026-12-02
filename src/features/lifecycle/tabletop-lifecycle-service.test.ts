@@ -16,7 +16,7 @@ const sessionCloseoutActions = read("src/app/heavens/tabletop/session-closeout-a
 const encounterCloseoutActions = read("src/app/heavens/tabletop/closeout-actions.ts");
 const sessionCloseoutService = read("src/features/tabletop-operations/session-closeout-service.ts");
 const encounterCloseoutService = read("src/features/tabletop-operations/encounter-closeout-service.ts");
-const tabletopPage = read("src/app/heavens/tabletop/page.tsx");
+const tabletopPage = read("src/app/heavens/tabletop/legacy-page.tsx");
 const tabletopWorkspace = read("src/app/heavens/tabletop/tabletop-workspace.tsx");
 const sceneWorkspace = read("src/app/heavens/tabletop/scene-workspace.tsx");
 const sessionCloseout = read("src/app/heavens/tabletop/session-closeout.tsx");
@@ -84,7 +84,7 @@ test("closeout locks accept only a trusted server actor or the established inter
   }
 });
 
-test("the Tabletop route is site-wide read-only for foreign administrators and operable only by the Campaign-owning G.O.D.", () => {
+test("the preserved Tabletop implementation is read-only for foreign administrators and operable only by the Campaign-owning G.O.D.", () => {
   assert.match(tabletopPage, /requireGodOrAdminAccessContext\(\)/);
   assert.match(tabletopPage, /const canOperateTable = workspace\.canOperate/);
   assert.doesNotMatch(tabletopPage, /encounterWorkspace|getEncounterInitiativeRuntime/);

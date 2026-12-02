@@ -74,7 +74,7 @@ test("Player combat reuses declarations, defenses, firearm runtime, Rolls, and o
   assert.match(playerWorkspace, /TabletopLiveRefresh mode="player"/);
   assert.doesNotMatch(playerWorkspace, /PlayerCombatConsole|PlayerCombatIntentButton/);
   assert.match(rollService, /actor\.characterId !== row\.rollerCharacterId && row\.visibility !== "table"/);
-  assert.match(legacyPlayerEncounterPage, /redirect\(`\/realms\/tabletop\?character=\$\{id\}`\)/);
+  assert.match(legacyPlayerEncounterPage, /redirect\("\/access"\)/);
   assert.doesNotMatch(legacyPlayerEncounterPage, /PlayerEncounterConsole|getPlayerEncounter/);
 });
 
