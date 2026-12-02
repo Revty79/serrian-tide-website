@@ -55,6 +55,7 @@ import {
 import { ChatLiveConnection } from "@/features/chat/chat-live-connection";
 
 import styles from "./chat.module.css";
+import { commonsHref, globalChatRoomLabel } from "@/features/chat/chat-routes";
 
 type RoomLoadState = "empty" | "loading" | "ready" | "error";
 
@@ -243,7 +244,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
   }
 
   function updateRoomUrl(roomSlug: string) {
-    router.replace(`/chat?room=${encodeURIComponent(roomSlug)}`, { scroll: false });
+    router.replace(commonsHref(roomSlug), { scroll: false });
   }
 
   async function openRoom(roomSlug: string, focusComposer = false) {
@@ -308,7 +309,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
       setMessages([]);
       setRoomLoadState("empty");
       setWorkspaceNotice("That conversation is no longer available, and no other Chat room is currently accessible.");
-      router.replace("/chat", { scroll: false });
+      router.replace("/commons", { scroll: false });
     }
   }
 
@@ -648,7 +649,7 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
       <main className={styles.page}>
         <div className={styles.shell}>
           <section className={styles.authorizationLoss} role="alert" aria-live="assertive">
-            <p className={styles.eyebrow}>Crossroads access changed</p>
+            <p className={styles.eyebrow}>The Commons access changed</p>
             <h1>{terminalDestination === "/login" ? "Sign-in required" : "Access no longer available"}</h1>
             <p>
               {terminalDestination === "/login"
@@ -664,13 +665,13 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
   const roomGroups = (
     <>
       <section className={styles.roomGroup} aria-labelledby="chat-global-rooms">
-        <h2 id="chat-global-rooms">Crossroads</h2>
+        <h2 id="chat-global-rooms">The Commons</h2>
         {directory.globalRooms.length ? directory.globalRooms.map((room) => (
           <RoomButton
             key={room.slug}
             active={activeRoomSlug === room.slug}
             archived={room.archived}
-            label={room.name}
+            label={globalChatRoomLabel(room)}
             onSelect={() => void openRoom(room.slug)}
           />
         )) : <EmptyRoomGroup>No global rooms are available.</EmptyRoomGroup>}
@@ -719,8 +720,8 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
           </div>
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>Where paths converge</p>
-            <h1>The Crossroads</h1>
-            <p>Community, Campaign, and private conversations in one gathering place.</p>
+            <h1>The Commons</h1>
+            <p>Connect with the Serrian Tide community.</p>
           </div>
           <div className={styles.accountBlock}>
             <span className={styles.identityBlock}>
@@ -740,8 +741,8 @@ export function ChatWorkspace({ initialBootstrap }: { initialBootstrap: ChatWork
               onChange={(event) => event.target.value && void openRoom(event.target.value)}
             >
               {!activeRoomSlug ? <option value="">No room available</option> : null}
-              <optgroup label="Crossroads">
-                {directory.globalRooms.map((room) => <option key={room.slug} value={room.slug}>{room.name}{room.archived ? " (Archived)" : ""}</option>)}
+              <optgroup label="The Commons">
+                {directory.globalRooms.map((room) => <option key={room.slug} value={room.slug}>{globalChatRoomLabel(room)}{room.archived ? " (Archived)" : ""}</option>)}
               </optgroup>
               <optgroup label="Campaigns">
                 {directory.campaignRooms.map((room) => <option key={room.slug} value={room.slug}>{room.campaignName}{room.archived ? " (Archived)" : ""}</option>)}

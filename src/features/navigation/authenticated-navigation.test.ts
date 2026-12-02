@@ -19,7 +19,7 @@ test("Heavens exposes one consistent set of major destinations", () => {
     getContextNavigationItems("heavens").map(({ label }) => label),
     [
       "Heavens Dashboard",
-      "Crossroads",
+      "The Commons",
       "Campaign Settings",
       "Races",
       "Skills",
@@ -38,7 +38,7 @@ test("Realms exposes the complete tool set while working inside a Character", ()
     items.map(({ label }) => label),
     [
       "Realms Dashboard",
-      "Crossroads",
+      "The Commons",
       "Character Sheet",
       "Advancement",
       "Spellbook",
@@ -61,22 +61,22 @@ test("Realms exposes the complete tool set while working inside a Character", ()
   );
   assert.deepEqual(getContextNavigationItems("realms"), [
     { label: "Realms Dashboard", href: "/realms" },
-    { label: "Crossroads", href: "/chat" },
+    { label: "The Commons", href: "/commons" },
   ]);
 });
 
 test("every authenticated context exposes Crossroads exactly once, including Character routes", () => {
   for (const context of ["admin", "heavens", "realms", "worlds"] as const) {
     const items = getContextNavigationItems(context);
-    assert.equal(items.filter(({ href }) => href === "/chat").length, 1);
+    assert.equal(items.filter(({ href }) => href === "/commons").length, 1);
   }
   const characterItems = getContextNavigationItems(
     "realms",
     "/realms/characters/42/spellbook",
   );
-  assert.equal(characterItems.filter(({ href }) => href === "/chat").length, 1);
+  assert.equal(characterItems.filter(({ href }) => href === "/commons").length, 1);
   assert.equal(
-    isNavigationItemActive("/chat", characterItems.find(({ href }) => href === "/chat")!),
+    isNavigationItemActive("/commons", characterItems.find(({ href }) => href === "/commons")!),
     true,
   );
 });
@@ -171,7 +171,7 @@ test("role destinations expose only authorized application contexts", () => {
   assert.deepEqual(getNavigationBreadcrumbs("/worlds", "worlds"), [{ label: "Worlds", href: "/worlds", current: true }]);
   assert.equal(
     getAlternateRoleDestinations(["admin", "god", "player"], "heavens")
-      .some(({ href }) => href === "/chat"),
+      .some(({ href }) => href === "/commons"),
     false,
   );
   assert.equal(getContextHomeHref("heavens"), "/heavens");

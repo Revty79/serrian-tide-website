@@ -1,3 +1,9 @@
+## Convergence Phase 0 completion: Passes 0.2–0.5 (2026-12-01)
+
+The owner explicitly authorizes sequential autonomous completion of Passes 0.2–0.5 without intermediate owner approvals: rename Crossroads to The Commons, establish authenticated Convergence Player/G.O.D. foundations, separate existing community and Campaign communication, then complete combined verification and a consolidated report. Reuse current services and permissions; preserve records and legacy Tabletop retirement. Commit and push each tested pass separately before proceeding. No forced push, unrelated history rewrite, shared/Production database writes, owner-service restart, Production deployment or gameplay engine rebuild. Do not invent messaging capabilities or channel types. Atlas authoring remains paused. Stop after Pass 0.5 for owner and independent review before Phase 1.
+
+The earlier Pass 0.1 stop below is superseded only by this bounded owner authorization.
+
 ## Tabletop Phase 0, Pass 0.1 only (2026-12-01)
 
 The owner explicitly resumes bounded Tabletop work to retire legacy interface access before the future Convergence rebuild. The [Pass 0.1 report](docs/operations/tabletop-phase0-pass01-retirement.md) records the complete audit, guarded route retirement, preservation and verification. Preserve complete original page implementations as unmounted references, shared services/APIs, mechanics, permission enforcement and all persistent gameplay/World/message data. No destructive migration, owner-service restart, shared database operation or Production deployment is authorized. Commit and push the tested review branch; stop for independent review before Pass 0.2. Do not create Convergence, rename Crossroads, restructure messaging or implement later gameplay work. Atlas/U.S. Pass 2 remains paused at the checkpoint below.

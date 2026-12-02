@@ -21,6 +21,7 @@
 # testing
 /coverage
 /artifacts/tabletop-retirement-01/
+/artifacts/phase0-convergence/
 
 # next.js
 /.next/

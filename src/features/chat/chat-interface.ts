@@ -4,6 +4,7 @@ import type {
   ChatMessageDto,
   ChatRoomDirectory,
 } from "./chat";
+import { globalChatRoomLabel } from "./chat-routes";
 
 export type ChatDirectoryRoom =
   | ChatRoomDirectory["globalRooms"][number]
@@ -134,7 +135,7 @@ export function getChatRoomMetadata(room: ChatDirectoryRoom): ChatRoomMetadata {
     };
   }
   return {
-    title: room.name,
+    title: globalChatRoomLabel(room),
     scopeLabel: "Global",
     contextLabel: "Open to every current Serrian Tide role",
   };

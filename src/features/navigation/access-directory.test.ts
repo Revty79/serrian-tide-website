@@ -13,16 +13,16 @@ const expectedByRole: Array<{
   role: SerrianAppRole;
   titles: string[];
 }> = [
-  { role: "player", titles: ["THE REALMS", "THE CROSSROADS"] },
-  { role: "god", titles: ["THE HEAVENS", "WORLDS", "THE CROSSROADS"] },
-  { role: "admin", titles: ["ADMIN", "WORLDS", "THE CROSSROADS"] },
+  { role: "player", titles: ["THE REALMS", "THE COMMONS"] },
+  { role: "god", titles: ["THE HEAVENS", "WORLDS", "THE COMMONS"] },
+  { role: "admin", titles: ["ADMIN", "WORLDS", "THE COMMONS"] },
 ];
 
 test("single-role Paths reserves Worlds for G.O.D. and Admin accounts", () => {
   for (const expectation of expectedByRole) {
     const cards = getAccessDestinationCards([expectation.role]);
     assert.deepEqual(cards.map(({ title }) => title), expectation.titles);
-    assert.equal(cards.filter(({ href }) => href === "/chat").length, 1);
+    assert.equal(cards.filter(({ href }) => href === "/commons").length, 1);
   }
 });
 
@@ -33,7 +33,7 @@ test("multi-role Paths stays ordered and never duplicates the universal destinat
     "THE HEAVENS",
     "THE REALMS",
     "WORLDS",
-    "THE CROSSROADS",
+    "THE COMMONS",
   ]);
   assert.equal(cards.filter(({ key }) => key === "crossroads").length, 1);
   assert.equal(new Set(cards.map(({ key }) => key)).size, cards.length);
@@ -41,7 +41,7 @@ test("multi-role Paths stays ordered and never duplicates the universal destinat
 
 test("Crossroads has a stable non-role identity and roleless Users receive no usable card", () => {
   assert.equal(CROSSROADS_ACCESS_CARD.key, "crossroads");
-  assert.equal(CROSSROADS_ACCESS_CARD.href, "/chat");
+  assert.equal(CROSSROADS_ACCESS_CARD.href, "/commons");
   assert.equal(CROSSROADS_ACCESS_CARD.role, undefined);
   assert.deepEqual(getAccessDestinationCards([]), []);
 });

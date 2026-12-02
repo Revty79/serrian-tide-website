@@ -46,10 +46,10 @@ export const WORLDS_ACCESS_CARD: AccessDestinationCard = {
 
 export const CROSSROADS_ACCESS_CARD: AccessDestinationCard = {
   key: "crossroads",
-  title: "THE CROSSROADS",
+  title: "THE COMMONS",
   subtitle: "Communication Center",
-  href: "/chat",
-  description: "Join global discussions, continue Campaign conversations, and send direct messages from one shared workspace.",
+  href: "/commons",
+  description: "Connect with the Serrian Tide community.",
 };
 
 export function getAccessDestinationCards(

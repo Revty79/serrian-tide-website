@@ -13,8 +13,8 @@ export type NavigationBreadcrumb = AuthenticatedNavigationItem & {
 };
 
 const CROSSROADS_ITEM: AuthenticatedNavigationItem = {
-  label: "Crossroads",
-  href: "/chat",
+  label: "The Commons",
+  href: "/commons",
 };
 
 const CONTEXT_ITEMS: Record<AuthenticatedContext, AuthenticatedNavigationItem[]> = {

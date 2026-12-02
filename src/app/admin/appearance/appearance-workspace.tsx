@@ -186,7 +186,7 @@ export function AppearanceWorkspace({ initialAppearance }: { initialAppearance: 
         >
           <nav>
             <strong className="font-evanescent">SERRIAN TIDE</strong>
-            <span>Heavens</span><span>Realms</span><span>Crossroads</span>
+            <span>Heavens</span><span>Realms</span><span>The Commons</span>
           </nav>
           <article>
             <p>Campaign workspace</p>

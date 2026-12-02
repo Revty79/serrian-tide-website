@@ -177,7 +177,7 @@ export function getPageHelp(pathname: string): PageHelp {
   else if (/\/(login|register|access|forgot-password|reset-password)(\/|$)/.test(pathname)) key = "account";
   else if (/^\/worlds(?:\/|$)/.test(pathname)) key = "worlds";
   else if (pathname.startsWith("/admin")) key = "admin";
-  else if (pathname.startsWith("/chat")) key = "chat";
+  else if (pathname.startsWith("/chat") || pathname.startsWith("/commons")) key = "chat";
   else if (/\/advance(?:\/|$)/.test(pathname)) key = "advance";
   else if (/\/(magic|spellbook)(\/|$)/.test(pathname)) key = "magic";
   else if (/\/(tabletop|encounter)(\/|$)/.test(pathname)) key = "combat";

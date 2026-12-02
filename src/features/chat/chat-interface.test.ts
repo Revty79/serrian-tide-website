@@ -105,7 +105,7 @@ test("an authoritative room load updates archived state without changing directo
 
 test("room metadata uses Campaign and direct context rather than internal room identity", () => {
   assert.deepEqual(getChatRoomMetadata(directory.globalRooms[0]!), {
-    title: "The Crossroads",
+    title: "The Commons",
     scopeLabel: "Global",
     contextLabel: "Open to every current Serrian Tide role",
   });

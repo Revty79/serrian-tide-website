@@ -32,7 +32,7 @@ test("all role combinations retain their paths without legacy Tabletop destinati
   }
   for (const context of ["admin", "heavens", "realms", "worlds"] as const) {
     const items = getContextNavigationItems(context, "/realms/characters/42/spellbook");
-    assert.equal(items.filter(({ href }) => href === "/chat").length, 1);
+    assert.equal(items.filter(({ href }) => href === "/commons").length, 1);
     for (const item of items) assert.doesNotMatch(item.href, retiredHref);
   }
   for (const url of ["/realms/tabletop", "/heavens/tabletop", "/realms/characters/42/encounter"]) {

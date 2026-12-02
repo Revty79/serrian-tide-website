@@ -9,7 +9,7 @@ function source(path: string): string {
   return readFileSync(join(root, path), "utf8");
 }
 
-const page = source("src/app/chat/page.tsx");
+const page = source("src/app/commons/page.tsx");
 const workspace = source("src/app/chat/chat-workspace.tsx");
 const stylesheet = source("src/app/chat/chat.module.css");
 const actions = source("src/app/chat/actions.ts");
@@ -34,10 +34,10 @@ test("the role-neutral Chat page authenticates on the server and loads only a di
 });
 
 test("the complete directory is grouped and room selection stays inside an updated Chat URL", () => {
-  for (const label of ["Crossroads", "Campaigns", "Direct Messages", "New Message"]) {
+  for (const label of ["The Commons", "Campaigns", "Direct Messages", "New Message"]) {
     assert.ok(workspace.includes(label), `Missing Chat directory label: ${label}`);
   }
-  assert.match(workspace, /router\.replace\(`\/chat\?room=\$\{encodeURIComponent\(roomSlug\)\}`/);
+    assert.match(workspace, /router\.replace\(commonsHref\(roomSlug\)/);
   assert.match(workspace, /setMessages\(\[\]\)[\s\S]*loadChatHistoryAction\(\{ roomSlug \}\)/);
   assert.match(workspace, /isCurrentChatRoomLoad/);
   assert.match(workspace, /campaignName/);
