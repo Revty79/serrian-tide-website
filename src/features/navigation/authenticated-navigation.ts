@@ -1,7 +1,7 @@
 import { getCampaignControlHref } from "@/features/campaigns/campaign-workflow";
 
 export type SerrianAppRole = "admin" | "god" | "player";
-export type AuthenticatedContext = "admin" | "heavens" | "realms" | "worlds";
+export type AuthenticatedContext = "admin" | "heavens" | "realms" | "worlds" | "convergence";
 
 export type AuthenticatedNavigationItem = {
   label: string;
@@ -18,6 +18,12 @@ const CROSSROADS_ITEM: AuthenticatedNavigationItem = {
 };
 
 const CONTEXT_ITEMS: Record<AuthenticatedContext, AuthenticatedNavigationItem[]> = {
+  convergence: [
+    { label: "Convergence", href: "/convergence" },
+    CROSSROADS_ITEM,
+    { label: "Player", href: "/convergence/play" },
+    { label: "G.O.D.", href: "/convergence/god" },
+  ],
   admin: [
     { label: "Admin Dashboard", href: "/admin" },
     CROSSROADS_ITEM,
@@ -87,10 +93,10 @@ export function getContextNavigationItems(
 
 export function getRoleDestinations(roles: readonly SerrianAppRole[]) {
   const roleSet = new Set(roles);
-  if (roleSet.size === 0) return [];
   return [
     ...ROLE_DESTINATIONS.filter(({ role }) => roleSet.has(role)),
     ...(roleSet.has("god") || roleSet.has("admin") ? [{ label: "Worlds", href: "/worlds" }] : []),
+    { label: "Convergence", href: "/convergence" },
   ];
 }
 
@@ -123,7 +129,7 @@ export function isNavigationItemActive(
   ) {
     return true;
   }
-  if (item.href === "/heavens" || item.href === "/realms" || item.href === "/admin" || item.href === "/worlds") {
+  if (item.href === "/heavens" || item.href === "/realms" || item.href === "/admin" || item.href === "/worlds" || item.href === "/convergence") {
     return false;
   }
   return pathname.startsWith(`${item.href}/`);
@@ -178,6 +184,10 @@ export function getNavigationBreadcrumbs(
       };
       breadcrumbs.push({ label: labels[tool] ?? "Character Tool", href: pathname });
     }
+  } else if (context === "convergence" && pathname.startsWith("/convergence/")) {
+    const mode = pathname.split("/")[2];
+    if (mode === "play" || mode === "god") breadcrumbs.push({ label: mode === "play" ? "Player" : "G.O.D.", href: `/convergence/${mode}` });
+    if (pathname.endsWith("/prepare") || pathname.endsWith("/run-active")) breadcrumbs.push({ label: pathname.endsWith("/prepare") ? "Prepare" : "Run Active", href: pathname });
   } else if (context === "admin" && pathname.startsWith("/admin/users")) {
     breadcrumbs.push({ label: "Users & Roles", href: "/admin/users" });
   }

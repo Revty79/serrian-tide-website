@@ -23,6 +23,7 @@ const contextNames: Record<AuthenticatedContext, string> = {
   heavens: "The Heavens",
   realms: "The Realms",
   worlds: "Worlds",
+  convergence: "Convergence",
 };
 
 export function AuthenticatedNavigation({
@@ -41,7 +42,7 @@ export function AuthenticatedNavigation({
   const navigationRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDetailsElement>(null);
   const contextName = context ? contextNames[context] : "Your Account";
-  const navigationItems = context ? getContextNavigationItems(context, pathname) : [{ label: "Choose Your Path", href: "/access" }];
+  const navigationItems = context ? getContextNavigationItems(context, pathname).filter((item) => !(context === "convergence" && !roles.length && item.href === "/commons")) : [{ label: "Choose Your Path", href: "/access" }];
   const contextHomeHref = context ? getContextHomeHref(context) : "/access";
   const alternateRoleDestinations = context ? getAlternateRoleDestinations(roles, context) : getRoleDestinations(roles);
   const characterSource = searchParams.get("source");

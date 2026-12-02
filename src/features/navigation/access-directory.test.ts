@@ -13,9 +13,9 @@ const expectedByRole: Array<{
   role: SerrianAppRole;
   titles: string[];
 }> = [
-  { role: "player", titles: ["THE REALMS", "THE COMMONS"] },
-  { role: "god", titles: ["THE HEAVENS", "WORLDS", "THE COMMONS"] },
-  { role: "admin", titles: ["ADMIN", "WORLDS", "THE COMMONS"] },
+  { role: "player", titles: ["THE REALMS", "THE COMMONS", "CONVERGENCE"] },
+  { role: "god", titles: ["THE HEAVENS", "WORLDS", "THE COMMONS", "CONVERGENCE"] },
+  { role: "admin", titles: ["ADMIN", "WORLDS", "THE COMMONS", "CONVERGENCE"] },
 ];
 
 test("single-role Paths reserves Worlds for G.O.D. and Admin accounts", () => {
@@ -34,6 +34,7 @@ test("multi-role Paths stays ordered and never duplicates the universal destinat
     "THE REALMS",
     "WORLDS",
     "THE COMMONS",
+    "CONVERGENCE",
   ]);
   assert.equal(cards.filter(({ key }) => key === "crossroads").length, 1);
   assert.equal(new Set(cards.map(({ key }) => key)).size, cards.length);
@@ -43,7 +44,7 @@ test("Crossroads has a stable non-role identity and roleless Users receive no us
   assert.equal(CROSSROADS_ACCESS_CARD.key, "crossroads");
   assert.equal(CROSSROADS_ACCESS_CARD.href, "/commons");
   assert.equal(CROSSROADS_ACCESS_CARD.role, undefined);
-  assert.deepEqual(getAccessDestinationCards([]), []);
+  assert.deepEqual(getAccessDestinationCards([]).map(({ href }) => href), ["/convergence"]);
 });
 
 test("two through five-card Paths grids use explicit responsive layouts", () => {

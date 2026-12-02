@@ -24,7 +24,7 @@ const ROLE_ACCESS_CARDS: readonly AccessDestinationCard[] = [
     title: "THE HEAVENS",
     subtitle: "G.O.D. Access",
     href: "/heavens",
-    description: "Enter the G.O.D. side of Serrian Tide to create, manage, and run the systems behind the world.",
+    description: "Create and manage Campaigns, catalogs, NPCs and the records behind your game.",
   },
   {
     key: "realms",
@@ -32,7 +32,7 @@ const ROLE_ACCESS_CARDS: readonly AccessDestinationCard[] = [
     title: "THE REALMS",
     subtitle: "Player Access",
     href: "/realms",
-    description: "Enter the player-facing side of Serrian Tide for characters, campaigns, and play.",
+    description: "Create and manage your Characters, advancement, Spellbooks and magic tools.",
   },
 ];
 
@@ -52,15 +52,23 @@ export const CROSSROADS_ACCESS_CARD: AccessDestinationCard = {
   description: "Connect with the Serrian Tide community.",
 };
 
+export const CONVERGENCE_ACCESS_CARD: AccessDestinationCard = {
+  key: "convergence",
+  title: "CONVERGENCE",
+  subtitle: "Campaign Gameplay",
+  href: "/convergence",
+  description: "Where worlds meet and legends unfold.",
+};
+
 export function getAccessDestinationCards(
   roles: readonly SerrianAppRole[],
   worldsInvitation=false,
 ): AccessDestinationCard[] {
   const roleSet = new Set(roles);
-  if (roleSet.size === 0) return [];
   return [
     ...ROLE_ACCESS_CARDS.filter((card) => card.role && roleSet.has(card.role)),
-    ...(roleSet.has("god") || roleSet.has("admin") || worldsInvitation ? [WORLDS_ACCESS_CARD] : []),
-    CROSSROADS_ACCESS_CARD,
+    ...(roleSet.size && (roleSet.has("god") || roleSet.has("admin") || worldsInvitation) ? [WORLDS_ACCESS_CARD] : []),
+    ...(roleSet.size ? [CROSSROADS_ACCESS_CARD] : []),
+    CONVERGENCE_ACCESS_CARD,
   ];
 }

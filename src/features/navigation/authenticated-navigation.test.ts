@@ -149,24 +149,24 @@ test("Character sub-tools return to the selected Character context", () => {
 test("role destinations expose only authorized application contexts", () => {
   assert.deepEqual(
     getRoleDestinations(["god", "player"]).map(({ label }) => label),
-    ["Heavens", "Realms", "Worlds"],
+    ["Heavens", "Realms", "Worlds", "Convergence"],
   );
   assert.deepEqual(
     getRoleDestinations(["admin", "god", "player"]).map(({ label }) => label),
-    ["Admin", "Heavens", "Realms", "Worlds"],
+    ["Admin", "Heavens", "Realms", "Worlds", "Convergence"],
   );
   assert.deepEqual(
     getAlternateRoleDestinations(["admin", "god", "player"], "heavens").map(
       ({ label }) => label,
     ),
-    ["Admin", "Realms", "Worlds"],
+    ["Admin", "Realms", "Worlds", "Convergence"],
   );
-  assert.deepEqual(getAlternateRoleDestinations(["god"], "heavens"), [{ label: "Worlds", href: "/worlds" }]);
-  assert.deepEqual(getRoleDestinations([]), []);
-  assert.deepEqual(getRoleDestinations(["player"]).map(({ href }) => href), ["/realms"]);
-  assert.deepEqual(getRoleDestinations(["admin"]).map(({ href }) => href), ["/admin", "/worlds"]);
-  assert.deepEqual(getRoleDestinations(["god"]).map(({ href }) => href), ["/heavens", "/worlds"]);
-  assert.deepEqual(getAlternateRoleDestinations(["god"], "worlds"), [{ role: "god", label: "Heavens", href: "/heavens" }]);
+  assert.deepEqual(getAlternateRoleDestinations(["god"], "heavens"), [{ label: "Worlds", href: "/worlds" }, { label: "Convergence", href: "/convergence" }]);
+  assert.deepEqual(getRoleDestinations([]), [{ label: "Convergence", href: "/convergence" }]);
+  assert.deepEqual(getRoleDestinations(["player"]).map(({ href }) => href), ["/realms", "/convergence"]);
+  assert.deepEqual(getRoleDestinations(["admin"]).map(({ href }) => href), ["/admin", "/worlds", "/convergence"]);
+  assert.deepEqual(getRoleDestinations(["god"]).map(({ href }) => href), ["/heavens", "/worlds", "/convergence"]);
+  assert.deepEqual(getAlternateRoleDestinations(["god"], "worlds"), [{ role: "god", label: "Heavens", href: "/heavens" }, { label: "Convergence", href: "/convergence" }]);
   assert.equal(getContextHomeHref("worlds"), "/worlds");
   assert.deepEqual(getNavigationBreadcrumbs("/worlds", "worlds"), [{ label: "Worlds", href: "/worlds", current: true }]);
   assert.equal(

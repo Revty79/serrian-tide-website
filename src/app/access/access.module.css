@@ -22,6 +22,10 @@
   max-width: 72rem;
 }
 
+.cardGrid[data-card-count="6"] { max-width: 80rem; }
+@media (min-width: 40rem) { .cardGrid[data-card-count="6"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 64rem) { .cardGrid[data-card-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 @media (min-width: 40rem) {
   .cardGrid[data-card-count="2"],
   .cardGrid[data-card-count="3"],

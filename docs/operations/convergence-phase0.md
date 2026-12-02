@@ -32,6 +32,22 @@ The existing services enforce current assigned-role access, Campaign creator/mem
 
 There are no attachment columns, attachment endpoints, persistent unread/read-state records, separate session channels, IC/OOC channel types or G.O.D.-private Campaign channels in this schema. Those capabilities are not invented for Phase 0. Existing real-time notifications and message/history behavior are preserved and tested where supported.
 
+## Pass 0.3 — Convergence foundation
+
+Pass 0.2 was committed and pushed as `8e38becae141d7d892067142d8c7543c3d411700` before this implementation began.
+
+Implementation: authenticated `/convergence`, `/convergence/play`, `/convergence/god`, `/convergence/god/prepare` and `/convergence/god/run-active`. Every authenticated account, including an account without roles, receives exactly one Pathways card. The existing all-role six-card layout is extended using the shared design system. Shared navigation, breadcrumbs, return links and contextual help recognize Convergence.
+
+Both entry choices are always visible. Player and G.O.D. selectors call the existing `listPlayerCampaigns`, `listCharactersForCampaign` and `listGodCampaigns` readers, with fresh session/role checks. Only the selected account's Campaign memberships and Character assignments, or its G.O.D.-owned Campaigns, are used. Forged or malformed IDs are rejected server-side. Selecting an entry creates no roles or memberships. An administrator without G.O.D. permission sees an explanation, while existing administrator review/management remains in Heavens; it does not gain private preparation authority.
+
+Player gameplay, Prepare and Run Active are honest placeholders. No legacy workspace is imported, no Session or runtime is loaded, no record is duplicated and no gameplay action is offered. Character creation/management remains in Realms; Campaign/catalog administration remains in Heavens. This conservative G.O.D.-owner interpretation follows the existing runtime authority boundary rather than turning administrator catalog review into live gameplay authority.
+
+Files: Convergence server pages/layout/shared foundation component/CSS; pure selection/route helpers, server service and regression cases; existing Pathways/navigation models and tests; the six-card CSS; current role navigation and page-help; expanded owned browser checks; this report. No database or migration changes.
+
+PASS. Validation: all 92 focused Chat/navigation/Convergence cases; changed TypeScript lint with zero errors (the explicitly supplied CSS path has no ESLint configuration); ordinary production build with integrated TypeScript; all 12 owned production/browser/database groups and 116 existing DB service cases. Browser checks cover every account-role combination and anonymous requests, both entries, eligible and empty selectors, exact selected Character, forged IDs, owner-only G.O.D. selection, unchanged role assignments, desktop and 390px layouts, and preserved retirement restrictions. Mobile Player and desktop Run Active screenshots were visually inspected. Build `94uGonNTSNcEVW2fKBIqA`, application-input SHA-256 `1116d8ef3da4be0634c515a8d9588d9fce84d4ab3b84afc2c738458ffb41249a`.
+
+Retained initial refusals: one browser selector matched a hidden Character option; another matched both the page and workspace-card headings. Their corrected selectors target visible content and heading level without changing assertions or deadlines. The first run also exposed the service's uncaught anonymous-session error; it now performs the same direct login redirect as the layout, and all anonymous child routes pass. Earlier receipts remain in the ignored evidence folder; only the completed final run is counted. Browser emulation does not establish physical-device or owner acceptance.
+
 ## Remaining authorized sequence
 
-Pass 0.3 will establish authenticated Convergence selection/placeholder foundations without importing a legacy workspace. Pass 0.4 will place existing explicitly Campaign-scoped conversations in Convergence while community/direct conversations remain in The Commons. Pass 0.5 will verify the combined result and add the final owner acceptance checklist, exact pass commits, preservation and test receipts. These sections are updated only after the corresponding pass is implemented and verified.
+Pass 0.4 will place existing explicitly Campaign-scoped conversations in Convergence while community/direct conversations remain in The Commons. Pass 0.5 will verify the combined result and add the final owner acceptance checklist, exact pass commits, preservation and test receipts. These sections are updated only after the corresponding pass is implemented and verified.

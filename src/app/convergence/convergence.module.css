@@ -1,0 +1,19 @@
+.page { width: min(100% - 2rem, 76rem); margin: 2rem auto; padding-bottom: 3rem; color: var(--st-text); }
+.header { margin-bottom: 2rem; }
+.header h1 { font-size: clamp(2rem, 5vw, 3.4rem); margin: .5rem 0; }
+.header p, .card p, .section p { color: var(--st-muted); line-height: 1.6; }
+.eyebrow { text-transform: uppercase; letter-spacing: .15em; color: var(--st-secondary); font-size: .8rem; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 1.5rem 0; }
+.card, .section { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--st-border); border-radius: 1.3rem; background: var(--st-surface); }
+.card { display: block; text-decoration: none; transition: border-color .15s; }
+.card:hover, .card:focus-visible { border-color: var(--st-secondary); }
+.card h2, .section h2 { font-size: 1.35rem; margin-bottom: .7rem; }
+.section { margin: 1.25rem 0; }
+.links { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.25rem 0; }
+.links a, .section a { color: var(--st-secondary-soft-text); text-decoration: underline; text-underline-offset: .2em; }
+.form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1rem 0; }
+.form label { display: grid; gap: .45rem; flex: 1 1 18rem; min-width: 0; }
+.form select { width: 100%; min-width: 0; padding: .8rem; border: 1px solid var(--st-border); border-radius: .7rem; background: var(--st-input); color: var(--st-text); }
+.form button { padding: .8rem 1.1rem; border: 1px solid var(--st-border); border-radius: .7rem; background: var(--st-primary-soft); color: var(--st-text); }
+.notice { border-left: 3px solid var(--st-secondary); padding-left: 1rem; }
+@media (max-width: 44rem) { .choices { grid-template-columns: minmax(0, 1fr); } .form button { width: 100%; } }

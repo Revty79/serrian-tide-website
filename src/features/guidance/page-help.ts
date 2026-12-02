@@ -13,6 +13,10 @@ const catalogReview = {
 };
 
 const guides: Record<string, PageHelp> = {
+  convergence: { title: "Convergence", introduction: "Choose your Player or G.O.D. foundation using your existing account permissions.", steps: ["Choose I'm Here to Play or I'm Here as G.O.D.", "Select an eligible Campaign and, for Players, an assigned Character.", "Prepare, Run Active and Player gameplay are clearly marked as future workspaces."], topics: {
+    "Access": "An entry choice does not grant a role or Campaign ownership. Only your existing memberships and owned Campaigns are available.",
+    "Existing management": "Character creation and advancement remain in Realms. Campaign creation, administration and catalogs remain in Heavens.",
+  } },
   profile: { title: "Your Profile", introduction: "Review your account, save password recovery codes, and choose your personal catalog browsing preferences.", steps: ["Save recovery codes by confirming your current password, then copy or download the codes and keep them private.", "Choose one visibility mode for each catalog. Each change saves automatically; wait for Saved before leaving.", "Your catalog choices remain saved after logging out and signing back in."], topics: {
     "Canon and Mine": "Canon means official Serrian Tide content. Mine means content you created, including your content that later becomes Canon. It does not mean all content created by other users.",
     "Independent catalog settings": "Races, Creatures, Skills, Derived Abilities, Equipment and Inventory each remember their own selection. Choose Canon Only, Canon + Mine or Mine Only. Equipment and Inventory can have different settings.",
@@ -164,9 +168,9 @@ const guides: Record<string, PageHelp> = {
     "Archive and restore": "Archive keeps a world's eras and entries. Restore a world in the registry before editing it. View archived history in History to read or restore archived eras and entries.",
   } },
   dashboard: { title: "Finding your way", introduction: "Use the dashboard for your current role and campaign, then open the appropriate workspace.", steps: ["Choose the campaign or content area you want to work with.", "Use the navigation and breadcrumbs to move between related screens.", "Open Help with this page for the current workflow, or use a field's ? for its specific meaning."], topics: {
-    "The Heavens": "G.O.D. authoring and campaign-management tools, including Races, Creatures, Skills, Items, NPCs and tabletop operations.",
+    "The Heavens": "G.O.D. authoring and campaign-management tools, including Races, Creatures, Skills, Items and NPCs.",
     "Worlds": "A private narrative workshop for worlds, historical eras and entries, with an interactive timeline and chronological reading view.",
-    "The Realms": "Player campaign access, Characters and the available live tabletop workflows.",
+    "The Realms": "Player campaign access, Character creation and management, advancement, Spellbooks and magic tools.",
     "Access and Switch Path": "Return to Access or use Switch Path to enter another role available to your account. This does not change the selected Character's game rules.",
   } },
 };
@@ -178,6 +182,7 @@ export function getPageHelp(pathname: string): PageHelp {
   else if (/^\/worlds(?:\/|$)/.test(pathname)) key = "worlds";
   else if (pathname.startsWith("/admin")) key = "admin";
   else if (pathname.startsWith("/chat") || pathname.startsWith("/commons")) key = "chat";
+  else if (pathname.startsWith("/convergence")) key = "convergence";
   else if (/\/advance(?:\/|$)/.test(pathname)) key = "advance";
   else if (/\/(magic|spellbook)(\/|$)/.test(pathname)) key = "magic";
   else if (/\/(tabletop|encounter)(\/|$)/.test(pathname)) key = "combat";

@@ -52,7 +52,12 @@ async function main() {
   const executable = (name: string) => path.join(pgBin, `${name}${process.platform === "win32" ? ".exe" : ""}`);
   // A retry may reuse this test's own installed dependencies and exact application build.
   let previous: { checkout?: string } = {};
-  try { previous = JSON.parse(await readFile(path.join(out, "environment.json"), "utf8")); } catch { /* First run. */ }
+  try { previous = JSON.parse(await readFile(path.join(out, "environment.json"), "utf8")); } catch {
+    // Later passes reuse only the prior pass's owned dependencies/cache, with a fresh database/storage root.
+    if (stage !== "0.2") try {
+      previous = JSON.parse(await readFile(path.resolve("artifacts/phase0-convergence", `0.${Number(stage.slice(2)) - 1}`, "environment.json"), "utf8"));
+    } catch { /* First owned runtime. */ }
+  }
   const checkout = previous.checkout ?? path.join(root, "runtime"), dist = ".next-retirement";
   assert.ok(path.resolve(checkout).startsWith(path.resolve(tmpdir(), "serrian-phase0-") ) && path.basename(checkout) === "runtime", "Reuse only this suite's owned temporary runtime");
   await mkdir(checkout, { recursive: true });
