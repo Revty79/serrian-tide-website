@@ -43,6 +43,10 @@ export async function runPhaseZeroBrowserChecks(f: PhaseZeroFixture) {
     const { communicationChecks } = await import("./phase0-communication-checks");
     await communicationChecks(f);
   }
+  if (f.stage === "0.5") {
+    const { integrationChecks } = await import("./phase0-integration-checks");
+    await integrationChecks(f);
+  }
 }
 
 async function convergenceChecks(f: PhaseZeroFixture) {

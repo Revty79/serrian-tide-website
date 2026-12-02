@@ -124,13 +124,13 @@ test("Chat and Tabletop close only the matching server stream without forwarding
   }
   assert.match(
     chatRouteSource,
-    /authorizeChatRoomSubscriptionInTransaction\(tx, session\.user\.id, roomSlug\)/,
+    /authorizeChatRoomSubscriptionInTransaction\(tx, session\.user\.id, roomSlug, home\)/,
   );
   assert.match(chatRouteSource, /eq\(authSession\.id, session\.session\.id\)/);
   assert.match(chatRouteSource, /eq\(authSession\.userId, session\.user\.id\)/);
   assert.ok(
     chatRouteSource.indexOf("client.query(`LISTEN ${LIVE_SESSION_REVOCATION_CHANNEL}`)")
-      < chatRouteSource.indexOf(".from(authSession)"),
+      < chatRouteSource.indexOf("sessionStillActive = await confirmAccess()"),
     "Chat must recheck the exact session row after subscription",
   );
 

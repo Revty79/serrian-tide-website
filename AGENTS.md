@@ -1,4 +1,8 @@
-## Convergence Phase 0 completion: Passes 0.2–0.5 (2026-12-01)
+## Convergence Phase 0 implemented; stop for review (2026-12-01)
+
+Passes 0.1–0.5 are implemented and technically verified on `codex/phase0-convergence-foundation`. The [consolidated report](docs/operations/convergence-phase0.md) records canonical Commons/Convergence routes, preserved legacy retirement, scoped Campaign communication, all pass commits/publication receipts, validation limitations and the 13-step owner acceptance checklist. Draft PR #10 contains the full sequence, including the separately published Pass 0.1. After committing/pushing the closeout and reporting hosted validation, stop. Do not merge, deploy, activate an owner release, start Phase 1 or rebuild gameplay without new owner authorization. Owner, independent reviewer and physical-device acceptance remain open. Atlas authoring and its original roadmap remain paused; none of its backup or acceptance gates is closed here.
+
+## Convergence Phase 0 completion authorization (historical after closeout)
 
 The owner explicitly authorizes sequential autonomous completion of Passes 0.2–0.5 without intermediate owner approvals: rename Crossroads to The Commons, establish authenticated Convergence Player/G.O.D. foundations, separate existing community and Campaign communication, then complete combined verification and a consolidated report. Reuse current services and permissions; preserve records and legacy Tabletop retirement. Commit and push each tested pass separately before proceeding. No forced push, unrelated history rewrite, shared/Production database writes, owner-service restart, Production deployment or gameplay engine rebuild. Do not invent messaging capabilities or channel types. Atlas authoring remains paused. Stop after Pass 0.5 for owner and independent review before Phase 1.
 

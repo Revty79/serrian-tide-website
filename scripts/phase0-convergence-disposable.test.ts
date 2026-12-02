@@ -1,4 +1,4 @@
-/** Pass 0.1 production regression. Own cluster, runtime copy and private files; never loads .env.local. */
+/** Combined Phase 0 regression. Own cluster, runtime copy and private files; never loads .env.local. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -265,7 +265,7 @@ async function main() {
       }
       await page.close();
     }
-    complete("desktop/mobile navigation, Pathways, profile, Admin, Heavens, Realms, Worlds and Crossroads for every role combination");
+    complete("desktop/mobile navigation, Pathways, profile, Admin, Heavens, Realms, Worlds and The Commons for every role combination");
     const touch = await browser.newContext({ storageState: await contexts.get("all")!.storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const touchPage = await touch.newPage();
     await touchPage.goto(`${base}/realms`);
@@ -276,7 +276,7 @@ async function main() {
     await noRetiredLinks(touchPage);
     await touchPage.screenshot({ path: path.join(out, "crossroads-touch.png"), fullPage: true });
     await touch.close();
-    complete("native-touch-emulated mobile menu and Crossroads navigation");
+    complete("native-touch-emulated mobile menu and Commons navigation");
     const owner = contexts.get("all")!, player = contexts.get("player")!;
     const page = await player.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
