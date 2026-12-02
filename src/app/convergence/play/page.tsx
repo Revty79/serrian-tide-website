@@ -37,7 +37,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const characters = (await listPlayerTabletopCharacters()).filter(c => c.campaignId === foundation.selectedCampaign!.id);
   const characterId = foundation.selectedCharacter.id;
   const combatEncounters = await readPlayerEncounterHistory(characterId, access.user.id);
-  if (query.combat !== undefined) return <main className={styles.page}><CombatComingSoon campaignId={foundation.selectedCampaign.id}/><a href={`/convergence/play?campaign=${foundation.selectedCampaign.id}&character=${characterId}`}>Back to Player gameplay</a></main>;
+  if (query.combat !== undefined) return <main className={styles.page}><CombatComingSoon campaignId={foundation.selectedCampaign.id} characterId={characterId} role="player"/></main>;
   const sourceUses = await db.transaction((tx) => readSourceUseRequestsInTransaction(tx, { role: "player", userId: access.user.id }, { characterId }));
   const closeoutAwards = await db.transaction((tx) => readPlayerCloseoutAwardsInTransaction(tx, characterId, access.user.id));
   const [aggregate, runtime] = await Promise.all([
@@ -63,7 +63,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   });
   const view: PlayerTabletopConsoleView = {
     identity: runtime.identity,
-    presence,
+    presence: runtime.hierarchy.encounter?.encounterType === "combat" ? {...presence, label: "Combat - Coming Soon", detail: "This Character retains unfinished legacy combat. Execution is unavailable; history and persistent state are preserved.", liveActionsAllowed: false, noncombatSourceUseAllowed: false} : presence,
     session: runtime.hierarchy.session ? {
       ...runtime.hierarchy.session,
       rostered: runtime.hierarchy.rostered,
@@ -92,5 +92,5 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     derivedAbilityUses: runtime.derivedAbilityUses,
   };
 
-  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace key={characterId} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
+  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace key={characterId} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
 }

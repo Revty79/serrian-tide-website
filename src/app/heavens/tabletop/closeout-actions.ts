@@ -1,6 +1,7 @@
 "use server";
 import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
+import { combatComingSoonMessage } from "@/features/convergence/retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -71,6 +72,7 @@ export async function finalizeEncounterCloseout(
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, actor);
     assertCampaignRuntimeOperator(actor, context.ownerUserId, "Encounter closeout");
     await assertNoncombatEncounterInTransaction(tx, encounterId, { campaignId: context.campaignId, sessionId: context.sessionId });
+    if (input.combatXpDecisions?.length) throw new Error(combatComingSoonMessage);
     const finalized = await finalizeEncounterCloseoutInTransaction(tx, context, input);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: context.campaignId,

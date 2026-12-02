@@ -70,7 +70,7 @@ export function EncounterLibrary({ data }: { data: EncounterWorkspaceData }) {
     {selected ? <article className="tabletop-scene-editor" aria-label={`Encounter: ${selected.title}`}>
       <header><div><span>ENCOUNTER RECORD</span><h3 className="font-sans">{selected.title}</h3></div><em className={`tabletop-status is-${selected.status}`}>{selected.status}</em></header>
       <EncounterEditor key={selected.id} encounter={selected} onChanged={() => router.refresh()}/>
-      {selected.encounterType === "combat" && <CombatComingSoon campaignId={data.campaignId}/>}
+      {selected.encounterType === "combat" && <CombatComingSoon campaignId={data.campaignId} sessionId={data.sessionId} sceneId={data.sceneId}/>}
       {!preparation && selected.encounterType !== "combat" && data.canOperate && data.sessionStatus === "active" && data.sceneStatus === "active" && selected.status !== "completed" ? <div className={styles.actions}>
         <button type="button" className="st-button" disabled={busy} onClick={async () => {
           const start = selected.status === "planned";

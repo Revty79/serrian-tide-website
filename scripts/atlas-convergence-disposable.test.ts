@@ -13,6 +13,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { chromium, type APIResponse, type Browser, type BrowserContext } from "playwright-core";
 import { activeJourney, preparationJourney, type RestorationHarness } from "./atlas-convergence-journey";
+import { retirementJourney } from "./atlas-convergence-retirement-journey";
 
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 assert.ok(["C", "D", "E", "F"].includes(stage));
@@ -80,7 +81,7 @@ async function main() {
       for (const role of roles) await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,$2)", [id, role]);
     }
     await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,'admin'),($1,'player') ON CONFLICT DO NOTHING", [retained.godId]);
-    for (const id of actors.values()) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
+    for (const id of [...actors.values(), retained.playerId]) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
     const chat = await import("../src/features/chat/chat-service");
     for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
@@ -102,6 +103,7 @@ async function main() {
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete };
     await preparationJourney(harness);
     if (stage !== "C") await activeJourney(harness);
+    if (stage === "E" || stage === "F") await retirementJourney(harness);
     assert.deepEqual(errors, []);
     await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: 0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);

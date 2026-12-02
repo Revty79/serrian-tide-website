@@ -1,4 +1,5 @@
 "use client";
+import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 import Link from "next/link";
 
@@ -62,6 +63,7 @@ function Section({
 export function PlayerTabletopWorkspace({
   specialAbilityMechanics,
   combatEncounters = [],
+  combatUnavailable = false,
   characters,
   view,
   shopVisit,
@@ -73,6 +75,7 @@ export function PlayerTabletopWorkspace({
   specialAbilityMechanics?: CharacterSpecialAbilityView;
   characters: readonly PlayerTabletopCharacterOption[];
   combatEncounters?: readonly PlayerTabletopEncounter[];
+  combatUnavailable?: boolean;
   view: PlayerTabletopConsoleView;
   shopVisit: ShopVisitView | null;
   shopCommerce: ShopCommerceView | null;
@@ -140,6 +143,7 @@ export function PlayerTabletopWorkspace({
         <div><span>Table state</span><strong>{view.presence.label}</strong><small>{view.presence.detail}</small></div>
       </section>
 
+      {combatUnavailable ? <CombatComingSoon campaignId={view.identity.campaignId} characterId={view.identity.characterId} role="player"/> : null}
       <PlayerTabletopTabs characterId={view.identity.characterId} alerts={alerts} hasShop={shopVisit !== null} sourceRequestCount={openUses.length} sourceRequests={openUses.length ? <SourceUseQueue requests={openUses} role="player" combatActive={!view.presence.noncombatSourceUseAllowed} /> : null}>
       <PlayerTabletopPanel id="table">
 

@@ -1,5 +1,6 @@
 import { assertFormEquipmentUseInTransaction } from '@/features/forms/form-capability-service';
 import "server-only";
+import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "@/db";
@@ -33,13 +34,13 @@ async function access(tx: MagazineTransaction, characterId: number, userId: stri
 }
 
 async function combatActive(tx: MagazineTransaction, characterId: number, lock = false) {
-  const query = tx.select({ status: encounter.status }).from(participant).innerJoin(encounter, eq(encounter.id, participant.encounterId)).where(eq(participant.characterId, characterId));
+  const query = tx.select({ status: encounter.status }).from(participant).innerJoin(encounter, eq(encounter.id, participant.encounterId)).where(and(eq(participant.characterId, characterId), eq(encounter.encounterType, "combat")));
   const rows = lock ? await query.for("share", { of: encounter }) : await query;
   return rows.some((row) => row.status === "active");
 }
 
 export async function assertOutsideCombatEquipmentHandling(tx: MagazineTransaction, characterId: number) {
-  if (await combatActive(tx, characterId, true)) throw new Error("This Character is in active combat. Use combat preparation and its Initiative costs.");
+  await assertNoActiveCombatCharacters(tx, [characterId]);
 }
 
 export async function readMagazineInventoryInTransaction(tx: MagazineTransaction, characterId: number, userId: string) {

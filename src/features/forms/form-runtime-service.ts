@@ -1,6 +1,7 @@
 import { readEffectiveFormViewInTransaction } from './effective-form-view-service';
 import { readActiveFormDefinitionInTransaction } from './effective-form-service';
 import 'server-only';
+import { assertNoActiveCombatCharacters } from '@/features/convergence/noncombat-service';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -283,6 +284,7 @@ async function protectedTransition<T>(id:number,key:string,actor:Actor,run:(tx:T
     const access=await authorize(tx,id,actor);
     const prior=replay?await replay(tx):null;
     if(prior!==null)return prior;
+    await assertNoActiveCombatCharacters(tx,[id]);
     await authorize(tx,id,actor,true);
     await lockEvolutionFacts(tx);
     await tx.select({id:campaign.id}).from(campaign).where(eq(campaign.id,access.campaign.id)).for('update',{noWait:true});
@@ -321,6 +323,7 @@ async function applyTransition(tx:Tx,request:typeof formTransitionRequest.$infer
 }
 
 async function executeTransitionInTransaction(tx:Tx,input:FormRuntimeCommand,actor:Actor,requestHash:string,lifecycle?:FormLifecycleExecution):Promise<FormRuntimeReceipt> {
+    await assertNoActiveCombatCharacters(tx,[input.characterId]);
     const review=await prepare(tx,input,actor,lifecycle);
     if(review.blockers.length) throw new Error(review.blockers.join(' '));
     if(review.reviewToken!==input.reviewToken) throw new Error('The saved Form, Access, resources or Encounter changed. Refresh the review.');
@@ -442,6 +445,7 @@ export async function reconcileFormLifecycleInTransaction(tx:Tx,signal:FormLifec
       const entries=await tx.select({event:formTransitionEvent}).from(characterActiveForm).innerJoin(formTransitionEvent,eq(formTransitionEvent.id,characterActiveForm.entryEventId));
       for(const {event} of entries){const c=entryLifecycleContext(event.evidence);if(signal.encounterId&&c.encounterId===signal.encounterId||signal.sceneId&&c.sceneId===signal.sceneId)ids.add(event.characterId);}
     }
+    await assertNoActiveCombatCharacters(tx,[...ids]);
     for(const id of [...ids].sort((a,b)=>a-b)) {
       const [owner]=await tx.select({userId:campaign.createdByUserId}).from(campaignCharacter).innerJoin(campaign,eq(campaign.id,campaignCharacter.campaignId))
         .innerJoin(userRole,and(eq(userRole.userId,campaign.createdByUserId),eq(userRole.role,'god')))

@@ -90,6 +90,8 @@ test("actual HTTP boundary preserves same-origin protection, authorized retained
 test("no mounted application route imports a retired Atlas editor", () => {
   function files(dir: string): string[] { return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? files(path.join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [path.join(dir, entry.name)] : []); }
   const forbidden = new Set(["terrain-editor", "atlas-workspace", "atlas-map-editor", "town-map-editor", "town-map-creation", "building-floor-editor", "interior-editor", "plan-editor", "historical-map-workspace"].map(name => path.resolve(`src/features/worlds/${name}.tsx`)));
+  forbidden.add(path.resolve("src/features/combat-screen/combat-route.tsx"));
+  forbidden.add(path.resolve("src/features/combat-screen/combat-screen.tsx"));
   const queue = files("src/app").filter(file => /(?:^|[\\/])(?:page|layout|route)\.tsx?$/.test(file));
   const visited = new Set<string>();
   while (queue.length) {

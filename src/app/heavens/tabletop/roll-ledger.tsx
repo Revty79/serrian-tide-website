@@ -88,7 +88,7 @@ function parseCorrectionModifiers(value: string): PercentileTargetModifier[] {
   });
 }
 
-function RollCard({ roll, onChanged }: { roll: RollLedgerEntry; onChanged: (roll: RollLedgerEntry) => void }) {
+function RollCard({ roll, onChanged, readOnly = false }: { roll: RollLedgerEntry; onChanged: (roll: RollLedgerEntry) => void; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   async function run(operation: () => Promise<RollLedgerEntry>): Promise<void> {
@@ -164,12 +164,30 @@ function RollCard({ roll, onChanged }: { roll: RollLedgerEntry; onChanged: (roll
     {roll.rulingText ? <aside><strong>Latest G.O.D. ruling</strong><span>{roll.rulingText}</span></aside> : null}
     {roll.amendments.length ? <section><h5>Append-only amendment history</h5><ol>{roll.amendments.map((amendment) => <li key={amendment.id}><strong>#{amendment.id} · {amendment.kind}</strong> — {amendment.reason} <small>{timestamp(amendment.createdAt)} · {amendment.createdByName}</small>{amendment.rulingText ? <p>Ruling: {amendment.rulingText}</p> : null}{amendment.mechanicalSnapshot ? <SnapshotView snapshot={amendment.mechanicalSnapshot} label="Correction snapshot" /> : null}</li>)}</ol></section> : null}
     {roll.status === "voided" ? <aside><strong>VOIDED</strong><span>{roll.voidReason}</span><small>{roll.voidedAt ? timestamp(roll.voidedAt) : "Unknown time"} · {roll.voidedByName}{roll.legacyVoid ? " · legacy void metadata" : " · append-only void"}</small></aside> : null}
-    <footer>
+    {!readOnly ? <footer>
       {roll.status !== "voided" ? <button type="button" disabled={busy} onClick={() => void correctRoll()}>{busy ? "Working…" : "Correct Interpretation"}</button> : null}
       <button type="button" disabled={busy} onClick={() => void addRuling()}>{busy ? "Working…" : "Add Ruling"}</button>
       {roll.status !== "voided" ? <button type="button" disabled={busy} onClick={() => void voidRoll()}>{busy ? "Working…" : "Void Roll"}</button> : null}
-    </footer>
+    </footer> : <p>Retained history. Combat execution and amendments to combat records are unavailable.</p>}
   </article>;
+}
+
+function EncounterRollHistory({ workspace }: { workspace: RollWorkspaceView }) {
+  const [entries, setEntries] = useState(workspace.initialHistory.rolls.filter(roll => !isTabletopReferenceRoll(roll)));
+  const [before, setBefore] = useState(workspace.initialHistory.nextBeforeId);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  return <details className="roll-ledger" aria-label="Read-only Encounter roll history"><summary>Encounter roll history (read-only)</summary>
+    <p>Stored results and append-only interpretations are shown as recorded. No historical attack, defense or effect is executed.</p>
+    {entries.map(roll => <RollCard key={roll.id} roll={roll} readOnly onChanged={() => {}}/>)}
+    {!entries.length ? <p>No Encounter rolls in this history page.</p> : null}
+    {error ? <p role="alert">{error}</p> : null}
+    {before !== null ? <button type="button" disabled={busy} onClick={async () => {
+      setBusy(true); setError("");
+      try { const page = await getGodRollHistory(workspace.session.id, {beforeId: before, limit: 50}); setEntries(current => [...current, ...page.rolls.filter(roll => !isTabletopReferenceRoll(roll) && !current.some(saved => saved.id === roll.id))]); setBefore(page.nextBeforeId); }
+      catch (caught) {setError(caught instanceof Error ? caught.message : "History could not be loaded.");}
+      finally {setBusy(false);}
+    }}>Load older Encounter history</button> : null}
+  </details>;
 }
 
 export function SessionRollWorkspace({ workspace }: { workspace: RollWorkspaceView }) {
@@ -233,6 +251,7 @@ export function SessionRollWorkspace({ workspace }: { workspace: RollWorkspaceVi
 
   return <section className="session-roll-workspace">
     <RollTray workspace={workspace} defaultScope="session" onRecorded={(roll) => setRolls((current) => [roll, ...current.filter(({ id }) => id !== roll.id)])} />
+    <EncounterRollHistory key={workspace.session.id} workspace={workspace}/>
     <section className="roll-ledger">
       <header><div><span>IMMUTABLE TABLE HISTORY</span><h3 className="font-sans">Session Roll Ledger</h3><p>Latest 50 per page. Corrections, rulings, and voids preserve the untouched original Roll.</p></div><strong>{rolls.length} loaded</strong></header>
       <div className="roll-ledger-filters">

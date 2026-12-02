@@ -1,5 +1,6 @@
 import { campaignDerivedAbilityWhere } from "@/features/catalog-visibility/campaign-catalog-access";
 import "server-only";
+import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
 import { readAbilityFactsInTransaction } from "@/features/ability-use-conditions/fact-service";
 import { evaluateAbilityUseCondition } from "@/features/ability-use-conditions/facts";
 import { resolveIncomingEffectProposal } from "@/features/incoming-effects/effect-proposal";
@@ -773,6 +774,10 @@ export async function executeCharacterDerivedAbilityUse(
   const session = await requireSession();
   return db.transaction(async (tx) => {
     const loaded = await loadUsePlanInTransaction(tx, request, session.user.id, true);
+    await assertNoActiveCombatCharacters(tx, [request.characterId, ...loaded.preparation.plan.effects.flatMap(effect => {
+      const target = request.effectSelections?.[String(effect.sortOrder)]?.targetCharacterId;
+      return target ? [target] : [];
+    })]);
     await assertCharacterCombatWritableInTransaction(tx, request.characterId);
     if (loaded.runtime) throw new Error("Use the encounter's combat declaration for this Derived Ability so its timing, use limit and consequences share one commitment.");
     const { plan } = loaded.preparation;

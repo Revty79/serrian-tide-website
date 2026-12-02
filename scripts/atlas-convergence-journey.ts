@@ -148,7 +148,7 @@ export async function preparationJourney(h: RestorationHarness) {
     h.complete("roleless/Player/Admin-only/anonymous states, owner-only G.O.D. Campaigns and forged parent identities fail closed");
     assert.deepEqual(await snapshot(pool, mapTables), mapsBefore);
     assert.deepEqual(await snapshot(pool, legacyTables, retained.campaignId), legacyBefore);
-    await writeFile(path.join(out, "preparation.json"), JSON.stringify({ sessionId, sceneIds, socialId, combatId, mapTables: mapTables.length, mapSha256: createHash("sha256").update(JSON.stringify(mapsBefore)).digest("hex"), retainedCombatTables: legacyTables.length, retainedCombatRowsExact: true, mapRowsExact: true, creatures: creatures.map(r => ({ participantId: r.participant_id, runtimeParticipantKey: r.character_id })) }, null, 2));
+    await writeFile(path.join(out, "preparation.json"), JSON.stringify({ sessionId, sceneIds, socialId, combatId, mapTables: mapTables.length, mapSha256: createHash("sha256").update(JSON.stringify(mapsBefore)).digest("hex"), legacySha256: createHash("sha256").update(JSON.stringify(legacyBefore)).digest("hex"), retainedCombatTables: legacyTables.length, retainedCombatRowsExact: true, mapRowsExact: true, creatures: creatures.map(r => ({ participantId: r.participant_id, runtimeParticipantKey: r.character_id })) }, null, 2));
     h.complete("all retained fixture map/association rows and active legacy combat hierarchy remain exact");
   } catch (error) {
     await screenshot(page, path.join(out, "failure.png")).catch(() => {});
