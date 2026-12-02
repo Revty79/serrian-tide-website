@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "phase": "1A architecture checkpoint; implementation statuses are not final",
+  "phase": "1B entitlements implemented and targeted-tested; continuity families remain scheduled for 1C-1F",
   "reviewedMain": "732dcdaff46c4fca4f0aae2b10a686401cfb4b54",
   "sourceInventory": "atlas-convergence-source-inventory.json",
   "sourceInventorySha256": "76436a954c840d69d1c333034579bb41135b1d65027e3be80877b14c6c14cd66",
@@ -15691,5 +15691,28 @@
       ]
     }
   ],
-  "fieldNaming": "fieldNames are the existing inventory TypeScript properties; sqlColumnNames are independently read from the current Drizzle PostgreSQL definitions."
+  "fieldNaming": "fieldNames are the existing inventory TypeScript properties; sqlColumnNames are independently read from the current Drizzle PostgreSQL definitions.",
+  "extensionAuthorities": [
+    {
+      "table": "world_usage_grant",
+      "owner": "Original World owner; current session, stable recipient, source/version/protection scope, state and optimistic revision",
+      "purpose": "Campaign usage entitlement only; never original collaboration or ownership",
+      "status": "IMPLEMENTED AND VERIFIED",
+      "evidence": [
+        "src/features/worlds/world-usage.test.ts",
+        "scripts/atlas-v2-usage-disposable.test.ts"
+      ],
+      "limits": "Published source preparation and continuity application follow in 1C-1E; final browser/release verification remains 1F."
+    },
+    {
+      "table": "world_usage_change",
+      "owner": "Append-only actor/request/hash/before/after/reason ledger",
+      "purpose": "Auditable exact-request deduplication and grant history",
+      "status": "IMPLEMENTED AND VERIFIED",
+      "evidence": [
+        "scripts/atlas-v2-usage-disposable.test.ts"
+      ],
+      "limits": "Owner-only bounded inspection. No purchased-license or payment policy implemented."
+    }
+  ]
 }

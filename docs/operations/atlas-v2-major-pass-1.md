@@ -8,8 +8,8 @@ Read [the architecture and permission model](../architecture/atlas-v2.md), [cont
 
 | Pass | Classification at this checkpoint | Scope / evidence |
 | --- | --- | --- |
-| 1A | PASS: architecture reconciliation | Existing context/home/audit, System Canon, 33 Lore families, chronology/history/geography/commerce, rights and gameplay identities reconciled; exhaustive prior field inventory cross-reference. Editorial/source/link/coverage validation. No schema or content mutation. |
-| 1B | INCOMPLETE | Next: reuse World Canon; implement explicit World-use grants, dependency authority and targeted security/schema tests. |
+| 1A | PASS: architecture reconciliation | `aedc8c6a` committed/pushed main. Existing context/home/audit, System Canon, 33 Lore families, chronology/history/geography/commerce, rights and gameplay identities reconciled. Exact 218-table/2,111-field/469-FK coverage and links verified. No schema or content mutation. |
+| 1B | PASS: targeted entitlement foundation | Existing Canon/collaboration retained. Owner usage controls, revisioned grants, append-only history, session/role checks, bounded dependency decisions and readiness guard. 11 unit tests and 11 disposable database groups pass; full types and changed-file lint pass. Additive migration 0168 is not applied to shared DEV/Production. |
 | 1C | INCOMPLETE | Then: integrate reviewed independent continuity initialization with existing Heavens Campaign creation/management and retained multi-World/home associations. |
 | 1D | INCOMPLETE | Then: materialized independent World scope, existing authoring interface, all safe non-Atlas families, lineage and existing-runtime bridge. |
 | 1E | INCOMPLETE | Then: version discovery, individual import selection, conflict/retain/defer, dependency/retry/state protection. |
@@ -34,3 +34,11 @@ The designated World is the development target. Destructive failure, security an
 ## Final report still required
 
 At 1F, replace pending checkpoints with actual pass results, commits/push confirmation, files, reused systems, migration impact, preservation, tests, decisions and limitations. Supply the exact 20-step owner navigation/acceptance checklist; database/older-backup readiness; representative performance/storage evidence; final main SHA and all required workflow/build/deployment/publication/signature/updater-selection evidence. Do not claim full inheritance for unverified or deferred families.
+
+## Pass 1B verification and limits
+
+New authority/schema: `src/db/world-usage-schema.ts`, `world-usage.ts`, `world-usage-service.ts`, `world-usage-dependencies.ts` and the usage API. UI: `world-usage-panel.tsx` mounted in the existing access dialog; the established retained-request hook gains a label while preserving existing Canon behavior. Migration/snapshot 0168 introduces only the two new tables and an append-only audit trigger. Existing 0167 table definitions and old ledger rows compare exactly after the populated upgrade. All previous migration files remain byte-identical.
+
+`world-usage.test.ts` passes 11 policy cases. `scripts/atlas-v2-usage-disposable.test.ts` passes 11 groups covering own/private/Canon usage, real accepted editor invitations without usage escalation, owner-only grant management, direct forged identities and legacy association requests, grant retry/hash/stale/concurrent revision handling, revoke/restore, protected/release scope, retained Campaign catalog authority, private/independently reviewed artwork, current roles/sessions, rollback and append-only source/usage histories. The random loopback database is stopped and its port verified closed; no owner service/data is touched. Private raw receipts remain ignored.
+
+Preserved fixture refusals: the first cleanup observer compared different Windows slash conventions; its exact owned data/port were independently checked before shutdown. A synthetic session initially used local timestamp instead of the authentication service's UTC convention, a synthetic Canon Race omitted mandatory designation attribution, and a fixture attempted to modify immutable source evidence. The corrected fixtures supply proper session/Canon records and a separately reviewed asset version; no product permission, history or source-rights constraint was relaxed. Type/lint checks pass. Final browser/integration/performance and exact release gates remain 1F work; this intermediate checkpoint is not final deployability.
