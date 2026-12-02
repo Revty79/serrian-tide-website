@@ -27,6 +27,6 @@ export default async function WorldPage({ params, searchParams }: { params: Prom
   const scopes=bundle.permission!.scopes;
   const [worlds, shared, tags, calendars] = await Promise.all([review?[bundle.world]:listWorlds(access.session.user.id,"mine"),review?[]:listSharedWorlds(access.session.user.id),scopes.includes("overview")?scopedWorldReferences(access.session.user.id,worldId,review):[],(query.tab==="chronology"||query.tab==="calendars")&&scopes.includes("timekeeping")?getCalendars(access.session.user.id,worldId,review,ordinary,bundle.selectedTimeline.id):undefined]);
   const navigation=[...worlds,...shared];if(!navigation.some(item=>item.id===worldId))navigation.unshift(bundle.world);
-  return <WorldWorkspace key={worldId} initialBundle={bundle} initialOrdinary={ordinary} initialCalendars={calendars?projectWorldContent(calendars,bundle.permission!):undefined} worlds={navigation.map(({id,name,archived})=>({id,name,archived}))} tags={tags} review={review} />;
+  return <WorldWorkspace key={worldId} initialBundle={bundle} initialOrdinary={ordinary} initialCalendars={calendars?projectWorldContent(calendars,bundle.permission!):undefined} worlds={navigation.map(item=>({id:item.id,name:item.name,archived:item.archived,continuity:item.continuity,shared:"sharedRole"in item}))} tags={tags} review={review} />;
   });
 }

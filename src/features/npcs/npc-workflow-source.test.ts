@@ -9,13 +9,15 @@ function read(relativePath: string): string {
 
 test("unified NPC creation validates a Campaign Race or an active Creature master", () => {
   const actions = read("src/app/heavens/npcs/actions.ts");
+  const constructor=read("src/features/campaigns/definition-constructor-service.ts");
   assert.match(actions, /export async function createNpc\(/);
   assert.match(actions, /normalizeCreateNpcValues\(input\)/);
-  assert.match(actions, /eq\(campaignRace\.campaignId, normalized\.campaignId\)/);
-  assert.match(actions, /eq\(campaignRace\.raceId, normalized\.sourceId\)/);
-  assert.match(actions, /isNull\(race\.archivedAt\)/);
-  assert.match(actions, /readCreatureNpcTemplateInTransaction[\s\S]*activeOnly: true/);
-  assert.match(actions, /controllerUserId: manager\.campaignOwnerUserId/);
+  assert.match(actions,/db\.transaction\(tx => createNpcDefinitionInTransaction/);
+  assert.match(constructor, /eq\(campaignRace\.campaignId,parent\.id\)/);
+  assert.match(constructor, /eq\(campaignRace\.raceId,source\.id\)/);
+  assert.match(constructor, /isNull\(race\.archivedAt\)/);
+  assert.match(constructor, /readCreatureNpcTemplateInTransaction[\s\S]*activeOnly:true/);
+  assert.match(constructor, /controllerUserId:parent\.createdByUserId/);
 });
 
 test("legacy Character actions cannot bypass the unified NPC creation workflow", () => {

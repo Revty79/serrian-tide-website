@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AuthoringSelection, CampaignContext } from "./campaign-associations";
 import { contextUnavailableReason } from "./campaign-associations";
@@ -12,6 +13,7 @@ export function AuthoringContextSummary({ worldId, timelineName, displaySystem, 
   const context=data?.context;
   return <aside className={styles.authoringContext} aria-label="Worlds authoring context"><p>Browsing history: <strong>{timelineName}</strong>.</p>
     {error?<p role="alert">{error}</p>:!data?<p>Loading your authoring selection…</p>:context?<p>Authoring for <strong>{context.campaignName}</strong> · {context.worldName} · {context.timelineName} · {data.selection.viewingYear===null?"Viewing year not authored":formatTime({version:1,scale:"world-year",kind:"known",year:data.selection.viewingYear},context.worldId===worldId?displaySystem:null)}{!context.available?` · Unavailable: ${contextUnavailableReason(context)}`:""}</p>:<p>{data.selection.contextId?"Your retained authoring context is unavailable.":"No Campaign selected for Worlds authoring."}</p>}
+    {context?.continuityWorldId&&context.continuityWorldId!==worldId&&<p>This workspace is a different World. <Link href={`/worlds/${context.continuityWorldId}`}>Open the selected Campaign?s independent World</Link> to author its persistent content.</p>}
     <p className={styles.caption}>Choose or change this in Campaigns. Browsing and authoring selections do not move Characters or advance Campaign time.</p>
   </aside>;
 }

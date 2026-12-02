@@ -9,6 +9,8 @@ import { worldScopes } from "./world-permissions";
 import { continuityTables, snapshotRowKey } from "./world-continuity-tables";
 import { snapshotUuid, stableWorldJson, worldContentHash, type WorldSnapshotRow } from "./world-continuity-codec";
 import { inheritedProjection, type HistoricalSnapshot, type HistoryContext } from "./branching-history";
+import { continuityVersionGraph } from "./world-continuity-graph";
+import {captureWorldReferenceRows} from "./world-continuity-reference-capture";
 
 export const WORLD_SNAPSHOT_ROWS = 20000, WORLD_SNAPSHOT_BYTES = 33554432;
 const publicPermission = { actorId: "source-release-projection", role: "viewer" as const, scopes: [...worldScopes], protectedContent: false, canEdit: false, canCreateWorld: false, grantRevision: null };
@@ -31,9 +33,16 @@ function ordinaryRow(row: Row): Row | null {
  * timeline; original timeline/version provenance remains in the snapshot. */
 export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: string, timelineId: string, protectedContent: boolean): Promise<WorldSnapshotRow[]> {
   const tables = new Map<string, Row[]>(); let count = 0, bytes = 0;
+  const needed=(await tx.execute<{kind:string;id:string}>(sql`select * from (${continuityVersionGraph(worldId,timelineId)}) graph limit 20001`)).rows;
+  if(needed.length>WORLD_SNAPSHOT_ROWS)throw new WorldError("This effective version graph exceeds the 20,000-record baseline allowance.",413);
   for (const [name, plan] of continuityTables) {
-    const condition = name === "world" ? sql`id=${worldId}` : name==="world_timeline"?sql`world_id=${worldId} and id=${timelineId}`:plan.columns.some(c => c.name === "world_id") ? sql`world_id=${worldId}` : name === "world_entry_era" ? sql`entry_id in (select id from world_historical_entry where world_id=${worldId})` : null;
+    let condition = name === "world" ? sql`id=${worldId}` : name==="world_timeline"?sql`world_id=${worldId} and id=${timelineId}`:plan.columns.some(c => c.name === "world_id") ? sql`world_id=${worldId}` : name === "world_entry_era" ? sql`entry_id in (select id from world_historical_entry where world_id=${worldId})` : null;
     if (!condition) throw new WorldError(`The ${name} capture scope has not been reviewed. No baseline was created.`, 409);
+    const loreVersion=name==="world_lore_version"?"id":plan.foreignKeys.some(f=>f.table==="world_lore_version"&&f.columns.includes("version_id"))?"version_id":null;
+    const historyVersion=name==="world_history_version"?"id":name==="world_history_version_era"||name==="world_history_version_entity"?"version_id":null;
+    if(loreVersion||historyVersion)condition=sql`${condition} and ${sql.identifier(loreVersion??historyVersion!)} =any(${sql.param(needed.filter(r=>r.kind===(loreVersion?"lore":"history")).map(r=>r.id))}::text[])`;
+    if(name.endsWith("_head"))condition=sql`${condition} and timeline_id=${timelineId}`;
+    if(name==="world_link_version")condition=sql`${condition} and id in (select version_id from world_link_head where world_id=${worldId} and timeline_id=${timelineId} and mode in ('authored','inherited','interpretation'))`;
     const size = (await tx.execute<{ count: number; bytes: number; largest: number }>(sql`select count(*)::integer count, coalesce(sum(octet_length(to_jsonb(s)::text)),0)::bigint bytes, coalesce(max(octet_length(to_jsonb(s)::text)),0)::integer largest from ${sql.identifier(name)} s where ${condition}`)).rows[0];
     count += Number(size.count); bytes += Number(size.bytes);
     if (count > WORLD_SNAPSHOT_ROWS || bytes > WORLD_SNAPSHOT_BYTES || size.largest > WORLD_SNAPSHOT_BYTES) throw new WorldError("This source exceeds the bounded 20,000-record / 32 MiB baseline allowance. No partial release was created. Preserve the original and prepare a smaller reviewed source.", 413);
@@ -68,7 +77,8 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   const loreHeads = get("world_lore_head").filter(r => r.timeline_id === timelineId && validModes.has(String(r.mode)));
   let allowedLore: Set<unknown>, allowedHistory: Set<unknown>;
   if (!protectedContent) {
-    const safe = (await tx.execute<{ kind: string; version_id: string }>(ordinaryWorldSources(worldId, timelineId))).rows;
+    const pins=get("world_link_version").filter(r=>r.map_id===null).map(r=>String(r.lore_version_id));
+    const safe = (await tx.execute<{ kind: string; version_id: string }>(ordinaryWorldSources(worldId, timelineId,pins.length?sql`any(${sql.param(pins)}::text[])`:undefined))).rows;
     allowedLore = new Set(safe.filter(r => r.kind === "lore").map(r => r.version_id));
     allowedHistory = new Set(safe.filter(r => r.kind === "history").map(r => r.version_id));
     // Synthetic legacy versions have already passed the ordinary row guard;
@@ -78,7 +88,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
       if (![v.start_version_id, v.end_version_id].some(id => id && !get("world_calendar_version").some(r => r.id === id))) allowedHistory.add(h.version_id);
     }
   } else {
-    allowedLore = new Set(loreHeads.map(h => h.version_id)); allowedHistory = new Set(historyHeads.map(h => h.version_id));
+    allowedLore = new Set([...loreHeads.map(h => h.version_id),...get("world_link_version").filter(r=>r.map_id===null).map(r=>r.lore_version_id)]); allowedHistory = new Set(historyHeads.map(h => h.version_id));
     // Historical pins are real dependencies, not a fallback to mutable current content.
     for (let changed = true; changed;) {
       changed = false;
@@ -100,6 +110,11 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   const loreIds = new Set(get("world_lore_version").map(v => v.entity_id));
   tables.set("world_lore_identity", get("world_lore_identity").filter(r => loreIds.has(r.id)));
   const historyIds = new Set(get("world_history_version").map(v => v.entity_id));
+  // Era membership is an identity relationship in the established schema.
+  // Preserve an unselected era as an archived, snapshot-pinned reference;
+  // never promote it to this timeline's effective history.
+  const unselectedEras=new Set(get("world_history_version").flatMap(v=>Array.isArray((v.payload as Row).eraIds)?(v.payload as Row).eraIds as string[]:[]).filter(id=>!historyIds.has(id)));
+  for(const era of get("world_historical_era"))if(unselectedEras.has(String(era.id))){historyIds.add(era.id);era.archived_at=era.archived_at??era.updated_at;era.timeline_id=timelineId;}
   for (const table of ["world_historical_entry", "world_historical_era"]) tables.set(table, get(table).filter(r => historyIds.has(r.id)));
   // Materialize selected effective History into the independent primary roots.
   for (const head of get("world_history_head")) {
@@ -115,6 +130,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   // historical identity, never a fallback to its mutable current source row.
   const activeHistory=new Set(get("world_history_head").map(h=>h.entity_id));
   for(const table of ["world_historical_entry","world_historical_era"])for(const root of get(table).filter(r=>!activeHistory.has(r.id))){
+    if(table==="world_historical_era"&&unselectedEras.has(String(root.id)))continue;
     const pins=get("world_history_version").filter(v=>v.entity_id===root.id).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
     const pin=pins[0],payload=pin?.payload as Row|undefined;if(!pin||!payload)throw new WorldError("A retained historical pin has no reproducible payload.",409);
     for(const key of table==="world_historical_entry"?["title","account","notes","visibility","prominence","eventType","accuracy","narrative","datingSystemId","sourceDating"]:["name","description","startYear","endYear","tone","datingSystemId","sourceDating"])if(key in payload)root[snake(key)]=payload[key];
@@ -211,6 +227,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   const timelineHeaders=(await tx.execute<{payload:Row}>(sql`with recursive ancestry as (select * from world_timeline where world_id=${worldId} and id in (${sql.join([...timelinePins].map(id=>sql`${id}`),sql`,`)}) union select p.* from world_timeline p join ancestry c on c.parent_id=p.id where p.world_id=${worldId}) select to_jsonb(ancestry) payload from ancestry limit 257`)).rows;
   if(timelineHeaders.length>256)throw new WorldError("The source timeline ancestry exceeds the existing 256-timeline allowance.",409);
   for(const {payload}of timelineHeaders)result.push({key:`@source-timeline:${payload.id}`,tableName:"@source-timeline",unitKey:`timeline:${payload.id}`,family:"timelines",sourceKey:{id:payload.id},payload,hash:worldContentHash(payload),dependencies:[],referenceOnly:true});
+  result.push(...await captureWorldReferenceRows(tx,worldId,timelineId,get("world_geography").map(r=>String(r.id)),protectedContent,{items:get("world_shop_offering").map(r=>Number(r.item_id)),tags:get("world_tag").map(r=>Number(r.tag_id)),loreIds:get("world_lore_identity").map(r=>String(r.id))},Math.max(0,WORLD_SNAPSHOT_BYTES-bytes)));
   result.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   if (result.length > WORLD_SNAPSHOT_ROWS || Buffer.byteLength(stableWorldJson(result)) > WORLD_SNAPSHOT_BYTES) throw new WorldError("The closed baseline exceeds the bounded snapshot allowance. No partial release was created.", 413);
   return result;

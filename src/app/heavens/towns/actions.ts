@@ -1,4 +1,6 @@
 "use server";
+import {assertNoGameplayDefinitionReference,gameplayDefinitionReferences} from "@/features/campaigns/definition-lineage-guard";
+import {createTownDefinitionInTransaction,createPlaceDefinitionInTransaction} from "@/features/campaigns/definition-constructor-service";
 
 import {
   and,
@@ -514,7 +516,7 @@ export async function getTown(townId: number, campaignId: number): Promise<TownD
       staffCount: staffCounts.get(entry.shopId) ?? 0,
       sortOrder: entry.sortOrder,
     })),
-    availableShops: availableShopRows.map((entry) => ({
+    availableShops: [...new Map(availableShopRows.map(entry=>[entry.id,availableShopRows.find(r=>r.id===entry.id&&r.assignedTownId===root.id)??entry])).values()].map((entry) => ({
       id: entry.id,
       name: entry.name,
       category: entry.category,
@@ -557,16 +559,9 @@ export async function createTown(input: CreateTownValues): Promise<TownDetail> {
   const normalized = normalizeTownCoreValues(input);
   const manager = await requireCampaignManager(normalized.campaignId);
   if (manager.campaignArchivedAt) throw new Error("Restore this Campaign before creating a Town.");
-  const [created] = await db.insert(town).values({
-    campaignId: normalized.campaignId,
-    name: normalized.name,
-    category: normalized.category,
-    overview: normalized.overview,
-    locationNotes: normalized.locationNotes,
-    godNotes: normalized.godNotes,
-  }).returning({ id: town.id });
+  const createdId=await db.transaction(tx=>createTownDefinitionInTransaction(tx,manager.actorUserId,normalized));
   revalidateTownPaths();
-  return getTown(created!.id, normalized.campaignId);
+  return getTown(createdId, normalized.campaignId);
 }
 
 export async function saveTown(input: SaveTownValues): Promise<TownDetail> {
@@ -658,12 +653,13 @@ export async function reassignTownShop(
     )).limit(1).for("update");
     if (!shopRow || shopRow.archivedAt) throw new Error("The reassigned Shop must be active in this Campaign.");
     const [membership] = await tx.select({ id: townShopMembership.id, townId: townShopMembership.townId })
-      .from(townShopMembership).where(eq(townShopMembership.shopId, shopId)).limit(1).for("update");
+      .from(townShopMembership).where(and(eq(townShopMembership.shopId, shopId),eq(townShopMembership.townId,sourceTownId))).limit(1).for("update");
     if (!membership || membership.townId !== sourceTownId) throw new Error("The Shop is no longer assigned to the expected source Town.");
     const [maximum] = await tx.select({ value: max(townShopMembership.sortOrder) })
       .from(townShopMembership).where(eq(townShopMembership.townId, targetTownId));
     const updated = await tx.update(townShopMembership).set({
       townId: targetTownId,
+      placeId:null,
       sortOrder: (maximum?.value ?? -1) + 1,
       updatedAt: new Date(),
     }).where(and(eq(townShopMembership.id, membership.id), eq(townShopMembership.townId, sourceTownId)))
@@ -768,11 +764,8 @@ export async function reorderTownNpcs(townId: number, campaignId: number, ordere
 export async function createTownPlace(input: CreateTownPlaceValues): Promise<TownDetail> {
   const normalized = normalizeTownPlaceValues(input);
   await requireEditableTown(normalized.townId, normalized.campaignId);
-  const [maximum] = await db.select({ value: max(townPlace.sortOrder) }).from(townPlace).where(and(
-    eq(townPlace.townId, normalized.townId),
-    isNull(townPlace.archivedAt),
-  ));
-  await db.insert(townPlace).values({ ...normalized, sortOrder: (maximum?.value ?? -1) + 1 });
+  const manager=await requireCampaignManager(normalized.campaignId);
+  await db.transaction(tx=>createPlaceDefinitionInTransaction(tx,manager.actorUserId,normalized));
   revalidateTownPaths();
   return getTown(normalized.townId, normalized.campaignId);
 }
@@ -869,6 +862,7 @@ export async function deleteTownPlace(townId: number, campaignId: number, placeI
     )).limit(1).for("update");
     if (!current) throw new Error("Town place not found.");
     assertExactConfirmation(current.name, confirmationName);
+    await assertNoGameplayDefinitionReference(tx,"place",current.id);
     const [placement] = await tx.select({ sceneId: campaignSessionSceneTownPlace.sceneId })
       .from(campaignSessionSceneTownPlace)
       .where(eq(campaignSessionSceneTownPlace.placeId, current.id))
@@ -895,8 +889,9 @@ export async function previewTownLifecycle(townId: number, campaignId: number): 
   const [scenePlacements] = await db.select({ value: count() }).from(campaignSessionSceneTown).where(eq(campaignSessionSceneTown.townId, current.id));
   const [visitReferences] = await db.select({ value: count() }).from(campaignSessionSceneShopVisit).where(eq(campaignSessionSceneShopVisit.townId, current.id));
   const [activeVisits] = await db.select({ value: count() }).from(campaignSessionSceneShopVisit).where(and(eq(campaignSessionSceneShopVisit.townId, current.id), eq(campaignSessionSceneShopVisit.status, "active")));
+  const worldIdentity=await gameplayDefinitionReferences(db,"town",current.id);
   const permanentDeletionEnabled = isPermanentDeletionEnabled();
-  const retainedReferences = Number(preparedSessions?.value ?? 0) + Number(scenePlacements?.value ?? 0) + Number(visitReferences?.value ?? 0);
+  const retainedReferences = worldIdentity+Number(preparedSessions?.value ?? 0) + Number(scenePlacements?.value ?? 0) + Number(visitReferences?.value ?? 0);
   return {
     townId: current.id,
     townName: current.name,
@@ -906,6 +901,7 @@ export async function previewTownLifecycle(townId: number, campaignId: number): 
     canRestore: manager.campaignArchivedAt === null && current.archivedAt !== null,
     canDelete: permanentDeletionEnabled && retainedReferences === 0,
     dependencies: [
+      {label:"Retained Campaign World identity (blocks deletion)",count:worldIdentity},
       { label: "Attached Shops (survive as standalone Shops)", count: Number(shops?.value ?? 0) },
       { label: "Associated NPCs (survive)", count: Number(npcs?.value ?? 0) },
       { label: "Active Town-owned places (deleted)", count: Number(activePlaces?.value ?? 0) },
@@ -960,6 +956,7 @@ export async function deleteTown(townId: number, campaignId: number, confirmatio
     )).limit(1).for("update");
     if (!current) throw new Error("Town not found in this Campaign.");
     assertExactConfirmation(current.name, confirmationName);
+    await assertNoGameplayDefinitionReference(tx,"town",current.id);
     const [preparedReference] = await tx.select({ sessionId: campaignSessionPreparedTown.sessionId })
       .from(campaignSessionPreparedTown).where(eq(campaignSessionPreparedTown.townId, current.id)).limit(1);
     const [sceneReference] = await tx.select({ sceneId: campaignSessionSceneTown.sceneId })

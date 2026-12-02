@@ -1,0 +1,2 @@
+ALTER TABLE "town_shop_membership" ADD COLUMN "place_id" integer;--> statement-breakpoint
+ALTER TABLE "town_shop_membership" ADD CONSTRAINT "town_shop_membership_place_campaign_fk" FOREIGN KEY ("place_id","town_id","campaign_id") REFERENCES "public"."town_place"("id","town_id","campaign_id") ON DELETE restrict ON UPDATE no action;

@@ -1,0 +1,12 @@
+import {z} from "zod";
+const id=z.string().uuid(),text=(n:number)=>z.string().max(n),positive=z.number().int().positive().max(2147483647);
+const town=z.object({id,name:text(120).optional(),overview:text(5000).optional(),locationNotes:text(1000).optional(),godNotes:text(5000).optional()}).strict();
+const place=z.object({id,name:text(120).optional(),description:text(5000).optional(),locationNotes:text(1000).optional(),godNotes:text(5000).optional()}).strict();
+const npcCreate=z.object({origin:z.enum(["race","creature"]),sourceId:positive,buildMode:z.enum(["simple","detailed"]),name:text(160).min(1),roleLabel:text(160).min(1),personalityDescription:text(50000).default(""),notes:text(50000).default("")}).strict();
+const npc=z.object({id,existingNpcId:positive.optional(),create:npcCreate.optional()}).strict().refine(v=>Number(!!v.existingNpcId)+Number(!!v.create)===1,"Choose an existing NPC or an explicit mechanical origin.");
+export const gameplayConfigSchema=z.object({revision:positive,towns:z.array(town).max(100).default([]),places:z.array(place).max(100).default([]),shops:z.array(id).max(100).default([]),offerings:z.array(id).max(100).default([]),npcs:z.array(npc).max(50).default([]),attachLocations:z.boolean().default(true)}).strict().superRefine((value,context)=>{const lists=[value.towns.map(r=>r.id),value.places.map(r=>r.id),value.shops,value.offerings,value.npcs.map(r=>r.id)];if(lists.flat().length>300)context.addIssue({code:"custom",message:"One reviewed gameplay batch supports 300 definitions."});if(lists.some(list=>new Set(list).size!==list.length))context.addIssue({code:"custom",message:"Choose each definition once."});});
+export const gameplayApplySchema=z.object({requestId:id,previewId:id,confirm:z.literal(true)}).strict();
+export type GameplayConfig=z.infer<typeof gameplayConfigSchema>;
+export type GameplayFamily="town"|"place"|"shop"|"offering"|"npc";
+export type GameplayCandidate={id:string;family:GameplayFamily;name:string;body:Record<string,unknown>;hash:string;runtimeId:number|null};
+export type GameplayPreview={id:string;revision:number;fingerprint:string;items:{id:string;family:GameplayFamily;name:string;runtimeId:number|null}[];issues:string[];entrances:string[];newShopFunds:{name:string;balanceCredits:number}[];newStock:{name:string;quantity:number|null;unlimited:boolean}[]};

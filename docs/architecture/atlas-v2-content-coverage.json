@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "phase": "1C reviewed independent initialization implemented and targeted-tested; exhaustive family, bridge, selective import and final qualification remain 1D-1F",
+  "phase": "1D independent authoring and explicit existing-runtime materialization implemented; selective importing and final combined qualification remain 1E-1F",
   "reviewedMain": "732dcdaff46c4fca4f0aae2b10a686401cfb4b54",
   "sourceInventory": "atlas-convergence-source-inventory.json",
   "sourceInventorySha256": "76436a954c840d69d1c333034579bb41135b1d65027e3be80877b14c6c14cd66",
@@ -23,9 +23,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:people",
@@ -38,9 +40,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:origin",
@@ -53,9 +57,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:relationship",
@@ -68,9 +74,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:culture",
@@ -83,9 +91,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:civilization",
@@ -98,9 +108,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:language",
@@ -113,9 +125,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:population",
@@ -128,9 +142,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:belief",
@@ -143,9 +159,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:tradition",
@@ -158,9 +176,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:individual",
@@ -173,9 +193,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:polity",
@@ -188,9 +210,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:government",
@@ -203,9 +227,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:institution",
@@ -218,9 +244,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:office",
@@ -233,9 +261,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:appointment",
@@ -248,9 +278,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:claim",
@@ -263,9 +295,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:agreement",
@@ -278,9 +312,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:conflict",
@@ -293,9 +329,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:organization",
@@ -308,9 +346,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:organizationRole",
@@ -323,9 +363,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:membership",
@@ -338,9 +380,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:assignment",
@@ -353,9 +397,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:network",
@@ -368,9 +414,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:cosmicFramework",
@@ -383,9 +431,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:realm",
@@ -398,9 +448,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:celestial",
@@ -413,9 +465,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:cosmicPrinciple",
@@ -428,9 +482,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:cosmicConnection",
@@ -443,9 +499,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:skyCycle",
@@ -458,9 +516,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:skyObservation",
@@ -473,9 +533,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:skyCalendarLink",
@@ -488,9 +550,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "lore:story",
@@ -503,9 +567,11 @@
       "relationships": "Participants, periods, sections, protected fields, geography/history/date/Story/sky dependencies as applicable; retain authorized pins.",
       "gameplay": "Narrative definitions remain World records. Individuals require an explicit existing NPC origin/binding for mechanical gameplay.",
       "entitlements": "World use plus independent catalog/asset dependency authority; no access inferred from names.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; original family exists, Campaign inheritance is not yet claimed.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Typed inheritance, reading, local editing/creation, geography links and archive/restore verified for all 33 families. Selective source-update behavior and final combined browser/security qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "overview",
@@ -515,9 +581,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "source-timeline",
@@ -527,9 +596,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "chronology",
@@ -539,9 +611,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "calendars",
@@ -551,9 +626,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "eras-history",
@@ -563,9 +641,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "geography-regions",
@@ -575,9 +656,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "settlement-structure",
@@ -587,9 +671,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "towns",
@@ -599,9 +686,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "places-buildings",
@@ -611,9 +701,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "shops",
@@ -623,9 +716,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "shop-entrances",
@@ -635,9 +731,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "shop-offerings",
@@ -647,9 +746,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "people-location-links",
@@ -659,9 +761,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "legacy-residents",
@@ -671,9 +776,12 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "cross-content-links",
@@ -683,39 +791,44 @@
       "campaignEditing": "Reuse existing World editors; add nonspatial geographic definition controls where legacy Atlas was their only authoring entry. Legacy minimal residents require explicit compatibility with the full Individual model, not a revived stub creator.",
       "relationships": "Same-World graph, timeline/calendar/history pins, explicit source-to-local mappings; map-bearing links retain typed version descriptors.",
       "gameplay": "Use the existing Campaign Town/Place/Shop/NPC services where applicable; preserve independent live state.",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Scheduled implementation/verification in 1C-1F; map-bearing behavior remains architecturally pinned for Major Pass 2.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing definitions materialize with same-World relationships and source lineage. Targeted History/Calendar/Town/Place/Shop/entrance/offering/gameplay evidence is recorded in the pass report. Remaining family combinations and selective updates require 1E-1F verification.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ]
     },
     {
       "family": "legacy-map-and-terrain",
       "status": "DEFERRED WITH REASON",
-      "reason": "Retain reviewed original ownership, source versions, rights and association descriptors. No legacy graphical authoring, new renderer, map storage engine or asset distribution is authorized. Existing rights enforcement remains mandatory.",
+      "reason": "Original data is retained. Immutable version-pinned association metadata is implemented; nonempty representative metadata verification remains 1F. Graphical authoring, geometry/raster/artwork copying and the replacement editor remain deferred to separately authorized Atlas work.",
       "tests": []
     },
     {
       "family": "legacy-interiors-and-underground",
       "status": "DEFERRED WITH REASON",
-      "reason": "Retain reviewed original ownership, source versions, rights and association descriptors. No legacy graphical authoring, new renderer, map storage engine or asset distribution is authorized. Existing rights enforcement remains mandatory.",
+      "reason": "Original data is retained. Immutable version-pinned association metadata is implemented; nonempty representative metadata verification remains 1F. Graphical authoring, geometry/raster/artwork copying and the replacement editor remain deferred to separately authorized Atlas work.",
       "tests": []
     },
     {
       "family": "legacy-mobile-structures",
       "status": "DEFERRED WITH REASON",
-      "reason": "Retain reviewed original ownership, source versions, rights and association descriptors. No legacy graphical authoring, new renderer, map storage engine or asset distribution is authorized. Existing rights enforcement remains mandatory.",
+      "reason": "Original data is retained. Immutable version-pinned association metadata is implemented; nonempty representative metadata verification remains 1F. Graphical authoring, geometry/raster/artwork copying and the replacement editor remain deferred to separately authorized Atlas work.",
       "tests": []
     },
     {
       "family": "versioned-artwork-and-templates",
       "status": "DEFERRED WITH REASON",
-      "reason": "Retain reviewed original ownership, source versions, rights and association descriptors. No legacy graphical authoring, new renderer, map storage engine or asset distribution is authorized. Existing rights enforcement remains mandatory.",
+      "reason": "Original data is retained. Immutable version-pinned association metadata is implemented; nonempty representative metadata verification remains 1F. Graphical authoring, geometry/raster/artwork copying and the replacement editor remain deferred to separately authorized Atlas work.",
       "tests": []
     },
     {
       "family": "source-rights",
-      "status": "DEFERRED WITH REASON",
-      "reason": "Retain reviewed original ownership, source versions, rights and association descriptors. No legacy graphical authoring, new renderer, map storage engine or asset distribution is authorized. Existing rights enforcement remains mandatory.",
-      "tests": []
+      "status": "PARTIALLY IMPLEMENTED",
+      "reason": "Existing independent source-rights policy remains authoritative. Source descriptors and cumulative inherited use links are implemented; final populated-copy and withdrawal evidence remains 1F.",
+      "tests": [
+        "scripts/atlas-v2-usage-disposable.test.ts"
+      ]
     }
   ],
   "tables": [
@@ -2258,9 +2371,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -2658,9 +2774,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "world_id",
@@ -2723,9 +2842,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "district_id",
@@ -3607,9 +3729,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "label",
@@ -3659,9 +3784,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -3702,9 +3830,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -3749,9 +3880,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -3829,9 +3963,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -3906,9 +4043,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "entry_id",
         "world_id",
@@ -3954,9 +4094,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -4008,9 +4151,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -4064,9 +4210,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "default_version_id"
@@ -6290,9 +6439,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -6455,9 +6607,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -6527,9 +6682,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "timeline_id",
@@ -8135,9 +8293,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -8256,9 +8417,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -8328,9 +8492,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8393,9 +8560,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8449,9 +8619,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8501,9 +8674,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8561,9 +8737,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8628,9 +8807,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8692,9 +8874,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8754,9 +8939,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8814,9 +9002,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8873,9 +9064,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -8964,9 +9158,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9056,9 +9253,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9128,9 +9328,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9200,9 +9403,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9262,9 +9468,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9325,9 +9534,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9388,9 +9600,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9452,9 +9667,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9519,9 +9737,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9598,9 +9819,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9674,9 +9898,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9736,9 +9963,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9797,9 +10027,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9859,9 +10092,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -9927,9 +10163,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10004,9 +10243,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10089,9 +10331,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10166,9 +10411,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10229,9 +10477,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10326,9 +10577,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "timeline_id",
@@ -10391,9 +10645,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10449,9 +10706,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10510,9 +10770,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10571,9 +10834,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10626,9 +10892,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10687,9 +10956,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10761,9 +11033,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -10918,9 +11193,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11052,9 +11330,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11118,9 +11399,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11180,9 +11464,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11239,9 +11526,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11323,9 +11613,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11391,9 +11684,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -11457,9 +11753,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -12128,9 +12427,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "owner_id",
@@ -12206,9 +12508,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -12266,9 +12571,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -12328,9 +12636,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "default_dating_system_id"
@@ -12411,9 +12722,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "timeline_id",
         "id",
@@ -12510,9 +12824,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "event_type",
         "prominence",
@@ -12579,9 +12896,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "entry_id",
@@ -12628,9 +12948,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "world_id",
         "tag_id"
@@ -12929,9 +13252,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -13016,9 +13342,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -14288,9 +14617,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -14385,9 +14717,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "timeline_id",
         "world_id",
@@ -14449,9 +14784,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "version_id",
         "world_id",
@@ -14510,9 +14848,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "world_id",
@@ -14562,9 +14903,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "world_id",
@@ -14639,9 +14983,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -14701,9 +15048,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -14765,9 +15115,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -14846,9 +15199,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "id",
         "world_id",
@@ -15176,9 +15532,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "world_id",
@@ -15240,9 +15599,12 @@
       "existingVersioning": "Immutable version/head/operation models where present; source snapshots close mutable-definition gaps.",
       "sourceRemoval": "Retain acquired local content, lineage and gameplay references; never cascade source removal.",
       "importPolicy": "Current entitlement, exact versions, closed authorized dependencies, optimistic revision and deliberate conflict decision.",
-      "continuityStatus": "DEFERRED WITH REASON",
-      "reason": "Implement independent versioned inheritance and existing/extended nonspatial authoring in 1C-1E; no current continuity completion claimed.",
-      "tests": [],
+      "continuityStatus": "PARTIALLY IMPLEMENTED",
+      "reason": "Reviewed initial snapshot/materialization adapter preserves all listed columns and typed relationships. Source updates and complete populated-family qualification remain 1E-1F.",
+      "tests": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
       "sqlColumnNames": [
         "geography_id",
         "world_id",
@@ -15702,7 +16064,7 @@
         "src/features/worlds/world-usage.test.ts",
         "scripts/atlas-v2-usage-disposable.test.ts"
       ],
-      "limits": "Published source preparation and continuity application follow in 1C-1E; final browser/release verification remains 1F."
+      "limits": "Current source versions and initialization are implemented; selective application and final combined qualification remain 1E-1F."
     },
     {
       "table": "world_usage_change",
@@ -15713,6 +16075,94 @@
         "scripts/atlas-v2-usage-disposable.test.ts"
       ],
       "limits": "Owner-only bounded inspection. No purchased-license or payment policy implemented."
+    },
+    {
+      "table": "world_source_blob",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_source_release",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_source_record",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_campaign_continuity",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_continuity_record",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_continuity_operation",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_continuity_preview",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
+    },
+    {
+      "table": "world_gameplay_mapping",
+      "owner": "Existing World and Campaign ownership, fresh sessions/roles, explicit usage rights and server-read source identities",
+      "purpose": "Immutable source/operation evidence, independent definitions and explicit existing-runtime identity mapping; no parallel gameplay engine",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": [
+        "scripts/atlas-v2-continuity-disposable.test.ts",
+        "scripts/atlas-v2-authoring-disposable.test.ts"
+      ],
+      "limits": "Initial acquisition and authoring verified. Selective updating and final comprehensive qualification remain 1E-1F."
     }
   ]
 }

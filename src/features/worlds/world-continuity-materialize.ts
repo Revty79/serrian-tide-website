@@ -39,6 +39,7 @@ export function mapContinuityRows(rows: readonly WorldSnapshotRow[], sourceWorld
     if(source.tableName==="world_timeline"){payload.is_primary=true;payload.parent_id=null;payload.divergence_year=null;payload.archived_at=null;}
     if (source.tableName.endsWith("_head")) {
       payload.mode = "authored";
+      if(source.tableName==="world_lore_head"||source.tableName==="world_link_head")payload.revision=1;
       for (const col of ["source_timeline_id", "source_version_id", "source_revision", "covered_until"]) if (col in payload) payload[col] = null;
     }
     return { source, payload, localKey: Object.fromEntries(plan.primary.map(c => [c, payload[c]])) };

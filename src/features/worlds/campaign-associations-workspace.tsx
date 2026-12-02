@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useSearchParams} from "next/navigation";
+import {useRouter,useSearchParams} from "next/navigation";
 import {useWorldAtlasContext} from "./world-atlas-context-client";
 import {worldContextUrl} from "./world-atlas-context";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +17,7 @@ export function CampaignAssociationsWorkspace({ worldId, timelineId, worldArchiv
   onDirty: (dirty: boolean) => void; onSelectTimeline: (id: string) => void;
   onSaved:()=>void;
 }) {
-  const worldContext=useWorldAtlasContext();
+  const worldContext=useWorldAtlasContext(),router=useRouter();
   const requestedContext=useSearchParams().get("worldCampaignContext");
 
   const [bundle, setBundle] = useState<AssociationBundle | null>(null);
@@ -56,7 +56,7 @@ export function CampaignAssociationsWorkspace({ worldId, timelineId, worldArchiv
       <h3>Your selected authoring context</h3>
       <p>{selected ? `${selected.campaignName} · ${selected.timelineName} · ${yearText(bundle.selection.viewingYear, displaySystem)}${selected.available ? "" : ` · Unavailable: ${contextUnavailableReason(selected)}`}` : bundle.selection.contextId ? "Your retained authoring selection is in another World. Selecting here will deliberately replace it." : "No Campaign selected for Worlds authoring. Choose one explicitly when you need it."}</p>
       <p className={styles.caption}>The World timeline control browses history independently. Saving this selection chooses a Campaign, timeline and optional viewing year for authoring; it does not record travel or advance a live date.</p>
-      {canManage && <form onSubmit={async event => { event.preventDefault();if (!selectionId) { setError("Choose a Campaign and timeline explicitly.");return; }setPending(true);setError("");try { const item = bundle.contexts.find(row => row.id === selectionId)!;await save({ action: "select", campaignId: item.campaignId, revision: bundle.selection.revision, contextId: item.id, viewingYear });setSelectionDirty(false);onSelectTimeline(item.timelineId); } catch (failure) { setError(failure instanceof Error ? failure.message : "Selection failed. Your draft is retained."); } finally { setPending(false); } }}><fieldset disabled={pending || worldArchived} className={styles.associationForm}>
+      {canManage && <form onSubmit={async event => { event.preventDefault();if (!selectionId) { setError("Choose a Campaign and timeline explicitly.");return; }setPending(true);setError("");try { const item = bundle.contexts.find(row => row.id === selectionId)!;await save({ action: "select", campaignId: item.campaignId, revision: bundle.selection.revision, contextId: item.id, viewingYear });setSelectionDirty(false);if(item.continuityWorldId)router.push(`/worlds/${item.continuityWorldId}`);else onSelectTimeline(item.timelineId); } catch (failure) { setError(failure instanceof Error ? failure.message : "Selection failed. Your draft is retained."); } finally { setPending(false); } }}><fieldset disabled={pending || worldArchived} className={styles.associationForm}>
         <Field label="Campaign and timeline for authoring" help="Choose an available association explicitly. Several Campaigns may share a timeline; Worlds never chooses a Campaign for you."><select className="st-control" required value={selectionId} onChange={event => { setSelectionId(event.target.value);setSelectionDirty(true); }}><option value="">Choose a Campaign and timeline</option>{available.map(item => <option key={item.id} value={item.id}>{item.campaignName} · {item.timelineName}</option>)}{selected && !selected.available && <option disabled value={selected.id}>{selected.campaignName} · {selected.timelineName} (unavailable)</option>}</select></Field>
         <ChronologyYearInput key={`${bundle.selection.revision}:${displaySystem?.id ?? "canonical"}`} label="Authoring viewing year" value={viewingYear} optional system={displaySystem} onChange={value => { setViewingYear(value);setSelectionDirty(true); }}/>
         <p className={styles.caption}>Blank means no authored viewing year. It does not copy the historical starting year or create a calendar day.</p>
@@ -70,6 +70,7 @@ export function CampaignAssociationsWorkspace({ worldId, timelineId, worldArchiv
       <h3>{item.campaignName}</h3><p>{item.timelineName}{item.home ? " · Home context" : home.contextId ? " · Home designated in another associated context" : " · No home designated"}</p>
       <p>Historical starting year: {yearText(item.startingYear, displaySystem)}</p>{worldContext&&item.ownershipAvailable&&<p><a className="st-button is-secondary" target="_blank" rel="noopener" href={worldContextUrl({...worldContext,timelineId:item.timelineId,year:bundle.selection.contextId===item.id?bundle.selection.viewingYear??undefined:item.startingYear??undefined},{tab:"atlas"},location.pathname+location.search)}>Browse Atlas in this saved context</a> A Campaign context has no geographic position.</p>}
       {!item.available && <p className={styles.caption}>Unavailable · {contextUnavailableReason(item)}. The original relationship is retained; no replacement is selected automatically.</p>}
+      {item.continuityWorldId&&<Link className="st-button is-secondary" href={`/worlds/${item.continuityWorldId}`}>Open independent Campaign World</Link>}
       {item.ownershipAvailable && !review && <Link href={`/heavens/campaigns?campaign=${item.campaignId}`}>Open Campaign settings</Link>}
       {canManage && item.ownershipAvailable && <div className={styles.actions}>
         {item.available && <><button className="st-button is-secondary" disabled={pending} onClick={() => setEditor(item)}>Edit starting year</button><button className="st-button is-secondary" disabled={pending} onClick={() => { if (window.confirm("Designate this as the Campaign’s home? This is authoring metadata and does not move Characters.")) void act({ action: "home", campaignId: item.campaignId, revision: home.revision, contextId: item.id }); }}>Set as home</button></>}

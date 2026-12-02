@@ -20,6 +20,7 @@ import { WorldError } from "./world-errors";
 import { worldScopeAllowed, authorizeWorldRead, authorizedWorldWrite, lockWorldForWrite, requireWorldCreator, worldActor, type AuthorizedWorld } from "./world-access-service";
 import { worldRequestAuthority } from "./world-authorization-context";
 import { hasWorldScope, type WorldOperationScope } from "./world-permissions";
+import {continuitySchemaAvailable} from "./world-continuity-state";
 
 export { WorldError } from "./world-errors";
 const notFound = () => new WorldError("This world or historical record is unavailable.", 404);
@@ -74,7 +75,8 @@ export async function listWorlds(userId: string, scope: "mine" | "review" = "min
     entryCount: sql<number>`(select count(*)::integer from world_historical_entry e where e.world_id = ${world.id} and e.archived_at is null and e.timeline_id = (select id from world_timeline where world_id = ${world.id} and is_primary))`,
   }).from(world).innerJoin(user, eq(user.id, world.ownerId)).where(scope === "review" ? ne(world.ownerId, userId) : eq(world.ownerId, userId)).orderBy(desc(world.updatedAt), asc(world.id));
   const associations = rows.length ? await db.select().from(worldTag).where(inArray(worldTag.worldId, rows.map(({row}) => row.id))) : [];
-  return rows.map(({row, ownerName, eraCount, entryCount}) => worldDto(row, ownerName, associations.filter((tag) => tag.worldId === row.id).map((tag) => tag.tagId), eraCount, entryCount));
+  const contexts=await continuitySchemaAvailable(db)?(await db.execute<{worldId:string;campaignId:number;campaignName:string;classification:string;campaignOwnerId:string}>(sql`select x.world_id "worldId",c.campaign_id "campaignId",p.name "campaignName",p.created_by_user_id "campaignOwnerId",x.classification from world_campaign_continuity x join world_campaign_context c on c.id=x.context_id join campaign p on p.id=c.campaign_id where x.world_id=any(${sql.param(rows.map(r=>r.row.id))}::text[])`)).rows:[];
+  return rows.filter(({row})=>{const context=contexts.find(c=>c.worldId===row.id);return scope==="review"||!context||access.canCreate&&context.campaignOwnerId===userId;}).map(({row, ownerName, eraCount, entryCount}) => {const context=contexts.find(c=>c.worldId===row.id);return{...worldDto(row, ownerName, associations.filter((tag) => tag.worldId === row.id).map((tag) => tag.tagId), eraCount, entryCount),...(context?{continuity:{campaignId:context.campaignId,campaignName:context.campaignName,classification:context.classification}}:{})};});
 }
 export async function worldReferences(userId: string, scope: "mine" | "review" = "mine") {
   const access = await actor(userId);

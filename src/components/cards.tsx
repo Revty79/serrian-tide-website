@@ -14,10 +14,11 @@ type NavigationCardProps = {
   subtitle: string;
   description: string;
   headingAs?: "h2" | "h3";
+  ariaLabel?:string;
 };
 
-export function NavigationCard({ href, title, subtitle, description, headingAs: Heading = "h2" }: NavigationCardProps) {
-  return <Link href={href} className={`${cardSurface} group flex min-h-[300px] min-w-0 flex-col justify-between p-7 transition duration-300 motion-safe:hover:-translate-y-1 hover:border-amber-300/40 hover:bg-black/45 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 motion-reduce:transition-none`}>
+export function NavigationCard({ href, title, subtitle, description, headingAs: Heading = "h2",ariaLabel }: NavigationCardProps) {
+  return <Link href={href} aria-label={ariaLabel} className={`${cardSurface} group flex min-h-[300px] min-w-0 flex-col justify-between p-7 transition duration-300 motion-safe:hover:-translate-y-1 hover:border-amber-300/40 hover:bg-black/45 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 motion-reduce:transition-none`}>
     <div>
       <div className="mb-6 inline-flex rounded-full border border-purple-400/20 bg-purple-500/10 px-3 py-1 text-xs tracking-[0.14em] text-purple-200">{subtitle}</div>
       <Heading className="font-sans text-3xl text-slate-100 transition group-hover:text-amber-200 motion-reduce:transition-none">{title}</Heading>

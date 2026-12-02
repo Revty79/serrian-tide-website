@@ -16,14 +16,17 @@ import { continuityConfigSchema, continuityInitializeSchema, type ContinuityPrev
 import { stableWorldJson, worldContentHash, type WorldSnapshotRow } from "./world-continuity-codec";
 import { mapContinuityRows, materializeContinuityRows } from "./world-continuity-materialize";
 import { WorldError, worldUnavailable } from "./world-errors";
+import {recordSourceUse} from "./source-rights-store";
 
-export async function lockContinuityCampaign(tx: WorldTransaction, userId: string, campaignId: number, write = false) {
+export async function lockContinuityCampaign(tx: WorldTransaction, userId: string, campaignId: number, write = false, allowArchived=false) {
   const actor = await currentWorldUsageActor(tx, userId, true); if (!actor.canCreate) throw worldUnavailable();
-  const query = tx.select().from(campaign).where(and(eq(campaign.id, campaignId), eq(campaign.createdByUserId, userId), isNull(campaign.archivedAt)));
+  const query = tx.select().from(campaign).where(and(eq(campaign.id, campaignId), eq(campaign.createdByUserId, userId), allowArchived&&!write?undefined:isNull(campaign.archivedAt)));
   const [owned] = await (write ? query.for("update") : query.for("share")); if (!owned) throw worldUnavailable(); return owned;
 }
 export function snapshotUsageDependencies(rows: readonly WorldSnapshotRow[]): UsageDependency[] {
-  return [...new Map(rows.filter(r => r.tableName === "world_shop_offering").map(r => { const dep = { kind: "item" as const, id: Number(r.payload.item_id) }; return [`item:${dep.id}`, dep] as const; })).values()];
+  const dependencies:UsageDependency[]=rows.filter(r=>r.tableName==="world_shop_offering").map(r=>{const pin=rows.find(p=>p.tableName==="@catalog_item"&&p.payload.id===r.payload.item_id);return{kind:"item",id:Number(r.payload.item_id),...(pin?{expectedVersion:String(pin.payload.sourceVersion)}:{})};});
+  dependencies.push(...rows.filter(r=>r.tableName==="@atlas_asset_usage").map(r=>({kind:"asset" as const,id:String(r.payload.asset_id),version:Number(r.payload.asset_version),sourceWorldId:String(r.payload.sourceWorldId)})));
+  return [...new Map(dependencies.map(dep=>[`${dep.kind}:${dep.id}:${"version"in dep?dep.version:""}`,dep])).values()];
 }
 async function campaignContentCounts(tx: WorldTransaction, campaignId: number | null) {
   if (campaignId === null) return { towns: 0, shops: 0, npcs: 0, contexts: 0,homeRevision:0 };
@@ -84,6 +87,7 @@ export async function initializeWorldContinuityInTransaction(tx: WorldTransactio
   if (existing) await tx.update(worldCampaignContext).set({ startingYear: config.startingYear, revision: existing.revision + 1, updatedAt: new Date() }).where(eq(worldCampaignContext.id, existing.id));
   await tx.insert(worldCampaignContinuity).values({ contextId, worldId, releaseId: release.id, classification: config.classification, name: config.name, description: config.description, divergenceYear: config.divergenceYear === null ? null : String(config.divergenceYear), divergenceEvent: config.divergenceEvent });
   await materializeContinuityRows(tx, contextId, release.id, mapContinuityRows(rows, release.worldId, worldId, primary.id, userId));
+  for(const row of rows.filter(r=>r.tableName==="@source_rights"))await recordSourceUse(tx,worldId,String(row.payload.id),"campaign-continuity",contextId,release.id,"Inherited reviewed source attribution; original evidence and all earlier uses remain immutable.");
   await tx.insert(worldCampaignContextChange).values({ contextId, actorId: userId, action: existing ? "edit" : "link", snapshot: { ...context, startingYear: config.startingYear, independentWorldId: worldId, releaseId: release.id, classification: config.classification, explicitLegacyAdoption: !!existing } });
   await tx.insert(worldCampaignHome).values({ campaignId: owned.id }).onConflictDoNothing();
   if (config.home) {
@@ -168,7 +172,7 @@ export async function changeContinuityAssociation(userId: string, input: unknown
 }
 export async function campaignContinuities(userId: string, campaignId: number) {
   return db.transaction(async tx => {
-    await lockContinuityCampaign(tx, userId, campaignId);
+    await lockContinuityCampaign(tx, userId, campaignId,false,true);
     await requireContinuitySchema(tx);
     const rows = await tx.execute<{ context_id: string; world_id: string; name: string; classification: string; release_id: string; revision: number; context_revision: number; home_revision: number; removed: boolean; home: boolean; source_name: string; source_timeline: string }>(sql`select x.context_id,x.world_id,x.name,x.classification,x.release_id,x.revision,c.revision context_revision,h.revision home_revision,(c.removed_at is not null) removed,(h.context_id=c.id) home,r.name source_name,r.timeline_name source_timeline from world_campaign_context c join world_campaign_continuity x on x.context_id=c.id join world_source_release r on r.id=x.release_id left join world_campaign_home h on h.campaign_id=c.campaign_id where c.campaign_id=${campaignId} order by x.created_at,x.context_id limit 2001`);
     if (rows.rows.length > 2000) throw new WorldError("This Campaign exceeds the retained context allowance.", 409);

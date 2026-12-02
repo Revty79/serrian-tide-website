@@ -18,7 +18,7 @@ test("0036 adds normalized Campaign Town, Shop membership, NPC association, and 
   for (const tableName of ["town", "town_shop_membership", "town_npc_association", "town_place"]) {
     assert.match(migration, new RegExp(`CREATE TABLE "${tableName}"`));
   }
-  assert.match(schema, /unique\("town_shop_membership_shop_uq"\)\.on\(table\.shopId\)/);
+  assert.match(schema, /uniqueIndex\("town_shop_membership_shop_uq"\)\.on\(table\.shopId\)\.where/);
   assert.match(schema, /town_shop_membership_shop_campaign_fk[\s\S]*?\.onDelete\("restrict"\)/);
   assert.match(schema, /town_npc_association_npc_campaign_fk[\s\S]*?\.onDelete\("restrict"\)/);
   assert.match(schema, /town_place_town_campaign_fk[\s\S]*?\.onDelete\("cascade"\)/);

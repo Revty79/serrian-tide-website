@@ -1191,6 +1191,20 @@
       "when": 1796225654360,
       "tag": "0169_campaign_world_continuities",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796232355553,
+      "tag": "0170_world_gameplay_bridges",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796233408322,
+      "tag": "0171_continuity_entrance_places",
+      "breakpoints": true
     }
   ]
 }

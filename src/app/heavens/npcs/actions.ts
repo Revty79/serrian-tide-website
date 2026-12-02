@@ -1,6 +1,6 @@
 "use server";
+import {createNpcDefinitionInTransaction} from "@/features/campaigns/definition-constructor-service";
 import { catalogVisibilityPredicate } from "@/features/catalog-visibility/catalog-query";
-import { assertNewCatalogReferences } from "@/features/catalog-visibility/catalog-access";
 import { emptyCreatureAttackAuthoring } from "@/features/creatures/creature-authoring";
 import { assertCampaignSkillGrantsInTransaction, assertCampaignRaceGrantsInTransaction } from "@/features/campaigns/campaign-skill-access-service";
 import { normalizeAuthoredDamageTypes } from "@/features/damage-types/damage-types";
@@ -14,7 +14,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import { userRole } from "@/db/authorization-schema";
-import { campaign, campaignPlayer } from "@/db/campaign-schema";
+import { campaign } from "@/db/campaign-schema";
 import {
   CREATURE_CR_IMPACTS,
   creature,
@@ -43,12 +43,9 @@ import {
   resolveSystemAssignedCreatureIds,
 } from "@/features/creatures/creature-canonical-ids";
 import {
-  buildCreatureNpcSnapshot,
-  createCreatureNpcInTransaction,
   normalizeCreatureNpcSnapshot,
   normalizeCreatureNpcSnapshotCore,
   parseCreatureNpcSnapshot,
-  readCreatureNpcTemplateInTransaction,
   type CreatureNpcConstructorTransaction,
 } from "@/features/creatures/creature-npc-constructor-service";
 import { CHARACTER_ATTRIBUTE_KEYS } from "@/features/characters/models";
@@ -83,7 +80,7 @@ import {
   type NpcOrigin,
 } from "@/features/npcs/npc-workflow";
 import { requireGodOrAdminAccessContext } from "@/lib/server-access";
-import { setCreatureOwnerInTransaction, validateCreatureOwnerInTransaction } from "@/features/creatures/creature-ownership-service";
+import { setCreatureOwnerInTransaction } from "@/features/creatures/creature-ownership-service";
 
 export type CreatureNpcDraft = {
   characterId: number;
@@ -425,93 +422,7 @@ export async function listNpcCampaigns(): Promise<NpcCampaignSummary[]> {
 export async function createNpc(input: CreateNpcValues): Promise<CreateNpcResult> {
   const normalized = normalizeCreateNpcValues(input);
   const access = await requireGodOrAdminAccessContext();
-  const characterId = await db.transaction(async (tx) => {
-    const manager = await requireOwnerInTransaction(
-      tx,
-      normalized.campaignId,
-      access.session.user.id,
-    );
-    if (manager.campaignArchivedAt) {
-      throw new Error("Restore this Campaign before creating an NPC.");
-    }
-    await tx.insert(campaignPlayer).values({
-      campaignId: normalized.campaignId,
-      userId: manager.campaignOwnerUserId,
-      isNpcController: true,
-    }).onConflictDoNothing();
-
-    if (normalized.origin === "race") {
-      await assertCampaignRaceGrantsInTransaction(tx, normalized.campaignId, normalized.sourceId);
-      const [source] = await tx.select({ id: race.id })
-        .from(race)
-        .where(and(eq(race.id, normalized.sourceId), isNull(race.archivedAt)))
-        .limit(1)
-        .for("update");
-      if (!source) {
-        throw new Error("The selected origin Race is archived or no longer exists.");
-      }
-      const [allowed] = await tx.select({ raceId: campaignRace.raceId })
-        .from(campaignRace)
-        .where(and(
-          eq(campaignRace.campaignId, normalized.campaignId),
-          eq(campaignRace.raceId, normalized.sourceId),
-        ))
-        .limit(1);
-      if (!allowed) throw new Error("The selected origin Race is not in this Campaign's available race catalog.");
-      const [created] = await tx.insert(campaignCharacter).values({
-        campaignId: normalized.campaignId,
-        playerUserId: manager.campaignOwnerUserId,
-        name: normalized.name,
-        isNpc: true,
-        npcKind: "race",
-        npcBuildMode: normalized.buildMode,
-        npcRoleLabel: normalized.roleLabel,
-      }).returning({ id: campaignCharacter.id });
-      if (!created) throw new Error("Race NPC could not be created.");
-      await tx.insert(campaignCharacterProfile).values({
-        characterId: created.id,
-        raceId: normalized.sourceId,
-        personality: normalized.personalityDescription,
-        backstory: normalized.notes,
-        creditsRemaining: manager.startingCredits,
-      });
-      await tx.insert(campaignCharacterAttribute).values(
-        CHARACTER_ATTRIBUTE_KEYS.map((attributeKey) => ({
-          characterId: created.id,
-          attributeKey,
-          value: 25,
-        })),
-      );
-      return created.id;
-    }
-
-    await assertNewCatalogReferences(tx, { userId: access.session.user.id, roles: access.roles }, "creature", [normalized.sourceId]);
-    const template = await readCreatureNpcTemplateInTransaction(
-      tx,
-      normalized.sourceId,
-      { activeOnly: true },
-    );
-    if (!template) {
-      throw new Error("The selected master Creature is archived or no longer exists.");
-    }
-    await validateCreatureOwnerInTransaction(tx, normalized.campaignId, normalized.ownerCharacterId ?? null);
-    const createdId = await createCreatureNpcInTransaction(tx, {
-      campaignId: normalized.campaignId,
-      controllerUserId: manager.campaignOwnerUserId,
-      creatureId: normalized.sourceId,
-      name: normalized.name,
-      roleLabel: normalized.roleLabel,
-      buildMode: normalized.buildMode,
-      personalityDescription: normalized.personalityDescription,
-      notes: normalized.notes,
-      snapshot: buildCreatureNpcSnapshot(template),
-    });
-    if (normalized.ownerCharacterId != null) {
-      await tx.update(campaignCharacter).set({ ownerCharacterId: normalized.ownerCharacterId })
-        .where(eq(campaignCharacter.id, createdId));
-    }
-    return createdId;
-  });
+  const characterId = await db.transaction(tx => createNpcDefinitionInTransaction(tx,access.session.user.id,normalized));
 
   revalidatePath("/heavens/npcs");
   revalidatePath("/heavens");

@@ -202,6 +202,7 @@ test("0036 replays with parity and enforces Town ownership, eligibility, cardina
     if (clusterStarted && existsSync(path.join(dataDirectory, "postmaster.pid"))) {
       execFileSync(pgCtlExecutable, ["-D", dataDirectory, "-m", "fast", "-w", "stop"], { stdio: "ignore", windowsHide: true });
     }
+    assert.ok(path.resolve(temporaryCluster).startsWith(path.resolve(tmpdir())+path.sep+"serrian-town-postgres-"),"Only the owned disposable Town cluster may be removed.");
     await rm(temporaryCluster, { recursive: true, force: true });
     assert.equal(existsSync(temporaryCluster), false, "Disposable Town PostgreSQL files were not removed.");
   }

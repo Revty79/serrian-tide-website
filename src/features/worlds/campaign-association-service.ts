@@ -10,7 +10,7 @@ import { world, worldTimeline } from "@/db/world-schema";
 import { worldAuthoringSelection, worldCampaignContext, worldCampaignContextChange, worldCampaignHome } from "@/db/world-campaign-schema";
 import { WorldError, worldReadAccess } from "./world-service";
 import { associationCommandSchema, CONTEXT_LIMIT, type AssociationBundle, type CampaignChoice, type CampaignContext } from "./campaign-associations";
-import { continuitySchemaAvailable } from "./world-continuity-state";
+import { continuityAccessState, continuitySchemaAvailable } from "./world-continuity-state";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Connection = typeof db | Tx;
@@ -60,7 +60,7 @@ async function contexts(connection: Connection, filter: { worldId?: string; camp
 }
 export async function worldCampaignAssociations(userId: string, worldId: string, review = false): Promise<AssociationBundle> {
   const parent = await worldReadAccess(userId, worldId, review,"campaigns");
-  const result = await db.transaction(async tx => ({ ...await contexts(tx, { worldId, creatorId:userId }), independentRequired:await continuitySchemaAvailable(tx), selection: review ? { contextId: null, viewingYear: null, revision: 0 } : await selection(tx, userId) }), { isolationLevel: "repeatable read", accessMode: "read only" });
+  const result = await db.transaction(async tx => {const local=await continuityAccessState(tx,worldId,userId);return{ ...await contexts(tx, { ...(local?{contextId:local.contextId}:{worldId}), creatorId:review?undefined:userId }), independentRequired:await continuitySchemaAvailable(tx), selection: review ? { contextId: null, viewingYear: null, revision: 0 } : await selection(tx, userId) };}, { isolationLevel: "repeatable read", accessMode: "read only" });
   const ownerTools=!review&&parent.permission.role==="owner"&&parent.permission.canCreateWorld;return { ...result, choices: ownerTools ? await eligibleCampaigns(userId) : [], canManage: ownerTools && worldContentEditor(parent,userId) };
 }
 export async function campaignWorldAssociations(userId: string, campaignId: number): Promise<AssociationBundle> {

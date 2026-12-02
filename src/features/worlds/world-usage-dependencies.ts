@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import {worldContentHash} from "./world-continuity-codec";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { campaign } from "@/db/campaign-schema";
 import { race } from "@/db/race-schema";
@@ -15,7 +15,7 @@ import { assetRightsId, assertSourceUse, rightsSources } from "./source-rights-s
 import { WorldError, worldUnavailable } from "./world-errors";
 import type { WorldTransaction } from "./world-access-service";
 
-export type UsageDependency = { kind: CatalogRootKind; id: number } | { kind: "asset"; id: string; version: number; sourceWorldId: string };
+export type UsageDependency = { kind: CatalogRootKind; id: number; expectedVersion?:string } | { kind: "asset"; id: string; version: number; sourceWorldId: string };
 export type UsageDependencyResult = {
   kind: UsageDependency["kind"]; id: string | number; version: string | null;
   rights: "owned" | "system-canon" | "explicit" | "restricted" | "unavailable";
@@ -64,7 +64,8 @@ export async function checkWorldUsageDependencies(tx: WorldTransaction, actorId:
         try {
           // Reuse master-catalog access; retained Campaign permission is narrower.
           await assertNewCatalogReferences(tx, actor, dep.kind, [dep.id], retained ? [dep.id] : []);
-          Object.assign(result, { sourceOwnerId: root.ownerId, rights: root.ownerId === actorId ? "owned" : root.canon ? "system-canon" : "explicit", version: createHash("sha256").update(JSON.stringify(root.content)).digest("hex"), problem: null });
+          Object.assign(result, { sourceOwnerId: root.ownerId, rights: root.ownerId === actorId ? "owned" : root.canon ? "system-canon" : "explicit", version: worldContentHash(root.content), problem: null });
+          if(dep.expectedVersion&&result.version!==dep.expectedVersion)result.problem="This catalog dependency changed after the source baseline. Preserve the pinned descriptor and prepare/review a compatible source version; no mechanics were substituted.";
         } catch (e) { if (!(e instanceof Error) || !e.message.startsWith("New catalog selections")) throw e; result.rights = "restricted"; result.problem = "A World usage grant does not license this catalog dependency. Independent catalog authorization is required."; }
       }
     }

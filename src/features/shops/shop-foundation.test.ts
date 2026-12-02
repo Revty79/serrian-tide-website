@@ -88,7 +88,7 @@ test("new staff and offerings reject archived or cross-Campaign sources at servi
   assert.match(actions, /isNull\(item\.archivedAt\)/);
   assert.match(actions, /inArray\(item\.catalogScope, \["equipment", "inventory"\]\)/);
   assert.match(actions, /This NPC is already assigned to the Shop/);
-  assert.match(actions, /This Item already has a listing in the Shop/);
+  assert.match(read("src/features/campaigns/definition-constructor-service.ts"), /This Item already has a listing in the Shop/);
 });
 
 test("Campaign inventory removal reports the active Shop dependency before deleting authorization", () => {

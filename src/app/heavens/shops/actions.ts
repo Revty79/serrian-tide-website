@@ -1,4 +1,6 @@
 "use server";
+import {assertNoGameplayDefinitionReference,gameplayDefinitionReferences} from "@/features/campaigns/definition-lineage-guard";
+import {createShopDefinitionInTransaction,createOfferingDefinitionInTransaction} from "@/features/campaigns/definition-constructor-service";
 
 import {
   and,
@@ -603,10 +605,9 @@ export async function createShop(input: CreateShopValues): Promise<ShopDetail> {
   });
   const manager = await requireCampaignManager(normalized.campaignId);
   if (manager.campaignArchivedAt) throw new Error("Restore this Campaign before creating a Shop.");
-  const [created] = await db.insert(shop).values(normalized).returning({ id: shop.id });
-  if (!created) throw new Error("The Shop could not be created.");
+  const createdId=await db.transaction(tx=>createShopDefinitionInTransaction(tx,manager.actorUserId,normalized));
   revalidateShopPaths();
-  return getShop(created.id, normalized.campaignId);
+  return getShop(createdId, normalized.campaignId);
 }
 
 export async function saveShopCore(input: SaveShopCoreValues): Promise<ShopDetail> {
@@ -785,23 +786,8 @@ export async function addShopOffering(input: AddShopOfferingValues): Promise<Sho
   const normalized = normalizeShopOfferingValues(input);
   await requireEditableShop(normalized.shopId, normalized.campaignId);
   await requireEligibleOfferingItem(normalized);
-  const [existing] = await db.select({ id: shopOffering.id }).from(shopOffering).where(and(
-    eq(shopOffering.shopId, normalized.shopId),
-    eq(shopOffering.itemId, normalized.itemId),
-  )).limit(1);
-  if (existing) throw new Error("This Item already has a listing in the Shop.");
-  try {
-    const [maximum] = await db.select({ value: max(shopOffering.sortOrder) })
-      .from(shopOffering)
-      .where(eq(shopOffering.shopId, normalized.shopId));
-    await db.insert(shopOffering).values({
-      ...normalized,
-      sortOrder: (maximum?.value ?? -1) + 1,
-    });
-  } catch (error) {
-    if (isDuplicateError(error)) throw new Error("This Item already has a listing in the Shop.");
-    throw error;
-  }
+  const manager=await requireCampaignManager(normalized.campaignId);
+  await db.transaction(tx=>createOfferingDefinitionInTransaction(tx,manager.actorUserId,normalized));
   revalidateShopPaths();
   return getShop(normalized.shopId, normalized.campaignId);
 }
@@ -917,6 +903,7 @@ export async function deleteShop(
     )).limit(1).for("update");
     if (!current) throw new Error("Shop not found in this Campaign.");
     assertExactConfirmation(current.name, confirmationName);
+    await assertNoGameplayDefinitionReference(tx,"shop",current.id);
 
     const [townDependency] = await tx.select({ townName: town.name })
       .from(townShopMembership)
@@ -1014,7 +1001,8 @@ export async function previewShopPlacementDependencies(
     visitReferences: Number(visits[0]?.value ?? 0),
     commerceReferences: Number(requests[0]?.value ?? 0) + Number(moneyEvents[0]?.value ?? 0),
   };
-  return { ...result, blocking: result.preparedSessions + result.independentPlacements + result.townPlacements + result.visitReferences + result.commerceReferences > 0 };
+  const retainedWorldIdentity=await gameplayDefinitionReferences(db,"shop",normalizedShopId);
+  return { ...result, blocking: retainedWorldIdentity+result.preparedSessions + result.independentPlacements + result.townPlacements + result.visitReferences + result.commerceReferences > 0 };
 }
 
 export async function archiveShop(

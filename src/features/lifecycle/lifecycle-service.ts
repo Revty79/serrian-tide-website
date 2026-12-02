@@ -12,6 +12,7 @@ import { item } from "@/db/item-schema";
 import { lifecycleAuditEvent } from "@/db/lifecycle-schema";
 import { race } from "@/db/race-schema";
 import { campaignCharacter } from "@/db/realm-schema";
+import {gameplayDefinitionReferences} from "@/features/campaigns/definition-lineage-guard";
 import { skill } from "@/db/skill-schema";
 
 import {
@@ -574,6 +575,7 @@ async function buildPreview(
     tx,
     dependencySpecsFor(target, root),
   );
+  if(target.entityKind==="race-npc"||target.entityKind==="creature-npc")dependencies.push({label:"Retained Campaign World identity",count:await gameplayDefinitionReferences(tx,"npc",target.entityId),blocking:true});
   const canonical = isSharedEntityKind(target.entityKind)
     && isProtectedSharedRoot({
       createdByUserId: root.owner_user_id,

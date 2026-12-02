@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -9,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-schema";
@@ -65,6 +67,8 @@ export const townShopMembership = pgTable(
     townId: integer("town_id").notNull(),
     shopId: integer("shop_id").notNull(),
     campaignId: integer("campaign_id").notNull(),
+    continuityEntrance:boolean("continuity_entrance").notNull().default(false),
+    placeId:integer("place_id"),
     sortOrder: integer("sort_order").default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -81,7 +85,8 @@ export const townShopMembership = pgTable(
       name: "town_shop_membership_shop_campaign_fk",
     }).onDelete("restrict"),
     unique("town_shop_membership_town_shop_uq").on(table.townId, table.shopId),
-    unique("town_shop_membership_shop_uq").on(table.shopId),
+    uniqueIndex("town_shop_membership_shop_uq").on(table.shopId).where(sql`not ${table.continuityEntrance}`),
+    foreignKey({columns:[table.placeId,table.townId,table.campaignId],foreignColumns:[townPlace.id,townPlace.townId,townPlace.campaignId],name:"town_shop_membership_place_campaign_fk"}).onDelete("restrict"),
     index("town_shop_membership_town_order_idx").on(table.townId, table.sortOrder, table.id),
     index("town_shop_membership_campaign_idx").on(table.campaignId, table.shopId),
     check("town_shop_membership_sort_order_valid", sql`${table.sortOrder} >= 0`),
