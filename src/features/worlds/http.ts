@@ -4,7 +4,7 @@ import { readOnlyPreview } from "./knowledge-preview";
 import { ZodError } from "zod";
 import { requireSession } from "@/lib/server-access";
 import { WorldError } from "./world-service";
-import { atlasUnavailableMessage, isMapOnlyWorldsApi } from "./atlas-availability";
+import { atlasUnavailableMessage, atlasRetirementMessage, isMapOnlyWorldsApi, isRetiredAtlasMutation } from "./atlas-availability";
 import { withWorldRequestAuthority } from "./world-authorization-context";
 import { worldEditorProofSchema } from "./world-permissions";
 import { authorizeWorldRead, revalidateWorldResponse } from "./world-access-service";
@@ -36,6 +36,9 @@ export async function worldRequest(request: Request, mutation: boolean, run: (us
     return await withWorldRequestAuthority({userId:session.user.id,sessionId:session.session.id,proof,review:url.searchParams.get("review")==="1",operationId:randomUUID(),reads:new Map()},async()=>{
       const worldId=url.pathname.match(/^\/api\/worlds\/([a-f0-9-]{36})(?:\/|$)/i)?.[1];
       if(worldId){const parent=await authorizeWorldRead(session.user.id,worldId,url.searchParams.get("review")==="1","shell");if(mutation&&(parent.permission.role==="viewer"||parent.permission.role==="administrator-review"))throw new WorldError("This World access is read-only.",403);}
+      // A stale editor must not reach native authoring, even through historical
+      // dispatch on a shared endpoint. Preserve authentication and World access.
+      if(mutation&&isRetiredAtlasMutation(url.pathname,url.searchParams))throw new WorldError(atlasRetirementMessage,410);
       const result=url.searchParams.has("historicalAtlas")&&!url.pathname.endsWith("/terrain/transfers")
         ?await (await import("./native-map-history-api")).nativeContentRequest(request,session.user.id)
         :await run(session.user.id);

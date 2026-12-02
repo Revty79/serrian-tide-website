@@ -85,12 +85,22 @@ The action inventory includes Heavens Initiative, declaration, effect-plan, defe
 
 No independently running combat cron/scheduler was found in the audited services. Old UI polling/read routes and mutation-driven orchestration are still execution surfaces and require explicit boundaries; absence of a scheduler does not establish safety by itself. The audit precedes boundary implementation and does not claim those later passes complete.
 
+## Pass B — Atlas retirement receipt
+
+**PASS for the targeted retirement implementation.** Atlas remains a named World destination and displays Coming Soon with World/Worlds return links. The World workspace no longer imports or mounts the native editor. Town record management no longer mounts the map browser/creation controls. Existing saved map references and record discovery point explicitly to Coming Soon, preserving timeline/year/review/ordinary context. Legacy nested Atlas paths route server-side to this same destination after their existing guard.
+
+Native selector parameters are normalized without changing the input or stripping shared narrative context. The central HTTP boundary rejects Atlas-exclusive mutations with HTTP 410 only after authentication/parent access and before retired body parsing or execution; historical native dispatch through a shared path is also fenced. Existing older Atlas/geography API retirement remains in place. Shared Town metadata writes remain available, while the mixed Town endpoint explicitly refuses map placement/removal commands. No database, schema, protected reader, numerical service, source-rights registry, asset, recovery draft or owner configuration was removed or changed.
+
+Files: availability policy/tests; new placeholder/component CSS; World HTTP boundary; mixed Town HTTP route; World workspace, Town library and discovery link adapters; retained nested Atlas route; this report. Existing authoring implementations and domain services remain available for inspection.
+
+Targeted validation: all nine policy/HTTP/route-import-graph cases passed. The real HTTP wrapper was executed with isolated actor/authority fixtures covering anonymous, outsider, viewer, administrator review, owner and editor; retired bodies/services remain unread/unexecuted, forged Origin fails, private/no-store headers remain, and retained reads/shared writes still execute. The import graph from all mounted application page/layout/route roots reaches no retired Atlas editor. Changed-file ESLint passed. The first HTTP test fixture incorrectly rejected a projection module at import time; correcting its fixture to reject an actual projection call retained the original refusal and changed no application safeguard. Comprehensive real-browser/database/current-schema and signed-release verification remains assigned to Pass F; no redundant production build was run for this intermediate pass.
+
 ## Ordered implementation receipts
 
 | Pass | Scope | Classification | Commit/push and evidence |
 | --- | --- | --- | --- |
-| A | Source and association audit; preservation plan | PASS | Separate audit commit; exact SHA is recorded by the next receipt and final delivery. |
-| B | Atlas placeholder, entry paths and mutation retirement | INCOMPLETE | Not implemented yet. |
+| A | Source and association audit; preservation plan | PASS | `0ad5acda5c9c11b294dd7c88a107db30be13035e`, pushed to `origin/main`; resolved inventory/link/staged-scope review. |
+| B | Atlas placeholder, entry paths and mutation retirement | PASS | Separate retirement commit; 9 targeted cases and changed-file lint passed; final integrated browser/data proof remains in F. |
 | C | G.O.D. preparation, with combat boundaries first | INCOMPLETE | Not implemented yet. |
 | D | Active mapless noncombat and Player gameplay | INCOMPLETE | Not implemented yet. |
 | E | Comprehensive combat execution retirement | INCOMPLETE | Not implemented yet. |

@@ -37,9 +37,9 @@ export function WorldAtlasDiscoveryPanel({ context, subject }: { context: WorldA
     <h3>{subject.kind === "map" ? "Related Worlds Records" : "Find in Atlas"}</h3>
     {error ? <p role="alert">{error} <button className="st-button is-secondary" onClick={() => setEpoch(value => value + 1)}>Retry saved relationships</button></p> : !bundle ? <p role="status">Loading authorized saved relationships…</p> : <>
       <p>{bundle.explanation}</p>
-      {bundle.maps.map(map => <article key={map.id}><h4>{map.name}</h4>{map.locationName&&<p>Location: {map.locationName}</p>}<p>{map.relationship}</p><p>{coverageLabel[map.coverage]}</p><a className="st-button is-secondary" href={withReturn(map.href, returnTo)} target="_blank" rel="noopener">Show in Atlas</a></article>)}
+      {bundle.maps.map(map => <article key={map.id}><h4>{map.name}</h4>{map.locationName&&<p>Location: {map.locationName}</p>}<p>{map.relationship}</p><p>{coverageLabel[map.coverage]}</p><a className="st-button is-secondary" href={withReturn(worldContextUrl(context, { tab: "atlas" }), returnTo)} target="_blank" rel="noopener">Atlas ? Coming Soon</a></article>)}
       {bundle.records.map(record => <article key={`${record.kind}:${record.id}:${record.associationId ?? ""}:${record.versionId ?? ""}`}><h4>{record.name}</h4><p>{record.relationship}</p><p>{coverageLabel[record.coverage]}{record.versionId ? " · Exact saved source" : " · Shared World identity"}</p><a className="st-button is-secondary" href={withReturn(record.href, returnTo)} target="_blank" rel="noopener">Open original World record</a></article>)}
-      {subject.kind !== "map" && !bundle.maps.length && <a className="st-button is-secondary" href={worldContextUrl(context, { tab: "atlas" }, returnTo)} target="_blank" rel="noopener">Browse Atlas at this context</a>}
+      {subject.kind !== "map" && !bundle.maps.length && <a className="st-button is-secondary" href={worldContextUrl(context, { tab: "atlas" }, returnTo)} target="_blank" rel="noopener">Atlas ? Coming Soon</a>}
       <p>Links open in a separate tab. Your map or record draft stays here.</p>
     </>}
   </section>;

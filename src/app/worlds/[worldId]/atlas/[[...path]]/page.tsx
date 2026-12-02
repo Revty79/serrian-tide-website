@@ -11,6 +11,6 @@ export default async function RetainedAtlasBookmark({ params, searchParams }: {
   const query=new URLSearchParams();
   for(const [key,value] of Object.entries(await searchParams))for(const item of Array.isArray(value)?value:value===undefined?[]:[value])query.append(key,item);
   const normalized=normalizeWorldsQuery(query);
-  normalized.set("tab","overview");
+  normalized.set("tab","atlas");
   redirect(`/worlds/${(await params).worldId}?${normalized}`);
 }
