@@ -2,8 +2,6 @@
 
 Owner assignment: 1 December 2026. **Overall Phase 0 classification: PASS for the requested technical implementation.** Passes 0.2–0.5 were completed sequentially on `codex/phase0-convergence-foundation`, starting from the separately pushed Pass 0.1 commit `1e388b75a2e73f317153f0b1adb3c7eee878e4cc`. Each earlier pass was committed and pushed before implementation of the next. This final closeout is published as Pass 0.5. Owner/independent acceptance and physical-device review remain open. No gameplay rebuilding, owner-service restart, shared/Production database operation or Production deployment was performed. Atlas authoring remains paused.
 
-## Final destination and route architecture
-
 ## Main publication correction — 1 December 2026
 
 The owner explicitly rejected separate development branches and required direct `main`/`origin/main` development. Creating the Convergence branch was a workflow error. Before correction, the checkout and both main refs were clean at `d6b0721df0bfa29cd3e91cced1a621f29fc2ef76`, while the completed five-pass branch ended at `0b597cf16bc347cd54732dc09ef08de861e90689`. All five ordered pass commits and their exact 64-path inventory were verified; no unrelated owner changes were present. `main` was safely fast-forwarded to that completed history without reset, force-push, discarded work or rewritten commits.
@@ -11,6 +9,8 @@ The owner explicitly rejected separate development branches and required direct 
 The correction updates only AGENTS, this report and the permanent development/deployment standard. Product, schema and gameplay bytes remain the completed Phase 0 candidate. All future assignments must verify `main` before work, commit/push tested passes directly there and verify all four required source/recovery/Ubuntu/publisher workflows plus signed-image/updater eligibility. The final correction SHA, complete workflow receipts, immutable image digest and actual release eligibility are reported in the delivery receipt. Publication does not authorize homeserver deployment or Phase 1.
 
 ## Destination architecture
+
+Release scheduling correction: GitHub inspection found that the documentation-only main head received only normal CI because path filters skipped recovery, Ubuntu deployment regressions and image publication. Those main-push filters are removed so every head runs all four original gates. No updater, signature, backup, resource, health or rollback check is relaxed. Until the exact-main workflows and immutable signed image pass verification, the older `df456da` fallback is expected and the new release is not declared eligible. The existing review-branch references below describe the earlier historical closeout; all five commits are now integrated into main.
 
 | Destination | Canonical route | Purpose and permission boundary |
 | --- | --- | --- |

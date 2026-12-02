@@ -8,6 +8,8 @@ Commit and push each completed, tested implementation pass directly to `origin/m
 
 ## Required release qualification
 
+All four required workflows must run on every main push, including documentation-only commits. Main-push path filters previously allowed a new `main` head to receive only normal CI and no signed release. Scheduling every main push broadens execution of the original qualification, signing and acceptance gates; it changes no updater permission or owner-host safeguard.
+
 A GitHub push alone does not constitute a deployable release. Verify the exact main release commit's latest attempts of all four required workflows: `validate.yml`, `environment-recovery.yml`, `deployment-a5.yml` and `prebuilt-release.yml`. Inspect every required job/step, including the real bounded production build, database/storage recovery, deployment/updater/bootstrap/rollback regressions and independent signed-image publication acceptance. Correct genuine pipeline blockers without weakening any deployment safeguard or bypassing failed tests.
 
 Confirm the immutable GHCR production digest, signed GitHub-hosted provenance and exact source/ref/workflow identity using the existing `prebuilt_release.py`/`serrian-update` verification policy. Report whether the implementation is actually eligible for the ordinary `serrian-update` command, together with any pending/failed gate. Never describe a pushed source commit, uploaded image, mutable tag or incomplete publisher run as a qualified release.
