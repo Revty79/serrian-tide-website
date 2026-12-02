@@ -1,5 +1,19 @@
 # Independent pass deployment
 
+## Mandatory main-only development
+
+All Serrian Tide website development occurs directly on `main`. Before every assignment, verify `git branch --show-current` reports `main`, inspect local changes and refresh `origin/main`. Separate development, feature, temporary and Codex branches require explicit owner authorization. Preserve all owner changes and commits; safely integrate existing authorized work, preferably by fast-forward, without force-pushing, resetting, discarding work or rewriting history.
+
+Commit and push each completed, tested implementation pass directly to `origin/main`. The owner corrected the Convergence review-branch publication on 1 December 2026; this requirement applies to all future assignments, including Convergence. Stop at the authorized feature/pass boundary after verifying and reporting its release status.
+
+## Required release qualification
+
+A GitHub push alone does not constitute a deployable release. Verify the exact main release commit's latest attempts of all four required workflows: `validate.yml`, `environment-recovery.yml`, `deployment-a5.yml` and `prebuilt-release.yml`. Inspect every required job/step, including the real bounded production build, database/storage recovery, deployment/updater/bootstrap/rollback regressions and independent signed-image publication acceptance. Correct genuine pipeline blockers without weakening any deployment safeguard or bypassing failed tests.
+
+Confirm the immutable GHCR production digest, signed GitHub-hosted provenance and exact source/ref/workflow identity using the existing `prebuilt_release.py`/`serrian-update` verification policy. Report whether the implementation is actually eligible for the ordinary `serrian-update` command, together with any pending/failed gate. Never describe a pushed source commit, uploaded image, mutable tag or incomplete publisher run as a qualified release.
+
+Signed-image verification, verified backups, host/configuration identity, resource limits, owner confirmation, health checks, retained previous releases and data-aware rollback remain intact. Release publication/eligibility is distinct from deployment. The owner performs Phase 0 deployment using `serrian-update`; do not access or deploy to the owner's homeserver without separate explicit authorization.
+
 This permanent requirement applies from Worlds Pass 2A onward. Each completed pass must be usable and deployable by itself, with all earlier functionality intact. Future passes may add capabilities, but may not be prerequisites for current routes, navigation, persistence or controls. Split work into smaller complete increments when necessary.
 
 Before declaring completion:
@@ -8,11 +22,11 @@ Before declaring completion:
 - Commit complete ordered migrations and their snapshots/journal. Rehearse both fresh installs and upgrades over existing data in disposable PostgreSQL. Preserve older data representations and document any compatibility limits.
 - Execute production build, TypeScript, lint, relevant unit/database/browser regressions and actual desktop/phone verification. Record actual results and unresolved failures honestly.
 - Preserve all systems outside the authorized pass and unrelated checkout changes.
-- Create a clean local commit, or explicitly identify a commit-ready checkpoint, and stop at the authorized pass boundary.
+- Commit and push the completed, tested pass directly to `main`, verify its required release pipeline and stop at the authorized pass boundary.
 
 The completion report must state the release commit, completed features, build/tests, migration ordering, configuration changes, controlled deployment steps, rollback/recovery considerations, remaining blockers and readiness for GitHub push/server deployment.
 
-Deployment itself requires explicit authorization. A pass completion does not authorize a remote push, server deployment or Production database write.
+Normal tested-pass commit/push to `origin/main` is required by the permanent workflow. Server deployment and Production database writes require separate explicit authorization.
 
 ## Controlled release and recovery
 

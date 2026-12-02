@@ -4,6 +4,14 @@ Owner assignment: 1 December 2026. **Overall Phase 0 classification: PASS for th
 
 ## Final destination and route architecture
 
+## Main publication correction — 1 December 2026
+
+The owner explicitly rejected separate development branches and required direct `main`/`origin/main` development. Creating the Convergence branch was a workflow error. Before correction, the checkout and both main refs were clean at `d6b0721df0bfa29cd3e91cced1a621f29fc2ef76`, while the completed five-pass branch ended at `0b597cf16bc347cd54732dc09ef08de861e90689`. All five ordered pass commits and their exact 64-path inventory were verified; no unrelated owner changes were present. `main` was safely fast-forwarded to that completed history without reset, force-push, discarded work or rewritten commits.
+
+The correction updates only AGENTS, this report and the permanent development/deployment standard. Product, schema and gameplay bytes remain the completed Phase 0 candidate. All future assignments must verify `main` before work, commit/push tested passes directly there and verify all four required source/recovery/Ubuntu/publisher workflows plus signed-image/updater eligibility. The final correction SHA, complete workflow receipts, immutable image digest and actual release eligibility are reported in the delivery receipt. Publication does not authorize homeserver deployment or Phase 1.
+
+## Destination architecture
+
 | Destination | Canonical route | Purpose and permission boundary |
 | --- | --- | --- |
 | Administration | `/admin` | Existing administrator account/role management; unchanged. |
@@ -129,7 +137,7 @@ Database/migration impact for all five passes: no new/changed schema, migration,
 
 ## Known limits and review state
 
-- This is an implementation/review branch and draft PR, not a Production deployment or merge. `main` is kept at the owner's existing commit. No owner service was restarted and no shared database was accessed.
+- The original review-branch closeout below is historical. The owner subsequently authorized and required publication to `main`/`origin/main` through the correction above. The five original commits are preserved. This is not a Production deployment; no owner service was restarted and no shared database was accessed.
 - No attachment, persistent read/unread, session, IC/OOC or G.O.D.-private channel feature exists in the audited Chat schema. These are deferred, rather than simulated or silently classified. Historical active-Campaign rooms and original archive/moderation policies remain intact.
 - Browser validation uses installed headless Chrome and desktop, 390px and native-touch emulation. It does not establish physical-device or owner acceptance, broad renderer/artistic acceptance, or acceptance of the unfinished gameplay placeholders.
 - The separately retained historical Build 8 DB suite has three pre-existing failures against a deliberately closed authored-commitment path. Current service suites are used and the closed path is preserved. Those old cases are not described as passing or repaired by Phase 0.
