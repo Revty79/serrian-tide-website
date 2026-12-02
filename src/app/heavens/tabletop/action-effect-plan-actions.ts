@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { ruleIncomingActionEffectInTransaction } from "@/features/tabletop-operations/action-effect-plan-service";
 
 import { revalidatePath } from "next/cache";
@@ -57,6 +58,7 @@ async function mutate<T>(encounterIdInput: number, operation: (
 }
 
 export async function getActionEffectWorkspace(encounterIdInput: number): Promise<ActionEffectWorkspaceView | null> {
+  await requireCombatUnavailable();
   const encounterId = positiveId(encounterIdInput, "Encounter");
   const access = await requireGod();
   return db.transaction(async (tx) => {
@@ -71,6 +73,7 @@ export async function getActionEffectWorkspace(encounterIdInput: number): Promis
 }
 
 export async function generateActionEffectPlan(encounterId: number, declarationId: number, ordinaryRuling?: import("@/features/tabletop-operations/ordinary-attack-consequence-service").OrdinaryAttackRuling): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, (tx, context, actor) => generateActionEffectPlanInTransaction(
     tx,
     context,
@@ -81,6 +84,7 @@ export async function generateActionEffectPlan(encounterId: number, declarationI
 }
 
 export async function approveActionEffectPlan(encounterId: number, planId: number, reason = ""): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => approveActionEffectPlanInTransaction(
     tx,
     context,
@@ -91,6 +95,7 @@ export async function approveActionEffectPlan(encounterId: number, planId: numbe
 }
 
 export async function amendActionEffectAmount(encounterId: number, planId: number, effectId: number, amount: number, reason: string): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => amendActionEffectAmountInTransaction(
     tx,
     context,
@@ -104,11 +109,13 @@ export async function amendActionEffectAmount(encounterId: number, planId: numbe
 
 export async function ruleIncomingActionEffect(encounterId: number, planId: number, effectId: number,
   input: { disposition: "damage" | "healing" | "allow" | "prevent" | "location"; amount?: number; hitLocationNumber?: number; reason: string }): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => ruleIncomingActionEffectInTransaction(tx, context, actor,
     positiveId(planId, "Action Effect Plan"), positiveId(effectId, "Action Effect"), input));
 }
 
 export async function declineActionEffect(encounterId: number, planId: number, effectId: number, reason: string): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => declineActionEffectInTransaction(
     tx,
     context,
@@ -120,6 +127,7 @@ export async function declineActionEffect(encounterId: number, planId: number, e
 }
 
 export async function addManualActionEffect(encounterId: number, planId: number, targetParticipantId: number, instruction: string, reason: string): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, (tx, context, actor) => addManualActionEffectInTransaction(
     tx,
     context,
@@ -132,6 +140,7 @@ export async function addManualActionEffect(encounterId: number, planId: number,
 }
 
 export async function resolveManualActionEffect(encounterId: number, planId: number, effectId: number, outcome: string, reason: string): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => resolveManualActionEffectInTransaction(
     tx,
     context,
@@ -144,6 +153,7 @@ export async function resolveManualActionEffect(encounterId: number, planId: num
 }
 
 export async function declineActionEffectPlan(encounterId: number, planId: number, reason: string): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => declineActionEffectPlanInTransaction(
     tx,
     context,
@@ -154,6 +164,7 @@ export async function declineActionEffectPlan(encounterId: number, planId: numbe
 }
 
 export async function applyActionEffectPlan(encounterId: number, planId: number): Promise<string> {
+  await requireCombatUnavailable();
   return mutate(encounterId, (tx, context, actor) => applyActionEffectPlanInTransaction(
     tx,
     context,
@@ -163,11 +174,13 @@ export async function applyActionEffectPlan(encounterId: number, planId: number)
 }
 
 export async function retryActionEffectPlan(encounterId: number, planId: number): Promise<string> {
+  await requireCombatUnavailable();
   return applyActionEffectPlan(encounterId, planId);
 }
 
 export async function ruleOrdinaryAttackConsequence(encounterId: number, planId: number,
   ruling: import("@/features/tabletop-operations/ordinary-attack-consequence-service").OrdinaryAttackRuling): Promise<void> {
+  await requireCombatUnavailable();
   const { ruleOrdinaryAttackConsequenceInTransaction } = await import("@/features/tabletop-operations/action-effect-plan-service");
   await mutate(encounterId, (tx, context, actor) => ruleOrdinaryAttackConsequenceInTransaction(tx, context, actor, positiveId(planId, "Effect Plan"), ruling));
 }

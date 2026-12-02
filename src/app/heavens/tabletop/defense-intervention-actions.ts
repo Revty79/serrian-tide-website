@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -60,6 +61,7 @@ async function mutate<T>(encounterIdInput: number, work: (
 }
 
 export async function getDefenseInterventionWorkspace(encounterIdInput: number): Promise<DefenseInterventionWorkspaceView | null> {
+  await requireCombatUnavailable();
   const encounterId = positiveId(encounterIdInput, "Encounter");
   const access = await requireGod();
   return db.transaction(async (tx) => {
@@ -74,6 +76,7 @@ export async function getDefenseInterventionWorkspace(encounterIdInput: number):
 }
 
 export async function declareDefenseIntervention(encounterId: number, input: DefenseDeclarationInput, roll?: { method: RollMethod; enteredTotal?: number | null }): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, (tx, context, actor) => declareDefenseInterventionInTransaction(tx, context, actor, input, roll));
 }
 
@@ -83,6 +86,7 @@ export async function recordDeclaredAttackRoll(encounterId: number, declarationI
   manualTarget?: number | null;
   manualLabel?: string;
 }): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, async (tx, context, actor) => (
     await recordDeclaredAttackRollInTransaction(tx, context, actor, positiveId(declarationId, "Action declaration"), input)
   ).id);
@@ -92,12 +96,14 @@ export async function recordDeclaredResponseRoll(encounterId: number, reactionId
   method: RollMethod;
   enteredTotal?: number | null;
 }): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, async (tx, context, actor) => (
     await recordDeclaredResponseRollInTransaction(tx, context, actor, positiveId(reactionId, "Response declaration"), input)
   ).id);
 }
 
 export async function resolveDeclaredDefenses(encounterId: number, declarationId: number): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, async (tx, context, actor) => {
     await resolveDeclaredDefensesInTransaction(tx, context, actor, positiveId(declarationId, "Action declaration"));
   });
@@ -109,6 +115,7 @@ export async function ruleOnDefenseIntervention(encounterId: number, reactionId:
   modifiedOutcome?: string;
   defenseSucceeded?: boolean;
 }): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => ruleOnDefenseInterventionInTransaction(
     tx,
     context,
@@ -119,6 +126,7 @@ export async function ruleOnDefenseIntervention(encounterId: number, reactionId:
 }
 
 export async function cancelDeclaredResponse(encounterId: number, reactionId: number, reason: string, refundByExplicitRuling = false): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => cancelDeclaredResponseInTransaction(
     tx,
     context,
@@ -137,10 +145,12 @@ export async function saveDodgeSkillPathMapping(encounterId: number, input: {
   reviewState: "review-required" | "approved";
   notes?: string;
 }): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, (tx, context, actor) => saveDodgeSkillPathMappingInTransaction(tx, context, actor, input));
 }
 
 export async function removeDodgeSkillPathMapping(encounterId: number, mappingId: number): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, (tx, context, actor) => removeDodgeSkillPathMappingInTransaction(
     tx,
     context,

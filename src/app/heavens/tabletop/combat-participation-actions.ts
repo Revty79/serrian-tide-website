@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { requireGod } from "@/lib/server-access";
@@ -10,6 +11,7 @@ import { resolveCombatSpellRecoveryInTransaction, resolveCombatRevivalExpiration
   type CombatSpellRecoveryRuling } from "@/features/tabletop-operations/combat-spell-recovery-service";
 
 export async function resolveCombatSpellRecovery(encounterId: number, input: CombatSpellRecoveryRuling) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, encounterId, access.user.id);
@@ -21,6 +23,7 @@ export async function resolveCombatSpellRecovery(encounterId: number, input: Com
 }
 
 export async function resolveCombatRevivalExpiration(encounterId: number, input: { participantId: number; effectId: number; stabilized: boolean; reason: string }) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, encounterId, access.user.id);
@@ -32,6 +35,7 @@ export async function resolveCombatRevivalExpiration(encounterId: number, input:
 }
 
 export async function ruleCombatCondition(encounterId: number, input: CombatConditionCommand) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, encounterId, access.user.id);
@@ -45,6 +49,7 @@ export async function ruleCombatCondition(encounterId: number, input: CombatCond
 }
 
 export async function changeCombatParticipation(encounterId: number, input: CombatParticipationCommand) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, encounterId, access.user.id);

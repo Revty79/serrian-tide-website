@@ -1,4 +1,6 @@
 "use server";
+import { assertNoncombatRollRequest } from "@/features/convergence/retirement";
+import { assertNoncombatEncounterInTransaction, assertNoncombatStoredRollInTransaction } from "@/features/convergence/noncombat-service";
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -84,8 +86,10 @@ export async function getGodRollHistory(
 
 export async function recordGodRoll(input: RollRecordRequest): Promise<RollLedgerEntry> {
   const access = await requireGod();
+  assertNoncombatRollRequest(input);
   const result = await db.transaction(async (tx) => {
     const actor = await getGodRollActor(tx, input.sessionId, access.user.id);
+    await assertNoncombatEncounterInTransaction(tx, input.encounterId, { campaignId: actor.campaignId, sessionId: input.sessionId });
     const recorded = await recordRollInTransaction(tx, actor, input);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
@@ -105,8 +109,10 @@ export async function recordGodWeaponGovernanceRoll(
   input: GodWeaponGovernanceRollRequest,
 ): Promise<RollLedgerEntry> {
   const access = await requireGod();
+  assertNoncombatRollRequest(input);
   const recorded = await db.transaction(async (tx) => {
     const actor = await getGodRollActor(tx, input.sessionId, access.user.id);
+    await assertNoncombatEncounterInTransaction(tx, input.encounterId, { campaignId: actor.campaignId, sessionId: input.sessionId });
     const created = await recordGodWeaponGovernanceRollInTransaction(tx, actor, input);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
@@ -130,6 +136,7 @@ export async function voidGodRoll(
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const actor = await getGodRollActor(tx, sessionId, access.user.id);
+    await assertNoncombatStoredRollInTransaction(tx, sessionId, rollId, actor.campaignId);
     const voided = await voidRollInTransaction(tx, actor, sessionId, rollId, reason);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
@@ -148,10 +155,12 @@ export async function voidGodRoll(
 async function publishRollAmendment(
   sessionId: number,
   mutate: (tx: Transaction, actor: AuthorizedRollActor) => Promise<RollLedgerEntry>,
+  rollId: number,
 ): Promise<RollLedgerEntry> {
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const actor = await getGodRollActor(tx, sessionId, access.user.id);
+    await assertNoncombatStoredRollInTransaction(tx, sessionId, rollId, actor.campaignId);
     const amended = await mutate(tx, actor);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
@@ -168,9 +177,9 @@ async function publishRollAmendment(
 }
 
 export async function correctGodRoll(input: RollCorrectionRequest): Promise<RollLedgerEntry> {
-  return publishRollAmendment(input.sessionId, (tx, actor) => correctRollInTransaction(tx, actor, input));
+  return publishRollAmendment(input.sessionId, (tx, actor) => correctRollInTransaction(tx, actor, input), input.rollId);
 }
 
 export async function recordGodRollRuling(input: RollRulingRequest): Promise<RollLedgerEntry> {
-  return publishRollAmendment(input.sessionId, (tx, actor) => recordRollRulingInTransaction(tx, actor, input));
+  return publishRollAmendment(input.sessionId, (tx, actor) => recordRollRulingInTransaction(tx, actor, input), input.rollId);
 }

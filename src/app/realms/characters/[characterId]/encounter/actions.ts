@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -32,6 +33,7 @@ function refreshPlayerEncounter(characterId: number): void {
 }
 
 export async function getPlayerEncounter(characterId: number) {
+  await requireCombatUnavailable();
   const access = await requirePlayer();
   return db.transaction((tx) => readPlayerEncounterInTransaction(tx, characterId, access.user.id));
 }
@@ -73,12 +75,14 @@ async function mutatePlayerEncounter<T>(
 }
 
 export async function holdPlayerInitiative(characterId: number): Promise<void> {
+  await requireCombatUnavailable();
   await mutatePlayerEncounter(characterId, "initiative.hold", "initiative", (tx, context) => (
     holdParticipantInitiativeInTransaction(tx, context, characterId)
   ));
 }
 
 export async function passPlayerInitiative(characterId: number): Promise<void> {
+  await requireCombatUnavailable();
   await mutatePlayerEncounter(characterId, "initiative.pass", "initiative", (tx, context) => (
     passParticipantInitiativeInTransaction(tx, context, characterId)
   ));
@@ -88,6 +92,7 @@ export async function startPlayerWeaponAction(
   characterId: number,
   input: { targetCharacterId: number; itemId: number; instanceId: number | null; heldIntervention?: boolean },
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutatePlayerEncounter(characterId, "action.weapon", "action", async (tx, context) => {
     await startWeaponActionInTransaction(tx, context, {
       sourceCharacterId: characterId,
@@ -104,6 +109,7 @@ export async function startPlayerSpellAction(
   request: SpellCastRequest,
   heldIntervention = false,
 ): Promise<void> {
+  await requireCombatUnavailable();
   if (request.casterCharacterId !== characterId) throw new Error("A Player may cast only as their own Character.");
   await mutatePlayerEncounter(characterId, "action.spell", "action", async (tx, context, playerUserId) => {
     await startSpellActionInTransaction(tx, context, request, playerUserId, heldIntervention);
@@ -111,6 +117,7 @@ export async function startPlayerSpellAction(
 }
 
 export async function preparePlayerSpellAction(characterId: number, request: SpellCastRequest) {
+  await requireCombatUnavailable();
   if (request.casterCharacterId !== characterId) throw new Error("A Player may cast only as their own Character.");
   const access = await requirePlayer();
   return db.transaction(async (tx) => {
@@ -129,6 +136,7 @@ export async function declarePlayerReaction(
     defendingInstanceId?: number | null;
   },
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutatePlayerEncounter(characterId, "reaction.declare", "reaction", async (tx, context) => {
     await declareEncounterReactionInTransaction(tx, context, {
       ...input,
@@ -151,6 +159,7 @@ export async function recordPlayerEncounterRoll(
     notes?: string;
   },
 ) {
+  await requireCombatUnavailable();
   return mutatePlayerEncounter(characterId, "roll.record", "roll", (tx, context, playerUserId) => recordRollInTransaction(
     tx,
     {

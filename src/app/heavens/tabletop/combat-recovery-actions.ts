@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { requireGod } from "@/lib/server-access";
@@ -8,6 +9,7 @@ import { publishTabletopInvalidationInTransaction } from "@/features/tabletop-op
 import { completeRetainedCombatEffectPlanInTransaction } from "@/features/tabletop-operations/action-effect-plan-service";
 
 export async function completeRetainedCombatEffectPlan(encounterId: number, input: { planId: number; reason: string }) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, access.user.id);
@@ -21,11 +23,13 @@ export async function completeRetainedCombatEffectPlan(encounterId: number, inpu
 }
 
 export async function getCombatRecovery(encounterId: number) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction((tx) => readCombatRecoveryInTransaction(tx, encounterId, { authority: "god-owner", userId: access.user.id }));
 }
 
 export async function settleCombatEffectRemainder(encounterId: number, input: { planId: number; reason: string }) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, access.user.id);
@@ -40,6 +44,7 @@ export async function settleCombatEffectRemainder(encounterId: number, input: { 
 }
 
 export async function withdrawCombatCheckpoint(encounterId: number, input: { checkpointId: number; reason: string }) {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction(async (tx) => {
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, access.user.id);

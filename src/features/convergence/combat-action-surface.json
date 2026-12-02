@@ -1,0 +1,317 @@
+{
+  "description": "Network entry points fenced before any retired execution. Retained mixed exports require separate scoped checks.",
+  "modules": [
+    {
+      "file": "src/app/heavens/tabletop/action-declaration-actions.ts",
+      "retired": [
+        "declareGodCombatMovement",
+        "getActionDeclarationWorkspace",
+        "createActionDeclarationDraft",
+        "ruleCombatSourceResolution",
+        "editActionDeclarationDraft",
+        "lockActionDeclaration",
+        "reviseLockedActionDeclaration",
+        "commitActionDeclaration",
+        "reconcileResponderOpportunity",
+        "addExceptionalResponder",
+        "markActionDeclarationAwaitingRuling",
+        "continueActionDeclarationAfterRuling",
+        "interruptActionDeclaration",
+        "cancelActionDeclaration",
+        "abandonActionDeclaration",
+        "resolveActionDeclaration",
+        "resumeInterruptedActionDeclaration",
+        "restartInterruptedActionDeclaration",
+        "correctActionDeclarationRemainingCost",
+        "completeActionDeclarationTiming"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/action-effect-plan-actions.ts",
+      "retired": [
+        "getActionEffectWorkspace",
+        "generateActionEffectPlan",
+        "approveActionEffectPlan",
+        "amendActionEffectAmount",
+        "ruleIncomingActionEffect",
+        "declineActionEffect",
+        "addManualActionEffect",
+        "resolveManualActionEffect",
+        "declineActionEffectPlan",
+        "applyActionEffectPlan",
+        "retryActionEffectPlan",
+        "ruleOrdinaryAttackConsequence"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-aid-actions.ts",
+      "retired": [
+        "getEncounterCombatAid"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-freeze-actions.ts",
+      "retired": [
+        "setEncounterCombatFrozen"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-participation-actions.ts",
+      "retired": [
+        "resolveCombatSpellRecovery",
+        "resolveCombatRevivalExpiration",
+        "ruleCombatCondition",
+        "changeCombatParticipation"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-projection-actions.ts",
+      "retired": [
+        "getGodCombatProjection",
+        "getGodCombatEntityInformation"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-recovery-actions.ts",
+      "retired": [
+        "completeRetainedCombatEffectPlan",
+        "getCombatRecovery",
+        "settleCombatEffectRemainder",
+        "withdrawCombatCheckpoint"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/combat-xp-actions.ts",
+      "retired": [
+        "awardCombatExperience"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/defense-intervention-actions.ts",
+      "retired": [
+        "getDefenseInterventionWorkspace",
+        "declareDefenseIntervention",
+        "recordDeclaredAttackRoll",
+        "recordDeclaredResponseRoll",
+        "resolveDeclaredDefenses",
+        "ruleOnDefenseIntervention",
+        "cancelDeclaredResponse",
+        "saveDodgeSkillPathMapping",
+        "removeDodgeSkillPathMapping"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/firearm-attack-actions.ts",
+      "retired": [
+        "getFirearmAttackWorkspace",
+        "previewFirearmAttack",
+        "declareFirearmAttack",
+        "commitFirearmAttackTrigger",
+        "fireFirearmAttack",
+        "finalizeFirearmAttackConsequences",
+        "cancelFirearmAttack"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/firearm-readiness-actions.ts",
+      "retired": [
+        "getFirearmReadinessWorkspace",
+        "initializeFirearmState",
+        "startFirearmPreparation",
+        "correctFirearmState",
+        "recordFirearmManualHandling"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/initiative-actions.ts",
+      "retired": [
+        "getEncounterInitiativeRuntime",
+        "getEncounterInitiativeCapacityOptions",
+        "initializeEncounterInitiative",
+        "enrollLateEncounterInitiativeParticipant",
+        "beginGenericInitiativeAction",
+        "advanceEncounterInitiativeTimeline",
+        "holdEncounterInitiative",
+        "passEncounterInitiative",
+        "setEncounterInitiativeParticipationStatus",
+        "resumeSuspendedEncounterInitiative",
+        "overrideCurrentEncounterInitiative",
+        "applyEncounterInitiativeDelta",
+        "overrideNormalEncounterInitiative",
+        "refreshEncounterInitiativeCapacity",
+        "addEncounterDeferredInitiativeCost",
+        "settleEncounterDeferredInitiativeCost",
+        "interruptEncounterPendingAction",
+        "abandonEncounterPendingAction",
+        "endEncounterPendingAction",
+        "resumeEncounterPendingAction",
+        "restartEncounterPendingAction",
+        "adjustEncounterPendingActionRemainingCost",
+        "resumeEncounterPendingActionWithAdjustedCost",
+        "completeEncounterPendingActionManually",
+        "advanceEncounterInitiativeRound",
+        "correctEncounterInitiativeRuntime",
+        "closeEncounterInitiative"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/player-combat-ruling-actions.ts",
+      "retired": [
+        "getGodPlayerCombatRulingRequests",
+        "ruleGodPlayerCombatRequest"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/realms/characters/[characterId]/encounter/actions.ts",
+      "retired": [
+        "getPlayerEncounter",
+        "holdPlayerInitiative",
+        "passPlayerInitiative",
+        "startPlayerWeaponAction",
+        "startPlayerSpellAction",
+        "preparePlayerSpellAction",
+        "declarePlayerReaction",
+        "recordPlayerEncounterRoll"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/realms/tabletop/combat-projection-actions.ts",
+      "retired": [
+        "getPlayerCombatProjection",
+        "getPlayerCombatEntityInformation"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/realms/tabletop/player-combat-actions.ts",
+      "retired": [
+        "declarePlayerCombatMovement",
+        "setPlayerInitiativeDisposition",
+        "submitPlayerCombatRulingRequest",
+        "clarifyPlayerCombatRulingRequest",
+        "cancelPlayerCombatRulingRequest",
+        "startPlayerFirearmPreparation",
+        "declarePlayerWeaponAttack",
+        "declarePlayerDefense",
+        "rollPlayerDeclaredResponse",
+        "declarePlayerSpell",
+        "applyPlayerCombatConsequences",
+        "declarePlayerItemOrAbility",
+        "rollPlayerDeclaredAttack",
+        "declarePlayerFirearmAttack",
+        "commitPlayerFirearmTrigger",
+        "firePlayerFirearmAttack"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/features/combat-screen/command-actions.ts",
+      "retired": [
+        "readCombatInventory",
+        "handleCombatInventory",
+        "ruleCombatInventoryCost",
+        "readCombatCommandSources",
+        "readCombatTargetAnatomy",
+        "readCombatSpellOptions",
+        "readCombatItemAbilityOptions",
+        "previewCombatChoice",
+        "submitCombatChoice",
+        "submitCombatDefense",
+        "previewCombatDefense",
+        "readCombatAbilityResponseChoices",
+        "previewCombatMovement",
+        "fillCombatMagazine",
+        "drawCombatMeleeWeapon",
+        "applyCombatFirearmCatalog"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/features/combat-screen/operation-actions.ts",
+      "retired": [
+        "readCombatOperations",
+        "readCombatRecoveryConditions",
+        "prepareCombatResult",
+        "confirmCombatAttackReport",
+        "applyCombatAttackRuling",
+        "confirmCombatSpellReport",
+        "commitCombatFirearmTrigger",
+        "applyCombatFirearmResult",
+        "confirmCombatEffectRuling",
+        "reviewCombatItemReport",
+        "readCombatCloseout",
+        "endCombatWithAwards",
+        "forceEndCombat"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/features/combat-screen/screen-actions.ts",
+      "retired": [
+        "readCombatScreen",
+        "listPlayerCombatEncounters"
+      ],
+      "retained": []
+    },
+    {
+      "file": "src/app/heavens/tabletop/runtime-integration-actions.ts",
+      "retired": [
+        "applyEncounterDamage",
+        "healEncounterParticipant",
+        "addEncounterInjury",
+        "resolveEncounterInjury",
+        "mutateEncounterMana",
+        "addEncounterCondition",
+        "resolveEncounterCondition",
+        "addEncounterModifier",
+        "endEncounterModifier",
+        "setEncounterEquipmentState",
+        "startEncounterWeaponAction",
+        "prepareEncounterSpellAction",
+        "prepareEncounterItemAction",
+        "prepareEncounterCreatureAbilityAction",
+        "startEncounterCreatureAttack",
+        "startEncounterSpellAction",
+        "startEncounterItemAction",
+        "startEncounterCreatureAbilityAction",
+        "resolveEncounterAuthoredAction",
+        "declareEncounterReaction",
+        "resolveEncounterReaction",
+        "ruleOnInterruptedEncounterReaction",
+        "executeImmediateEncounterSpell",
+        "executeImmediateEncounterItem",
+        "executeImmediateEncounterCreatureAbility"
+      ],
+      "retained": [
+        "getEncounterCreatureCatalog",
+        "spawnEncounterCreatures"
+      ]
+    },
+    {
+      "file": "src/app/heavens/tabletop/closeout-actions.ts",
+      "retired": [
+        "bindEncounterEffectDuration",
+        "correctEncounterEffectDurationRemaining",
+        "expireEncounterEffectDurationNow"
+      ],
+      "retained": [
+        "getEncounterCloseout",
+        "finalizeEncounterCloseout"
+      ]
+    }
+  ]
+}

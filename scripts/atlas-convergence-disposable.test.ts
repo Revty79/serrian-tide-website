@@ -1,0 +1,112 @@
+/** Owned loopback fixtures only. Never reads .env.local, restores a backup, or accesses owner services. */
+import assert from "node:assert/strict";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { createWriteStream, existsSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { hashPassword } from "better-auth/crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import pg from "pg";
+import { chromium, type APIResponse, type Browser, type BrowserContext } from "playwright-core";
+import { preparationJourney, type RestorationHarness } from "./atlas-convergence-journey";
+
+const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
+assert.ok(["C", "D", "E", "F"].includes(stage));
+const production = stage === "F";
+const out = path.resolve("artifacts/atlas-convergence-restoration", stage);
+const password = "Restoration-Owned-Fixture-Only!";
+async function freePort() {
+  const listener = createServer();
+  await new Promise<void>((resolve, reject) => { listener.once("error", reject); listener.listen(0, "127.0.0.1", resolve); });
+  const address = listener.address(); assert.ok(address && typeof address === "object");
+  await new Promise<void>(resolve => listener.close(() => resolve()));
+  assert.ok(![3000, 3001, 5432, 5433].includes(address.port)); return address.port;
+}
+async function main() {
+  await mkdir(out, { recursive: true });
+  const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-convergence-")), data = path.join(root, "postgres");
+  const dbPort = await freePort(), appPort = await freePort(); assert.notEqual(dbPort, appPort);
+  const base = `http://127.0.0.1:${appPort}`, databaseUrl = `postgresql://postgres@127.0.0.1:${dbPort}/serrian_combat_completion_dev`;
+  const pgBin = process.env.SERRIAN_TEST_POSTGRES_BIN ?? "C:/Program Files/PostgreSQL/18/bin";
+  const executable = (name: string) => path.join(pgBin, `${name}${process.platform === "win32" ? ".exe" : ""}`);
+  const cacheFile = path.resolve("artifacts/atlas-convergence-restoration/runtime-cache.json");
+  let checkout = path.join(root, "runtime");
+  try {
+    const previous = JSON.parse(await readFile(cacheFile, "utf8"));
+    if (previous.packageLockSha256 === createHash("sha256").update(await readFile("package-lock.json")).digest("hex")) checkout = previous.checkout;
+  } catch { /* First owned runtime; never reuse owner .next or environment. */ }
+  assert.ok(path.resolve(checkout).startsWith(path.resolve(tmpdir(), "serrian-atlas-convergence-")) && path.basename(checkout) === "runtime");
+  await mkdir(checkout, { recursive: true });
+  const source = createHash("sha256");
+  const inputs = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "scripts", "drizzle", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).sort();
+  for (const file of inputs) { const bytes = await readFile(file), target = path.resolve(checkout, file); assert.ok(target.startsWith(checkout + path.sep)); await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); source.update(file + "\0").update(bytes); }
+  await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
+  const sourceSha256 = source.digest("hex"), dist = production ? ".next-restoration-production" : ".next-restoration-development";
+  await writeFile(path.join(out, "owned-environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, sourceSha256 }, null, 2));
+  const environment: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: production ? "production" : "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "restoration-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
+  delete environment.NODE_TEST_CONTEXT; delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
+  const fontMock = path.resolve("artifacts/regions-s42-build-error/cached-font-responses.cjs");
+  if (!environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES && existsSync(fontMock)) environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fontMock;
+  const log = createWriteStream(path.join(out, "runtime.log"), { flags: "a" });
+  const execute = (args: string[]) => new Promise<void>((resolve, reject) => { const child = spawn(process.execPath, args, { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); child.stdout!.pipe(log, { end: false }); child.stderr!.pipe(log, { end: false }); child.once("error", reject); child.once("exit", code => code === 0 ? resolve() : reject(Error(`Owned command failed (${code}): ${args.join(" ")}; see runtime.log`))); });
+  let started = false, pool: pg.Pool | undefined, appPool: pg.Pool | undefined, browser: Browser | undefined, server: ChildProcess | undefined;
+  const groups: string[] = [], errors: string[] = [];
+  try {
+    execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
+    execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${dbPort}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
+    const admin = new pg.Pool({ connectionString: `postgresql://postgres@127.0.0.1:${dbPort}/postgres` }); try { await admin.query("CREATE DATABASE serrian_combat_completion_dev"); } finally { await admin.end(); }
+    pool = new pg.Pool({ connectionString: databaseUrl }); await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
+    Object.assign(process.env, environment, { SERRIAN_DISPOSABLE_COMBAT_SCREENS: "true" });
+    const app = await import("../src/db"); appPool = app.pool;
+    const { screenFixture } = await import("./fixtures/combat-screens-browser-fixture");
+    const fixture = await app.db.transaction(tx => screenFixture(tx, "restoration-main"));
+    const retained = await app.db.transaction(tx => screenFixture(tx, "restoration-retained-open"));
+    // Synthetic completed history is fixture setup, not an executed combat outcome.
+    await pool.query("UPDATE campaign_session SET status='completed',completed_at=now() WHERE id=$1", [fixture.sessionId]);
+    await pool.query("UPDATE campaign_session_scene SET status='completed',completed_at=now() WHERE session_id=$1", [fixture.sessionId]);
+    await pool.query("UPDATE campaign_session_encounter SET status='completed',completed_at=now() WHERE session_id=$1", [fixture.sessionId]);
+    await pool.query("UPDATE campaign_session_encounter_initiative SET status='closed',closed_at=now() WHERE encounter_id=$1", [fixture.encounterId]);
+    const hashed = await hashPassword(password);
+    const actors = new Map<string, string>([["god", fixture.godId], ["player", fixture.playerId], ["all", retained.godId]]);
+    for (const [name, roles] of [["admin", ["admin"]], ["outsider", ["god"]], ["roleless", []], ["god-player", ["god", "player"]], ["admin-player", ["admin", "player"]], ["admin-god", ["admin", "god"]]] as const) {
+      const id = `restoration-${name}`; actors.set(name, id);
+      await pool.query('INSERT INTO "user"(id,name,email,email_verified,username,display_username) VALUES($1,$1,$2,true,$1,$1)', [id, `${id}@example.invalid`]);
+      await pool.query("INSERT INTO account(id,issuer,account_id,provider_id,user_id,password,updated_at) VALUES($1,'local:credential',$2,'credential',$2,$3,now())", [`${id}-credential`, id, hashed]);
+      for (const role of roles) await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,$2)", [id, role]);
+    }
+    await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,'admin'),($1,'player') ON CONFLICT DO NOTHING", [retained.godId]);
+    for (const id of actors.values()) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
+    const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
+    const worldId = await worlds.createWorld(fixture.godId, { name: "Preserved fixture World" });
+    await worlds.getWorld(fixture.godId, worldId);
+    await terrain.changeTerrain(fixture.godId, worldId, { action: "create", requestId: randomUUID(), name: "Retained synthetic map", initial: "land", settings: { gridWidth: 64, gridHeight: 64, widthKm: 1, heightKm: 1 } });
+    await writeFile(path.join(out, "environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, fixture, retained, worldId, sourceSha256 }, null, 2));
+    if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) { const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"); await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]); }
+    await writeFile(cacheFile, JSON.stringify({ checkout, packageLockSha256: createHash("sha256").update(await readFile("package-lock.json")).digest("hex") }));
+    if (production) await execute(["node_modules/next/dist/bin/next", "build"]);
+    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", production ? "start" : "dev", "--hostname", "127.0.0.1", "--port", String(appPort)], { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
+    const deadline = Date.now() + 180_000;
+    while (true) { assert.equal(server.exitCode, null); try { if ((await fetch(`${base}/login`)).ok) break; } catch { /* Owned startup. */ } assert.ok(Date.now() < deadline, "Owned app must start"); await new Promise(resolve => setTimeout(resolve, 250)); }
+    browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    const contexts = new Map<string, BrowserContext>();
+    for (const [name, id] of actors) { const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
+    contexts.set("anonymous", await browser.newContext());
+    const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
+    const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete };
+    await preparationJourney(harness);
+    assert.deepEqual(errors, []);
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: 0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
+  } finally {
+    if (browser) await browser.close();
+    if (server?.pid && server.exitCode === null) { if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }); else server.kill("SIGTERM"); }
+    log.end(); if (appPool) await appPool.end(); if (pool) await pool.end();
+    if (started) execFileSync(executable("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { windowsHide: true, stdio: "ignore" });
+    for (const port of [appPort, dbPort]) { const listener = createServer(); await new Promise<void>((resolve, reject) => { listener.once("error", reject); listener.listen(port, "127.0.0.1", resolve); }); await new Promise<void>(resolve => listener.close(() => resolve())); }
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

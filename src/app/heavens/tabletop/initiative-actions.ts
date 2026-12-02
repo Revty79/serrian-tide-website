@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { assertCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
 
 import { and, asc, eq } from "drizzle-orm";
@@ -321,6 +322,7 @@ async function mutateOwnedInitiative(
 }
 
 export async function getEncounterInitiativeRuntime(encounterId: number): Promise<InitiativeRuntimeView | null> {
+  await requireCombatUnavailable();
   assertPositiveId(encounterId, "Encounter");
   const access = await requireGod();
   const state = await db.transaction(async (tx) => {
@@ -334,6 +336,7 @@ export async function getEncounterInitiativeRuntime(encounterId: number): Promis
 export async function getEncounterInitiativeCapacityOptions(
   encounterId: number,
 ): Promise<InitiativeTrackerCapacityInput[]> {
+  await requireCombatUnavailable();
   assertPositiveId(encounterId, "Encounter");
   const access = await requireGod();
   return db.transaction(async (tx) => {
@@ -380,6 +383,7 @@ export async function initializeEncounterInitiative(
   encounterId: number,
   movementModes: ReadonlyArray<{ characterId: number; movementMode: string }> = [],
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(encounterId, "Encounter");
   const access = await requireGod();
   const requestedModes = new Map(movementModes.map((entry) => [entry.characterId, entry.movementMode]));
@@ -455,6 +459,7 @@ export async function initializeEncounterInitiative(
 }
 
 export async function enrollLateEncounterInitiativeParticipant(encounterId: number, characterId: number, movementMode?: string): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   const { changeCombatParticipation } = await import("./combat-participation-actions");
   await changeCombatParticipation(encounterId, { participantId: characterId, operation: "arrive", movementMode,
     expectedRevision: 0, requestKey: `retained-enrollment-${characterId}`, reason: "G.O.D. confirmed late Initiative enrollment." });
@@ -472,6 +477,7 @@ export async function beginGenericInitiativeAction(
     heldIntervention?: boolean;
   },
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(input.actorCharacterId);
   assertPositiveId(encounterId, "Encounter");
   await requireGod();
@@ -479,6 +485,7 @@ export async function beginGenericInitiativeAction(
 }
 
 export async function advanceEncounterInitiativeTimeline(encounterId: number, expectedStateToken: string): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   return mutateOwnedInitiative(encounterId, (state) => {
     assertExpectedInitiativeState(state, expectedStateToken);
     return advanceInitiativeToNextEvent(state);
@@ -486,17 +493,20 @@ export async function advanceEncounterInitiativeTimeline(encounterId: number, ex
 }
 
 export async function holdEncounterInitiative(encounterId: number, characterId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => holdInitiative(state, characterId), { disposition: { participantId: characterId, kind: "hold" } });
 }
 
 export async function passEncounterInitiative(encounterId: number, characterId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => passInitiative(state, characterId), { disposition: { participantId: characterId, kind: "pass" } });
 }
 
 export async function setEncounterInitiativeParticipationStatus(encounterId: number, characterId: number, status: InitiativeParticipationStatus,
   expectedRevision = 0, requestKey = `retained-participation-${characterId}-${status}-${expectedRevision}`): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   if (status === "holding") return holdEncounterInitiative(encounterId, characterId);
   if (status === "passed") return passEncounterInitiative(encounterId, characterId);
   if (status !== "active" && status !== "suspended") throw new Error("Choose a valid participation state.");
@@ -507,6 +517,7 @@ export async function setEncounterInitiativeParticipationStatus(encounterId: num
 }
 
 export async function resumeSuspendedEncounterInitiative(encounterId: number, characterId: number, expectedRevision: number, requestKey: string): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   return setEncounterInitiativeParticipationStatus(encounterId, characterId, "active", expectedRevision, requestKey);
 }
 
@@ -515,6 +526,7 @@ export async function overrideCurrentEncounterInitiative(
   characterId: number,
   currentInitiative: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => setCurrentInitiative(state, characterId, currentInitiative));
 }
@@ -524,6 +536,7 @@ export async function applyEncounterInitiativeDelta(
   characterId: number,
   delta: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => applyDirectInitiativeDelta(state, characterId, delta));
 }
@@ -534,6 +547,7 @@ export async function overrideNormalEncounterInitiative(
   normalTotalInitiative: number,
   mode: CapacityChangeMode,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => changeNormalTotalInitiative(
     state,
@@ -549,6 +563,7 @@ export async function refreshEncounterInitiativeCapacity(
   mode: CapacityChangeMode,
   movementMode?: string,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, async (state, context, tx) => {
     const capacity = await resolveInitiativeCapacityInTransaction(tx, characterId, context.campaignId, movementMode);
@@ -567,6 +582,7 @@ export async function addEncounterDeferredInitiativeCost(
   characterId: number,
   amount: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => addDeferredInitiativeCost(state, characterId, amount));
 }
@@ -576,11 +592,13 @@ export async function settleEncounterDeferredInitiativeCost(
   characterId: number,
   amount?: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertCombatParticipantKey(characterId);
   return mutateOwnedInitiative(encounterId, (state) => settleDeferredInitiativeCost(state, characterId, amount));
 }
 
 export async function interruptEncounterPendingAction(encounterId: number, actionId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -589,6 +607,7 @@ export async function interruptEncounterPendingAction(encounterId: number, actio
 }
 
 export async function abandonEncounterPendingAction(encounterId: number, actionId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -597,6 +616,7 @@ export async function abandonEncounterPendingAction(encounterId: number, actionI
 }
 
 export async function endEncounterPendingAction(encounterId: number, actionId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -605,6 +625,7 @@ export async function endEncounterPendingAction(encounterId: number, actionId: n
 }
 
 export async function resumeEncounterPendingAction(encounterId: number, actionId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -613,6 +634,7 @@ export async function resumeEncounterPendingAction(encounterId: number, actionId
 }
 
 export async function restartEncounterPendingAction(encounterId: number, actionId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -625,6 +647,7 @@ export async function adjustEncounterPendingActionRemainingCost(
   actionId: number,
   remainingInitiativeCost: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -637,6 +660,7 @@ export async function resumeEncounterPendingActionWithAdjustedCost(
   actionId: number,
   remainingInitiativeCost: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -648,6 +672,7 @@ export async function completeEncounterPendingActionManually(
   encounterId: number,
   actionId: number,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   assertPositiveId(actionId, "Pending Action");
   return mutateOwnedInitiative(encounterId, async (state, _context, tx) => {
     await assertLegacyPendingActionControl(tx, encounterId, actionId);
@@ -660,6 +685,7 @@ export async function advanceEncounterInitiativeRound(
   force = false,
   expectedStateToken: string,
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   return mutateOwnedInitiative(encounterId, async (state, context, tx) => {
     assertExpectedInitiativeState(state, expectedStateToken);
     const changed = advanceInitiativeRound(state, force);
@@ -679,6 +705,7 @@ export async function correctEncounterInitiativeRuntime(
   encounterId: number,
   input: { roundNumber: number; stepNumber: number; timelineInitiative: number },
 ): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   return mutateOwnedInitiative(
     encounterId,
     (state) => correctInitiativeRuntimePosition(state, input),
@@ -687,5 +714,6 @@ export async function correctEncounterInitiativeRuntime(
 }
 
 export async function closeEncounterInitiative(encounterId: number): Promise<InitiativeRuntimeView> {
+  await requireCombatUnavailable();
   return mutateOwnedInitiative(encounterId, (state) => closeInitiativeRuntime(state));
 }

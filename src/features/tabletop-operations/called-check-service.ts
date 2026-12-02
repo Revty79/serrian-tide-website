@@ -1,4 +1,6 @@
 import "server-only";
+import { assertNoncombatEncounterType } from "@/features/convergence/retirement";
+import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
 
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 
@@ -266,13 +268,14 @@ async function assertActiveContext(
     if (!scene) throw new Error("That Scene does not belong to the active Session.");
   }
   if (encounterId !== null) {
-    const [encounter] = await tx.select({ id: campaignSessionEncounter.id }).from(campaignSessionEncounter).where(and(
+    const [encounter] = await tx.select({ id: campaignSessionEncounter.id, encounterType: campaignSessionEncounter.encounterType }).from(campaignSessionEncounter).where(and(
       eq(campaignSessionEncounter.id, encounterId),
       eq(campaignSessionEncounter.sceneId, sceneId!),
       eq(campaignSessionEncounter.sessionId, context.id),
       eq(campaignSessionEncounter.campaignId, context.campaignId),
     )).limit(1);
     if (!encounter) throw new Error("That Encounter does not belong to the exact Scene and Session.");
+    assertNoncombatEncounterType(encounter.encounterType);
   }
 }
 
@@ -515,6 +518,7 @@ export async function answerCalledCheckInTransaction(
     if (character.characterId !== actor.characterId || character.campaignId !== request.campaignId) throw new Error("A Player cannot answer another Character's Called Check.");
     if (batch.visibility === "god-only" || request.recipientKind !== "pc") throw new Error("This Called Check is not answerable by a Player.");
   }
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   if (request.responseIdempotencyKey === idempotencyKey && request.rollId !== null) return replayAnsweredRoll(tx, request.rollId, actor.userId, method, input);
   if (request.status !== "pending" || request.rollId !== null) throw new Error("This Called Check no longer has an open Roll slot.");
   if (session && session.status !== "active") throw new Error("Reopen the Session before answering this Called Check.");
@@ -571,6 +575,7 @@ export async function cancelCalledCheckInTransaction(
 ): Promise<void> {
   const { request } = await lockCalledRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const normalizedReason = requiredText(reason, "Cancellation reason", 500);
   if (request.status === "cancelled" && request.cancellationReason === normalizedReason) return;
   if (request.status !== "pending" && !(request.status === "requires-god-ruling" && request.rollId === null)) {
@@ -590,6 +595,7 @@ export async function rerollCalledCheckInTransaction(
 ): Promise<number> {
   const { request } = await lockCalledRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const normalizedReason = requiredText(reason, "Reroll reason", 500);
   const [existing] = await tx.select({ id: campaignSessionCalledCheckRequest.id }).from(campaignSessionCalledCheckRequest)
     .where(eq(campaignSessionCalledCheckRequest.parentRequestId, request.id)).limit(1);
@@ -631,6 +637,7 @@ export async function ruleCalledCheckInTransaction(
 ): Promise<void> {
   const { request } = await lockCalledRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const ruling = requiredText(rulingText, "G.O.D. ruling", 2000);
   if (request.status !== "requires-god-ruling") throw new Error("This Called Check is not awaiting a G.O.D. ruling.");
   const now = new Date();
@@ -647,6 +654,7 @@ export async function revealCalledCheckInTransaction(
 ): Promise<void> {
   const { request, batch } = await lockCalledRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   if (batch.visibility !== "god-only") throw new Error("Only a secret Called Check can be revealed.");
   if (request.rollId === null) throw new Error("Resolve the secret Called Check before revealing it.");
   if (request.revealedAt !== null) {
@@ -726,6 +734,7 @@ export async function callHighLowInTransaction(
   if (request.participantCharacterId !== character.characterId || request.campaignId !== character.campaignId || request.mode === "neutral") {
     throw new Error("A Player may call High/Low only for their own assigned request.");
   }
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const idempotencyKey = requiredText(input.idempotencyKey, "Call idempotency key", 200);
   const side = enumValue(["low", "high"] as const, input.side, "High/Low call");
   if (request.callIdempotencyKey === idempotencyKey && request.calledSide === side) return;
@@ -754,6 +763,7 @@ export async function answerHighLowInTransaction(
       throw new Error("A Player may roll only their own player-called/player-rolled High/Low request.");
     }
   }
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   if (request.responseIdempotencyKey === idempotencyKey && request.rollId !== null) return replayAnsweredRoll(tx, request.rollId, actor.userId, method, input);
   if (request.status !== "pending" || request.rollId !== null) throw new Error("This High/Low request no longer has an open Roll slot.");
   if (request.mode !== "neutral" && request.calledSide === null) throw new Error("The Player must lock High or Low before the Roll.");
@@ -794,6 +804,7 @@ export async function answerHighLowInTransaction(
 export async function cancelHighLowInTransaction(tx: CalledCheckTransaction, actorUserId: string, requestId: number, reason: string): Promise<void> {
   const request = await lockHighLowRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const normalizedReason = requiredText(reason, "Cancellation reason", 500);
   if (request.status === "cancelled" && request.cancellationReason === normalizedReason) return;
   if (request.status !== "pending") throw new Error("Only a pending High/Low request may be cancelled.");
@@ -805,6 +816,7 @@ export async function cancelHighLowInTransaction(tx: CalledCheckTransaction, act
 export async function rerollHighLowInTransaction(tx: CalledCheckTransaction, actorUserId: string, requestId: number, reason: string): Promise<number> {
   const request = await lockHighLowRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const normalizedReason = requiredText(reason, "Reroll reason", 500);
   const [existing] = await tx.select({ id: campaignSessionHighLowRequest.id }).from(campaignSessionHighLowRequest)
     .where(eq(campaignSessionHighLowRequest.parentRequestId, request.id)).limit(1);
@@ -842,6 +854,7 @@ export async function rerollHighLowInTransaction(tx: CalledCheckTransaction, act
 export async function ruleHighLowInTransaction(tx: CalledCheckTransaction, actorUserId: string, requestId: number, rulingText: string): Promise<void> {
   const request = await lockHighLowRequest(tx, requestId);
   await loadGodSession(tx, request.sessionId, actorUserId, false);
+  await assertNoncombatEncounterInTransaction(tx, request.encounterId, { campaignId: request.campaignId, sessionId: request.sessionId });
   const ruling = requiredText(rulingText, "G.O.D. ruling", 2000);
   if (request.status !== "requires-god-ruling") throw new Error("This High/Low result is not awaiting a G.O.D. ruling.");
   await tx.update(campaignSessionHighLowRequest).set({ status: "resolved", rulingText: ruling, resolvedAt: new Date() })

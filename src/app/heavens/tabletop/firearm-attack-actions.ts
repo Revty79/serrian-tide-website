@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -68,6 +69,7 @@ async function mutate<T>(
 }
 
 export async function getFirearmAttackWorkspace(encounterIdInput: number): Promise<FirearmAttackWorkspaceView> {
+  await requireCombatUnavailable();
   const encounterId = positiveId(encounterIdInput, "Encounter");
   const access = await requireGod();
   return db.transaction(async (tx) => {
@@ -80,6 +82,7 @@ export async function previewFirearmAttack(
   encounterId: number,
   command: FirearmAttackCommand,
 ): Promise<FirearmAttackPreview> {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, positiveId(encounterId, "Encounter"), access.user.id);
@@ -91,6 +94,7 @@ export async function declareFirearmAttack(
   encounterId: number,
   command: DeclareFirearmAttackCommand,
 ): Promise<{ attackId: number; status: string; reused: boolean }> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [command.actorParticipantId, command.targetParticipantId], (tx, context, actorUserId) => (
     declareFirearmAttackInTransaction(tx, context, actorUserId, command)
   ));
@@ -102,6 +106,7 @@ export async function commitFirearmAttackTrigger(
   actorParticipantId: number,
   roll?: DeclarationRollInput,
 ): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [actorParticipantId], (tx, context, actorUserId) => (
     commitFirearmAttackTriggerInTransaction(tx, context, actorUserId, positiveId(attackId, "Firearm Attack"), roll)
   ));
@@ -113,6 +118,7 @@ export async function fireFirearmAttack(
   characterIds: readonly number[],
   command: FirearmAttackRollCommand,
 ): Promise<FirearmAttackFireResult> {
+  await requireCombatUnavailable();
   return mutate(encounterId, characterIds, (tx, context, actorUserId) => (
     fireFirearmAttackInTransaction(tx, context, actorUserId, positiveId(attackId, "Firearm Attack"), command)
   ));
@@ -123,6 +129,7 @@ export async function finalizeFirearmAttackConsequences(
   attackId: number,
   characterIds: readonly number[],
 ): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, characterIds, (tx, context, actorUserId) => (
     finalizeFirearmAttackConsequencesInTransaction(tx, context, actorUserId, positiveId(attackId, "Firearm Attack"))
   ));
@@ -134,6 +141,7 @@ export async function cancelFirearmAttack(
   actorParticipantId: number,
   reason: string,
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutate(encounterId, [actorParticipantId], (tx, context, actorUserId) => (
     cancelFirearmAttackInTransaction(tx, context, actorUserId, positiveId(attackId, "Firearm Attack"), reason)
   ));

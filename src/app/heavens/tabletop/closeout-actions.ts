@@ -1,4 +1,6 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
+import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
 
 import { revalidatePath } from "next/cache";
 
@@ -68,6 +70,7 @@ export async function finalizeEncounterCloseout(
     );
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, actor);
     assertCampaignRuntimeOperator(actor, context.ownerUserId, "Encounter closeout");
+    await assertNoncombatEncounterInTransaction(tx, encounterId, { campaignId: context.campaignId, sessionId: context.sessionId });
     const finalized = await finalizeEncounterCloseoutInTransaction(tx, context, input);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: context.campaignId,
@@ -120,6 +123,7 @@ export async function bindEncounterEffectDuration(
   encounterId: number,
   input: { effectKind: DurationEffectKind; effectId: number; characterId: number },
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutateDuration(encounterId, (tx, context) => bindExistingEffectDurationInTransaction(tx, context, input).then(() => undefined));
   refreshCloseout([input.characterId]);
 }
@@ -129,6 +133,7 @@ export async function correctEncounterEffectDurationRemaining(
   bindingId: number,
   remainingValue: number,
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutateDuration(encounterId, (tx, context) => setDurationRemainingInTransaction(
     tx,
     context,
@@ -141,5 +146,6 @@ export async function expireEncounterEffectDurationNow(
   encounterId: number,
   bindingId: number,
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutateDuration(encounterId, (tx, context) => expireDurationNowInTransaction(tx, context, bindingId));
 }

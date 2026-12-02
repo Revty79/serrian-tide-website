@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -67,6 +68,7 @@ export async function getFirearmReadinessWorkspace(
   selectedCharacterId: number | null,
   selectedItemInstanceId: number | null,
 ): Promise<FirearmWorkspaceView> {
+  await requireCombatUnavailable();
   const encounterId = positiveId(encounterIdInput, "Encounter");
   const access = await requireGod();
   return db.transaction(async (tx) => {
@@ -79,6 +81,7 @@ export async function initializeFirearmState(
   encounterId: number,
   command: InitializeFirearmStateCommand,
 ): Promise<{ itemInstanceId: number; stateVersion: number; reused: boolean }> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [command.characterId], (tx, context, actorUserId) => (
     initializeFirearmStateInTransaction(tx, context, actorUserId, command)
   ));
@@ -88,6 +91,7 @@ export async function startFirearmPreparation(
   encounterId: number,
   command: StartFirearmPreparationCommand,
 ): Promise<{ preparationId: number; status: string; pendingActionId: number | null; reused: boolean }> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [command.characterId], (tx, context, actorUserId) => (
     startFirearmPreparationInTransaction(tx, context, actorUserId, command)
   ));
@@ -97,6 +101,7 @@ export async function correctFirearmState(
   encounterId: number,
   command: FirearmStateCorrectionCommand,
 ): Promise<number> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [command.characterId], (tx, context, actorUserId) => (
     correctFirearmStateInTransaction(tx, context, actorUserId, command)
   ));
@@ -106,6 +111,7 @@ export async function recordFirearmManualHandling(
   encounterId: number,
   command: { characterId: number; itemInstanceId: number; reason: string },
 ): Promise<void> {
+  await requireCombatUnavailable();
   return mutate(encounterId, [command.characterId], (tx, context, actorUserId) => (
     recordFirearmManualHandlingInTransaction(tx, context, actorUserId, command)
   ));

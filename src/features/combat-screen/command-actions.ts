@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { effectiveCreatureSnapshotInTransaction } from '@/features/forms/effective-form-service';
 import { readFormCapabilitiesInTransaction } from '@/features/forms/form-capability-service';
 import { readFormReturnDue } from '@/features/forms/form-lifecycle-service';
@@ -47,6 +48,7 @@ import { campaignSessionEncounterActionDeclaration as inventoryDeclaration, camp
 import { parseActionDeclarationDraft } from "@/features/tabletop-operations/action-declaration";
 
 export async function readCombatInventory(scope: CombatScreenScope, characterId: number) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     if (actor.authority === "player" && actor.characterId !== characterId) throw new Error("Choose your own Character.");
     if (actor.authority === "god-owner" && await readOpenDeclarationCheckpoint(tx, context.encounterId)) {
@@ -65,9 +67,11 @@ export async function readCombatInventory(scope: CombatScreenScope, characterId:
   });
 }
 export async function handleCombatInventory(scope: CombatScreenScope, command: CombatInventoryCommand, requestCost = false) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => { if (requestCost) return await requestInventoryCost(tx, context, actor, command); return await startCombatInventory(tx, context, actor, command); }, true);
 }
 export async function ruleCombatInventoryCost(scope: CombatScreenScope, requestId: number, cost: number, reason: string) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     if (actor.authority !== "god-owner" || !Number.isFinite(cost) || cost < 0 || !reason.trim()) throw new Error("G.O.D. must supply a finite nonnegative cost and reason.");
     await ruleOnPlayerCombatRequestInTransaction(tx, context, actor.userId, requestId, { status: "approved", response: reason, ruling: { initiativeCost: cost } });
@@ -90,6 +94,7 @@ const object = (value: unknown): Record<string, unknown> => value && typeof valu
 const records = (value: unknown) => Array.isArray(value) ? value.map(object) : [];
 
 export async function readCombatCommandSources(scope: CombatScreenScope, participantId: number) {
+  await requireCombatUnavailable();
   const loaded = await authorized(scope, async (tx, context, actor) => {
     if (actor.authority === "player" && actor.characterId !== participantId) throw new Error("Only your own Character's sources are readable.");
     const [row] = await tx.select({ participantKind: member.participantKind, snapshot: member.creatureSnapshotJson, local: member.localStateJson, isNpc: campaignCharacter.isNpc,
@@ -191,6 +196,7 @@ export async function readCombatCommandSources(scope: CombatScreenScope, partici
 }
 
 export async function readCombatTargetAnatomy(scope: CombatScreenScope, targetId: number) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context) => {
     const [row] = await tx.select({ snapshot: member.creatureSnapshotJson, npcKind: campaignCharacter.npcKind }).from(member)
       .leftJoin(campaignCharacter, eq(campaignCharacter.id, member.characterId)).where(and(eq(member.encounterId, context.encounterId), eq(member.characterId, targetId)));
@@ -201,6 +207,7 @@ export async function readCombatTargetAnatomy(scope: CombatScreenScope, targetId
 }
 
 export async function readCombatSpellOptions(scope: CombatScreenScope, participantId: number, source: SpellCastSourceRequest) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     if (actor.authority === "player" && participantId !== actor.characterId) throw new Error("Only your own Spell sources are readable.");
     const [row] = await tx.select({ isNpc: campaignCharacter.isNpc }).from(member).leftJoin(campaignCharacter, eq(campaignCharacter.id, member.characterId)).where(and(eq(member.encounterId, context.encounterId), eq(member.characterId, participantId)));
@@ -212,6 +219,7 @@ export async function readCombatSpellOptions(scope: CombatScreenScope, participa
   });
 }
 export async function readCombatItemAbilityOptions(scope: CombatScreenScope, participantId: number, powerIdInput: number) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     if (actor.authority === "player" && participantId !== actor.characterId) throw new Error("Only your own Item Ability sources are readable.");
     const [row] = await tx.select({ constructionJson: itemPowerConstruction.documentJson, sourceDataJson: skillExtension.dataJson, fixedPowerLevel: itemPower.fixedPowerLevel })
@@ -235,16 +243,22 @@ export async function readCombatItemAbilityOptions(scope: CombatScreenScope, par
     };
   });
 }
-export async function previewCombatChoice(scope: CombatScreenScope, choice: CombatChoice) { return authorized(scope, (tx, context, actor) => previewCombatChoiceInTransaction(tx, context, actor, choice)); }
-export async function submitCombatChoice(scope: CombatScreenScope, input: CombatSubmission) { return authorized(scope, (tx, context, actor) => submitCombatChoiceInTransaction(tx, context, actor, input), true); }
-export async function submitCombatDefense(scope: CombatScreenScope, input: DefenseDeclarationInput, roll?: DeclarationRollInput) { return authorized(scope, (tx, context, actor) => declareDefenseInterventionInTransaction(tx, context, actor, input, roll), true); }
-export async function previewCombatDefense(scope: CombatScreenScope, input: DefenseDeclarationInput) { return authorized(scope, (tx, context, actor) => previewDefenseInterventionInTransaction(tx, context, actor, input)); }
+export async function previewCombatChoice(scope: CombatScreenScope, choice: CombatChoice) {
+  await requireCombatUnavailable(); return authorized(scope, (tx, context, actor) => previewCombatChoiceInTransaction(tx, context, actor, choice)); }
+export async function submitCombatChoice(scope: CombatScreenScope, input: CombatSubmission) {
+  await requireCombatUnavailable(); return authorized(scope, (tx, context, actor) => submitCombatChoiceInTransaction(tx, context, actor, input), true); }
+export async function submitCombatDefense(scope: CombatScreenScope, input: DefenseDeclarationInput, roll?: DeclarationRollInput) {
+  await requireCombatUnavailable(); return authorized(scope, (tx, context, actor) => declareDefenseInterventionInTransaction(tx, context, actor, input, roll), true); }
+export async function previewCombatDefense(scope: CombatScreenScope, input: DefenseDeclarationInput) {
+  await requireCombatUnavailable(); return authorized(scope, (tx, context, actor) => previewDefenseInterventionInTransaction(tx, context, actor, input)); }
 export async function readCombatAbilityResponseChoices(scope: CombatScreenScope, participantId: number, opportunityId: number) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => (await readAbilityResponseChoicesInTransaction(tx, context, actor, participantId, opportunityId))
     .map(({ kind, ref, name, activationType, status, explanation, initiativeCost, definition, ruling }) => ({ kind, ref, name, activationType, status, explanation, initiativeCost,
       requiresResolutionRuling: "abilityName" in definition ? !definition.authoring || definition.authoring.resolutionMode === "manual" : !ruling?.mode || ruling.mode === "manual-god-ruling" })));
 }
 export async function previewCombatMovement(scope: CombatScreenScope, participantId: number, mode: string, distance: number) {
+  await requireCombatUnavailable();
   return authorized(scope, (tx, context, actor) => {
     if (actor.authority === "player" && actor.characterId !== participantId) throw new Error("Choose your own Character.");
     return resolveCombatMovementInTransaction(tx, context, participantId, mode, distance);
@@ -252,13 +266,16 @@ export async function previewCombatMovement(scope: CombatScreenScope, participan
 }
 
 export async function fillCombatMagazine(scope: CombatScreenScope, command: CombatMagazineFillCommand) {
+  await requireCombatUnavailable();
   return authorized(scope, (tx, context, actor) => startCombatMagazineFill(tx, context, actor, command), true);
 }
 
 export async function drawCombatMeleeWeapon(scope: CombatScreenScope, command: MeleeDrawCommand) {
+  await requireCombatUnavailable();
   return authorized(scope, (tx, context, actor) => startMeleeDraw(tx, context, actor, command), true);
 }
 
 export async function applyCombatFirearmCatalog(scope: CombatScreenScope, command: { characterId: number; itemInstanceId: number; expectedVersion: number }) {
+  await requireCombatUnavailable();
   return authorized(scope, (tx, context, actor) => applyFirearmCatalogConfigurationInTransaction(tx, context, actor, command), true);
 }

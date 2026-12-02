@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { db } from "@/db";
 import { requirePlayer } from "@/lib/server-access";
@@ -6,6 +7,7 @@ import { lockPlayerCombatContextInTransaction } from "@/features/tabletop-operat
 import { readCombatEntityInformationInTransaction, readCombatProjectionInTransaction } from "@/features/tabletop-operations/combat-projection-service";
 
 export async function getPlayerCombatProjection(encounterId: number, characterId: number) {
+  await requireCombatUnavailable();
   const access = await requirePlayer();
   return db.transaction(async (tx) => {
     const context = await lockPlayerCombatContextInTransaction(tx, encounterId, characterId, access.user.id);
@@ -14,6 +16,7 @@ export async function getPlayerCombatProjection(encounterId: number, characterId
 }
 
 export async function getPlayerCombatEntityInformation(encounterId: number, characterId: number, participantId: number) {
+  await requireCombatUnavailable();
   const access = await requirePlayer();
   return db.transaction(async (tx) => {
     const context = await lockPlayerCombatContextInTransaction(tx, encounterId, characterId, access.user.id);

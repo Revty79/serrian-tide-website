@@ -5,8 +5,8 @@ import type { CreatureCatalogEntry, SpawnEncounterCreaturesInput } from "@/featu
 import { getEncounterInitiativeRuntime } from "@/app/heavens/tabletop/initiative-actions";
 import styles from "./combat-screen.module.css";
 
-export function CreaturePicker({ encounterId, initialized = false, disabled = false, onAdded }: {
-  encounterId: number; initialized?: boolean; disabled?: boolean; onAdded: () => void | Promise<void>;
+export function CreaturePicker({ encounterId, initialized = false, disabled = false, preparationOnly = false, onAdded }: {
+  encounterId: number; initialized?: boolean; disabled?: boolean; preparationOnly?: boolean; onAdded: () => void | Promise<void>;
 }) {
   const [catalog, setCatalog] = useState<CreatureCatalogEntry[] | null>(null);
   const [search, setSearch] = useState(""), [selected, setSelected] = useState("");
@@ -18,7 +18,7 @@ export function CreaturePicker({ encounterId, initialized = false, disabled = fa
   async function load() {
     if (catalog || running.current) return;
     running.current = true; setBusy(true);
-    try { const values = await getEncounterCreatureCatalog(encounterId); const runtime = await getEncounterInitiativeRuntime(encounterId); setActiveInitiative(runtime?.runtime.status === "active"); setCatalog(values); setMessage(""); }
+    try { const values = await getEncounterCreatureCatalog(encounterId); const runtime = preparationOnly ? null : await getEncounterInitiativeRuntime(encounterId); setActiveInitiative(runtime?.runtime.status === "active"); setCatalog(values); setMessage(""); }
     catch (error) { setMessage(error instanceof Error ? error.message : "The Creature catalog could not be loaded."); }
     finally { running.current = false; setBusy(false); }
   }
@@ -27,8 +27,9 @@ export function CreaturePicker({ encounterId, initialized = false, disabled = fa
     <p className={styles.muted}>Choose a Creature and quantity for this Encounter. Each copy keeps its own HP, actions, and history.</p>
     {!catalog ? <button type="button" className="st-button" disabled={busy} onClick={() => void load()}>{busy ? "Loading Creatures…" : "Load Creature catalog"}</button> : <form onSubmit={async (event) => {
       event.preventDefault(); if (running.current || disabled || !creature) return;
-      const values = { creatureId: creature.id, quantity: Number(quantity), joinInitiative: initialized || activeInitiative,
-        ...(initialized || activeInitiative ? { movementMode: movement || creature.movementModes[0] } : {}) };
+      const joinInitiative = !preparationOnly && (initialized || activeInitiative);
+      const values = { creatureId: creature.id, quantity: Number(quantity), joinInitiative,
+        ...(joinInitiative ? { movementMode: movement || creature.movementModes[0] } : {}) };
       // Keep the exact request after an uncertain response. Editing the form
       // deliberately starts a different request; live refresh never does.
       if (!pending.current) pending.current = { ...values, requestKey: crypto.randomUUID() };
@@ -43,9 +44,9 @@ export function CreaturePicker({ encounterId, initialized = false, disabled = fa
         <option value="">Choose a Creature</option>{catalog.filter((entry) => String(entry.id) === selected || `${entry.name} ${entry.family} ${entry.creatureType}`.toLowerCase().includes(search.toLowerCase())).map((entry) => <option value={entry.id} key={entry.id}>{entry.name} · {entry.size}</option>)}
       </select></label>
       <label className="st-field">Quantity<input className="st-control" type="number" required min="1" max="50" step="1" value={quantity} disabled={busy} onChange={(event) => { setQuantity(event.target.value); pending.current = null; }} /></label>
-      {(initialized || activeInitiative) && creature ? <label className="st-field">Arrival movement<select className="st-control" value={movement || creature.movementModes[0] || ""} disabled={busy} onChange={(event) => { setMovement(event.target.value); pending.current = null; }}>{creature.movementModes.map((mode) => <option key={mode}>{mode}</option>)}</select></label> : null}
-    </div><button className="st-button" disabled={disabled || busy || !creature || ((initialized || activeInitiative) && !creature.movementModes.length)}>{busy ? "Adding…" : "Add Creatures to Encounter"}</button>
-    {initialized || activeInitiative ? <p className={styles.muted}>Arrivals join the ongoing Initiative using the existing late-entry rules.</p> : null}
+      {!preparationOnly && (initialized || activeInitiative) && creature ? <label className="st-field">Arrival movement<select className="st-control" value={movement || creature.movementModes[0] || ""} disabled={busy} onChange={(event) => { setMovement(event.target.value); pending.current = null; }}>{creature.movementModes.map((mode) => <option key={mode}>{mode}</option>)}</select></label> : null}
+    </div><button className="st-button" disabled={disabled || busy || !creature || (!preparationOnly && (initialized || activeInitiative) && !creature.movementModes.length)}>{busy ? "Adding…" : "Add Creatures to Encounter"}</button>
+    {!preparationOnly && (initialized || activeInitiative) ? <p className={styles.muted}>Arrivals join the ongoing Initiative using the existing late-entry rules.</p> : null}
     </form>}
     {message ? <p role="status">{message}</p> : null}
   </details>;

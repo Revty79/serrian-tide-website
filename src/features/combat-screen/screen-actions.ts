@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
@@ -15,6 +16,7 @@ import { getSceneEncounterWorkspace } from "@/app/heavens/tabletop/encounter-act
 import type { CombatScreenScope } from "./screen-types";
 
 export async function readCombatScreen(scope: CombatScreenScope, selectedId?: number | null) {
+  await requireCombatUnavailable();
   if (scope.role !== "god" && scope.role !== "player") throw new Error("Choose a valid combat role.");
   const access = scope.role === "god" ? await requireGod() : await requirePlayer();
   const data = await db.transaction(async (tx) => {
@@ -46,6 +48,7 @@ export async function readCombatScreen(scope: CombatScreenScope, selectedId?: nu
 }
 
 export async function listPlayerCombatEncounters(characterId: number) {
+  await requireCombatUnavailable();
   const access = await requirePlayer();
   const rows = await db.select({ id: encounter.id, title: encounter.title, status: encounter.status }).from(encounter)
     .innerJoin(member, and(eq(member.encounterId, encounter.id), eq(member.characterId, characterId)))

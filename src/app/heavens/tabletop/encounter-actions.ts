@@ -1,4 +1,5 @@
 "use server";
+import { assertNoncombatEncounterType, combatComingSoonMessage } from "@/features/convergence/retirement";
 import { assertCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
 
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -255,6 +256,7 @@ async function lockOwnedEncounter(
     assertOwnedRootManager(actor, locked.ownerUserId, "Encounter");
   }
   await assertCombatWritableInTransaction(tx, encounterId);
+  if (locked.encounterType === "combat" && locked.status !== "planned") throw new Error(`${combatComingSoonMessage} Existing active or historical combat is read-only; its lifecycle is preserved.`);
   return locked;
 }
 
@@ -465,6 +467,7 @@ export async function updateCampaignSessionEncounter(
     const updated = await db.transaction(async (tx) => {
       const locked = await lockOwnedEncounter(tx, input.id, access.user.id);
       assertEncounterIsEditable(locked.status, locked.sessionStatus, locked.sceneStatus);
+      if (locked.status === "active" && metadata.encounterType === "combat") throw new Error(combatComingSoonMessage);
       const [row] = await tx
         .update(campaignSessionEncounter)
         .set({ ...metadata, updatedAt: new Date() })
@@ -506,6 +509,7 @@ async function applyEncounterLifecycleTransition(
       );
       const locked = await lockOwnedEncounter(tx, encounterId, actor);
       assertCampaignRuntimeOperator(actor, locked.ownerUserId, "Encounter");
+      assertNoncombatEncounterType(locked.encounterType);
       assertParentsAllowLiveEncounter(locked.sessionStatus, locked.sceneStatus);
       const next = transitionEncounter(locked, transition);
       if (next.status === "active") {
@@ -668,7 +672,7 @@ export async function addCampaignSessionEncounterParticipant(
   await db.transaction(async (tx) => {
     const locked = await lockOwnedEncounter(tx, encounterId, access.user.id);
     assertEncounterIsEditable(locked.status, locked.sessionStatus, locked.sceneStatus);
-    if (locked.status === "active") {
+    if (locked.status === "active" && locked.encounterType === "combat") {
       const { changeCombatParticipationInTransaction } = await import("@/features/tabletop-operations/combat-participation-service");
       await changeCombatParticipationInTransaction(tx, encounterId, { authority: "god-owner", userId: access.user.id }, {
         participantId: characterId, operation: "arrive", expectedRevision: 0, requestKey: `retained-arrival-${characterId}`, reason: "G.O.D. added this Scene member to active combat." });

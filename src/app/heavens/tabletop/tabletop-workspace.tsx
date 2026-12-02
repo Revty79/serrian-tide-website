@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 
 import { getNextSessionSequence, type SessionMetadataInput } from "@/features/tabletop-operations/session-foundation";
 import type { SessionRosterEntityKind } from "@/features/tabletop-operations/session-roster";
@@ -249,9 +250,10 @@ export function TabletopWorkspace({
   initialCalledChecks: CalledCheckWorkspaceView | null;
   initialSourceUses: SourceUseRequestView[];
   requestedSessionId: number | null;
-  requestedWorkspace: "checks" | "scenes" | "requests" | null;
+  requestedWorkspace: WorkspaceTab | null;
 }) {
   const router = useRouter();
+  const { mode, godPath, preparation } = useConvergenceTabletop();
   const selectedCampaign = initialData.campaigns.find(({ id }) => id === initialData.selectedCampaignId) ?? null;
   const selectedSession = initialData.sessions.find(({ id }) => id === requestedSessionId)
     ?? initialData.sessions[0]
@@ -303,11 +305,11 @@ export function TabletopWorkspace({
     && (creating || selectedSession?.status !== "completed");
 
   function campaignHref(campaignId: number): string {
-    return `/heavens/tabletop?campaign=${campaignId}`;
+    return `${godPath}?campaign=${campaignId}`;
   }
 
   function sessionHref(sessionId: number): string {
-    return `/heavens/tabletop?campaign=${initialData.selectedCampaignId}&session=${sessionId}`;
+    return `${godPath}?campaign=${initialData.selectedCampaignId}&session=${sessionId}`;
   }
 
   function beginCreate(): void {
@@ -423,13 +425,14 @@ export function TabletopWorkspace({
   return <main className="tabletop-page">
     <header className="tabletop-hero">
       <div>
-        <p>THE HEAVENS / TABLETOP OPERATIONS</p>
-        <h1 className="font-sans">Tabletop Operations</h1>
+        <p>{mode ? "CONVERGENCE / G.O.D." : "THE HEAVENS / TABLETOP OPERATIONS"}</p>
+        <h1 className="font-sans">{mode ? preparation ? "Prepare" : "Run Active" : "Tabletop Operations"}</h1>
         <span>Organize the table. Preserve the living state of the world.</span>
       </div>
       <div className="tabletop-hero__actions">
         {initialData.canAuthor && initialData.selectedCampaignId ? <TabletopLiveRefresh mode="god" campaignId={initialData.selectedCampaignId} /> : null}
         <Link href="/heavens">Return to The Heavens</Link>
+        {mode ? <><Link href={`/convergence/god/${preparation ? "run-active" : "prepare"}${initialData.selectedCampaignId ? `?campaign=${initialData.selectedCampaignId}${selectedSession ? `&session=${selectedSession.id}` : ""}` : ""}`}>{preparation ? "Run Active" : "Prepare"}</Link><Link href={`/convergence/communication${initialData.selectedCampaignId ? `?campaign=${initialData.selectedCampaignId}` : ""}`}>Campaign Communication</Link><Link href="/convergence">Convergence</Link></> : null}
       </div>
     </header>
 
@@ -475,7 +478,7 @@ export function TabletopWorkspace({
 
       {feedback ? <p className={`tabletop-feedback is-${feedback.kind}`}>{feedback.message}</p> : null}
 
-      {!creating && selectedSession && initialSessionCloseout ? <section className="tabletop-active-table">
+      {!preparation && !creating && selectedSession && initialSessionCloseout ? <section className="tabletop-active-table">
         <div><span>ACTIVE TABLE</span><strong>Session {selectedSession.sequenceNumber} · {selectedSession.title}</strong><small>{selectedSession.status}</small></div>
         <div><span>Active Scenes</span><strong>{initialSessionCloseout.scenes.active}</strong><small>{initialSessionCloseout.activeContext.scenes.map(({ title }) => title).join(" · ") || "No active Scenes"}</small></div>
         <footer>{initialData.canAuthor ? <><button type="button" onClick={openCalledChecks}>Called Checks</button><button type="button" onClick={openRollWorkspace}>Roll</button></> : null}<button type="button" onClick={() => setActiveTab("closeout")}>Session Closeout</button></footer>
@@ -508,11 +511,11 @@ export function TabletopWorkspace({
             <button type="button" className={activeTab === "record" ? "is-selected" : ""} onClick={() => setActiveTab("record")}>Session Record</button>
             <button type="button" className={activeTab === "prep" ? "is-selected" : ""} onClick={() => setActiveTab("prep")}>Roster &amp; Prep <span>{initialPrepData?.roster.length ?? 0}</span></button>
             <button type="button" className={activeTab === "scenes" ? "is-selected" : ""} onClick={() => setActiveTab("scenes")}>Scenes <span>{initialSceneData?.scenes.length ?? 0}</span></button>
-            {initialData.canAuthor ? <><button type="button" className={activeTab === "rolls" ? "is-selected" : ""} onClick={openRollWorkspace}>Rolls <span>{initialSessionCloseout?.rolls.total ?? 0}</span></button>
+            {!preparation && initialData.canAuthor ? <><button type="button" className={activeTab === "rolls" ? "is-selected" : ""} onClick={openRollWorkspace}>Rolls <span>{initialSessionCloseout?.rolls.total ?? 0}</span></button>
             <button type="button" className={activeTab === "checks" ? "is-selected" : ""} onClick={openCalledChecks}>Called Checks <span>{initialCalledChecks?.batches.reduce((count, batch) => count + batch.summary.pending, 0) ?? 0}</span></button>
             </> : null}
-            {initialData.canOperate ? <button type="button" className={activeTab === "requests" ? "is-selected" : ""} onClick={() => setActiveTab("requests")}>Requests <span>{initialSourceUses.filter(({ status }) => status === "pending").length}</span></button> : null}
-            <button type="button" className={activeTab === "closeout" ? "is-selected" : ""} onClick={() => setActiveTab("closeout")}>Closeout {initialSessionCloseout?.blockers.length ? <span>{initialSessionCloseout.blockers.length}</span> : null}</button>
+            {!preparation && initialData.canOperate ? <button type="button" className={activeTab === "requests" ? "is-selected" : ""} onClick={() => setActiveTab("requests")}>Requests <span>{initialSourceUses.filter(({ status }) => status === "pending").length}</span></button> : null}
+            {!preparation ? <button type="button" className={activeTab === "closeout" ? "is-selected" : ""} onClick={() => setActiveTab("closeout")}>Closeout {initialSessionCloseout?.blockers.length ? <span>{initialSessionCloseout.blockers.length}</span> : null}</button> : null}
           </nav> : null}
 
           {(creating || selectedSession) && (creating || activeTab === "record") ? <>
@@ -537,9 +540,9 @@ export function TabletopWorkspace({
                 if (selectedSession) setDraft(metadataFromSession(selectedSession));
                 setFeedback(null);
               }}>Cancel</button> : null}
-              {initialData.canOperate && !creating && selectedSession?.status === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Session</button> : null}
-              {initialData.canOperate && !creating && selectedSession?.status === "active" ? <button type="button" disabled={busy} onClick={() => setActiveTab("closeout")}>Review Session Closeout</button> : null}
-              {initialData.canOperate && !creating && selectedSession?.status === "completed" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Session</button> : null}
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Session</button> : null}
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "active" ? <button type="button" disabled={busy} onClick={() => setActiveTab("closeout")}>Review Session Closeout</button> : null}
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "completed" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Session</button> : null}
               {!creating && selectedSession?.status === "planned" ? <button type="button" className="is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Session</button> : null}
             </div>
           </> : null}

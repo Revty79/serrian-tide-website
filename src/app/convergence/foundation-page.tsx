@@ -27,11 +27,11 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
         {data.selectedCharacter ? <p>Selected Character: <strong>{data.selectedCharacter.name}</strong>. <Link href={`/realms/characters/${data.selectedCharacter.id}`}>Open existing Character sheet</Link></p> : null}
       </section> : null}
       {mode === "god" ? <div className={styles.choices}>
-        <Link className={styles.card} href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)}><h2>Prepare</h2><p>Future Campaign and Session preparation, Scenes, Encounters and planning.</p></Link>
+        <Link className={styles.card} href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)}><h2>Prepare</h2><p>Prepare existing Campaign Sessions, Scenes, Encounters and participants.</p></Link>
         <Link className={styles.card} href={convergenceGodHref("run-active", data.selectedCampaign?.id ?? null)}><h2>Run Active</h2><p>Future live Campaign and Session management.</p></Link>
       </div> : null}
       {data.selectedCampaign ? <section className={styles.section}><h2>Campaign Communication</h2><p>Use the existing Campaign channels without starting gameplay.</p><Link href={`/convergence/communication?campaign=${data.selectedCampaign.id}`}>Open Campaign Communication</Link></section> : null}
-      <section className={styles.section}><h2>{mode === "player" ? "Player gameplay is not available yet" : `${workspace === "run-active" ? "Run Active" : workspace === "prepare" ? "Prepare" : "Gameplay"} tools are not available yet`}</h2><p className={styles.notice}>This is the Convergence foundation. Existing Campaigns, Characters and gameplay history are preserved. No legacy Tabletop workspace is opened here.</p></section>
+      <section className={styles.section}><h2>{mode === "player" ? "Player gameplay is not available yet" : "Choose your Campaign context"}</h2><p className={styles.notice}>{mode === "player" ? "Player gameplay is being restored without the retired combat engine." : "Choose an authorized Campaign, then open Prepare or Run Active. Campaign creation and general management remain in Heavens."}</p></section>
     </>}
     <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;

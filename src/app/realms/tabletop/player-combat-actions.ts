@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { assertCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
 
 import { and, eq, sql } from "drizzle-orm";
@@ -48,6 +49,7 @@ import { requirePlayer } from "@/lib/server-access";
 import { declareCombatMovementInTransaction, type CombatMovementCommand } from "@/features/tabletop-operations/combat-movement-service";
 
 export async function declarePlayerCombatMovement(characterId: number, encounterId: number, command: Omit<CombatMovementCommand, "participantId">) {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", (tx, context, actor) =>
     declareCombatMovementInTransaction(tx, context, actor, { ...command, participantId: actor.characterId }));
 }
@@ -123,6 +125,7 @@ export async function setPlayerInitiativeDisposition(
   encounterId: number,
   disposition: "hold" | "pass",
 ): Promise<void> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "initiative", async (tx, context, actor) => {
     if (disposition === "hold") await holdParticipantInitiativeInTransaction(tx, context, actor.characterId);
     else await passParticipantInitiativeInTransaction(tx, context, actor.characterId);
@@ -151,6 +154,7 @@ export async function submitPlayerCombatRulingRequest(
     beyondLongReason?: string;
   },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     const created = await createPlayerCombatRulingRequestInTransaction(tx, context, actor, {
       requestType: input.requestType,
@@ -182,12 +186,14 @@ export async function submitPlayerCombatRulingRequest(
 }
 
 export async function clarifyPlayerCombatRulingRequest(characterId: number, encounterId: number, requestId: number, clarification: string): Promise<void> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", (tx, context, actor) => (
     addPlayerCombatClarificationInTransaction(tx, context, actor, positiveId(requestId, "Ruling request"), clarification)
   ));
 }
 
 export async function cancelPlayerCombatRulingRequest(characterId: number, encounterId: number, requestId: number, reason: string): Promise<void> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", (tx, context, actor) => (
     cancelPlayerCombatRulingRequestInTransaction(tx, context, actor, positiveId(requestId, "Ruling request"), reason)
   ));
@@ -209,6 +215,7 @@ export async function startPlayerFirearmPreparation(
     idempotencyKey: string;
   },
 ): Promise<void> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     await startFirearmPreparationInTransaction(tx, context, actor, {
       characterId: actor.characterId,
@@ -233,6 +240,7 @@ export async function declarePlayerWeaponAttack(
   encounterId: number,
   input: { targetParticipantId: number; itemId: number; instanceId: number | null; idempotencyKey: string; roll?: { method: RollMethod; enteredTotal?: number | null } },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     const submissionId = key(input.idempotencyKey);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`serrian-tide:player-action:${context.campaignId}:${actor.userId}:${submissionId}`}))`);
@@ -306,6 +314,7 @@ export async function declarePlayerDefense(
   encounterId: number,
   input: { opportunityId: number; reactionType: "no-reaction" | "dodge" | "parry" | "block"; protectedTargetParticipantId: number; itemId?: number | null; instanceId?: number | null; roll?: { method: RollMethod; enteredTotal?: number | null } },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "reaction", (tx, context, actor) => (
     declareDefenseInterventionInTransaction(tx, context, actor, {
       opportunityId: positiveId(input.opportunityId, "Responder opportunity"),
@@ -318,6 +327,7 @@ export async function declarePlayerDefense(
 }
 
 export async function rollPlayerDeclaredResponse(characterId: number, encounterId: number, reactionId: number, input: { method: RollMethod; enteredTotal?: number | null }): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "roll", async (tx, context, actor) => {
     const roll = await recordDeclaredResponseRollInTransaction(tx, context, actor, positiveId(reactionId, "Response"), input);
     await resolveDeclaredDefensesAfterResponseIfReadyInTransaction(tx, context, actor, reactionId);
@@ -330,6 +340,7 @@ export async function declarePlayerSpell(
   input: { sourceRef: string; targetParticipantIds: number[]; selections: { targetGroups: Record<string, number[]>; applications: Record<string, Record<string, unknown>> };
     heldIntervention?: boolean; idempotencyKey: string; roll?: { method: RollMethod; enteredTotal?: number | null } },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     const submissionId = key(input.idempotencyKey);
     const request = JSON.parse(JSON.stringify(input));
@@ -356,6 +367,7 @@ export async function declarePlayerSpell(
 }
 
 export async function applyPlayerCombatConsequences(characterId: number, encounterId: number, declarationId: number) {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", (tx, context, actor) =>
     applyRoutineCombatConsequencesInTransaction(tx, context, actor, positiveId(declarationId, "Declaration")));
 }
@@ -366,6 +378,7 @@ export async function declarePlayerItemOrAbility(
     effectSelections?: Record<string, Record<string, unknown>>; eventKey?: string; heldIntervention?: boolean; idempotencyKey: string;
     roll?: { method: RollMethod; enteredTotal?: number | null } },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     if (!["item", "derived-ability"].includes(input.sourceKind)) throw new Error("Choose an owned Item or Derived Ability.");
     const submissionId = key(input.idempotencyKey);
@@ -396,6 +409,7 @@ export async function declarePlayerItemOrAbility(
 }
 
 export async function rollPlayerDeclaredAttack(characterId: number, encounterId: number, declarationId: number, input: { method: RollMethod; enteredTotal?: number | null }): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "roll", async (tx, context, actor) => {
     const roll = await recordDeclaredAttackRollInTransaction(tx, context, actor, positiveId(declarationId, "Declaration"), input);
     await resolveDeclaredDefensesIfReadyInTransaction(tx, context, actor, declarationId);
@@ -408,6 +422,7 @@ export async function declarePlayerFirearmAttack(
   encounterId: number,
   input: { targetParticipantId: number; itemInstanceId: number; firingModeId: number; aimInitiative: number; firingDurationInitiative?: number | null; calledShotRequestId?: number | null; idempotencyKey: string; roll?: { method: RollMethod; enteredTotal?: number | null } },
 ): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", async (tx, context, actor) => {
     const targetParticipantId = participantId(input.targetParticipantId, "Target participant");
     const itemInstanceId = positiveId(input.itemInstanceId, "Firearm instance");
@@ -441,12 +456,14 @@ export async function declarePlayerFirearmAttack(
 }
 
 export async function commitPlayerFirearmTrigger(characterId: number, encounterId: number, attackId: number, roll?: { method: RollMethod; enteredTotal?: number | null }): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "action", (tx, context, actor) => (
     commitFirearmAttackTriggerInTransaction(tx, context, actor, positiveId(attackId, "Firearm attack"), roll)
   ));
 }
 
 export async function firePlayerFirearmAttack(characterId: number, encounterId: number, attackId: number, input: { method: RollMethod; enteredTotal?: number | null }): Promise<number> {
+  await requireCombatUnavailable();
   return withPlayerCombat(characterId, encounterId, "roll", async (tx, context, actor) => {
     const result = await fireFirearmAttackInTransaction(tx, context, actor, positiveId(attackId, "Firearm attack"), input);
     return result.rollId;

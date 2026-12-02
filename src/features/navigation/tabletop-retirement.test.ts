@@ -83,12 +83,10 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-test("no mounted route can import the preserved legacy page or Tabletop screen implementations", () => {
+test("no mounted route can import the preserved legacy pages or retired combat screen implementations", () => {
   const forbidden = new Set([
     "src/app/heavens/tabletop/legacy-page.tsx",
     "src/app/realms/tabletop/legacy-page.tsx",
-    "src/app/heavens/tabletop/tabletop-workspace.tsx",
-    "src/app/realms/tabletop/player-tabletop-workspace.tsx",
     "src/features/combat-screen/combat-route.tsx",
     "src/features/combat-screen/combat-screen.tsx",
   ].map((file) => path.resolve(file)));

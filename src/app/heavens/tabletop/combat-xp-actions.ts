@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -8,6 +9,7 @@ import { publishTabletopInvalidationInTransaction } from "@/features/tabletop-op
 import { requireGod } from "@/lib/server-access";
 
 export async function awardCombatExperience(encounterId: number, input: CombatExperienceDecisionInput): Promise<CombatExperienceReceipt> {
+  await requireCombatUnavailable();
   const access = await requireGod();
   const result = await db.transaction(async (tx) => {
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, access.user.id);

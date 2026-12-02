@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 
 import { revalidatePath } from "next/cache";
 
@@ -18,6 +19,7 @@ function positiveId(value: number, label: string): number {
 }
 
 export async function getGodPlayerCombatRulingRequests(encounterIdInput: number): Promise<PlayerCombatRulingRequestView[]> {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, positiveId(encounterIdInput, "Encounter"), access.user.id);
@@ -39,6 +41,7 @@ export async function ruleGodPlayerCombatRequest(
     beyondLongReason?: string;
   },
 ): Promise<void> {
+  await requireCombatUnavailable();
   const access = await requireGod();
   await db.transaction(async (tx) => {
     const context = await lockOwnedEncounterRuntimeInTransaction(tx, positiveId(encounterIdInput, "Encounter"), access.user.id);

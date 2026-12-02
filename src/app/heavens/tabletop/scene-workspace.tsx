@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 
 import {
   getNextSceneSequence,
@@ -149,6 +150,7 @@ export function SceneWorkspace({
   campaignName: string;
 }) {
   const router = useRouter();
+  const { godPath, preparation } = useConvergenceTabletop();
   const selectedScene = initialData.selectedScene;
   const awards = useCloseoutAwardDraft(`scene:${selectedScene?.id}`, selectedScene?.closeoutAwards ?? { recipients: [], decision: null });
   const [creating, setCreating] = useState(false);
@@ -165,7 +167,7 @@ export function SceneWorkspace({
   const preserveScroll = useInPlaceScrollPreservation();
 
   function sceneHref(sceneId?: number): string {
-    const base = `/heavens/tabletop?campaign=${initialData.campaignId}&session=${initialData.sessionId}`;
+    const base = `${godPath}?campaign=${initialData.campaignId}&session=${initialData.sessionId}&workspace=scenes`;
     return sceneId ? `${base}&scene=${sceneId}` : base;
   }
 
@@ -365,10 +367,10 @@ export function SceneWorkspace({
               if (selectedScene) setDraft(metadataFromScene(selectedScene));
               setFeedback(null);
             }}>Cancel</button> : null}
-            {initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Scene</button> : null}
-            {initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start-parent")}>Start Session</button> : null}
-            {initialData.canOperate && !creating && selectedScene?.status === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("complete")}>Complete Scene</button> : null}
-            {initialData.canOperate && !creating && selectedScene?.status === "completed" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start-parent")}>Start Session</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("complete")}>Complete Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "completed" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Scene</button> : null}
             {!creating && selectedScene?.status === "planned" && initialData.sessionStatus !== "completed" ? <button type="button" className="is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Scene</button> : null}
           </div>
 

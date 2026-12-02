@@ -1,4 +1,5 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requireGod, requirePlayer } from "@/lib/server-access";
@@ -41,6 +42,7 @@ async function authorized<T>(scope: CombatScreenScope, operation: (tx: Tx, conte
   });
 }
 export async function readCombatOperations(scope: CombatScreenScope) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     const rolls = await readRollLedgerInTransaction(tx, { userId: actor.userId, campaignId: context.campaignId, readAs: actor.authority === "god-owner" ? "god-owner" : "player", canRecordGodOnly: actor.authority === "god-owner", characterId: actor.authority === "player" ? actor.characterId : null }, context.sessionId, { encounterId: context.encounterId });
     const sealed = await readOpenDeclarationCheckpoint(tx, context.encounterId);
@@ -56,6 +58,7 @@ export async function readCombatOperations(scope: CombatScreenScope) {
   });
 }
 export async function readCombatRecoveryConditions(encounterId: number, participantId: number) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     const information = await readCombatEntityInformationInTransaction(tx, context, actor, participantId);
     const resources = information.resources;
@@ -65,6 +68,7 @@ export async function readCombatRecoveryConditions(encounterId: number, particip
   });
 }
 export async function prepareCombatResult(scope: CombatScreenScope, declarationId: number, aoeSelections: Readonly<Record<string, readonly number[]>> = {}) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     if (actor.authority !== "god-owner") throw new Error("The G.O.D. reviews completed attack reports.");
     await resolveDeclaredDefensesIfReadyInTransaction(tx, context, actor, declarationId);
@@ -75,6 +79,7 @@ export async function prepareCombatResult(scope: CombatScreenScope, declarationI
   }, true);
 }
 export async function confirmCombatAttackReport(encounterId: number, planId: number, signature: string, ruling?: OrdinaryAttackRuling) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     if (actor.authority !== "god-owner") throw new Error("Only the G.O.D. may approve an attack report.");
     const plan = (await readActionEffectWorkspaceInTransaction(tx, context)).plans.find((entry) => entry.id === planId);
@@ -90,6 +95,7 @@ export async function confirmCombatAttackReport(encounterId: number, planId: num
   }, true);
 }
 export async function applyCombatAttackRuling(encounterId: number, planId: number, declarationId: number, ruling: OrdinaryAttackRuling) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     if (actor.authority !== "god-owner") throw new Error("Only the G.O.D. may rule on damage.");
     await ruleOrdinaryAttackConsequenceInTransaction(tx, context, actor, planId, ruling);
@@ -97,6 +103,7 @@ export async function applyCombatAttackRuling(encounterId: number, planId: numbe
   }, true);
 }
 export async function confirmCombatSpellReport(encounterId: number, planId: number, signature: string) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     if (actor.authority !== "god-owner") throw new Error("Only the G.O.D. may approve a spell report.");
     const plan = (await readActionEffectWorkspaceInTransaction(tx, context)).plans.find((entry) => entry.id === planId);
@@ -108,9 +115,11 @@ export async function confirmCombatSpellReport(encounterId: number, planId: numb
   }, true);
 }
 export async function commitCombatFirearmTrigger(scope: CombatScreenScope, attackId: number) {
+  await requireCombatUnavailable();
   return authorized(scope, (tx, context, actor) => commitFirearmAttackTriggerInTransaction(tx, context, actor, attackId), true);
 }
 export async function applyCombatFirearmResult(scope: CombatScreenScope, attackId: number) {
+  await requireCombatUnavailable();
   return authorized(scope, async (tx, context, actor) => {
     const [attack] = await tx.select().from(firearmAttack).where(and(eq(firearmAttack.id, attackId), eq(firearmAttack.encounterId, context.encounterId))).for("update");
     if (!attack?.triggerPendingActionId) throw new Error("This firearm has no committed firing action.");
@@ -127,6 +136,7 @@ export async function applyCombatFirearmResult(scope: CombatScreenScope, attackI
   }, true);
 }
 export async function confirmCombatEffectRuling(encounterId: number, planId: number, reason: string) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     if (actor.authority !== "god-owner") throw new Error("Only the G.O.D. may confirm this ruling.");
     if (!reason.trim()) throw new Error("Record the specific effect ruling before applying its supported consequences.");
@@ -135,9 +145,11 @@ export async function confirmCombatEffectRuling(encounterId: number, planId: num
 }
 export async function reviewCombatItemReport(encounterId: number, planId: number, signature: string,
   action: { kind: "locations"; locations: Record<string, number> } | { kind: "apply" }) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, (tx, context, actor) => reviewCombatItemReportInTransaction(tx, context, actor, planId, signature, action), true);
 }
 export async function readCombatCloseout(encounterId: number) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     if (await readOpenDeclarationCheckpoint(tx, encounterId)) throw new Error("Wait for simultaneous choices to be revealed before reviewing closeout.");
     const closeout = await readEncounterCloseoutInTransaction(tx, await lockEncounterCloseoutContextInTransaction(tx, encounterId, actor.userId));
@@ -177,6 +189,7 @@ export async function readCombatCloseout(encounterId: number) {
   });
 }
 export async function endCombatWithAwards(encounterId: number, expectedStateToken: string, input: FinalizeEncounterCloseoutInput) {
+  await requireCombatUnavailable();
   return authorized({ role: "god", encounterId }, async (tx, context, actor) => {
     await assertCombatWritableInTransaction(tx, encounterId);
     const closeoutContext = await lockEncounterCloseoutContextInTransaction(tx, encounterId, actor.userId);
@@ -192,6 +205,7 @@ export async function endCombatWithAwards(encounterId: number, expectedStateToke
   }, true);
 }
 export async function forceEndCombat(encounterId: number, note = "") {
+  await requireCombatUnavailable();
   const access = await requireGod();
   return db.transaction((tx) => forceEndCombatInTransaction(tx, encounterId, { authority: "god-owner", userId: access.user.id }, note));
 }

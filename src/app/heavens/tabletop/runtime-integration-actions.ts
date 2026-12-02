@@ -1,4 +1,7 @@
 "use server";
+import { requireCombatUnavailable } from "@/features/convergence/combat-retirement";
+import { combatComingSoonMessage } from "@/features/convergence/retirement";
+import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
 
 import { revalidatePath } from "next/cache";
 
@@ -96,9 +99,11 @@ export async function spawnEncounterCreatures(
   encounterId: number,
   input: SpawnEncounterCreaturesInput,
 ): Promise<SpawnEncounterCreaturesResult> {
-  const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => (
-    spawnEncounterCreaturesInTransaction(tx, context, actingUserId, input)
-  ));
+  const result = await mutateEncounter(encounterId, async (tx, context, actingUserId) => {
+    if (input.joinInitiative) throw new Error(combatComingSoonMessage);
+    if (context.encounterStatus === "active") await assertNoncombatEncounterInTransaction(tx, encounterId, { campaignId: context.campaignId, sessionId: context.sessionId });
+    return spawnEncounterCreaturesInTransaction(tx, context, actingUserId, input);
+  });
   refreshRuntime([]);
   return result;
 }
@@ -114,6 +119,7 @@ export async function applyEncounterDamage(
     injuryNotes?: string;
   },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => applyEncounterDamageInTransaction(tx, context, input));
   refreshRuntime([input.targetCharacterId]);
   return result;
@@ -123,6 +129,7 @@ export async function healEncounterParticipant(
   encounterId: number,
   input: { targetCharacterId: number; amount: number; scope: "whole-body" | "area"; poolKey?: string | null },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => healEncounterParticipantInTransaction(tx, context, input));
   refreshRuntime([input.targetCharacterId]);
   return result;
@@ -139,6 +146,7 @@ export async function addEncounterInjury(
     damageAmount?: number | null;
   },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => addEncounterInjuryInTransaction(tx, context, input));
   refreshRuntime([input.targetCharacterId]);
   return result;
@@ -149,6 +157,7 @@ export async function resolveEncounterInjury(
   targetCharacterId: number,
   injuryId: number,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => resolveEncounterInjuryInTransaction(
     tx,
     context,
@@ -168,6 +177,7 @@ export async function mutateEncounterMana(
     amount?: number;
   },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => mutateEncounterManaInTransaction(tx, context, input));
   refreshRuntime([input.targetCharacterId]);
   return result;
@@ -177,6 +187,7 @@ export async function addEncounterCondition(
   encounterId: number,
   input: { targetCharacterId: number; name: string; description: string; duration: RuntimeDuration },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => addEncounterConditionInTransaction(
     tx,
     context,
@@ -193,6 +204,7 @@ export async function resolveEncounterCondition(
   conditionId: number,
   note = "",
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => resolveEncounterConditionInTransaction(
     tx,
     context,
@@ -215,6 +227,7 @@ export async function addEncounterModifier(
     duration: RuntimeDuration;
   },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => addEncounterModifierInTransaction(
     tx,
     context,
@@ -231,6 +244,7 @@ export async function endEncounterModifier(
   modifierId: number,
   note = "",
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => endEncounterModifierInTransaction(
     tx,
     context,
@@ -248,6 +262,7 @@ export async function setEncounterEquipmentState(
     | { kind: "stack"; targetCharacterId: number; itemId: number; state: EquipmentState; quantity: number }
     | { kind: "instance"; targetCharacterId: number; instanceId: number; state: EquipmentState },
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => setEncounterEquipmentStateInTransaction(tx, context, input));
   refreshRuntime([input.targetCharacterId]);
   return result;
@@ -257,12 +272,14 @@ export async function startEncounterWeaponAction(
   encounterId: number,
   input: Parameters<typeof startWeaponActionInTransaction>[2],
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => startWeaponActionInTransaction(tx, context, input));
   refreshRuntime([input.sourceCharacterId, input.targetCharacterId]);
   return result;
 }
 
 export async function prepareEncounterSpellAction(encounterId: number, request: SpellCastRequest) {
+  await requireCombatUnavailable();
   return mutateEncounter(encounterId, (tx, context, actingUserId) => prepareEncounterSpellActionInTransaction(
     tx,
     context,
@@ -272,6 +289,7 @@ export async function prepareEncounterSpellAction(encounterId: number, request: 
 }
 
 export async function prepareEncounterItemAction(encounterId: number, request: ItemUseRequest) {
+  await requireCombatUnavailable();
   return mutateEncounter(encounterId, (tx, context, actingUserId) => prepareEncounterItemActionInTransaction(
     tx,
     context,
@@ -281,6 +299,7 @@ export async function prepareEncounterItemAction(encounterId: number, request: I
 }
 
 export async function prepareEncounterCreatureAbilityAction(encounterId: number, request: CreatureAbilityUseRequest) {
+  await requireCombatUnavailable();
   return mutateEncounter(encounterId, (tx, context, actingUserId) => prepareEncounterCreatureAbilityActionInTransaction(
     tx,
     context,
@@ -293,6 +312,7 @@ export async function startEncounterCreatureAttack(
   encounterId: number,
   input: Parameters<typeof startCreatureAttackInTransaction>[2],
 ) {
+  await requireCombatUnavailable();
   // Retain the endpoint for stale clients, but all new attacks use frozen declarations.
   void input;
   return mutateEncounter(encounterId, async () => {
@@ -305,6 +325,7 @@ export async function startEncounterSpellAction(
   request: SpellCastRequest,
   heldIntervention = false,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => startSpellActionInTransaction(
     tx,
     context,
@@ -322,6 +343,7 @@ export async function startEncounterItemAction(
   initiativeCost: number,
   heldIntervention = false,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => startItemActionInTransaction(
     tx,
     context,
@@ -340,6 +362,7 @@ export async function startEncounterCreatureAbilityAction(
   initiativeCost: number,
   heldIntervention = false,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => startCreatureAbilityActionInTransaction(
     tx,
     context,
@@ -357,6 +380,7 @@ export async function resolveEncounterAuthoredAction(
   bindingId: number,
   input: ResolveAuthoredActionInput,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => resolveAuthoredActionInTransaction(
     tx,
     context,
@@ -372,6 +396,7 @@ export async function declareEncounterReaction(
   encounterId: number,
   input: Parameters<typeof declareEncounterReactionInTransaction>[2],
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => declareEncounterReactionInTransaction(tx, context, input));
   refreshRuntime([input.reactorCharacterId]);
   return result;
@@ -382,6 +407,7 @@ export async function resolveEncounterReaction(
   reactionId: number,
   succeeded: boolean,
 ) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context) => resolveEncounterReactionInTransaction(
     tx,
     context,
@@ -397,6 +423,7 @@ export async function ruleOnInterruptedEncounterReaction(
   reactionId: number,
   ruling: "keep" | "refund",
 ): Promise<void> {
+  await requireCombatUnavailable();
   await mutateEncounter(encounterId, (tx, context) => ruleOnInterruptedReactionInTransaction(
     tx,
     context,
@@ -407,6 +434,7 @@ export async function ruleOnInterruptedEncounterReaction(
 }
 
 export async function executeImmediateEncounterSpell(encounterId: number, request: SpellCastRequest) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => executeImmediateEncounterSpellInTransaction(
     tx,
     context,
@@ -418,6 +446,7 @@ export async function executeImmediateEncounterSpell(encounterId: number, reques
 }
 
 export async function executeImmediateEncounterItem(encounterId: number, request: ItemUseRequest) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => executeImmediateEncounterItemInTransaction(
     tx,
     context,
@@ -429,6 +458,7 @@ export async function executeImmediateEncounterItem(encounterId: number, request
 }
 
 export async function executeImmediateEncounterCreatureAbility(encounterId: number, request: CreatureAbilityUseRequest) {
+  await requireCombatUnavailable();
   const result = await mutateEncounter(encounterId, (tx, context, actingUserId) => executeImmediateEncounterCreatureAbilityInTransaction(
     tx,
     context,

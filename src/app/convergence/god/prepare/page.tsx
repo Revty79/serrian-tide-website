@@ -1,5 +1,5 @@
-import { FoundationPage, type FoundationQuery } from "../../foundation-page";
+import { GodWorkspacePage, type GodWorkspaceQuery } from "../workspace-page";
 export const metadata = { title: "Prepare | Convergence" };
-export default async function PreparePage({ searchParams }: { searchParams: Promise<FoundationQuery> }) {
-  return <FoundationPage mode="god" workspace="prepare" query={await searchParams} />;
+export default async function PreparePage({ searchParams }: { searchParams: Promise<GodWorkspaceQuery> }) {
+  return <GodWorkspacePage mode="prepare" query={await searchParams} />;
 }

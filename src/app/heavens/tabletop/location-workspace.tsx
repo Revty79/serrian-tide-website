@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 
 import { useInPlaceScrollPreservation } from "@/lib/in-place-scroll";
 import type {
@@ -152,6 +153,7 @@ function TownPlacementComposer({
   canOperate: boolean;
 }) {
   const router = useRouter();
+  const { godPath } = useConvergenceTabletop();
   const preserveScroll = useInPlaceScrollPreservation();
   const [search, setSearch] = useState("");
   const [townId, setTownId] = useState<number | null>(null);
@@ -193,7 +195,7 @@ function TownPlacementComposer({
       } else {
         const result = await createSceneFromTown(data.sessionId, selected.id, selection);
         onFeedback({ kind: "success", message: `${selected.name} created a planned Scene with hidden location content.` });
-        router.push(`/heavens/tabletop?campaign=${data.campaignId}&session=${data.sessionId}&scene=${result.sceneId}`, { scroll: false });
+        router.push(`${godPath}?campaign=${data.campaignId}&session=${data.sessionId}&scene=${result.sceneId}&workspace=scenes`, { scroll: false });
       }
     } catch (error) {
       onFeedback({ kind: "error", message: error instanceof Error ? error.message : "Town placement failed." });
