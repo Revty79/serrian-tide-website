@@ -1,5 +1,7 @@
 # Convergence Phase 0 restructuring
 
+Release handoff follows the [permanent owner workflow](development-workflow.md), including main-only development, proportionate local testing and the required final signed-image publication/eligibility checks. Earlier technical PASS receipts below do not constitute a deployable handoff while publication is pending. The final release identity, actual gate results and explicit readiness status are supplied in the delivery receipt; the owner retains deployment control.
+
 Owner assignment: 1 December 2026. **Overall Phase 0 classification: PASS for the requested technical implementation.** Passes 0.2–0.5 were completed sequentially on `codex/phase0-convergence-foundation`, starting from the separately pushed Pass 0.1 commit `1e388b75a2e73f317153f0b1adb3c7eee878e4cc`. Each earlier pass was committed and pushed before implementation of the next. This final closeout is published as Pass 0.5. Owner/independent acceptance and physical-device review remain open. No gameplay rebuilding, owner-service restart, shared/Production database operation or Production deployment was performed. Atlas authoring remains paused.
 
 ## Main publication correction — 1 December 2026

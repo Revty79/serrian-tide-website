@@ -1,5 +1,7 @@
 # A5 permanent one-command updates
 
+For current ordinary deployment, use the [verified prebuilt `serrian-update` contract](deployment-a5-prebuilt.md) and [permanent owner workflow](development-workflow.md), including all four exact-main release gates and signed-image eligibility. This page preserves the earlier three-gate/local-build implementation and its receipts as historical, separately reviewed recovery context; it is not an automatic fallback or a new routine owner installation step. Main-only development and proportionate local testing do not relax any current release or owner-host safeguard.
+
 **Technical PASS** at implementation `cc9179a9ab9813a71a1736850671c67463cb2034`: all three required exact-commit CI workflows and a separate complete installed-command run against live GitHub pass. Ready for owner/Ember review. The owner reports first-time bootstrap succeeded; this delivery does not claim a new live owner-server deployment.
 
 ## Everyday operation

@@ -4,6 +4,8 @@ The web edition of **Serrian Tide**, converted from the STSTandAlone desktop app
 
 The conversion keeps STSTandAlone as the mechanical reference while using the visual language established by this website and StFinal.
 
+All development occurs directly on synchronized `main`. Read [the permanent owner development, proportionate-testing and verified-release requirements](docs/operations/development-workflow.md) and [AGENTS.md](AGENTS.md) before work. A completed assignment requires a tested, signed, published release eligible for the owner's ordinary `serrian-update` command; Git push alone is insufficient. Deployment remains the owner's action.
+
 ## Application Areas
 
 ### The Heavens — G.O.D. tools
@@ -97,7 +99,7 @@ Spell Construction import preserves the original STSTandAlone behavior: if an au
 
 ## Validation
 
-Run these checks after pulling conversion work or before deployment:
+Choose applicable local checks according to the [risk-based validation standard](docs/operations/development-workflow.md#choose-validation-according-to-risk). Reuse valid unchanged evidence and let GitHub Actions perform mandatory automated checks without redundant local duplication. Documentation-only changes do not need repeated application tests. Common application checks include:
 
 ```bash
 npm run typecheck
@@ -105,7 +107,7 @@ npm run lint
 npm run build
 ```
 
-A GitHub validation workflow also runs TypeScript and ESLint checks when GitHub Actions is enabled for the repository.
+The required main workflows cover normal validation and comprehensive feature tests, environment recovery, the actual production build/deployment regressions and signed prebuilt-image publication. Confirm all required final release gates and updater eligibility before declaring completion; retain necessary security, data integrity, mechanical accuracy and deployment safety checks.
 
 ## Development
 

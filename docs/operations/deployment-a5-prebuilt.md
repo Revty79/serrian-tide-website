@@ -1,5 +1,7 @@
 # A5 prebuilt image updates
 
+Standing owner requirements are in the [permanent development, testing and release workflow](development-workflow.md). All development is on synchronized `main`; proportionate local checks avoid redundant work, while final hosted build/regression/publication and exact signed-image eligibility remain mandatory. A pending publisher is not a completed assignment. The owner alone performs homeserver deployment with `serrian-update`. Historical release receipts below retain their original dates and scope.
+
 Status: **technical PASS, ready for Ember/owner review** at `2feeb1fdb4fd4b79cb4a19d0d2420bf346385c32`. All four exact release CI workflows and independent fresh-runner acceptance passed. **Owner installation remains pending review.** This assignment made no live-server changes. The preceding [trusted-origin command is ready](deployment-a5-trusted-origin.md#ready-one-time-owner-command), pinned to `973d4f57`; its actual host application and public account login remain pending. Let the owner's current update finish before that operation.
 
 ## Release and deployment contract

@@ -1,5 +1,7 @@
 # Independent pass deployment
 
+The [permanent development, testing and release workflow](development-workflow.md) governs every assignment. Use proportionate local validation, preserve valid unchanged evidence and rely on mandatory GitHub automation without redundant local duplication. Documentation-only changes need editorial/link/diff review and mandatory repository/release gates. Final comprehensive regressions, security, data integrity, mechanical accuracy and deployment safeguards remain mandatory. No assignment is complete before its intended signed release is actually eligible for `serrian-update`.
+
 ## Mandatory main-only development
 
 All Serrian Tide website development occurs directly on `main`. Before every assignment, verify `git branch --show-current` reports `main`, inspect local changes and refresh `origin/main`. Separate development, feature, temporary and Codex branches require explicit owner authorization. Preserve all owner changes and commits; safely integrate existing authorized work, preferably by fast-forward, without force-pushing, resetting, discarding work or rewriting history.
@@ -22,11 +24,13 @@ Before declaring completion:
 
 - Deliver working interfaces and server behavior, including empty states, validation, authorization, failed saves and concurrent edits.
 - Commit complete ordered migrations and their snapshots/journal. Rehearse both fresh installs and upgrades over existing data in disposable PostgreSQL. Preserve older data representations and document any compatibility limits.
-- Execute production build, TypeScript, lint, relevant unit/database/browser regressions and actual desktop/phone verification. Record actual results and unresolved failures honestly.
+- Execute applicable local validation according to change risk; verify the mandatory hosted production build, TypeScript, lint, comprehensive final regressions and release gates. Include relevant unit/database/browser and desktop/phone evidence for behavior changes. Avoid duplicating unchanged automated checks locally or rerunning application tests for documentation alone. Record actual results and unresolved failures honestly.
 - Preserve all systems outside the authorized pass and unrelated checkout changes.
 - Commit and push the completed, tested pass directly to `main`, verify its required release pipeline and stop at the authorized pass boundary.
 
 The completion report must state the release commit, completed features, build/tests, migration ordering, configuration changes, controlled deployment steps, rollback/recovery considerations, remaining blockers and readiness for GitHub push/server deployment.
+
+Include every completion field and the explicit **READY FOR DEPLOYMENT** or **NOT READY FOR DEPLOYMENT** ending required by the [permanent workflow](development-workflow.md#completion-report). Pending publication is incomplete work, not a deployable handoff.
 
 Normal tested-pass commit/push to `origin/main` is required by the permanent workflow. Server deployment and Production database writes require separate explicit authorization.
 
