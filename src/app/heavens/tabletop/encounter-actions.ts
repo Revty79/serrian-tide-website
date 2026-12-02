@@ -1,4 +1,5 @@
 "use server";
+import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
 import { assertNoncombatEncounterType, combatComingSoonMessage } from "@/features/convergence/retirement";
 import { assertCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
 
@@ -585,6 +586,7 @@ export async function completeCampaignSessionEncounter(encounterId: number): Pro
     );
     const context = await lockEncounterCloseoutContextInTransaction(tx, encounterId, actor);
     assertCampaignRuntimeOperator(actor, context.ownerUserId, "Encounter closeout");
+    await assertNoncombatEncounterInTransaction(tx, encounterId, { campaignId: context.campaignId, sessionId: context.sessionId });
     await finalizeEncounterCloseoutInTransaction(tx, context, { awards: [] });
     await publishEncounterHierarchy(tx, context);
     await recordTabletopLifecycleAuditInTransaction(

@@ -111,14 +111,26 @@ Preserved intermediate findings: the first synthetic closed-Initiative fixture o
 
 Model limits are explicit: there is no original Scene-type field, separate Session-description field, structured planned-reward storage, or automatic UUID World-map/integer tabletop-Town bridge to restore. Existing notes/descriptive location and later closeout fields remain authoritative. No new field, mechanics, geometry, catalog, parallel runtime or migration was invented.
 
+## Pass D - active noncombat and Player restoration
+
+Run Active now mounts the existing owner-authorized Session workspace. Players select their exact Campaign and assigned Character through the existing Convergence foundation, then use the original shared Character/Session state reader and console components. Waiting states do not create or activate a Session. Contextual links and forms stay in Convergence; Realms remains the Character-management destination. Existing shop visits, purchases/sales, approvals, source-use requests, equipment, spells, references, Called Checks, general rolls, communication, closeout awards and history retain their original services and permissions. Encounter summaries and already authorized roll history are read-only; no combat workspace is loaded.
+
+Noncombat Encounters have explicit start/complete controls using existing lifecycle actions. Active social/exploration/chase/hazard/other contexts no longer inherit the generic active-Encounter source-use prohibition. Source and target Characters in actual active combat remain fenced, including G.O.D. and multi-role callers. The retained direct Encounter-completion action now checks actual type before closeout, closing another stale-client path. No mechanics, currency formula, reward formula, hierarchy, map link, schema or migration was added.
+
+Verification: both TypeScript configurations passed, changed-file ESLint passed after renaming a test variable prohibited by the Next.js rule, and 33 focused tests passed. The latter includes executing each of the 180 retained fenced function bodies under six authentication/role states (1,080 refusals before domain execution), alongside the existing preparation/retirement and Player-navigation policies. DEV browser/DB evidence covers eleven connected groups: six preparation/preservation groups, explicit activation and Player entry, private/secret Called Checks, commerce, Campaign messages and final closeout. The real purchase grants one original Item, debits exactly 7 Credits and leaves a receipt; explicit Session closeout grants exactly 5 XP and retains health and unused planned combat. GOD and Player completion screenshots were inspected.
+
+The browser observer corrections remain recorded: exact select labels included their option text; rapid pre-hydration tab clicks were replaced with explicit supported URL context; the secret check uses the current physical-roll control; an immediate-purchase policy uses Complete Purchase rather than Submit Request. The synthetic Character needed an explicit starting purse, and the raw combat fixture needed the original Campaign-room synchronization normally performed by Campaign creation. These are fixture/observer changes, not weakened application behavior. After the commerce selector correction, the same owned Session was resumed for remaining checks, with all 1,736 current application source files byte-exact against its isolated runtime. Private logs retain the interrupted runs and the Windows child-pipe issue; the owned test cluster was stopped through its exact data directory and resumed with non-inherited pipes. The owner database, DEV process, configuration and homeserver were untouched. A fresh complete production replay remains mandatory in F; this receipt does not substitute for it.
+
+Primary changed files: the Convergence Run Active/Play loaders and foundation copy; original Player workspace/tabs; original Encounter library/actions; shared noncombat/source-use/item/spell boundaries; the role-aware action test and owned browser harness. Private receipts are under `artifacts/atlas-convergence-restoration/D/`, `D-check-5.log`, `D-resume-check-3.log` and `D-resume-check-4.log`. Current-schema release qualification, the deeper remaining combat audit and selected older-backup compatibility are not claimed by this pass.
+
 ## Ordered implementation receipts
 
 | Pass | Scope | Classification | Commit/push and evidence |
 | --- | --- | --- | --- |
 | A | Source and association audit; preservation plan | PASS | `0ad5acda5c9c11b294dd7c88a107db30be13035e`, pushed to `origin/main`; resolved inventory/link/staged-scope review. |
 | B | Atlas placeholder, entry paths and mutation retirement | PASS | `cb8ea1b784b12bc2f5609f09583c63d70a7caeff`, pushed to `origin/main`; 9 targeted cases/lint, plus real browser/data proof in C. Final production proof remains in F. |
-| C | G.O.D. preparation, with combat boundaries first | PASS | Separate restoration commit; 90 focused cases, both type checks, lint, six final owned browser/DB groups. |
-| D | Active mapless noncombat and Player gameplay | INCOMPLETE | Not implemented yet. |
+| C | G.O.D. preparation, with combat boundaries first | PASS | `2e19ac835fd8352c91afdd4d1f6f8a4521aa2f25`, pushed to `origin/main`; 90 focused cases, both type checks, lint, six final owned browser/DB groups. |
+| D | Active mapless noncombat and Player gameplay | PASS | Separate tested restoration commit on main; 33 focused cases, types/lint and eleven connected browser/DB groups with the documented owned-fixture continuation. |
 | E | Comprehensive combat execution retirement | INCOMPLETE | Not implemented yet. |
 | F | Compatibility, integration, final signed release | INCOMPLETE | Not implemented yet. |
 

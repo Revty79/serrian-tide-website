@@ -1,11 +1,24 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { db } from "@/db";
-import { campaignSessionEncounter, campaignSessionRoll } from "@/db/tabletop-operations-schema";
-import { assertNoncombatEncounterType, assertNoncombatRollRequest } from "./retirement";
+import { campaignSessionEncounter, campaignSessionEncounterParticipant, campaignSessionSceneMember, campaignSessionRoll } from "@/db/tabletop-operations-schema";
+import { assertNoncombatEncounterType, assertNoncombatRollRequest, combatComingSoonMessage } from "./retirement";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Scope = { campaignId: number; sessionId?: number };
+
+/** Shared sheet/source-use boundary, including G.O.D. and multi-role callers. */
+export async function assertNoActiveCombatCharacters(tx: Transaction, characterIds: readonly number[]): Promise<void> {
+  for (const id of [...new Set(characterIds)].sort((a, b) => a - b)) {
+    const participants = tx.select({ id: campaignSessionEncounterParticipant.encounterId }).from(campaignSessionEncounterParticipant).where(eq(campaignSessionEncounterParticipant.characterId, id));
+    const scenes = tx.select({ id: campaignSessionSceneMember.sceneId }).from(campaignSessionSceneMember).where(eq(campaignSessionSceneMember.characterId, id));
+    const active = await tx.select({ id: campaignSessionEncounter.id }).from(campaignSessionEncounter).where(and(
+      eq(campaignSessionEncounter.status, "active"), eq(campaignSessionEncounter.encounterType, "combat"),
+      or(inArray(campaignSessionEncounter.id, participants), inArray(campaignSessionEncounter.sceneId, scenes)),
+    )).orderBy(asc(campaignSessionEncounter.id)).for("update");
+    if (active.length) throw new Error(combatComingSoonMessage);
+  }
+}
 
 /** Call inside the existing authorized transaction; scope prevents foreign-ID inspection. */
 export async function assertNoncombatEncounterInTransaction(tx: Transaction, encounterId: number | null | undefined, scope: Scope): Promise<void> {

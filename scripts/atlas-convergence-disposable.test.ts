@@ -12,7 +12,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { chromium, type APIResponse, type Browser, type BrowserContext } from "playwright-core";
-import { preparationJourney, type RestorationHarness } from "./atlas-convergence-journey";
+import { activeJourney, preparationJourney, type RestorationHarness } from "./atlas-convergence-journey";
 
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 assert.ok(["C", "D", "E", "F"].includes(stage));
@@ -65,6 +65,7 @@ async function main() {
     const { screenFixture } = await import("./fixtures/combat-screens-browser-fixture");
     const fixture = await app.db.transaction(tx => screenFixture(tx, "restoration-main"));
     const retained = await app.db.transaction(tx => screenFixture(tx, "restoration-retained-open"));
+    await pool.query("UPDATE campaign_character_profile SET credits_remaining=100 WHERE character_id=$1", [fixture.heroId]);
     // Synthetic completed history is fixture setup, not an executed combat outcome.
     await pool.query("UPDATE campaign_session SET status='completed',completed_at=now() WHERE id=$1", [fixture.sessionId]);
     await pool.query("UPDATE campaign_session_scene SET status='completed',completed_at=now() WHERE session_id=$1", [fixture.sessionId]);
@@ -80,6 +81,8 @@ async function main() {
     }
     await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,'admin'),($1,'player') ON CONFLICT DO NOTHING", [retained.godId]);
     for (const id of actors.values()) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
+    const chat = await import("../src/features/chat/chat-service");
+    for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
     const worldId = await worlds.createWorld(fixture.godId, { name: "Preserved fixture World" });
     await worlds.getWorld(fixture.godId, worldId);
@@ -98,6 +101,7 @@ async function main() {
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete };
     await preparationJourney(harness);
+    if (stage !== "C") await activeJourney(harness);
     assert.deepEqual(errors, []);
     await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: 0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);

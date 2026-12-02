@@ -1,3 +1,5 @@
+"use client";
+import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 import Link from "next/link";
 
 import { PlayerCalledCheckPanel } from "@/app/realms/characters/[characterId]/player-called-check-panel";
@@ -78,7 +80,8 @@ export function PlayerTabletopWorkspace({
   sourceUses: SourceUseRequestView[];
   closeoutAwards: PlayerCloseoutAward[];
 }) {
-  const alerts = buildPlayerTabletopAlerts(view.identity.characterId, combatEncounters, view.calledChecks);
+  const { playerPath } = useConvergenceTabletop();
+  const alerts = buildPlayerTabletopAlerts(view.identity.characterId, [], view.calledChecks, playerPath);
   const openUses = sourceUses.filter(({ status }) => status === "pending" || status === "approved");
   const sourceSessionId = view.session?.rostered ? view.session.id : null;
   const activeConditions = view.effects.conditions.filter(({ resolvedAt }) => resolvedAt === null);
@@ -109,18 +112,20 @@ export function PlayerTabletopWorkspace({
         <div className={styles.heroBody}>
           <div className={styles.heroTopline}>
             <div>
-              <p className={styles.eyebrow}>PLAYER TABLETOP CONSOLE</p>
+              <p className={styles.eyebrow}>CONVERGENCE / PLAYER</p>
               <h1>{view.identity.characterName}</h1>
               <p>{view.identity.campaignName} · {view.identity.playerUsername}</p>
             </div>
             <nav className={styles.heroNav} aria-label="Player tabletop navigation">
-              {shopVisit ? <Link href={`/realms/tabletop?character=${view.identity.characterId}&tab=shop`}>In {shopVisit.shop.name}</Link> : null}
+              {shopVisit ? <Link href={`${playerPath}?campaign=${view.identity.campaignId}&character=${view.identity.characterId}&tab=shop`}>In {shopVisit.shop.name}</Link> : null}
+              <Link href={`/convergence/communication?campaign=${view.identity.campaignId}`}>Campaign Communication</Link>
+              <Link href="/convergence">Convergence</Link>
               <Link href="/realms">Realms</Link>
               <Link href={`/realms/characters/${view.identity.characterId}`}>Character Sheet</Link>
             </nav>
           </div>
-          <form action="/realms/tabletop" method="get" className={styles.characterSelect}>
-            <label htmlFor="tabletop-character">Campaign Character</label>
+          <form action={playerPath} method="get" className={styles.characterSelect}>
+            <input type="hidden" name="campaign" value={view.identity.campaignId}/><label htmlFor="tabletop-character">Campaign Character</label>
             <select id="tabletop-character" name="character" defaultValue={view.identity.characterId}>
               {characters.map((character) => <option key={character.characterId} value={character.characterId}>{character.characterName} — {character.campaignName}</option>)}
             </select>
@@ -199,7 +204,7 @@ export function PlayerTabletopWorkspace({
 
       <PlayerTabletopPanel id="equipment">
       <Section id="tabletop-items" eyebrow="OWNED SOURCES" title="Items & equipment">
-        <PlayerTabletopEquipment initial={equipmentState} combatId={combatEncounters.find(({ status }) => status === "active")?.id ?? null} />
+        <PlayerTabletopEquipment initial={equipmentState} combatId={null} />
         {view.items.length ? <div className={styles.cardGrid}>{view.items.map((item) => <article className={styles.sourceCard} key={item.ownershipKey}>
           <header><div><span>{item.category}</span><h3>{item.name}</h3></div><strong>{item.quantity > 1 ? `×${item.quantity}` : item.equipmentState}</strong></header>
           {item.description ? <p>{item.description}</p> : null}
@@ -258,7 +263,7 @@ export function PlayerTabletopWorkspace({
       </Section>
       <Section id="tabletop-encounter-history" eyebrow="ENCOUNTERS" title="Encounter records">
         {combatEncounters.length ? <ul className={styles.encounterRecords}>{combatEncounters.map((entry) => <li key={entry.id}>
-          <Link href={`/realms/tabletop?character=${view.identity.characterId}&combat=${entry.id}`}>{entry.title}</Link><span>{titleCase(entry.status)}</span>
+          <strong>{entry.title}</strong><span>{titleCase(entry.status)}</span>
         </li>)}</ul> : <p className={styles.emptyCopy}>No encounter records.</p>}
       </Section>
       </PlayerTabletopPanel>

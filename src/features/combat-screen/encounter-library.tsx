@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   createCampaignSessionEncounter, updateCampaignSessionEncounter, addCampaignSessionEncounterParticipant,
   removeCampaignSessionEncounterParticipant, moveCampaignSessionEncounterParticipant, updateEncounterParticipantPrepNotes,
+  startCampaignSessionEncounter, completeCampaignSessionEncounter,
   type CampaignEncounterDetail, type EncounterParticipantView, type EncounterWorkspaceData,
 } from "@/app/heavens/tabletop/encounter-actions";
 import { ENCOUNTER_TYPES, type EncounterMetadataInput, type EncounterType } from "@/features/tabletop-operations/encounter-foundation";
@@ -54,7 +55,7 @@ function EncounterEditor({ encounter, onChanged }: { encounter: CampaignEncounte
 }
 
 export function EncounterLibrary({ data }: { data: EncounterWorkspaceData }) {
-  const router = useRouter(), { godPath } = useConvergenceTabletop();
+  const router = useRouter(), { godPath, preparation } = useConvergenceTabletop();
   const [title, setTitle] = useState(""), [kind, setKind] = useState<EncounterType>("combat"), [description, setDescription] = useState(""), [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [arrival, setArrival] = useState("");
   const sceneLink = (id: number) => `${godPath}?campaign=${data.campaignId}&session=${data.sessionId}&scene=${data.sceneId}&workspace=scenes&encounter=${id}`;
@@ -70,6 +71,16 @@ export function EncounterLibrary({ data }: { data: EncounterWorkspaceData }) {
       <header><div><span>ENCOUNTER RECORD</span><h3 className="font-sans">{selected.title}</h3></div><em className={`tabletop-status is-${selected.status}`}>{selected.status}</em></header>
       <EncounterEditor key={selected.id} encounter={selected} onChanged={() => router.refresh()}/>
       {selected.encounterType === "combat" && <CombatComingSoon campaignId={data.campaignId}/>}
+      {!preparation && selected.encounterType !== "combat" && data.canOperate && data.sessionStatus === "active" && data.sceneStatus === "active" && selected.status !== "completed" ? <div className={styles.actions}>
+        <button type="button" className="st-button" disabled={busy} onClick={async () => {
+          const start = selected.status === "planned";
+          if (!window.confirm(`${start ? "Start" : "Complete"} this noncombat Encounter? Existing Character state and history are retained. Completion grants no automatic rewards.`)) return;
+          setBusy(true); setMessage("");
+          try { await (start ? startCampaignSessionEncounter : completeCampaignSessionEncounter)(selected.id); setMessage(`Noncombat Encounter ${start ? "started" : "completed"}.`); router.refresh(); }
+          catch (error) { setMessage(error instanceof Error ? error.message : "The Encounter transition could not be completed."); }
+          finally { setBusy(false); }
+        }}>{selected.status === "planned" ? "Start Noncombat Encounter" : "Complete Noncombat Encounter"}</button>
+      </div> : null}
       <section className="tabletop-scene-members"><header><h4 className="font-sans">Participants</h4><strong>{selected.participants.length}</strong></header>
         <div className="tabletop-scene-member-list">{selected.participants.map((entry, index) => <Participant key={entry.participantId} entry={entry} encounter={selected} first={index === 0} last={index === selected.participants.length - 1} onChanged={() => router.refresh()}/>)}</div>
         {!selected.participants.length && <p className="tabletop-empty">No participants added yet.</p>}

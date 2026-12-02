@@ -1,11 +1,12 @@
 import "server-only";
+import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
 
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { db } from "@/db";
 import { userRole } from "@/db/authorization-schema";
 import { campaign, campaignPlayer } from "@/db/campaign-schema";
 import { campaignCharacter } from "@/db/realm-schema";
-import { campaignSession, campaignSessionEncounter, campaignSessionEncounterParticipant, campaignSessionRoster, campaignSessionScene, campaignSessionSceneMember } from "@/db/tabletop-operations-schema";
+import { campaignSession, campaignSessionRoster, campaignSessionScene, campaignSessionSceneMember } from "@/db/tabletop-operations-schema";
 import { tabletopSourceUseEvent, tabletopSourceUseRequest } from "@/db/tabletop-source-use-schema";
 import { executeCharacterItemUseInCallerTransaction, prepareCharacterItemUseInTransaction } from "@/app/characters/item-use-actions";
 import { executeCharacterSpellCastInCallerTransaction, prepareCharacterSpellCastInTransaction } from "@/features/characters/character-spell-runtime-service";
@@ -62,18 +63,9 @@ async function authorizeGodSession(tx: Transaction, sessionId: number, actor: Ac
   if (actor.role !== "god" || !row) throw new Error("Only the Campaign-owning G.O.D. may review these requests.");
 }
 
-/** Noncombat use cannot spend resources through a Character in an active Encounter. */
+/** Noncombat use cannot spend resources through a Character in active combat. */
 async function assertNoncombat(tx: Transaction, characterIds: number[]): Promise<void> {
-  for (const characterId of [...new Set(characterIds)].sort((a, b) => a - b)) {
-    const participants = tx.select({ encounterId: campaignSessionEncounterParticipant.encounterId })
-      .from(campaignSessionEncounterParticipant).where(eq(campaignSessionEncounterParticipant.characterId, characterId));
-    const scenes = tx.select({ sceneId: campaignSessionSceneMember.sceneId })
-      .from(campaignSessionSceneMember).where(eq(campaignSessionSceneMember.characterId, characterId));
-    const active = await tx.select({ id: campaignSessionEncounter.id }).from(campaignSessionEncounter)
-      .where(and(eq(campaignSessionEncounter.status, "active"), or(inArray(campaignSessionEncounter.id, participants), inArray(campaignSessionEncounter.sceneId, scenes))))
-      .orderBy(asc(campaignSessionEncounter.id)).for("update");
-    if (active.length) throw new Error("Use the Encounter controls while this Character is in active combat.");
-  }
+  await assertNoActiveCombatCharacters(tx, characterIds);
 }
 
 async function sessionContext(tx: Transaction, sessionId: number, characterId: number, campaignId: number) {

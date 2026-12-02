@@ -1,4 +1,5 @@
 import "server-only";
+import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
 import { resolveRuntimeMechanicalPlansInTransaction } from "@/features/incoming-effects/runtime-plan-service";
 import { resolveActiveHealthView } from "@/features/active-state/health-rules";
 
@@ -460,6 +461,7 @@ async function loadAuthoritativePlan(
   if (!canInitiateSpellCast(subject, casterEntity)) {
     throw new Error("You do not have permission to cast as this Character.");
   }
+  await assertNoActiveCombatCharacters(tx, [casterEntity.characterId]);
   const tree = await loadSpellTree(tx, casterEntity.characterId);
   const source = await loadCastSource(
     tx,
@@ -508,6 +510,7 @@ async function loadAuthoritativePlan(
     targetIds,
     lock,
   );
+  await assertNoActiveCombatCharacters(tx, targetIds);
   const plan = planSpellCast({
     source,
     caster,

@@ -1,4 +1,5 @@
 "use server";
+import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
 import { assertFormEquipmentUseInTransaction } from '@/features/forms/form-capability-service';
 import { assertExactInventoryAvailable, assertLooseStackAvailable } from "@/features/items/inventory-access-service";
 import { resolveRuntimeMechanicalPlansInTransaction } from "@/features/incoming-effects/runtime-plan-service";
@@ -388,11 +389,11 @@ async function listTargetOptions(
 }
 
 async function activeEncounterCharacters(tx: ActiveHealthTransaction, characterIds: number[], lock: boolean) {
-  const query = tx.select({ characterId: campaignSessionEncounterParticipant.characterId, status: campaignSessionEncounter.status })
+  const query = tx.select({ characterId: campaignSessionEncounterParticipant.characterId, status: campaignSessionEncounter.status, encounterType: campaignSessionEncounter.encounterType })
     .from(campaignSessionEncounterParticipant).innerJoin(campaignSessionEncounter, eq(campaignSessionEncounter.id, campaignSessionEncounterParticipant.encounterId))
     .where(inArray(campaignSessionEncounterParticipant.characterId, characterIds)).orderBy(asc(campaignSessionEncounter.id));
   const rows = await (lock ? query.for("share", { of: campaignSessionEncounter }) : query);
-  return new Set(rows.filter(row => row.status === "active").map(row => row.characterId));
+  return new Set(rows.filter(row => row.status === "active" && row.encounterType === "combat").map(row => row.characterId));
 }
 
 /** Companion targeting is a narrow, out-of-combat permission over the existing NPC. */
@@ -428,6 +429,7 @@ async function assertStandalonePlayerItemTiming(
   characterId: number,
   actingUserId: string,
 ) {
+  await assertNoActiveCombatCharacters(tx, [characterId]);
   const roles = await tx.select({ role: userRole.role }).from(userRole).where(eq(userRole.userId, actingUserId));
   if (roles.some(({ role }) => role === "god")) return null;
   const context = await resolveActivePlayerEncounterInTransaction(tx, characterId, actingUserId);
@@ -477,6 +479,7 @@ export async function executeCharacterItemUseInCallerTransaction(
 ): Promise<ItemUseExecutionResult> {
   const request = validateRequest(input);
   const liveContext = await assertStandalonePlayerItemTiming(tx, request.sourceCharacterId, actingUserId);
+  if (request.targetCharacterId !== null) await assertNoActiveCombatCharacters(tx, [request.targetCharacterId]);
   await authorizeCompanionItemTarget(tx, request, actingUserId, true);
   let loaded: LoadedUse | null = null;
   const result = await executeItemUseInTransaction(async (execute) => execute({

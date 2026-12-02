@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type pg from "pg";
 import type { Browser, BrowserContext, Page } from "playwright-core";
@@ -131,7 +131,7 @@ export async function preparationJourney(h: RestorationHarness) {
     assert.equal(await page.getByLabel("Private G.O.D. encounter notes", { exact: true }).inputValue(), "Prepared encounter private witness.");
     await noRetiredLinks(page);
     await screenshot(page, path.join(out, "prepare-encounter-desktop.png"));
-    h.complete("social and combat preparation, existing NPC/Character references, Creature catalog quantity and retry identity persist without Initiative");
+    h.complete("social and combat preparation, existing NPC/Character references and Creature catalog quantity persist without Initiative");
 
     for (const [actor, campaign] of [["outsider", f.campaignId], ["all", f.campaignId], ["god", retained.campaignId]] as const) {
       const response = await contexts.get(actor)!.request.get(`${base}/convergence/god/prepare?campaign=${campaign}`);
@@ -155,4 +155,143 @@ export async function preparationJourney(h: RestorationHarness) {
     await writeFile(path.join(out, "failure.txt"), `${page.url()}\n${await page.locator("body").innerText().catch(() => "")}`);
     throw error;
   } finally { await page.close(); }
+}
+
+
+export async function activeJourney(h: RestorationHarness, resumeAfterChecks: boolean | "commerce" = false) {
+  const {base, out, pool, fixture: f, contexts} = h;
+  const saved = JSON.parse(await readFile(path.join(out, "preparation.json"), "utf8"));
+  const {sessionId, sceneIds, socialId} = saved;
+  const active = `${base}/convergence/god/run-active?campaign=${f.campaignId}&session=${sessionId}&scene=${sceneIds[0]}`;
+  const play = `${base}/convergence/play?campaign=${f.campaignId}&character=${f.heroId}`;
+  const god = await contexts.get("god")!.newPage(), player = await contexts.get("player")!.newPage();
+  for (const page of [god,player]) {
+    page.on("pageerror", error => h.errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource:")) h.errors.push(message.text()); });
+  }
+  async function dialogTransition(button: string) {
+    await god.getByRole("button", {name: button, exact: true}).click();
+    const dialog = god.getByRole("dialog"); await dialog.waitFor();
+    await dialog.getByRole("button", {name: button, exact: true}).click();
+    await dialog.waitFor({state:"hidden"});
+  }
+  const persistent = (await pool.query("SELECT total_damage FROM campaign_character_active_health WHERE character_id=$1", [f.heroId])).rows;
+  const profile = (await pool.query("SELECT experience,fame,quintessence,credits_remaining FROM campaign_character_profile WHERE character_id=$1", [f.heroId])).rows[0];
+  try {
+    if (!resumeAfterChecks) {
+    await player.goto(play); await player.getByRole("heading", {name:"Rowan",exact:true}).waitFor(); await hydrated(player);
+    assert.match(await player.locator("main").innerText(), /Waiting for an active Session/);
+    assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1",[sessionId])).rows[0].status,"planned");
+    assert.doesNotMatch(await player.content(),/Private preparation witness|Unrevealed Scene witness|Prepared encounter private witness/);
+    await god.goto(`${active}&workspace=scenes`); await god.getByRole("heading", {name:"Run Active",exact:true}).waitFor(); await hydrated(god);
+    await dialogTransition("Start Session");
+    await dialogTransition("Start Scene");
+    await god.goto(`${active}&workspace=scenes&encounter=${socialId}`);
+    god.once("dialog", d=>d.accept());
+    await god.getByRole("button",{name:"Start Noncombat Encounter",exact:true}).click();
+    await god.getByRole("button",{name:"Complete Noncombat Encounter",exact:true}).waitFor();
+    await player.goto(`${play}&tab=table`);
+    await player.getByRole("heading",{name:"Market arrival",exact:true}).waitFor();
+    assert.match(await player.locator("main").innerText(), /A public description/);
+    assert.doesNotMatch(await player.content(),/Private preparation witness|Unrevealed Scene witness|Prepared encounter private witness/);
+    await noRetiredLinks(god); await noRetiredLinks(player);
+    h.complete("explicit Session, Scene and social Encounter activation; assigned Player enters real noncombat state without private notes or automatic combat");
+
+    await god.goto(`${active}&workspace=checks`);
+    const compose = god.locator(".called-check-compose--check");
+    await compose.getByLabel("Purpose",{exact:true}).fill("Restoration private perception");
+    await compose.getByRole("combobox",{name:/^Visibility/}).selectOption("private");
+    await compose.locator("fieldset label").filter({hasText:"Rowan"}).locator("input").check();
+    await compose.getByRole("button",{name:"Issue Called Check",exact:true}).click();
+    await god.getByText("Called Check issued with frozen per-recipient mechanics.",{exact:true}).waitFor();
+    await player.goto(`${play}&tab=rolls`);
+    const request = player.locator("article").filter({has:player.getByRole("heading",{name:"Restoration private perception",exact:true})});
+    await request.waitFor({timeout:30000});
+    await request.getByLabel("Percentile result",{exact:true}).fill("25");
+    await request.getByRole("button",{name:"Record Physical Result",exact:true}).click();
+    await player.getByText("Your Called Check Roll was recorded.",{exact:true}).waitFor();
+    assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_roll WHERE session_id=$1 AND result_total=25",[sessionId])).rows[0].n),1);
+    await compose.getByLabel("Purpose",{exact:true}).fill("UNREVEALED SECRET RESTORATION CHECK");
+    await compose.getByRole("combobox",{name:/^Visibility/}).selectOption("god-only");
+    await compose.getByRole("button",{name:"Issue Called Check",exact:true}).click();
+    const secret = god.locator(".called-check-batch").filter({hasText:"UNREVEALED SECRET RESTORATION CHECK"});
+    await secret.getByLabel("Percentile result",{exact:true}).fill("30");
+    await secret.getByRole("button",{name:"Record Physical Result",exact:true}).click();
+    await secret.getByText("RESOLVED",{exact:true}).waitFor();
+    await player.reload(); assert.doesNotMatch(await player.content(),/UNREVEALED SECRET RESTORATION CHECK/);
+    h.complete("live private Called Check delivery, original physical percentile mechanics, immutable ledger and secret G.O.D. result isolation");
+
+    }
+    // Additional disposable catalog/location fixtures; the live UI performs the visit and commerce.
+    let shopId = (await pool.query("SELECT id FROM shop WHERE campaign_id=$1 AND name='Restoration Market'",[f.campaignId])).rows[0]?.id;
+    let itemId = (await pool.query("SELECT id FROM items WHERE canonical_id='RESTORATION-CHART'")).rows[0]?.id;
+    if (resumeAfterChecks !== "commerce") {
+    if (!shopId) {
+    shopId = (await pool.query("INSERT INTO shop(campaign_id,name,category,description,storefront_state,balance_credits,character_purchase_mode) VALUES($1,'Restoration Market','Goods','Mapless fixture storefront.','open',100,'immediate') RETURNING id",[f.campaignId])).rows[0].id;
+    itemId = (await pool.query("INSERT INTO items(canonical_id,name,catalog_scope,record_type,family,category,description,credits,price_basis) VALUES('RESTORATION-CHART','Restoration Chart','inventory','misc','Supplies','Travel','A map-independent catalog item.',7,'Each') RETURNING id")).rows[0].id;
+    await pool.query("INSERT INTO campaign_inventory_item(campaign_id,item_id,sort_order) VALUES($1,$2,90)",[f.campaignId,itemId]);
+    await pool.query("INSERT INTO shop_offering(shop_id,campaign_id,item_id,fulfillment_kind,enabled,unlimited_stock,sort_order) VALUES($1,$2,$3,'inventory-transfer',true,true,0)",[shopId,f.campaignId,itemId]);
+    await pool.query("INSERT INTO campaign_session_prepared_shop(session_id,campaign_id,shop_id,sort_order) VALUES($1,$2,$3,0)",[sessionId,f.campaignId,shopId]);
+    await pool.query("INSERT INTO campaign_session_scene_shop(scene_id,session_id,campaign_id,shop_id,sort_order,revealed) VALUES($1,$2,$3,$4,0,true)",[sceneIds[0],sessionId,f.campaignId,shopId]);
+    }
+    await god.goto(`${active}&workspace=scenes`);
+    if (!(await pool.query("SELECT id FROM campaign_session_scene_shop_visit WHERE session_id=$1 AND status='active'",[sessionId])).rows.length) {
+    await god.locator(".tabletop-shop-entry-list article").filter({hasText:"Restoration Market"}).getByRole("button",{name:"Enter Shop",exact:true}).click();
+    const entry = god.getByRole("dialog",{name:"Enter Restoration Market",exact:true});
+    await entry.getByText("Rowan",{exact:true}).click();
+    await entry.getByRole("button",{name:"Confirm Entry",exact:true}).click();
+    await entry.waitFor({state:"hidden"});
+    }
+    await player.goto(`${play}&tab=shop`); await player.getByRole("heading",{name:"Restoration Market",exact:true}).waitFor();
+    await player.getByRole("button",{name:"Buy",exact:true}).click();
+    const buy = player.getByRole("dialog").filter({hasText:"Buy from Restoration Market"});
+    await buy.getByLabel(/Restoration Chart/).fill("1");
+    await buy.getByRole("button",{name:"Complete Purchase",exact:true}).click();
+    await buy.waitFor({state:"hidden"});
+    await player.getByText(/Receipt #.*purchase/).waitFor();
+    assert.equal(Number((await pool.query("SELECT quantity FROM campaign_character_item WHERE character_id=$1 AND item_id=$2",[f.heroId,itemId])).rows[0].quantity),1);
+    assert.equal(Number((await pool.query("SELECT credits_remaining FROM campaign_character_profile WHERE character_id=$1",[f.heroId])).rows[0].credits_remaining),Number(profile.credits_remaining)-7);
+    h.complete("existing revealed mapless Shop visit, original immediate purchase policy, receipt, inventory and exact currency accounting");
+
+    }
+    const communication = `${base}/convergence/communication?campaign=${f.campaignId}&room=campaign-${f.campaignId}-general`;
+    const godChat = await contexts.get("god")!.newPage(), playerChat = await contexts.get("player")!.newPage();
+    try {
+      await godChat.goto(communication); await playerChat.goto(communication);
+      await godChat.getByRole("textbox",{name:/^Message/}).fill("Restoration Campaign message from GOD");
+      await godChat.getByRole("button",{name:"Send",exact:true}).click();
+      await playerChat.getByText("Restoration Campaign message from GOD",{exact:true}).waitFor({timeout:30000});
+      await playerChat.getByRole("textbox",{name:/^Message/}).fill("Restoration Player reply");
+      await playerChat.getByRole("button",{name:"Send",exact:true}).click();
+      await godChat.getByText("Restoration Player reply",{exact:true}).waitFor({timeout:30000});
+    } finally { await godChat.close(); await playerChat.close(); }
+    h.complete("two authenticated actors exchange Campaign messages through the unchanged Convergence communication service");
+
+    await god.goto(`${active}&workspace=scenes&encounter=${socialId}`);
+    god.once("dialog",d=>d.accept()); await god.getByRole("button",{name:"Complete Noncombat Encounter",exact:true}).click();
+    await god.getByText("Noncombat Encounter completed.",{exact:true}).waitFor();
+    await dialogTransition("Complete Scene");
+    // The second prepared Scene and combat remain unused preparation, as allowed by original closeout rules.
+    await god.goto(`${active}&workspace=closeout`);
+    await god.getByRole("button",{name:"Finalize Session",exact:true}).click();
+    const finalize = god.getByRole("dialog");
+    await finalize.getByLabel("Rowan XP",{exact:true}).fill("5");
+    await finalize.getByLabel("Award note",{exact:true}).fill("Existing manual Session award; no combat formula.");
+    await finalize.getByRole("button",{name:"Finalize Session",exact:true}).click(); await finalize.waitFor({state:"hidden"});
+    await god.getByText("Session finalized. Awards recorded; existing history preserved.",{exact:true}).waitFor();
+    assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1",[sessionId])).rows[0].status,"completed");
+    assert.equal(Number((await pool.query("SELECT experience FROM campaign_character_profile WHERE character_id=$1",[f.heroId])).rows[0].experience),Number(profile.experience)+5);
+    assert.deepEqual((await pool.query("SELECT total_damage FROM campaign_character_active_health WHERE character_id=$1",[f.heroId])).rows,persistent);
+    assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_encounter_initiative WHERE encounter_id=ANY($1::int[])",[[socialId,saved.combatId]])).rows[0].n),0);
+    await player.goto(`${play}&tab=history`);
+    await player.getByText("Existing manual Session award; no combat formula.",{exact:true}).waitFor();
+    await screenshot(god,path.join(out,"active-session-finalized.png")); await screenshot(player,path.join(out,"player-history.png"));
+    await noRetiredLinks(god); await noRetiredLinks(player);
+    h.complete("explicit noncombat Encounter/Scene closeout and Session finalization; exact manual XP, persistent health and unused combat preparation/history retained");
+    await writeFile(path.join(out,"active.json"),JSON.stringify({sessionId,sceneIds,socialId,shopId,itemId,completed:true},null,2));
+  } catch(error) {
+    await screenshot(god,path.join(out,"active-failure-god.png")).catch(()=>{}); await screenshot(player,path.join(out,"active-failure-player.png")).catch(()=>{});
+    await writeFile(path.join(out,"active-failure.json"),JSON.stringify({error:String(error),god:god.url(),player:player.url(),godText:await god.locator("body").innerText().catch(()=>""),playerText:await player.locator("body").innerText().catch(()=>"")},null,2));
+    throw error;
+  } finally { await god.close(); await player.close(); }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, Backpack, Bell, BookOpen, Dices, HeartPulse, History, Map, Sparkles, Store, Swords } from "lucide-react";
@@ -24,6 +25,7 @@ export function PlayerTabletopTabs({ characterId, alerts, hasShop, children, sou
   sourceRequests?: ReactNode;
   sourceRequestCount?: number;
 }) {
+  const { playerPath } = useConvergenceTabletop();
   const searchParams = useSearchParams();
   const active = resolvePlayerTabletopTab(searchParams.get("tab"), hasShop, hasShop ? "shop" : "alerts");
   const requestKey = searchParams.get("request");
@@ -89,11 +91,11 @@ export function PlayerTabletopTabs({ characterId, alerts, hasShop, children, sou
           return <li key={alert.key}>
             <Icon className={styles.alertIcon} size={21} aria-hidden="true" />
             <div><h3>{alert.title}</h3><p>{alert.detail}</p></div>
-            <a href={alert.href} onClick={(event) => openRequest(event, alert)} className={styles.alertAction}>{alert.actionLabel}<ArrowRight size={16} aria-hidden="true" /></a>
+            <a href={alert.href + (searchParams.get("campaign") ? `&campaign=${searchParams.get("campaign")}` : "")} onClick={(event) => openRequest(event, alert)} className={styles.alertAction}>{alert.actionLabel}<ArrowRight size={16} aria-hidden="true" /></a>
           </li>;
         })}</ul> : sourceRequestCount ? null : <p className={styles.emptyCopy}>No active encounters or pending table requests.</p>}
         {sourceRequests}
-        {hasShop ? <Link className={styles.shopTabLink} href={`/realms/tabletop?character=${characterId}&tab=shop`}><Store size={17} aria-hidden="true" />Return to Shop<ArrowRight size={16} aria-hidden="true" /></Link> : null}
+        {hasShop ? <Link className={styles.shopTabLink} href={`${playerPath}?campaign=${searchParams.get("campaign") ?? ""}&character=${characterId}&tab=shop`}><Store size={17} aria-hidden="true" />Return to Shop<ArrowRight size={16} aria-hidden="true" /></Link> : null}
       </section>
     </PlayerTabletopPanel>
     {children}

@@ -28,10 +28,10 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
       </section> : null}
       {mode === "god" ? <div className={styles.choices}>
         <Link className={styles.card} href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)}><h2>Prepare</h2><p>Prepare existing Campaign Sessions, Scenes, Encounters and participants.</p></Link>
-        <Link className={styles.card} href={convergenceGodHref("run-active", data.selectedCampaign?.id ?? null)}><h2>Run Active</h2><p>Future live Campaign and Session management.</p></Link>
+        <Link className={styles.card} href={convergenceGodHref("run-active", data.selectedCampaign?.id ?? null)}><h2>Run Active</h2><p>Run existing noncombat Sessions, Scenes, checks, shops and closeouts.</p></Link>
       </div> : null}
       {data.selectedCampaign ? <section className={styles.section}><h2>Campaign Communication</h2><p>Use the existing Campaign channels without starting gameplay.</p><Link href={`/convergence/communication?campaign=${data.selectedCampaign.id}`}>Open Campaign Communication</Link></section> : null}
-      <section className={styles.section}><h2>{mode === "player" ? "Player gameplay is not available yet" : "Choose your Campaign context"}</h2><p className={styles.notice}>{mode === "player" ? "Player gameplay is being restored without the retired combat engine." : "Choose an authorized Campaign, then open Prepare or Run Active. Campaign creation and general management remain in Heavens."}</p></section>
+      <section className={styles.section}><h2>{mode === "player" ? "Choose your Player context" : "Choose your Campaign context"}</h2><p className={styles.notice}>{mode === "player" ? "Choose an authorized Campaign and your assigned Character to enter existing noncombat gameplay. Persistent Character tools remain available while no Session is active." : "Choose an authorized Campaign, then open Prepare or Run Active. Campaign creation and general management remain in Heavens."}</p></section>
     </>}
     <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;

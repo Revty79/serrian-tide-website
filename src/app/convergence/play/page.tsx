@@ -1,5 +1,96 @@
+import { convergenceFoundation } from "@/features/convergence/foundation-service";
+import { readPlayerEncounterHistory } from "@/features/convergence/encounter-history-service";
+import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
+import { ConvergenceTabletopProvider } from "@/features/convergence/tabletop-navigation";
 import { FoundationPage, type FoundationQuery } from "../foundation-page";
+
+import { getCharacter } from "@/app/characters/actions";
+import {
+  assemblePlayerTabletopDerivedAbilities,
+  assemblePlayerTabletopItems,
+  assemblePlayerTabletopSpells,
+  boundPlayerCalledCheckWorkspace,
+  boundPlayerRollHistory,
+  resolvePlayerTabletopPresence,
+  type PlayerTabletopConsoleView,
+} from "@/features/tabletop-operations/player-tabletop-console";
+import {
+  listPlayerTabletopCharacters,
+  readPlayerTabletopState,
+} from "@/features/tabletop-operations/player-tabletop-console-service";
+import { readSourceUseRequestsInTransaction } from "@/features/tabletop-operations/source-use-service";
+import { readPlayerCloseoutAwardsInTransaction } from "@/features/tabletop-operations/closeout-award-service";
+import { readPlayerShopVisitInTransaction } from "@/features/tabletop-operations/shop-visit-service";
+import { db } from "@/db";
+import { readShopCommerceInTransaction } from "@/features/tabletop-operations/shop-commerce-service";
+
+
+import { PlayerTabletopWorkspace } from "@/app/realms/tabletop/player-tabletop-workspace";
+import styles from "@/app/realms/tabletop/player-tabletop.module.css";
+
 export const metadata = { title: "Play | Convergence" };
-export default async function PlayPage({ searchParams }: { searchParams: Promise<FoundationQuery> }) {
-  return <FoundationPage mode="player" query={await searchParams} />;
+export default async function PlayPage({ searchParams }: { searchParams: Promise<FoundationQuery & { combat?: string | string[] }> }) {
+  const query = await searchParams;
+  const foundation = await convergenceFoundation("player", query);
+  if (!foundation.eligible || !foundation.selectedCampaign || !foundation.selectedCharacter) return <FoundationPage mode="player" query={query}/>;
+  const access = foundation.session;
+  const characters = (await listPlayerTabletopCharacters()).filter(c => c.campaignId === foundation.selectedCampaign!.id);
+  const characterId = foundation.selectedCharacter.id;
+  const combatEncounters = await readPlayerEncounterHistory(characterId, access.user.id);
+  if (query.combat !== undefined) return <main className={styles.page}><CombatComingSoon campaignId={foundation.selectedCampaign.id}/><a href={`/convergence/play?campaign=${foundation.selectedCampaign.id}&character=${characterId}`}>Back to Player gameplay</a></main>;
+  const sourceUses = await db.transaction((tx) => readSourceUseRequestsInTransaction(tx, { role: "player", userId: access.user.id }, { characterId }));
+  const closeoutAwards = await db.transaction((tx) => readPlayerCloseoutAwardsInTransaction(tx, characterId, access.user.id));
+  const [aggregate, runtime] = await Promise.all([
+    getCharacter(characterId, false),
+    readPlayerTabletopState(characterId),
+  ]);
+  const shopVisit = await db.transaction((tx) => readPlayerShopVisitInTransaction(tx, characterId, access.user.id));
+  const shopCommerce = shopVisit
+    ? await db.transaction((tx) => readShopCommerceInTransaction(tx, {
+        campaignId: shopVisit.campaignId,
+        shopId: shopVisit.shop.id,
+        characterId,
+        viewerUserId: access.user.id,
+        godView: false,
+      }))
+    : null;
+  const presence = resolvePlayerTabletopPresence({
+    hasActiveSession: runtime.hierarchy.session !== null,
+    rostered: runtime.hierarchy.rostered,
+    sceneMember: runtime.hierarchy.scene !== null,
+    hasActiveEncounter: runtime.hierarchy.encounter?.encounterType === "combat",
+    encounterParticipant: runtime.hierarchy.encounter?.participating ?? false,
+  });
+  const view: PlayerTabletopConsoleView = {
+    identity: runtime.identity,
+    presence,
+    session: runtime.hierarchy.session ? {
+      ...runtime.hierarchy.session,
+      rostered: runtime.hierarchy.rostered,
+    } : null,
+    scene: runtime.hierarchy.scene,
+    locations: runtime.locations,
+    health: runtime.health,
+    mana: runtime.mana,
+    effects: runtime.effects,
+    items: assemblePlayerTabletopItems({
+      aggregate,
+      equipment: runtime.equipment,
+      charges: runtime.charges,
+      effectDetails: runtime.itemEffects,
+      firearmStates: [],
+    }),
+    spells: assemblePlayerTabletopSpells(aggregate),
+    derivedAbilities: assemblePlayerTabletopDerivedAbilities(aggregate),
+    calledChecks: boundPlayerCalledCheckWorkspace(runtime.calledChecks),
+    calledCheckHistory: runtime.calledCheckHistory.flatMap((workspace) => {
+      const bounded = boundPlayerCalledCheckWorkspace(workspace);
+      return bounded ? [bounded] : [];
+    }),
+    rolls: boundPlayerRollHistory(runtime.rolls),
+    recentSessions: runtime.recentSessions,
+    derivedAbilityUses: runtime.derivedAbilityUses,
+  };
+
+  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace key={characterId} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
 }

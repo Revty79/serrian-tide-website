@@ -46,3 +46,36 @@ test("every inventoried combat network export refuses before reading its argumen
   assert.equal(checked, 180);
   assert.deepEqual(surface.modules.flatMap(m => m.retained).sort(), ["finalizeEncounterCloseout", "getEncounterCloseout", "getEncounterCreatureCatalog", "spawnEncounterCreatures"].sort());
 });
+
+test("every inventoried combat action authenticates then refuses before any original execution, for every role", async () => {
+  let count = 0;
+  for (const role of ["anonymous", "player", "god", "admin", "admin-god-player", "roleless"]) {
+    const guardExports: { requireCombatUnavailable?: () => Promise<never> } = {};
+    const guard = ts.transpileModule(readFileSync("src/features/convergence/combat-retirement.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    let authentications = 0;
+    runInNewContext(guard, { exports: guardExports, require(specifier: string) {
+      if (specifier === "server-only") return {};
+      if (specifier === "./retirement") return { combatComingSoonMessage };
+      if (specifier === "@/lib/server-access") return { requireSession: async () => { authentications++; if (role === "anonymous") throw Error("Sign in"); return {user: {id:role}}; } };
+      throw Error(`Unexpected guard dependency: ${specifier}`);
+    } });
+    for (const entry of surface.modules) {
+      const source = readFileSync(entry.file, "utf8"), ast = ts.createSourceFile(entry.file, source, ts.ScriptTarget.Latest, true);
+      const functions = ast.statements.filter(ts.isFunctionDeclaration).filter(fn => fn.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword));
+      assert.deepEqual(functions.map(fn => fn.name!.text).sort(), [...entry.retired, ...entry.retained].sort(), entry.file);
+      for (const name of entry.retired) {
+        const fn = functions.find(fn => fn.name?.text === name)!;
+        assert.equal(fn.body?.statements[0]?.getText(ast), "await requireCombatUnavailable();", `${entry.file}:${name}`);
+        // Execute the real retained function body, with all later domain references absent.
+        // An accidental fall-through fails instead of invoking a simulated domain service.
+        const exports: Record<string, (...args: unknown[]) => Promise<unknown>> = {};
+        const isolated = ts.transpileModule(`export ${fn.getText(ast).replace(/^export\s+/, "")}`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+        runInNewContext(isolated, { exports, requireCombatUnavailable: guardExports.requireCombatUnavailable });
+        await assert.rejects(exports[name](), error => typeof error === "object" && error !== null && "message" in error && error.message === (role === "anonymous" ? "Sign in" : combatComingSoonMessage));
+        count++;
+      }
+    }
+    assert.equal(authentications, count / (role === "anonymous" ? 1 : ["anonymous", "player", "god", "admin", "admin-god-player", "roleless"].indexOf(role) + 1));
+  }
+  assert.ok(count >= 180 * 6);
+});

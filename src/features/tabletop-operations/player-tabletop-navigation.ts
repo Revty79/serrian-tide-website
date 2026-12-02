@@ -42,8 +42,9 @@ export function buildPlayerTabletopAlerts(
   characterId: number,
   encounters: readonly PlayerTabletopEncounter[],
   requests: PlayerCalledCheckWorkspaceView | null,
+  pathname = "/realms/tabletop",
 ): PlayerTabletopAlert[] {
-  const base = `/realms/tabletop?character=${characterId}`;
+  const base = `${pathname}?character=${characterId}`;
   const alerts: PlayerTabletopAlert[] = encounters.filter(({ status }) => status === "active").map((encounter) => ({
     key: `encounter-${encounter.id}`,
     kind: "encounter",
