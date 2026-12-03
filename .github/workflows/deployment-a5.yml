@@ -203,5 +203,9 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-large-map-disposable.test.ts
       - name: Actual-image populated family targets and unchanged resource gates
         run: node --conditions=react-server --import tsx scripts/atlas-v2-large-map-browser.test.ts
+      - name: Geographic overlay persistence, ordinary projection and typed source references
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-construction-disposable.test.ts
+      - name: Actual-image native planetary construction and retained-outline recovery
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-construction-browser.test.ts
       # This job is mandatory in exact main release qualification. It uploads
       # no database, private image, source fixture, key or environment archive.

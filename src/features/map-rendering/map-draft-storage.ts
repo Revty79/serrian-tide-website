@@ -2,10 +2,11 @@ import {z} from "zod";
 import {mapChunk,mapDocument} from "./map-document";
 import {pixelMapCommand} from "./map-commands";
 import {mapHash} from "./map-edit";
+import {mapConstructionSketch} from "./map-geography";
 
 export const mapDraftScope=z.object({actorId:z.string().min(1).max(255),worldId:z.string().uuid(),contextId:z.string().min(1).max(100),mapId:z.string().uuid()}).strict();
 export type MapDraftScope=z.infer<typeof mapDraftScope>;
-export const deviceMapDraft=z.object({version:z.literal(1),key:z.string().max(800),scope:mapDraftScope,id:z.string().uuid(),savedAt:z.number().int().positive(),baseRevision:z.number().int().positive(),name:z.string().max(160),description:z.string().max(12000),geographyId:z.string().uuid().nullable(),protected:z.boolean(),draft:z.object({document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk),baseChunks:z.record(z.string(),z.string().regex(/^[a-f0-9]{64}$/)).optional()}).strict(),request:pixelMapCommand.nullable()}).strict();
+export const deviceMapDraft=z.object({version:z.literal(1),key:z.string().max(800),scope:mapDraftScope,id:z.string().uuid(),savedAt:z.number().int().positive(),baseRevision:z.number().int().positive(),name:z.string().max(160),description:z.string().max(12000),geographyId:z.string().uuid().nullable(),protected:z.boolean(),draft:z.object({sketch:mapConstructionSketch.optional(),document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk),baseChunks:z.record(z.string(),z.string().regex(/^[a-f0-9]{64}$/)).optional()}).strict(),request:pixelMapCommand.nullable()}).strict();
 export type DeviceMapDraft=z.infer<typeof deviceMapDraft>;
 const storeName="drafts",queues=new Map<string,Promise<unknown>>();
 const metadataName="draft-metadata";

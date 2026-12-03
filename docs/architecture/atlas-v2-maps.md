@@ -92,6 +92,18 @@ Owned browser verification passed layer add/duplicate/hide/lock/remove, selectio
 
 This is targeted technical qualification. Full village/all-tools/adversarial/lease/source-update/custom-artwork/recovery/performance and exact signed-release proof remain 2F. Pass 2E's official/private artwork manager and portable packages, plus the permanent guided migration supplement, remain mandatory. No shared DEV or Production schema, service or data transition occurred.
 
+## Major Pass 3B geographic construction
+
+World and continental creation accept independent cell dimensions, optional physical width/height in metres or feet, repeated terrain or a blank surface, and optional east/west world wrapping. Calibration remains explicit; an uncalibrated map invents no distances, and tactical geometry remains exactly three feet square. The canvas has a scale bar in display pixels with optional column/row references.
+
+Geographic features have stable UUIDs, an existing map layer, editable artwork/name/classification, visibility/protection and an optional typed association with an existing World geography record. Terrain polygons, boundaries, labels and artwork markers share history, undo and device recovery. Optional rounded terrain retains its original editable control corners. Label zoom ranges, overlap suppression, a 64-label viewport bound and the existing combined 64 MiB texture allowance limit crowded views; the UI reports decluttering. No World lore text is copied automatically. The bounded World picker searches/pages/drills through existing definitions and explicitly saves a new continent/island/place/region through the existing service. Saving that record and saving its map association remain separate explicit actions.
+
+`constructionVersion: 2` enables sparse version-two chunk masks over implicit terrain. A mask bit distinguishes an explicit transparent erase from an untouched geographic base. Terrain outline edits therefore update unpainted cells even beside brush work; Reset to base terrain removes overrides. Version-one bodies and no-op identities remain byte exact. The terrain spatial tree, two 48-chunk decoded caches, bounded overview and windowed body cache never allocate the logical world grid. Wrapped strokes use the short seam crossing and split hydration into at most two real areas. Three overview images share one bounded texture.
+
+Unfinished outlines live in the map's scoped device packet and survive full-screen exit/reload. Their explicit Finish/Cancel action precedes database save and resize; layer removal/duplication cannot discard an unfinished outline. Resize reviews complete geographic features crossing a cropped edge and removes those complete outlines only after confirmation. It does not invent clipped replacement control geometry. Geographic painting, markers and labels contain no gameplay mechanics.
+
+Immutable migration `0177_map_geographic_construction` adds the overlay check, version-aware visual hash/summary and same-World construction guard, without rewriting old chunks, summaries, maps, history or ledger rows. Ordinary projections strip protected/hidden features and private lore IDs, retain real erased holes and preserve only visible artwork pins. Source graphs include feature-to-geography dependencies; Campaign materialization remaps only that typed reference, preserving artwork identities, layer IDs, chunk hashes and narrative text. The native authoring and database contracts join the existing mandatory actual-image release job. See the [Major Pass 3 report](../operations/atlas-v2-major-pass-3.md) for receipts and remaining work.
+
 
 ## Pass 2E artwork and portable-library checkpoint
 

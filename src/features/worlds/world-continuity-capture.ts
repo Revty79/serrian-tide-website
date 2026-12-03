@@ -11,6 +11,7 @@ import { snapshotUuid, stableWorldJson, worldContentHash, type WorldSnapshotRow 
 import { inheritedProjection, type HistoricalSnapshot, type HistoryContext } from "./branching-history";
 import { continuityVersionGraph } from "./world-continuity-graph";
 import {captureWorldReferenceRows} from "./world-continuity-reference-capture";
+import {mapDocument} from "@/features/map-rendering/map-document";
 import {ordinaryPixelSource} from "./pixel-map-source";
 
 export const WORLD_SNAPSHOT_ROWS = 20000, WORLD_SNAPSHOT_BYTES = 33554432;
@@ -50,7 +51,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
     if (count > WORLD_SNAPSHOT_ROWS || bytes > WORLD_SNAPSHOT_BYTES || size.largest > WORLD_SNAPSHOT_BYTES) throw new WorldError("This source exceeds the bounded 20,000-record / 32 MiB baseline allowance. No partial release was created. Preserve the original and prepare a smaller reviewed source.", 413);
     const rows = (await tx.execute<{ payload: Row }>(sql`select to_jsonb(s) payload from ${sql.identifier(name)} s where ${condition} limit ${WORLD_SNAPSHOT_ROWS + 1}`)).rows.map(r => r.payload);
     tables.set(name, protectedContent ? rows : rows.map(ordinaryRow).filter((r): r is Row => !!r));
-    if (name === "world_pixel_map" && !protectedContent) for (const row of tables.get(name)!) row.document = await ordinaryPixelSource(tx, row.document);
+    if (name === "world_pixel_map" && !protectedContent) for (const row of tables.get(name)!) row.document = await ordinaryPixelSource(tx, row.document,worldId);
   }
   const get = (table: string) => tables.get(table) ?? [];
   const [timeline] = (await tx.execute<{ is_primary: boolean }>(sql`select is_primary from world_timeline where world_id=${worldId} and id=${timelineId}`)).rows;
@@ -228,6 +229,9 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
       if (!tables.has(fk.table) || fk.table === "world" || fk.columns.some(c => row.payload[c] === null)) continue;
       const target = sourceTarget(fk.table,fk.foreignColumns,fk.columns.map(c=>row.payload[c]));
       if (target && target.key !== row.key) dependencies.push(target.key);
+    }
+    if(row.tableName==="world_pixel_map")for(const feature of mapDocument.parse(row.payload.document).geography??[]){
+      if(!feature.geographyId)continue;const target=sourceTarget("world_geography",["id"],[feature.geographyId]);if(!target)throw new WorldError("A map feature references geography outside this authorized source projection. No source was created.",409);dependencies.push(target.key);
     }
     return { ...row, ...unit(row.tableName, row.payload), hash: worldContentHash(row.payload), dependencies: [...new Set(dependencies)].sort(), referenceOnly: false };
   });

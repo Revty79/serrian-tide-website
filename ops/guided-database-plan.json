@@ -55,6 +55,12 @@
       "tag": "0176_large_map_windows",
       "when": 1796320000000,
       "sha256": "1e796ac3e4b3fe20b03893aa52dc56fbb28ed986826e93ac5a9c2cec6aee1130"
+    },
+    {
+      "idx": 177,
+      "tag": "0177_map_geographic_construction",
+      "when": 1796321000000,
+      "sha256": "abb5844f8257c818e13775d560a0da2944b5ff6955b6d740788768fa5ad2822a"
     }
   ]
 }

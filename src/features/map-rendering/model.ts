@@ -1,3 +1,4 @@
+import type {MapGeographicFeature} from "./map-geography";
 /** Renderer-neutral read contract. No Phaser objects, camera or zoom are saved. */
 export type MapArtwork = Readonly<{
   id: string;
@@ -31,6 +32,7 @@ export interface MapRenderReader {
   readonly artwork: readonly MapArtwork[];
   readonly layers: readonly MapRenderLayer[];
   readonly objects: readonly MapRenderObject[];
+  readonly geography?:readonly MapGeographicFeature[];
   /** Exact rectangles made from the saved chunk runs, in logical cells. */
   readonly overviewChunks?: Readonly<Record<string,string>>;
   readonly overviewBodies?: ReadonlySet<string>;
@@ -45,6 +47,7 @@ export type MapSurfaceStats = Readonly<{
   backend: "WebGL" | "Canvas";
   backendVersion: string; maxTextureEdge: number | null;
   activeChunks: number; activeTiles: number; activeObjects: number;
+  declutteredLabels?:number;
   textures: number; estimatedTextureBytes: number; overview: boolean;
   camera: MapCamera; frames: number; lastFrameMs: number;
 }>;

@@ -27,7 +27,7 @@ export function mapContinuityRows(rows: readonly WorldSnapshotRow[], sourceWorld
   return rows.map(source => {
     if (source.referenceOnly) return { source, payload: source.payload, localKey: { referenceOnly: true } };
     const plan = continuityTables.get(source.tableName)!, payload = { ...source.payload };
-    if (source.tableName === "world_pixel_map") payload.document = mapDocument.parse(payload.document);
+    if (source.tableName === "world_pixel_map") {const document=mapDocument.parse(payload.document);payload.document={...document,...(document.geography?{geography:document.geography.map(feature=>{if(!feature.geographyId)return feature;const geographyId=ids.get(feature.geographyId);if(!geographyId)throw new WorldError("A geographic map association has no selected source dependency. No continuity was changed.",409);return{...feature,geographyId};})}:{})};}
     for (const col of plan.primary) if (typeof payload[col] === "string" && ids.has(payload[col] as string)) payload[col] = ids.get(payload[col] as string)!;
     for (const fk of plan.foreignKeys) if (continuityTables.has(fk.table) || fk.table === "world_timeline") for (const col of fk.columns) if (typeof payload[col] === "string" && ids.has(payload[col] as string)) payload[col] = ids.get(payload[col] as string)!;
     // These identities are enforced by the established SQL domain guards

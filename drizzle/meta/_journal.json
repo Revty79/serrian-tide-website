@@ -1240,6 +1240,13 @@
       "when": 1796320000000,
       "tag": "0176_large_map_windows",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796321000000,
+      "tag": "0177_map_geographic_construction",
+      "breakpoints": true
     }
   ]
 }

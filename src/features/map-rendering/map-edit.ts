@@ -1,8 +1,9 @@
-import { compressChunk, emptyMap, expandChunk, mapDocument, type MapChunk, type MapDocument, type MapTileValue } from "./map-document";
+import { compressChunk, emptyMap, expandChunk, expandChunkMask, compressOverlayChunk, mapDocument, type MapChunk, type MapDocument, type MapTileValue } from "./map-document";
+import {MapTerrainIndex,type MapConstructionSketch} from "./map-geography";
 import type { MapPoint } from "./model";
 
-export type MapDraft = { document: MapDocument; bodies: Record<string, MapChunk>; baseChunks?: MapDocument["chunks"] };
-export type PaintTool = "brush" | "erase" | "fill" | "line" | "rectangle" | "outline";
+export type MapDraft = { document: MapDocument; bodies: Record<string, MapChunk>; baseChunks?: MapDocument["chunks"]; sketch?:MapConstructionSketch };
+export type PaintTool = "brush" | "erase" | "reset" | "fill" | "line" | "rectangle" | "outline";
 export type MapAutotile={frames:readonly number[];turns?:readonly number[]};
 export const MAX_EDIT_CELLS = 1024 * 1024;
 const MAX_AUTOTILE_CELLS = MAX_EDIT_CELLS + 8192;
@@ -19,15 +20,16 @@ export function linePoints(a: MapPoint, b: MapPoint, visit: (x: number, y: numbe
  let x = a.x, y = a.y; const dx = Math.abs(b.x - x), dy = -Math.abs(b.y - y), sx = x < b.x ? 1 : -1, sy = y < b.y ? 1 : -1; let err = dx + dy;
  for (;;) { visit(x, y); if (x === b.x && y === b.y) break; const e = 2 * err; if (e >= dy) { err += dy; x += sx; } if (e <= dx) { err += dx; y += sy; } }
 }
-export function draftTile(draft: MapDraft, layer: string, x: number, y: number): MapTileValue | null {
+export function draftTile(draft: MapDraft, layer: string, x: number, y: number,terrain?:MapTerrainIndex): MapTileValue | null {
+ if(draft.document.wrapEastWest)x=((x%draft.document.width)+draft.document.width)%draft.document.width;
  if (x < 0 || y < 0 || x >= draft.document.width || y >= draft.document.height) return null;
- const hash = draft.document.chunks[`${layer}:${Math.floor(x / 32)}:${Math.floor(y / 32)}`], n = y % 32 * 32 + x % 32; if (!hash) return draft.document.layers.find(l=>l.id===layer)?.background ?? null;
- const body = draft.bodies[hash]; if (!body) throw Error("A draft chunk is unavailable"); const run = body.runs.find(([start, count]) => n >= start && n < start + count); return run?.[2] ?? null;
+ const hash = draft.document.chunks[`${layer}:${Math.floor(x / 32)}:${Math.floor(y / 32)}`], n = y % 32 * 32 + x % 32; if (!hash) return (terrain??new MapTerrainIndex(draft.document)).tileAt(layer,x,y);
+ const body = draft.bodies[hash]; if(body?.version===2&&!body.mask?.some(([start,count])=>n>=start&&n<start+count))return (terrain??new MapTerrainIndex(draft.document)).tileAt(layer,x,y);if (!body) throw Error("A draft chunk is unavailable"); const run = body.runs.find(([start, count]) => n >= start && n < start + count); return run?.[2] ?? null;
 }
 /** Bounded mutable scratch chunks; only changed bodies are copied and hashed. */
 export function mapMutation(draft: MapDraft) {
- const document = structuredClone(draft.document);
- const changed = new Map<string, { cells: (MapTileValue | null)[]; mechanics: MapChunk["mechanics"]; dirty:boolean }>();
+ const document = structuredClone(draft.document),terrain=new MapTerrainIndex(document);
+ const changed = new Map<string, { cells: (MapTileValue | null)[]; mechanics: MapChunk["mechanics"]; dirty:boolean;mask?:Uint8Array }>();
  function chunk(layer: string, x: number, y: number) {
   const key = `${layer}:${Math.floor(x / 32)}:${Math.floor(y / 32)}`;
   let row = changed.get(key);
@@ -35,7 +37,8 @@ export function mapMutation(draft: MapDraft) {
    const hash = document.chunks[key], body = draft.bodies[hash];
    if (hash && !body) throw Error("Wait for the saved map area to load before editing it.");
    const background = document.layers.find(l=>l.id===layer)?.background ?? null;
-   row = { cells: body ? expandChunk(body) : Array.from({length:1024},(_,n)=>Math.floor(x/32)*32+n%32<document.width&&Math.floor(y/32)*32+Math.floor(n/32)<document.height?background:null), mechanics: { ...body?.mechanics },dirty:false };
+   row = { cells: body ? expandChunk(body) : Array.from({length:1024},(_,n)=>Math.floor(x/32)*32+n%32<document.width&&Math.floor(y/32)*32+Math.floor(n/32)<document.height?background:null), mechanics: { ...body?.mechanics },dirty:false,...(document.constructionVersion===2?{mask:body?expandChunkMask(body):new Uint8Array(1024)}:{}) };
+   if(row.mask)for(let n=0;n<1024;n++)if(Math.floor(x/32)*32+n%32>=document.width||Math.floor(y/32)*32+Math.floor(n/32)>=document.height)row.mask[n]=0;
    changed.set(key,row);
   }
   return row;
@@ -47,15 +50,24 @@ export function mapMutation(draft: MapDraft) {
  return {
   document,
   get(layer:string,x:number,y:number):MapTileValue|null {
+   if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return null;
    const row=changed.get(`${layer}:${Math.floor(x/32)}:${Math.floor(y/32)}`);
-   return row?row.cells[y%32*32+x%32]:draftTile(draft,layer,x,y);
+   const n=y%32*32+x%32;if(row)return row.mask&&!row.mask[n]?terrain.tileAt(layer,x,y):row.cells[n];
+   const hash=document.chunks[`${layer}:${Math.floor(x/32)}:${Math.floor(y/32)}`],body=draft.bodies[hash];if(!hash||body?.version===2&&!body.mask?.some(([start,count])=>n>=start&&n<start+count))return terrain.tileAt(layer,x,y);return draftTile(draft,layer,x,y);
   },
-  set(layer:string,x:number,y:number,tile:MapTileValue|null) {
+  set(layer:string,x:number,y:number,tile:MapTileValue|null,explicit=false) {
+   if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return;
-   editable(layer);const row=chunk(layer,x,y),n=y%32*32+x%32;if(!sameTile(row.cells[n],tile)){row.cells[n]=tile;row.dirty=true;}
+   editable(layer);const row=chunk(layer,x,y),n=y%32*32+x%32,current=row.mask&&!row.mask[n]?terrain.tileAt(layer,x,y):row.cells[n];if(!sameTile(current,tile)||explicit&&row.mask&&!row.mask[n]){row.dirty=true;if(row.mask&&!explicit&&sameTile(terrain.tileAt(layer,x,y),tile)){row.mask[n]=0;row.cells[n]=null;}else{row.cells[n]=tile;if(row.mask)row.mask[n]=1;}}
+  },
+  reset(layer:string,x:number,y:number){
+   if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
+   if(x<0||y<0||x>=document.width||y>=document.height)return;
+   editable(layer);const row=chunk(layer,x,y);if(!row.mask)throw Error("Reset to base terrain needs the reviewed construction format.");const n=y%32*32+x%32;if(row.mask[n]){row.mask[n]=0;row.cells[n]=null;row.dirty=true;}
   },
   metadata(layer:string,x:number,y:number,value:MapChunk["mechanics"][string]|null) {
+   if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return;
    editable(layer);const row=chunk(layer,x,y),key=String(y%32*32+x%32);
    if(canonicalMapJson(row.mechanics[key]??null)===canonicalMapJson(value))return;row.dirty=true;if(value)row.mechanics[key]=value;else delete row.mechanics[key];
@@ -66,20 +78,23 @@ export function mapMutation(draft: MapDraft) {
     if(!scratch.dirty)continue;
     const [layer,cx,cy]=key.split(":"),background=document.layers.find(l=>l.id===layer)?.background??null;
     const matchesBackground=!Object.keys(scratch.mechanics).length&&scratch.cells.every((tile,n)=>sameTile(tile,Number(cx)*32+n%32<document.width&&Number(cy)*32+Math.floor(n/32)<document.height?background:null));
-    const body=compressChunk(scratch.cells,scratch.mechanics),hash=await mapHash(body);if(document.chunks[key]===hash)continue;
-    if(matchesBackground)delete document.chunks[key];else{document.chunks[key]=hash;bodies[hash]=body;}
+    const body=scratch.mask?compressOverlayChunk(scratch.cells,scratch.mask,scratch.mechanics):compressChunk(scratch.cells,scratch.mechanics),hash=await mapHash(body);if(document.chunks[key]===hash)continue;
+    if(scratch.mask?!scratch.mask.some(Boolean)&&!Object.keys(scratch.mechanics).length:matchesBackground)delete document.chunks[key];else{document.chunks[key]=hash;bodies[hash]=body;}
    }
    return {...draft,document:mapDocument.parse(document),bodies:Object.fromEntries([...new Set(Object.values(document.chunks))].filter(hash=>bodies[hash]).map(hash=>[hash,bodies[hash]]))};
   },
  };
 }
-export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, points: readonly MapPoint[], tile: MapTileValue, size = 1, transitions?:MapAutotile, progress?: PaintProgress): Promise<MapDraft> {
+export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, inputPoints: readonly MapPoint[], tile: MapTileValue, size = 1, transitions?:MapAutotile, progress?: PaintProgress): Promise<MapDraft> {
+ const points:MapPoint[]=[];
+ for(const point of inputPoints){let x=point.x;const previous=points.at(-1);if(previous&&draft.document.wrapEastWest&&["brush","erase","reset","line"].includes(tool))x+=Math.round((previous.x-x)/draft.document.width)*draft.document.width;points.push({x,y:point.y});}
  if (!points.length) return draft;
  if (!Number.isInteger(size) || size < 1 || size > 256) throw Error("Brush size must be 1–256 cells");
  const { width, height } = draft.document;
  const inside = (p: MapPoint) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
  if (points.length > 32768 || points.some(p => !Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < -4096 || p.x > Math.max(4096, width + 4096) || p.y < -4096 || p.y > Math.max(4096, height + 4096))) throw Error("Stroke coordinates exceed the editor allowance");
  progress?.signal?.throwIfAborted();
+ const sourceTerrain=new MapTerrainIndex(draft.document),sample=(x:number,y:number)=>draftTile(draft,layer,x,y,sourceTerrain);
  const mutation = mapMutation(draft), first = points[0], last = points.at(-1)!;
  const rule=transitions&&transitions.frames.length===16&&transitions.frames.includes(tile.frame)?transitions:undefined;
  const affected = rule ? new Set<number>() : null;
@@ -94,6 +109,7 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
  }
  const directions=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]] as const;
  const mark = (x: number, y: number) => {
+  if(draft.document.wrapEastWest)x=((x%width)+width)%width;
   if (affected && x >= 0 && y >= 0 && x < width && y < height) {
    affected.add(y * width + x);
    if (affected.size > MAX_AUTOTILE_CELLS) editLimit();
@@ -107,10 +123,10 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
  const brush = (x: number, y: number) => {
   const offset = Math.floor((size - 1) / 2);
   for (let yy = y - offset; yy < y - offset + size; yy++) {
-   for (let xx = x - offset; xx < x - offset + size; xx++) set(xx, yy, tool === "erase" ? null : tile);
+   for (let xx = x - offset; xx < x - offset + size; xx++){if(tool==="reset"){visit();mutation.reset(layer,xx,yy);}else set(xx, yy, tool === "erase" ? null : tile);}
   }
  };
- if (tool === "brush" || tool === "erase" || tool === "line") {
+ if (tool === "brush" || tool === "erase" || tool === "reset" || tool === "line") {
   const path = tool === "line" ? [first, last] : points;
   brush(first.x, first.y);
   let lastYield = 0;
@@ -133,16 +149,16 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   }
  }
  else if (inside(first)) {
-  const target = draftTile(draft, layer, first.x, first.y); if (sameTile(target, tile)) return draft;
+  const target = sample(first.x,first.y); if (sameTile(target, tile)) return draft;
   const queue = [first.y * width + first.x], seen = new Set(queue);
   for (let read = 0; read < queue.length; read++) {
    const n = queue[read], x = n % width, y = Math.floor(n / width);
    set(x, y, tile);
    for (const [dx, dy] of directions) {
-    const xx = x + dx, yy = y + dy;
+    let xx = x + dx;const yy = y + dy;if(draft.document.wrapEastWest)xx=((xx%width)+width)%width;
     if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
     const next = yy * width + xx;
-    if (!seen.has(next) && sameTile(draftTile(draft, layer, xx, yy), target)) {
+    if (!seen.has(next) && sameTile(sample(xx,yy), target)) {
      if (queue.length === MAX_EDIT_CELLS) editLimit();
      seen.add(next); queue.push(next);
     }

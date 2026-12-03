@@ -37,9 +37,9 @@ test("bootstrap recovery recognizes only the reviewed Atlas V2 173-entry release
  assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0173_unknown"}]}),false);
 });
 
-test("bootstrap recovery accepts the exact reviewed 177-entry large-map schema with the reviewed 174-entry prefix and refuses unknown successors",async()=>{
- const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,177);assert.equal(journal.entries[173].tag,"0173_world_pixel_maps");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,174)}));assert.equal(journal.entries[174].tag,"0174_artwork_library");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,175)}));assert.equal(journal.entries[175].tag,"0175_artwork_draft_forward_repair");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,176)}));assert.equal(journal.entries[176].tag,"0176_large_map_windows");assert(bootstrapReleaseSupported(journal));
- const unknown=structuredClone(journal);unknown.entries[176].tag="0176_unknown";assert.equal(bootstrapReleaseSupported(unknown),false);
+test("bootstrap recovery accepts the exact reviewed 178-entry geographic construction schema with the reviewed 174-entry prefix and refuses unknown successors",async()=>{
+ const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,178);assert.equal(journal.entries[173].tag,"0173_world_pixel_maps");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,174)}));assert.equal(journal.entries[174].tag,"0174_artwork_library");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,175)}));assert.equal(journal.entries[175].tag,"0175_artwork_draft_forward_repair");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,176)}));assert.equal(journal.entries[176].tag,"0176_large_map_windows");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,177)}));assert.equal(journal.entries[177].tag,"0177_map_geographic_construction");assert(bootstrapReleaseSupported(journal));
+ const unknown=structuredClone(journal);unknown.entries[177].tag="0177_unknown";assert.equal(bootstrapReleaseSupported(unknown),false);
  const altered=structuredClone(journal);altered.entries[173].tag="0173_unknown";assert.equal(bootstrapReleaseSupported(altered),false);
  assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0174_unknown"}]}),false);
 });

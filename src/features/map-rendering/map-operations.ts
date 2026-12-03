@@ -1,3 +1,4 @@
+import {MapTerrainIndex,moveGeographicFeature,featurePoints} from "./map-geography";
 import { assertMapDimensions } from "./map-family";
 import { expandChunk, mapDocument, type MapDocument } from "./map-document";
 import { draftTile, mapMutation, MAX_EDIT_CELLS, type MapDraft } from "./map-edit";
@@ -27,7 +28,8 @@ export type MapClipboard = { width: number; height: number; cells: { x: number; 
 export function copySelection(draft: MapDraft, selection: MapSelection): MapClipboard {
  if (!selection.cells.length) throw Error("Select tiles first"); let x0 = draft.document.width, y0 = draft.document.height, x1 = 0, y1 = 0;
  for (const n of selection.cells) { const x = n % draft.document.width, y = Math.floor(n / draft.document.width); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
- const cells = selection.cells.map(n => { const x = n % draft.document.width, y = Math.floor(n / draft.document.width); return { x: x - x0, y: y - y0, tile: draftTile(draft, selection.layer, x, y) }; }); return { width: x1 - x0 + 1, height: y1 - y0 + 1, cells, artwork: structuredClone(draft.document.artwork) };
+ const terrain=new MapTerrainIndex(draft.document);
+ const cells = selection.cells.map(n => { const x = n % draft.document.width, y = Math.floor(n / draft.document.width); return { x: x - x0, y: y - y0, tile: draftTile(draft, selection.layer, x, y,terrain) }; }); return { width: x1 - x0 + 1, height: y1 - y0 + 1, cells, artwork: structuredClone(draft.document.artwork) };
 }
 export function transformClipboard(clip: MapClipboard, action: "rotate" | "mirrorX" | "mirrorY"): MapClipboard {
  return { ...clip, width: action === "rotate" ? clip.height : clip.width, height: action === "rotate" ? clip.width : clip.height, cells: clip.cells.map(cell => { const point = action === "rotate" ? { x: clip.height - 1 - cell.y, y: cell.x } : action === "mirrorX" ? { x: clip.width - 1 - cell.x, y: cell.y } : { x: cell.x, y: clip.height - 1 - cell.y }; const tile = cell.tile && { ...cell.tile }; if (tile) { if (action === "rotate") tile.turn = ((tile.turn ?? 0) + 1) % 4; else { tile.turn = (4 - (tile.turn ?? 0)) % 4; tile[action] = !tile[action]; } } return { ...point, tile }; }) };
@@ -40,9 +42,10 @@ export async function pasteSelection(draft: MapDraft, layer: string, clip: MapCl
  for (const cell of clip.cells) mutation.set(layer, at.x + cell.x, at.y + cell.y, cell.tile); return mutation.finish();
 }
 export function changeLayer(draft: MapDraft, layerId: string, action: "add" | "duplicate" | "remove" | "up" | "down" | "visibility" | "lock" | "rename", name = "Layer"): MapDraft {
+ if(draft.sketch&&["remove","duplicate"].includes(action)&&draft.sketch.layer===layerId)throw Error("Finish or cancel the retained outline before changing its layer lifecycle.");
  const document = structuredClone(draft.document), index = document.layers.findIndex(l => l.id === layerId), layer = document.layers[index]; if (!layer) throw Error("Choose a layer");
- if (action === "add" || action === "duplicate") { const id = crypto.randomUUID(); document.layers.splice(index + 1, 0, action === "add" ? { id, name, visible: true, locked: false, opacity: 1 } : { ...layer, id, name }); if (action === "duplicate") { for (const [key, hash] of Object.entries(document.chunks)) if (key.startsWith(layerId + ":")) document.chunks[id + key.slice(layerId.length)] = hash; document.objects.push(...document.objects.filter(o => o.layer === layerId).map(o => ({ ...o, id: crypto.randomUUID(), layer: id }))); } }
- else if (action === "remove") { if (layer.locked) throw Error("Unlock the layer before removing it"); if (document.layers.length === 1) throw Error("Keep at least one layer"); document.layers.splice(index, 1); document.chunks = Object.fromEntries(Object.entries(document.chunks).filter(([key]) => !key.startsWith(layerId + ":"))); document.objects = document.objects.filter(o => o.layer !== layerId); }
+ if (action === "add" || action === "duplicate") { const id = crypto.randomUUID(); document.layers.splice(index + 1, 0, action === "add" ? { id, name, visible: true, locked: false, opacity: 1 } : { ...layer, id, name }); if (action === "duplicate") { for (const [key, hash] of Object.entries(document.chunks)) if (key.startsWith(layerId + ":")) document.chunks[id + key.slice(layerId.length)] = hash; document.objects.push(...document.objects.filter(o => o.layer === layerId).map(o => ({ ...o, id: crypto.randomUUID(), layer: id }))); if(document.geography)document.geography.push(...document.geography.filter(f=>f.layer===layerId).map(f=>({...f,id:crypto.randomUUID(),layer:id}))); } }
+ else if (action === "remove") { if (layer.locked) throw Error("Unlock the layer before removing it"); if (document.layers.length === 1) throw Error("Keep at least one layer"); document.layers.splice(index, 1); document.chunks = Object.fromEntries(Object.entries(document.chunks).filter(([key]) => !key.startsWith(layerId + ":"))); document.objects = document.objects.filter(o => o.layer !== layerId);if(document.geography)document.geography=document.geography.filter(f=>f.layer!==layerId); }
  else if (action === "up" || action === "down") { const next = index + (action === "up" ? 1 : -1); if (next >= 0 && next < document.layers.length) [document.layers[index], document.layers[next]] = [document.layers[next], document.layers[index]]; }
  else if (action === "visibility") layer.visible = !layer.visible;
  else if (action === "lock") layer.locked = !layer.locked;
@@ -63,27 +66,28 @@ export class MapUndo {
 
 export type ResizeAnchor = "north-west" | "north-center" | "north-east" | "center-west" | "center-center" | "center-east" | "south-west" | "south-center" | "south-east";
 export function resizePlan(draft: MapDraft,width:number,height:number,anchor:ResizeAnchor){
+ if(draft.sketch)throw Error("Finish or cancel the retained outline before resizing its map.");
  assertMapDimensions(draft.document.family,width,height);
  const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-draft.document.width:Math.floor((width-draft.document.width)/2),dy=vertical==="north"?0:vertical==="south"?height-draft.document.height:Math.floor((height-draft.document.height)/2);
- if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,croppedTiles:0,croppedMetadata:0,croppedObjects:0};
+ if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,croppedTiles:0,croppedMetadata:0,croppedObjects:0,croppedGeography:0};
  if(Object.keys(draft.document.chunks).length*1024>MAX_EDIT_CELLS)throw Error("Moving or cropping this map exceeds the one-million-cell resize allowance. Northwest expansion preserves all sparse chunks without that scan.");
  let croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
  for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];if(!body)throw Error("Load this saved area before moving or cropping it. Northwest expansion keeps unloaded chunks intact.");for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
- const croppedObjects=draft.document.objects.filter(o=>outside(o.x,o.y)).length;
- if((dx||dy||croppedTiles||croppedMetadata||croppedObjects)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
- return{width,height,anchor,dx,dy,croppedTiles,croppedMetadata,croppedObjects};
+ const croppedObjects=draft.document.objects.filter(o=>outside(o.x,o.y)).length,croppedGeography=(draft.document.geography??[]).filter(f=>featurePoints(f).some(p=>p.y+dy<0||p.y+dy>height||!draft.document.wrapEastWest&&(p.x+dx<0||p.x+dx>width))).length;
+ if((dx||dy||croppedTiles||croppedMetadata||croppedObjects||croppedGeography)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
+ return{width,height,anchor,dx,dy,croppedTiles,croppedMetadata,croppedObjects,croppedGeography};
 }
 export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor,signal?:AbortSignal):Promise<MapDraft>{
  signal?.throwIfAborted();const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
- if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
- const target:MapDraft={document:{...draft.document,width,height,chunks:{},objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>inside(o.x,o.y))},bodies:{}},mutation=mapMutation(target);
+ if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects&&!plan.croppedGeography)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
+ const target:MapDraft={document:{...draft.document,width,height,chunks:{},...(draft.document.geography?{geography:draft.document.geography.map(f=>moveGeographicFeature(f,plan.dx,plan.dy)).filter(f=>featurePoints(f).every(p=>p.y>=0&&p.y<=height&&(draft.document.wrapEastWest||p.x>=0&&p.x<=width)))}:{}),objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>inside(o.x,o.y))},bodies:{}},mutation=mapMutation(target);
  let visited=0;
  for(const[key,hash]of Object.entries(draft.document.chunks)){
   const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);
   const cells=expandChunk(body);
   for(let n=0;n<1024;n++){
    const x=Number(cx)*32+n%32+plan.dx,y=Number(cy)*32+Math.floor(n/32)+plan.dy;
-   if(inside(x,y))mutation.set(layer,x,y,cells[n]);
+   if(inside(x,y)&&(body.version===1||body.mask?.some(([start,count])=>n>=start&&n<start+count)))mutation.set(layer,x,y,cells[n],true);
   }
   for(const[n,value]of Object.entries(body.mechanics)){const x=Number(cx)*32+Number(n)%32+plan.dx,y=Number(cy)*32+Math.floor(Number(n)/32)+plan.dy;if(inside(x,y))mutation.metadata(layer,x,y,value);}
   if(++visited%8===0){await new Promise<void>(resolve=>setTimeout(resolve,0));signal?.throwIfAborted();}
