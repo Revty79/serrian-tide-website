@@ -28,3 +28,18 @@ The editing toolbar now attaches to the canvas workbench and sticks below the me
 Owned actual Next.js/Chrome tests passed at 1680 × 1100 and 390 × 844: selecting Object kept the canvas visible and changed vertical page scroll by less than 3 px. The same journey passed painting, database save/readback, object transforms, layers, selections, undo/redo, resize, checkpoints, historical preview and lost-acknowledgement IndexedDB recovery/exact retry. Screenshots: `artifacts/atlas-v2/canvas-tools-1680.png` and `canvas-tools-390.png`; final receipt: `pass-2d-canvas-layout-final.log`. Preserve the earlier phone sticky-offset failure and the subsequent offscreen pointer-observer failure. Corrected tests target visibly exposed canvas coordinates; no authorization or safety assertion was relaxed.
 
 The new 2E artwork manager/packages, comprehensive 2F proof and guided migration utility remain ongoing. This correction does not declare the combined assignment deployable or authorize a shared DEV/Production transition.
+
+## Native sparse-editor measurements
+
+The owned 2F browser uses only the website's controls to author and save a 64-square village: 4,096 ground cells, two layers, 24 objects, grass, shore/water, connected automatic roads, seven cottages, well, vegetation and imported fantasy/modern/science-fiction artwork. A normal reload matches the exact saved document. A one-cell edit sends one body (7,716 request bytes), compared with the four-body village save (17,487 bytes); the other three body hashes remain exact.
+
+The same saved village then expands through the reviewed northwest resize to 256 and 1024 square. All original chunks, objects and exact 3-ft calibration survive. Actual focused keyboard navigation, rectangular selection, a brush edit and normal reopening pass at each size. Expansion sends zero body payloads; the following one-cell edit sends one. No dense million-cell map is allocated.
+
+| Logical edge | Retained chunks after edit | Unique body bytes | Expansion through save acknowledgement | Edit request bytes | Pan p95 | Sampled JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | 6 | 11,408 | 1,962 ms | 7,826 | 18.2 ms | 162.2 MiB |
+| 1024 | 7 | 11,493 | 1,816 ms | 7,940 | 18.1 ms | 150.4 MiB |
+
+Each pan sample contains 120 real animation frames; the village sample contains 240. The test retains an explicit 100-ms p95 investigation threshold and a 512-MiB sampled-heap threshold, alongside every existing renderer/storage/history/request safeguard. The sampled heap is not peak memory or total GPU memory, and expansion time includes client work and the database acknowledgement. These are development Chrome measurements on the previously documented 12-thread desktop (browser reports 8 GiB device memory), not physical low-end/phone qualification or a production-server benchmark. The exact-image hosted journey remains mandatory. Private receipts/screenshots are `pass-2f-village-*`, `pass-2f-scalability-results.json` and `pass-2f-sparse-256/1024.png` under ignored `artifacts/atlas-v2/`.
+
+The canvas now explicitly displays loading and a supported page-reload instruction on rendering failure. Ready state waits for the latest reader; cancelled/StrictMode mounts do not publish a stale surface. Actual lifecycle tests prove ready/loading acknowledgement, an unavailable image's actionable error, repeated/cancelled mounts and zero leaked canvases. Preserve the first offscreen screenshot and the subsequent pre-render screenshot as observer errors. The corrected native capture requires a visible canvas, its ready acknowledgement and actual rendered frames; it does not turn a blank startup surface into visual acceptance.

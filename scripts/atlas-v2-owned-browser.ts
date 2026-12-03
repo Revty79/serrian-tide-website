@@ -10,7 +10,7 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
 
 /** Runs this main checkout's current inputs in an owned temporary runtime.
  * Never loads owner environment files, uses their .next, or restarts a service. */
-export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>) {
+export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>, options:{artworkWrites?:boolean}={}) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
   const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
   let checkout:string;
@@ -44,7 +44,13 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
     if(image){
       const args=["run","--rm","--name",container,"--label",`serrian.atlas-v2-owned=${container}`,"--network","host","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=128m"];
       const variables:Record<string,string>={DATABASE_URL:databaseUrl,BETTER_AUTH_URL:base,BETTER_AUTH_SECRET:env.BETTER_AUTH_SECRET!,BETTER_AUTH_TRUSTED_ORIGINS:base,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1"};
-      for(const[kind,variable]of [["terrain","SERRIAN_TERRAIN_ROOT"],["assets","SERRIAN_ASSET_ROOT"],["raster","SERRIAN_RASTER_ROOT"]]){const directory=path.join(root,kind);await mkdir(directory,{recursive:true});args.push("--mount",`type=bind,src=${directory},dst=/owned/${kind},readonly`);variables[variable]=`/owned/${kind}`;}
+      assert.ok(path.resolve(root).startsWith(path.join(tmpdir(),"serrian-atlas-v2-")),"Only the owned fixture may receive writable artwork storage");
+      for(const[kind,variable]of [["terrain","SERRIAN_TERRAIN_ROOT"],["assets","SERRIAN_ASSET_ROOT"],["raster","SERRIAN_RASTER_ROOT"]]){
+        const directory=path.join(root,kind);await mkdir(directory,{recursive:true});
+        const writable=kind==="assets"&&options.artworkWrites;
+        if(writable)execFileSync("docker",["run","--rm","--network","none","--read-only","--user","0","--mount",`type=bind,src=${directory},dst=/owned-assets`,image,"node","-e","const f=require('node:fs');if(f.readdirSync('/owned-assets').length)throw Error('Expected empty owned artwork root');f.chownSync('/owned-assets',1000,1000);f.chmodSync('/owned-assets',0o700)"],{stdio:"pipe"});
+        args.push("--mount",`type=bind,src=${directory},dst=/owned/${kind}${writable?"":",readonly"}`);variables[variable]=`/owned/${kind}`;
+      }
       for(const[key,value]of Object.entries(variables))args.push("--env",`${key}=${value}`);
       args.push(image,"node","node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port));
       server=spawn("docker",args,{cwd:checkout,windowsHide:true,stdio:["ignore","pipe","pipe"]});
@@ -62,7 +68,10 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
       assert.equal(execFileSync("docker",["inspect","--format",'{{index .Config.Labels "serrian.atlas-v2-owned"}}',container],{encoding:"utf8"}).trim(),container);
       execFileSync("docker",["rm","--force",container],{stdio:"ignore"});
     }else if (server?.pid && server.exitCode === null) {
-      if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      if (process.platform === "win32") {
+        const state=execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",`Get-CimInstance Win32_Process -Filter 'ProcessId=${server.pid}' | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress`],{windowsHide:true,encoding:"utf8"}).trim();
+        if(state){const process=JSON.parse(state);assert.equal(process.ProcessId,server.pid);assert.ok(process.CommandLine.includes("node_modules/next/dist/bin/next")&&new RegExp(`--port[\\s\"]+${port}(?:\\s|\"|$)`).test(process.CommandLine),"Refuse stopping a reused or unrelated process");try{execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });}catch(error){if((error as{status?:number}).status!==128)throw error;/* Parent exited during cleanup; the owned port must still close below. */}}
+      }
       else process.kill(-server.pid, "SIGTERM");
     }
     log.end();

@@ -1,5 +1,5 @@
 import type PhaserTypes from "phaser";
-import { MAP_RENDER_LIMITS as LIMIT, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
+import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
 
 export type SurfaceOptions = {
   signal?: AbortSignal;
@@ -126,8 +126,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       for (const object of reader.objects.filter(object => object.layer === layer.id)) {
         const art = artwork.get(object.tile.artwork); if (!art) continue;
         const { frame } = object.tile, pixels = art.definition.framePixels;
-        ctx.save(); ctx.translate(object.x * unit, object.y * unit); ctx.rotate(object.turn * Math.PI / 2); ctx.scale(object.mirrorX ? -1 : 1, object.mirrorY ? -1 : 1);
-        ctx.drawImage(art.image, frame % art.definition.columns * pixels, Math.floor(frame / art.definition.columns) * pixels, pixels, pixels, -object.anchorX * object.width * unit, -object.anchorY * object.height * unit, object.width * unit, object.height * unit); ctx.restore();
+        const pose=objectDrawing(object);
+        ctx.save(); ctx.translate(pose.x * unit, pose.y * unit); ctx.rotate(pose.turn * Math.PI / 2); ctx.scale(pose.mirrorX ? -1 : 1, pose.mirrorY ? -1 : 1);
+        ctx.drawImage(art.image, frame % art.definition.columns * pixels, Math.floor(frame / art.definition.columns) * pixels, pixels, pixels, -pose.width * unit/2, -pose.height * unit/2, pose.width * unit, pose.height * unit); ctx.restore();
       }
     }
     ctx.globalAlpha = 1;
@@ -183,7 +184,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       const art = artwork.get(object.tile.artwork); if (!art) continue;
       visibleObjects.add(object.id);
       const sprite = sprites.get(object.id) ?? scene.add.image(0, 0, art.key, object.tile.frame);
-      sprite.setTexture(art.key, object.tile.frame).setPosition(object.x * cell, object.y * cell).setOrigin(object.anchorX, object.anchorY).setDisplaySize(object.width * cell, object.height * cell).setRotation(object.turn * Math.PI / 2).setFlip(object.mirrorX, object.mirrorY).setDepth(index * 2 + 1).setAlpha(reader.layers[index].opacity);
+      const pose=objectDrawing(object);
+      sprite.setTexture(art.key, object.tile.frame).setPosition(pose.x * cell, pose.y * cell).setOrigin(.5,.5).setDisplaySize(pose.width * cell, pose.height * cell).setRotation(pose.turn * Math.PI / 2).setFlip(pose.mirrorX, pose.mirrorY).setDepth(index * 2 + 1).setAlpha(reader.layers[index].opacity);
       sprites.set(object.id, sprite);
     }
     for (const [id, sprite] of sprites) if (!visibleObjects.has(id)) { sprite.destroy(); sprites.delete(id); }

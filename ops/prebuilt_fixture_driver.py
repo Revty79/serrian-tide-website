@@ -103,9 +103,13 @@ def main():
                 return subprocess.CompletedProcess(command, 1, b"", b"owned registry outage")
             if args.scenario == "interrupted-download" and operation == "pull":
                 return interrupt_download(command)
-            if args.scenario == "startup-failure" and operation == "create" and "--name" in command and command[command.index("--name") + 1] == "serriantide":
+            if args.scenario in ("startup-failure", "guided-startup-failure") and operation == "create" and "--name" in command and command[command.index("--name") + 1] == "serriantide":
                 command = [*command[:-1], "-e", "DATABASE_URL=postgresql://inert:unused@127.0.0.1:1/unavailable", command[-1]]
             result = original_run(command, *more, **kwargs)
+            if args.scenario == "guided-create-interrupted" and operation == "create" and result.returncode == 0 and "--name" in command and command[command.index("--name") + 1] == "serriantide":
+                # Real candidate exists but was never started or receipted.
+                # Only this fixture frontend dies; image/SQL are unchanged.
+                os._exit(137)
             if args.scenario == "forward-freeze-race" and operation == "stop":
                 fixture = json.loads((task / "forward-writer-fixture.json").read_text())
                 if command[-1] == fixture["oldContainer"] and "after-stop-client-injected" not in events:
@@ -121,6 +125,23 @@ def main():
         return original_run(command, *more, **kwargs)
 
     urllib.request.OpenerDirector.open, subprocess.run = transport, commands
+    if args.scenario == "guided-commit-interrupted":
+        original_fsync = os.fsync
+        def committed_acknowledgement_loss(descriptor):
+            original_fsync(descriptor)
+            # External fixture only: kill the FRONTEND after its durable SQL
+            # commit receipt, leaving an actual orphan lease/daemon reservation.
+            # SQL/image code and database evidence are never substituted.
+            try:
+                file = Path(os.readlink("/proc/self/fd/" + str(descriptor)))
+                root = Path.home() / ".local/share/serrian-update/guided"
+                if root in file.parents and file.name.startswith("phase-") and file.suffix == ".json":
+                    value = json.loads(file.read_text())
+                    if value.get("phase") == "live-committed":
+                        os._exit(137)
+            except (OSError, ValueError):
+                pass
+        os.fsync = committed_acknowledgement_loss
     forwarded = args.arguments[1:] if args.arguments[:1] == ["--"] else args.arguments
     sys.argv = [args.entry, *forwarded]
     try:

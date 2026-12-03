@@ -28,8 +28,8 @@ test("bootstrap recovery recognizes only the reviewed Atlas V2 173-entry release
  assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0173_unknown"}]}),false);
 });
 
-test("bootstrap recovery accepts the exact reviewed 174-entry pixel-map schema and refuses unknown successors",async()=>{
- const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,174);assert.equal(journal.entries[173].tag,"0173_world_pixel_maps");assert(bootstrapReleaseSupported(journal));
+test("bootstrap recovery accepts the exact reviewed 175-entry artwork schema with the reviewed 174-entry prefix and refuses unknown successors",async()=>{
+ const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));assert.equal(journal.entries.length,175);assert.equal(journal.entries[173].tag,"0173_world_pixel_maps");assert(bootstrapReleaseSupported({entries:journal.entries.slice(0,174)}));assert.equal(journal.entries[174].tag,"0174_artwork_library");assert(bootstrapReleaseSupported(journal));
  const altered=structuredClone(journal);altered.entries[173].tag="0173_unknown";assert.equal(bootstrapReleaseSupported(altered),false);
  assert.equal(bootstrapReleaseSupported({entries:[...journal.entries,{tag:"0174_unknown"}]}),false);
 });

@@ -53,7 +53,7 @@ export function canonicalConstraint(row:Record<string,unknown>){
  const replay="CHECK (attribute_key::text = ANY (ARRAY['STR'::character varying::text, 'INT'::character varying::text, 'WIS'::character varying::text, 'CHR'::character varying::text]))";
  if(row.nspname==="public"&&row.relname==="attribute_score_reference"&&row.conname==="attribute_score_reference_key_valid"&&row.definition===original)return {...row,definition:replay};return row;
 }
-async function schemaHash(client:pg.PoolClient){
+export async function schemaHash(client:pg.PoolClient){
  const definitions:unknown[]=[];
  for(const query of [
   "select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.reloptions from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname !~ '^pg_' and n.nspname<>'information_schema' and c.relkind in ('r','p','m','v','S') order by 1,2",

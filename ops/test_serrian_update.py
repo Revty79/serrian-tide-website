@@ -52,6 +52,26 @@ class History:
 
 
 class UpdatePolicyTests(unittest.TestCase):
+    def test_additional_artwork_and_guided_job_is_mandatory_for_the_same_attempt(self):
+        api = API()
+        original_get = api.get
+        identity = api.records["deployment-a5.yml"][0]["id"]
+        extra = {"name": "artwork-and-guided", "head_sha": GOOD, "run_id": identity, "run_attempt": 1, "status": "completed", "conclusion": "success"}
+        def response(relative):
+            payload = original_get(relative)
+            if relative.startswith(f"actions/runs/{identity}/"):
+                return {"total_count": 2, "jobs": [*payload["jobs"], copy.deepcopy(extra)]}
+            return payload
+        with patch.object(api, "get", side_effect=response):
+            self.assertEqual(len(api.verify(GOOD)), 3)
+            for fields in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"conclusion": "cancelled"}, {"status": "in_progress", "conclusion": None}, {"run_attempt": 2}, {"head_sha": NEW}):
+                saved = copy.deepcopy(extra)
+                extra.update(fields)
+                with self.subTest(fields=fields), self.assertRaises(Stopped):
+                    api.verify(GOOD)
+                extra.clear()
+                extra.update(saved)
+
     def test_selects_newest_exact_full_success_and_reports_newer_pending_commit(self):
         api = API()
         self.assertEqual(select_release(History(), api), (GOOD, 1))

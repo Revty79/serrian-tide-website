@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import copy
+from contextlib import contextmanager
 import importlib.util
 import json
 import ipaddress
@@ -15,7 +16,9 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
+from types import SimpleNamespace
 import uuid
 
 spec = importlib.util.spec_from_file_location("serrian_release", Path(__file__).with_name("prebuilt_release.py"))
@@ -51,7 +54,7 @@ def optional_container(operator, name):
     return json.loads(result.stdout)[0] if result.returncode == 0 else None
 
 
-def stopped_host(operator, module, git, receipt, image_id):
+def stopped_host(operator, module, git, receipt, image_id, provided_probe=None):
     """Fresh read-only target reconstruction from the retained exact container.
     The ordinary running-container guard stays intact on the normal update path."""
     require(os.name == "posix", "RECOVERY_HOST: use the reviewed Ubuntu host.")
@@ -74,7 +77,7 @@ def stopped_host(operator, module, git, receipt, image_id):
     provisional = {"mounts": module.mapped_roots(old, env, declared)}
     operator.stage = "read-only stopped-container target diagnostic"
     args = ["run", "--rm", "-i", "--entrypoint", "node", "--network", "host", "--read-only", "--memory", "512m", "--memory-swap", "512m", "--env-file", str(operator.env_file), "-e", "SERRIAN_PROBE_READ_ONLY_ROOTS=1", *operator.mount_args(provisional), image_id, "--max-old-space-size=256", "--input-type=module", "-", "--probe"]
-    probe = json.loads(operator.docker(*args, data=git.blob(operator.commit, "ops/host-probe.mjs")).stdout)
+    probe = provided_probe() if provided_probe else json.loads(operator.docker(*args, data=git.blob(operator.commit, "ops/host-probe.mjs")).stdout)
     require(probe.get("passed") and probe.get("readOnly") and probe.get("websiteListen") is None, "RECOVERY_PORT_OCCUPIED: port 3003 must be unoccupied; no process is stopped automatically.")
     mounts = module.mapped_roots(old, env, probe)
     info = json.loads(operator.docker("info", "--format", "{{json .}}").stdout)
@@ -261,8 +264,13 @@ def website_socket_clients(operator, host):
         raise Stopped("WRITER_DIAGNOSTIC: read-only kernel ownership evidence is unavailable. Keep the website running and review host cgroup/socket-diagnostic support; no permission or client exception was added.") from None
 
 
-def writer_diagnostic(operator, host, image_id, running=False):
+def writer_diagnostic(operator, host, image_id, running=False, owned_observer=None):
     allowed = website_socket_clients(operator, host) if running else set()
+    if owned_observer is not None:
+        # Internal guided lease only: its exact run/image/command/process is
+        # checked by the controller before the same kernel ownership proof.
+        owned = owned_observer.container_snapshot()
+        allowed |= website_socket_clients(operator, {**host, "container": owned})
     expected = {key: host["report"]["database"][key] for key in ("name", "role", "port")}
     source = """import pg from 'pg';const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:10000,application_name:'serrian-writer-diagnostic'});try{const c=await pool.connect();try{await c.query('begin read only');await c.query(\"set local statement_timeout='15s'\");const identity=(await c.query('select current_database() name,current_user role,inet_server_port() port')).rows[0];const clients=(await c.query(\"select pid,usename role,application_name,host(client_addr) client_address,client_port,state,backend_type,round(extract(epoch from clock_timestamp()-backend_start))::int connected_seconds,round(extract(epoch from clock_timestamp()-xact_start))::int transaction_seconds from pg_stat_activity where datid=(select oid from pg_database where datname=current_database()) and (backend_type='client backend' or backend_type is null) and pid<>pg_backend_pid() order by pid\")).rows;await c.query('commit');console.log(JSON.stringify({identity,clients}));}finally{await c.query('rollback').catch(()=>{});c.release();}}finally{await pool.end();}"""
     operator.stage = "read-only database writer diagnostics"
@@ -303,7 +311,21 @@ def schema_diagnostic(operator, git, host):
     return result
 
 
-def adapter(base, module, git, github, registry, confirm, emit, metrics, publication=None):
+@contextmanager
+def selected_guided(git, commit):
+    # Identical trust boundary to the selected A5 engine. Mutable checkout code
+    # and an environment-selected Python path never authorize live SQL.
+    with tempfile.TemporaryDirectory(prefix="serrian-guided-code-") as directory:
+        file = Path(directory) / "guided_update.py"
+        file.write_bytes(git.blob(commit, "ops/guided_update.py"))
+        file.chmod(0o400)
+        specification = importlib.util.spec_from_file_location("serrian_guided_" + uuid.uuid4().hex, file)
+        guided = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(guided)
+        yield guided
+
+
+def adapter(base, module, git, github, registry, confirm, emit, metrics, publication=None, installation=None):
     class PrebuiltOperator(base):
         def release_image(self):
             return release.IMAGE + "@" + self.registry_digest
@@ -330,11 +352,25 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
             except Stopped:
                 return False
 
+        def advance_guided_checkout(self):
+            require(self.git("branch", "--show-current") == "main", "BRANCH: guided deployment requires main.")
+            if git.ancestor("HEAD", self.commit):
+                module.Operator.update(self)
+            else:
+                require(git.ancestor(self.commit, "HEAD"), "GUIDED_CHECKOUT_HISTORY: preserve divergent owner commits for review.")
+                # The immutable image/source stays pinned. A newer main checkout
+                # is preserved during recovery, never rewound or reset.
+
         def deploy_locked(self, host, approval):
             require(host["approval"] == approval, "HOST_CHANGED: read-only approval changed; no cutover.")
             current = legacy.deployed_commit(self, host)
             require(git.ancestor(current, self.commit), "DOWNGRADE_REFUSED: retain the newer/different running release.")
-            legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, self.commit))
+            guided_plan = None
+            if installation is not None and git.run("cat-file", "-e", self.commit + ":ops/guided_update.py", optional=True):
+                with selected_guided(git, self.commit) as guided:
+                    guided_plan = guided.classify(git, self.commit, host["report"]["database"]["ledger"], legacy)
+            if guided_plan is None or guided_plan["kind"] == "current":
+                legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, self.commit))
             if len(host["report"]["database"]["ledger"]) >= 173:
                 self.save("migration-0172-schema.json", schema_diagnostic(self, git, host))
             require(legacy.configuration_epoch(git, current, legacy=True) == legacy.configuration_epoch(git, self.commit), "CONFIGURATION_APPROVAL_REQUIRED: this release changes configuration; separate review is required.")
@@ -347,7 +383,7 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
             emit("Verified signed image " + self.release_image())
             cached = self.docker("image", "inspect", self.release_image(), allow_failure=True).returncode == 0
             metrics["imageAlreadyCached"] = cached
-            if current == self.commit:
+            if current == self.commit and (not guided_plan or guided_plan["kind"] == "current"):
                 _archive, source_hash = self.expected_source()
                 image_id = host["container"]["Image"]
                 require(self.checked_image(image_id, source_hash) == image_id and self.http_health(host["container"]["Id"], 3003), "CURRENT_IDENTITY: existing managed source/build or website health differs.")
@@ -362,6 +398,13 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
             metrics["downloadSeconds"] = 0 if cached else registry.pull(self.registry_digest)
             image_id = registry.identity(self, self.registry_digest)
             started = time.monotonic()
+            if guided_plan and guided_plan["kind"] == "reviewed-prefix":
+                _archive, source_hash = self.expected_source()
+                require(self.checked_image(image_id, source_hash) == image_id, "GUIDED_IMAGE_SOURCE")
+                self.smoke(image_id)
+                with selected_guided(git, self.commit) as guided:
+                    api = SimpleNamespace(legacy=legacy, writer_diagnostic=writer_diagnostic, stopped_host=stopped_host)
+                    return guided.run_guided(installation, self, module, git, github, registry, api, confirm, emit, host, image_id, self.registry_digest, source_hash, guided_plan)
             result = super().deploy_locked(host, approval)
             metrics["applicationChecksAndCutoverSeconds"] = time.monotonic() - started - metrics.get("confirmationSeconds", 0)
             return result
@@ -496,7 +539,132 @@ def recover_forward(config, run_id, github=None, registry=None, confirm=input, e
             raise Stopped(str(error) + "; supported retry: serrian-update --recover-forward " + location) from None
 
 
-def update(config, github=None, registry=None, confirm=input, emit=print, status_only=False, recovery_run=None):
+def resume_guided(config, identity, github=None, registry=None, confirm=input, emit=print, status_only=False):
+    git = legacy.Git(config["repo"])
+    git.fetch()
+    # Installed bytes choose the receipt; the receipt chooses immutable release
+    # code. Both identities must independently pass all current source gates.
+    with selected_guided(git, config["commit"]) as support:
+        directory, record = support.operation(config, identity, legacy)
+    commit = record["commit"]
+    require(git.ancestor(commit, "origin/main"), "GUIDED_RELEASE_NOT_MAIN")
+    github = github or release.GitHub()
+    registry = registry or release.Registry(config["verifier"])
+    checks = github.verify(commit)
+    publication = next(value for value in checks if value["workflow"] == release.WORKFLOW)
+    digest = registry.resolve(commit)
+    require(digest == record["digest"], "GUIDED_PINNED_DIGEST_CHANGED")
+    registry.verify(commit, digest, publication)
+    with legacy.selected_operator(git, commit, github) as (original, module), selected_guided(git, commit) as support:
+        normal = adapter(type(original), module, git, github, registry, confirm, emit, {}, publication)
+
+        class GuidedResume(normal):
+            pending_candidate = None
+
+            def fetch(self):
+                require(self.git("branch", "--show-current") == "main", "BRANCH: guided recovery requires main.")
+                git.fetch()
+                require(git.ancestor(commit, "origin/main"), "GUIDED_RELEASE_NOT_MAIN")
+
+            def host(self):
+                old = self.inspect(record["oldContainer"])
+                if old["State"]["Running"]:
+                    value = module.Operator.host(self)
+                    require(value["container"]["Id"] == record["oldContainer"], "GUIDED_OTHER_WRITER")
+                else:
+                    value = stopped_host(self, module, git, support.retained_receipt(record), record["image"])
+                support.same_host(record, value, legacy)
+                return value
+
+            @contextmanager
+            def daemon_lock(self, image):
+                support.recover_owned_workers(directory, record, self, legacy)
+                with super().daemon_lock(image):
+                    yield
+
+            def deploy(self, approval, freeze):
+                if self.pending_candidate is None:
+                    return super().deploy(approval, freeze)
+                # An interrupted candidate can occupy the managed name. Acquire
+                # the same existing checkout and daemon locks before its extra
+                # explicit owner review; no ordinary host guard is weakened.
+                require(freeze == module.FROZEN, "FREEZE: fence all other writers.")
+                parent = Path(self.git("rev-parse", "--absolute-git-dir")) / "serrian-deployment"
+                parent.mkdir(mode=0o700, exist_ok=True)
+                legacy.private_directory(parent)
+                self.output = parent / self.run_id
+                self.output.mkdir(mode=0o700)
+                import fcntl
+                descriptor = os.open(parent / "lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(descriptor, "w") as stream:
+                    try:
+                        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        raise Stopped("DEPLOYMENT_BUSY: another deployment owns the lock.") from None
+                    self.fetch()
+                    with self.daemon_lock(record["oldImage"]):
+                        api = SimpleNamespace(legacy=legacy, writer_diagnostic=writer_diagnostic, stopped_host=stopped_host)
+                        accepted = support.review_partial_candidate(directory, record, self, module, legacy, self.pending_candidate, api, confirm, emit)
+                        if not accepted:
+                            return {"passed": True, "cancelled": True, "operation": identity, "websiteChanged": False, "nextCommand": "serrian-update --resume-guided " + identity}
+                        self.pending_candidate = None
+                        host = self.host()
+                        return self.deploy_locked(host, host["approval"])
+
+            def deploy_locked(self, host, approval):
+                require(host["approval"] == approval, "GUIDED_HOST_CHANGED")
+                require(registry.identity(self, digest) == record["image"], "GUIDED_PINNED_IMAGE_CHANGED")
+                _archive, source_hash = self.expected_source()
+                require(source_hash == record["sourceHash"] and self.checked_image(record["image"], source_hash) == record["image"], "GUIDED_SOURCE_CHANGED")
+                self.smoke(record["image"])
+                api = SimpleNamespace(legacy=legacy, writer_diagnostic=writer_diagnostic, stopped_host=stopped_host)
+                return support.run_guided(config, self, module, git, github, registry, api, confirm, emit, host, record["image"], digest, source_hash, resume=identity)
+
+        operator = GuidedResume(git.repo, commit)
+        operator.registry_digest = digest
+        try:
+            require(registry.identity(operator, digest) == record["image"], "GUIDED_LOCAL_IMAGE_CHANGED")
+            live = optional_container(operator, "serriantide")
+            if live and live["Id"] != record["oldContainer"]:
+                old = operator.inspect(record["oldContainer"])
+                require(old["Image"] == record["oldImage"] and not old["State"]["Running"] and old["HostConfig"]["RestartPolicy"]["Name"] == "no"
+                        and re.fullmatch(r"/serriantide-rollback-[a-f0-9]{32}", old.get("Name", "")), "GUIDED_RETAINED_OLD_CHANGED")
+                require(live["Image"] == record["image"], "GUIDED_OTHER_APPLICATION: preserve the running application and original recovery point.")
+                _archive, source_hash = operator.expected_source()
+                require(source_hash == record["sourceHash"] and operator.checked_image(record["image"], source_hash) == record["image"], "GUIDED_SOURCE_CHANGED")
+                if live["State"]["Running"] and operator.http_health(live["Id"], 3003):
+                    healthy = module.Operator.host(operator)
+                    support.same_replacement(record, healthy, legacy)
+                    require(legacy.deployed_commit(operator, healthy) == commit, "GUIDED_CURRENT_SOURCE_CHANGED")
+                    legacy.verify_ledger(healthy["report"]["database"]["ledger"], legacy.expected_ledger(git, commit))
+                    policy = live["HostConfig"]["RestartPolicy"]
+                    restart = policy["Name"] + ((":" + str(policy["MaximumRetryCount"])) if policy["Name"] == "on-failure" and policy["MaximumRetryCount"] else "")
+                    require(restart == record["originalRestart"], "GUIDED_CURRENT_RESTART_POLICY_CHANGED")
+                    operator.check(healthy, record["image"], source_hash)
+                    result = {"passed": True, "readOnly": True, "unchanged": True, "operation": identity, "commit": commit, "digest": digest, "websiteChanged": False, "oldRemainsStopped": True}
+                    if not status_only:
+                        support.phase(directory, "complete", attempt=operator.run_id, result=result, alreadyRecovered=True)
+                    emit("This exact signed guided release is already recovered and healthy. No application, database, storage or configuration change.")
+                    return result
+                if status_only:
+                    return {"passed": False, "readOnly": True, "operation": identity, "commit": commit, "partialCandidate": live["Id"], "websiteChanged": False, "nextCommand": "serrian-update --resume-guided " + identity, "blocker": "Exact candidate requires explicit stopped-retention review before forward rehearsal."}
+                operator.pending_candidate = live
+                return operator.deploy(None, module.FROZEN)
+            host = operator.host()
+            if status_only:
+                plan = support.classify(git, commit, host["report"]["database"]["ledger"], legacy)
+                return {"passed": True, "readOnly": True, "operation": identity, "commit": commit, "digest": digest, "plan": plan, "websiteRunning": host["container"]["State"]["Running"], "nextCommand": "serrian-update --resume-guided " + identity}
+            return operator.deploy(host["approval"], module.FROZEN)
+        except module.Refused as error:
+            raise Stopped(str(error) + "; supported retry: serrian-update --resume-guided " + identity) from None
+
+
+def update(config, github=None, registry=None, confirm=input, emit=print, status_only=False, recovery_run=None, guided_run=None):
+    if guided_run:
+        result = resume_guided(config, guided_run, github, registry, confirm, emit, status_only)
+        if status_only:
+            emit(json.dumps(result, indent=2))
+        return result
     if recovery_run:
         result = recover_forward(config, recovery_run, github, registry, confirm, emit, status_only)
         if status_only:
@@ -508,6 +676,12 @@ def update(config, github=None, registry=None, confirm=input, emit=print, status
     git = legacy.Git(config["repo"])
     emit("Fetching main and checking tested, published releases...")
     git.fetch()
+    if legacy.SHA.fullmatch(config.get("commit", "")) and git.run("cat-file", "-e", config["commit"] + ":ops/guided_update.py", optional=True):
+        with selected_guided(git, config["commit"]) as support:
+            active = support.active_operation(config, legacy)
+        if active:
+            emit("Resuming the exact active guided operation before ordinary running-container selection.")
+            return update(config, github, registry, confirm, emit, status_only, guided_run=active["operation"])
     commit, skipped = release.select_release(git, github)
     checks = github.verify(commit)
     if skipped:
@@ -517,18 +691,23 @@ def update(config, github=None, registry=None, confirm=input, emit=print, status
     metrics = {}
     with legacy.selected_operator(git, commit, github) as (original, module):
         publication = next(check for check in checks if check["workflow"] == release.WORKFLOW)
-        cls = adapter(type(original), module, git, github, registry, confirm, emit, metrics, publication)
+        cls = adapter(type(original), module, git, github, registry, confirm, emit, metrics, publication, config)
         operator = cls(git.repo, commit)
         try:
             host = operator.host()
             if status_only:
                 current = legacy.deployed_commit(operator, host)
-                legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, commit))
+                plan = None
+                if git.run("cat-file", "-e", commit + ":ops/guided_update.py", optional=True):
+                    with selected_guided(git, commit) as support:
+                        plan = support.classify(git, commit, host["report"]["database"]["ledger"], legacy)
+                if not plan or plan["kind"] == "current":
+                    legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, commit))
                 require(legacy.configuration_epoch(git, current, legacy=True) == legacy.configuration_epoch(git, commit), "CONFIGURATION_APPROVAL_REQUIRED: release configuration requires separate review.")
                 digest = registry.resolve(commit)
                 registry.verify(commit, digest, publication)
                 schema = schema_diagnostic(operator, git, host)
-                result = {"passed": True, "readOnly": True, "deployedCommit": current, "selectedRelease": commit, "digest": digest, "migrations": len(host["report"]["database"]["ledger"]), "database": {key: host["report"]["database"][key] for key in ("host", "port", "name", "role")}, "ledgerCompatible": True, "previousApplicationLedgerCompatible": operator.previous_application_compatible(host), "schema0172": schema, "websiteChanged": False}
+                result = {"passed": True, "readOnly": True, "deployedCommit": current, "selectedRelease": commit, "digest": digest, "migrations": len(host["report"]["database"]["ledger"]), "database": {key: host["report"]["database"][key] for key in ("host", "port", "name", "role")}, "ledgerCompatible": not plan or plan["kind"] == "current", "guidedMigrationPlan": plan, "previousApplicationLedgerCompatible": operator.previous_application_compatible(host), "schema0172": schema, "websiteChanged": False}
                 emit(json.dumps(result, indent=2))
                 return result
             result = operator.deploy(host["approval"], module.FROZEN)
@@ -555,8 +734,10 @@ def main(argv=None):
     parser.add_argument("--installation", required=True, help=argparse.SUPPRESS)
     parser.add_argument("--status", action="store_true", help="Verify release, actual ledger and historical 0172 schema read-only; do not deploy.")
     parser.add_argument("--recover-forward", metavar="DEPLOYMENT_RUN_ID", help="Review and recover the exact signed release from a stopped/incompatible/no-candidate deployment receipt. Never restores or migrates data.")
+    parser.add_argument("--resume-guided", metavar="OPERATION_ID", help="Resume the exact private guided migration/rehearsal operation; never restores the source or blindly reruns SQL.")
     args = parser.parse_args(argv)
     try:
+        require(not (args.recover_forward and args.resume_guided), "RECOVERY_MODE: select one exact recovery receipt.")
         require(sys.platform.startswith("linux") and os.getuid() != 0, "OWNER_REQUIRED: run serrian-update without sudo.")
         os.umask(0o077)
         root = legacy.private_directory(Path(args.installation).absolute().parent)
@@ -577,10 +758,10 @@ def main(argv=None):
                 require(sys.stdin.isatty(), "INTERACTIVE_CONFIRMATION_REQUIRED: run serrian-update in your terminal.")
                 return input(message)
             def interrupted(_signal, _frame):
-                raise Stopped("INTERRUPTED: retain the running website and private A5 recovery receipts.")
+                raise Stopped("INTERRUPTED: retain the current website state and private recovery receipts; use the printed recovery/resume command.")
             signal.signal(signal.SIGINT, interrupted)
             signal.signal(signal.SIGTERM, interrupted)
-            result = update(config, confirm=confirmation, status_only=args.status, recovery_run=args.recover_forward)
+            result = update(config, confirm=confirmation, status_only=args.status, recovery_run=args.recover_forward, guided_run=args.resume_guided)
             with (root / ("result-" + uuid.uuid4().hex + ".json")).open("x", encoding="utf-8") as output:
                 json.dump(result, output, indent=2)
         return 0

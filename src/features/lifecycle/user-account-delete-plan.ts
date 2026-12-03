@@ -18,6 +18,11 @@ export type UserAccountForeignKeyPlanEntry = {
  * database FK would otherwise cascade or set itself to null.
  */
 export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
+  { tableName: "artwork_collection", columnName: "owner_id", constraintName: "artwork_collection_owner_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Artwork collection ownership" },
+  { tableName: "artwork_collection_version", columnName: "author_id", constraintName: "artwork_collection_version_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable artwork version authorship" },
+  { tableName: "artwork_grant", columnName: "recipient_id", constraintName: "artwork_grant_recipient_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained artwork recipient entitlement" },
+  { tableName: "artwork_grant", columnName: "issuer_id", constraintName: "artwork_grant_issuer_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Artwork entitlement issuer attribution" },
+  { tableName: "artwork_operation", columnName: "actor_id", constraintName: "artwork_operation_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained artwork import and publication operations" },
   { tableName: "world_pixel_map", columnName: "creator_id", constraintName: "world_pixel_map_creator_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Pixel map creator attribution" },
   { tableName: "world_pixel_map", columnName: "author_id", constraintName: "world_pixel_map_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained pixel map authorship" },
   { tableName: "world_pixel_map_checkpoint", columnName: "creator_id", constraintName: "world_pixel_map_checkpoint_creator_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable pixel map checkpoints" },
@@ -191,4 +196,4 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 171;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 176;

@@ -113,3 +113,67 @@ jobs:
           tail -n 100 artifacts/deployment-a5/ci/build.log || true
           cat artifacts/deployment-a5/ci/build-resources.json || true
       # No host credential, private fixture, environment, snapshot or key is uploaded.
+  artwork-and-guided:
+    # Reuse the website job's exact public image. Do not repeat its build or
+    # unchanged operator suites to accommodate the additional acceptance work.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SERRIAN_A5_OWNED_DOCKER: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      SERRIAN_TEST_POSTGRES_BIN: /usr/lib/postgresql/18/bin
+      SERRIAN_ATLAS_V2_TEST_IMAGE: serriantide:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download only this run's exact tested public image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: website-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/prebuilt-public-image/
+      - name: Verify transport, immutable build and source before reusing image
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          sys.path.insert(0, 'ops')
+          from ci_prebuilt_release import load_image
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          operator, metadata = load_image(commit, pathlib.Path('artifacts/prebuilt-public-image').resolve())
+          operator.docker('tag', metadata['imageId'], 'serriantide:' + commit)
+          PY
+      - name: Native PG18 tools for independently owned artwork and migration fixtures
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          if [ ! -x /usr/lib/postgresql/18/bin/initdb ]; then
+            python3 ops/ci_ubuntu_postgres_dependency.py
+            curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/pgdg-bootstrap.asc"
+            test "$(gpg --show-keys --with-colons "$RUNNER_TEMP/pgdg-bootstrap.asc" | awk -F: '$1=="fpr" {print $10; exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+            sudo install -m 0644 "$RUNNER_TEMP/pgdg-bootstrap.asc" /usr/share/keyrings/pgdg-bootstrap.asc
+            printf '%s\n' 'deb [signed-by=/usr/share/keyrings/pgdg-bootstrap.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg-bootstrap.list >/dev/null
+            printf '%s\n' 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf >/dev/null
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/pgdg-bootstrap.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=false update
+            VERIFIED_LIBURING=$(python3 -c 'import json,os,pathlib;print(json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"serrian-native-dependency.json").read_text())["cachePath"])')
+            sudo apt-get install -y --no-install-recommends postgresql-18 "$VERIFIED_LIBURING"
+          fi
+          /usr/lib/postgresql/18/bin/initdb --version
+      - name: Browser dependencies for the same production image
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Native Admin individual, sheet, ZIP, historical-map and measured village workflow
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-browser.test.ts --village --scalability
+      - name: Independent portable host and full paired restoration with one source observer
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-portable-disposable.test.ts --provided-observer
+      - name: Renderer loading, unavailable-image refusal, StrictMode and cleanup
+        run: node --import tsx scripts/atlas-v2-renderer-browser.ts --lifecycle-only
+      - name: Actual-image guided observer, offline rehearsal and committed interruption
+        run: node --conditions=react-server --import tsx scripts/guided-runtime-image.test.ts
+      # This job is mandatory in exact main release qualification. It uploads
+      # no database, private image, source fixture, key or environment archive.

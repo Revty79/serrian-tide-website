@@ -3,12 +3,14 @@ Uses genuine signed 97df9a34, real PG18 and actual installed-command recovery.
 Never runs against an owner's daemon, database, configuration or private files.
 """
 import json
+import http.cookiejar
 import os
 from pathlib import Path
 import secrets
 import socket
 import time
 import uuid
+import urllib.request
 from ubuntu_deploy import require, Operator
 from prebuilt_release import GitHub, IMAGE, legacy
 
@@ -91,6 +93,11 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     owned_ids.add(old["Id"])
     op.docker("start", old["Id"])
     require(op.await_health(old["Id"], 3003), "OWNED_HISTORICAL_START_FAILED")
+    cookies = http.cookiejar.CookieJar()
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(cookies))
+    login = urllib.request.Request("http://127.0.0.1:3003/api/auth/sign-in/email", data=json.dumps({"email": "a5-owner@example.invalid", "password": "Synthetic-Deployment-Only-Password!"}).encode(), headers={"Content-Type": "application/json", "Origin": "http://127.0.0.1:3003"})
+    require(client.open(login, timeout=20).status == 200, "FORWARD_OLD_SESSION_LOGIN")
+    session = json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"]
     # The actual old writer started against its compatible 173-entry schema.
     # Advance only this owned fixture through genuine additive reviewed SQL.
     candidate = registry.identity(op, digest)
@@ -131,6 +138,7 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     live = op.inspect("serriantide")
     require(live["Image"] == candidate and live["State"]["Running"] and live["HostConfig"]["RestartPolicy"]["Name"] == "unless-stopped" and op.http_health(live["Id"], 3003), "FORWARD_APPLICATION_HEALTH")
     require(env_file.read_bytes() == original and not op.inspect(old["Id"])["State"]["Running"], "FORWARD_CONFIGURATION_OR_OLD_CHANGED")
+    require(json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"] == session, "FORWARD_ORIGINAL_SESSION_CHANGED")
     after_host=checker.host()
     op.docker("stop",live["Id"])
     require(checker.check(after_host,candidate,source_hash,frozen=True)["stateHash"]==witness,"FORWARD_DATABASE_FILES_OR_SESSIONS_CHANGED")

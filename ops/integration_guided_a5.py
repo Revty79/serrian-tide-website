@@ -1,0 +1,116 @@
+"""Actual installed guided command, signed image, owned PG18 and interruptions.
+Only invoked inside the positively marked independent hosted Docker daemon.
+No fixture success result replaces source CI, SQL, image or cryptographic proof.
+"""
+import json
+import http.cookiejar
+import os
+from pathlib import Path
+import secrets
+import socket
+import time
+import uuid
+import urllib.request
+from ubuntu_deploy import Operator, require
+from prebuilt_release import GitHub, legacy
+from integration_forward_recovery_a5 import HISTORICAL, guarded
+
+
+def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke, commit, digest):
+    guarded(task)
+    historical_digest = registry.resolve(HISTORICAL)
+    registry.verify(HISTORICAL, historical_digest, GitHub().publication(HISTORICAL))
+    old_image = registry.identity(op, historical_digest)
+    old = Operator(repo, HISTORICAL)
+    _archive, old_hash = old.expected_source()
+    require(old.checked_image(old_image, old_hash) == old_image, "GUIDED_HISTORICAL_SIGNATURE_SOURCE")
+    live = op.inspect("serriantide")
+    require(live["State"]["Running"] and op.http_health(live["Id"], 3003), "GUIDED_EXISTING_FIXTURE_HEALTH")
+    op.docker("stop", live["Id"])
+    op.docker("rename", live["Id"], "before-guided-" + uuid.uuid4().hex)
+    root = Path(task) / "guided-owned"
+    root.mkdir(mode=0o700)
+    (root / ".a5-fixture").write_text("OWNED_SYNTHETIC_A5_ONLY\n")
+    op.docker("run", "--rm", "--network", "none", "--user", "0", "--mount", f"type=bind,src={root},dst=/owned", old_image, "chown", "-R", "1000:1000", "/owned")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    database = "prebuilt-guided-database-" + uuid.uuid4().hex
+    password = secrets.token_hex(32)
+    op.docker("run", "-d", "--name", database, "--network", "host", "--mount", f"type=bind,src={root},dst=/owned", "-e", "SERRIAN_A5_OWNED_FIXTURE=1", "-e", "SERRIAN_A5_PG_PORT=" + str(port), "-e", "SERRIAN_A5_PG_PASSWORD=" + password, old_image, "node", "--conditions=react-server", "--import", "tsx", "scripts/deployment-a5-fixture.ts")
+    owned_ids.add(op.inspect(database)["Id"])
+    for _ in range(180):
+        result = op.docker("exec", database, "cat", "/owned/info.json", allow_failure=True)
+        if result.returncode == 0:
+            info = json.loads(result.stdout)
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("Owned guided PG18 fixture failed")
+    # Only the historical image runs its own reviewed 173-entry upgrade. The
+    # candidate's pending migrations must execute through the installed command.
+    op.docker("exec", database, "node", "--conditions=react-server", "--import", "tsx", "scripts/deployment-a5-fixture.ts", "--upgrade")
+    settings = {"DATABASE_URL": info["databaseUrl"], "BETTER_AUTH_URL": "http://localhost:3003", "BETTER_AUTH_SECRET": secrets.token_hex(32), "BETTER_AUTH_TRUSTED_ORIGINS": "http://127.0.0.1:3003,https://synthetic-guided.trycloudflare.com", "SERRIAN_TERRAIN_ROOT": "/owned/terrain", "SERRIAN_ASSET_ROOT": "/owned/artwork", "SERRIAN_RASTER_ROOT": "/owned/raster"}
+    original_env = "".join(key + "=" + value + "\n" for key, value in settings.items()).encode()
+    env_file.write_bytes(original_env)
+    env_file.chmod(0o600)
+    op.docker("create", "--name", "serriantide", "--network", "host", "--restart=unless-stopped", "--read-only", "--memory", "2048m", "--memory-swap", "2048m", "--env-file", str(env_file), "-e", "PORT=3003", "-e", "SERRIAN_WEBSITE_LISTEN=127.0.0.1", "-e", "SERRIAN_RELEASE_COMMIT=" + HISTORICAL, "-e", "SERRIAN_EXPECTED_SOURCE_HASH=" + old_hash, "--mount", f"type=bind,src={root},dst=/owned", "--tmpfs", "/tmp:uid=1000,gid=1000,mode=700", "--tmpfs", "/app/.next/cache:uid=1000,gid=1000,mode=700", old_image)
+    previous = op.inspect("serriantide")
+    owned_ids.add(previous["Id"])
+    op.docker("start", previous["Id"])
+    require(op.await_health(previous["Id"], 3003), "GUIDED_HISTORICAL_START_FAILED")
+    cookies = http.cookiejar.CookieJar()
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(cookies))
+    login = urllib.request.Request("http://127.0.0.1:3003/api/auth/sign-in/email", data=json.dumps({"email": "a5-owner@example.invalid", "password": "Synthetic-Deployment-Only-Password!"}).encode(), headers={"Content-Type": "application/json", "Origin": "http://127.0.0.1:3003"})
+    require(client.open(login, timeout=20).status == 200, "GUIDED_OLD_SESSION_LOGIN")
+    session = json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"]
+
+    def ledger():
+        code = "const{Client}=require('pg'),f=require('/owned/info.json');(async()=>{const c=new Client({connectionString:f.databaseUrl});await c.connect();console.log((await c.query('select count(*)::int n from drizzle.__drizzle_migrations')).rows[0].n);await c.end();})()"
+        return int(op.docker("exec", database, "node", "-e", code).stdout)
+
+    require(ledger() == 173, "GUIDED_FIXTURE_PREFIX")
+    code, text, _ = invoke(entry, arguments, "guided-decline-maintenance", "n")
+    require(code == 0 and op.inspect(previous["Id"])["State"]["Running"] and ledger() == 173, "GUIDED_FIRST_DECLINE_CHANGED_SOURCE")
+    code, text, _ = invoke(entry, arguments, "guided-decline-sql", ["y", "n"])
+    require(code == 0 and not op.inspect(previous["Id"])["State"]["Running"] and ledger() == 173 and "Live SQL was not requested" in text, "GUIDED_SECOND_DECLINE_CHANGED_SQL")
+    # Normal command discovers the active operation before LIVE_CONTAINER.
+    code, text, _ = invoke(entry, arguments, "guided-commit-interrupted", "y")
+    require(code == 137 and ledger() == 175 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_COMMITTED_INTERRUPTION_NOT_REPRODUCED")
+    code, text, _ = invoke(entry, arguments, "guided-create-interrupted", "y")
+    require(code == 137 and ledger() == 175 and not op.inspect("serriantide")["State"]["Running"], "GUIDED_PARTIAL_CANDIDATE_NOT_REPRODUCED")
+    candidate_before = op.inspect("serriantide")["Id"]
+    code, text, _ = invoke(entry, [*arguments, "--status"], "guided-partial-status")
+    require(code == 0 and '"partialCandidate"' in text and op.inspect("serriantide")["Id"] == candidate_before and not op.inspect(candidate_before)["State"]["Running"], "GUIDED_PARTIAL_STATUS_CHANGED_WEBSITE")
+    code, text, _ = invoke(entry, arguments, "guided-startup-failure", ["y", "y"])
+    require(code != 0 and "UNSAFE_ROLLBACK" in text and ledger() == 175 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_INCOMPATIBLE_OLD_RESTARTED")
+    # Accepted post-migration data invalidates the old full equality point.
+    # This deliberate OWNED fixture write must survive a newly approved
+    # current-schema paired restore/rehearsal without any old SQL replay.
+    op.docker("exec", database, "node", "--conditions=react-server", "--import", "tsx", "scripts/deployment-a5-fixture.ts", "--mutate")
+    code, text, _ = invoke(entry, arguments, "guided-resume", ["y", "y"])
+    require(code == 0, "GUIDED_INSTALLED_RESUME_FAILED")
+    current = op.inspect("serriantide")
+    candidate = registry.identity(op, digest)
+    require(current["Image"] == candidate and current["State"]["Running"] and current["HostConfig"]["RestartPolicy"]["Name"] == "unless-stopped" and op.http_health(current["Id"], 3003), "GUIDED_NEW_APPLICATION_HEALTH")
+    require(env_file.read_bytes() == original_env and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_SOURCE_CONFIG_OR_OLD_CHANGED")
+    require(json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"] == session, "GUIDED_ORIGINAL_SESSION_CHANGED")
+    require(any(world["id"] == info["world"] for world in json.load(client.open("http://127.0.0.1:3003/api/worlds", timeout=20))["worlds"]), "GUIDED_ORIGINAL_WORLD_LOST")
+    # The source worker verified full actual before/after equality to the signed
+    # offline rehearsal, including all original rows, sessions and private files.
+    private_root = Path.home() / ".local/share/serrian-update/guided"
+    records = []
+    for directory in private_root.iterdir():
+        record = legacy.private_json(directory / "operation.json")
+        if record["oldContainer"] == previous["Id"]:
+            records.append((directory, record))
+    complete = [(d, r) for d, r in records if any(json.loads(p.read_text()).get("phase") == "complete" for p in d.glob("phase-*.json"))]
+    require(len(complete) == 1, "GUIDED_COMPLETE_RECEIPT")
+    directory, record = complete[0]
+    events = [json.loads(file.read_text()) for file in sorted(directory.glob("phase-*.json"))]
+    commits = [event["result"] for event in events if event["phase"] == "live-committed"]
+    require(len(commits) == 4 and commits[0]["alreadyApplied"] is False and all(result["alreadyApplied"] for result in commits[1:]) and commits[-1].get("sqlExecuted") is False, "GUIDED_REPLAYED_COMMITTED_SQL")
+    require(any(event["phase"] == "paired-point-ready" for event in events) and record["repo"] == str(Path(repo).resolve()), "GUIDED_PAIRED_POINT_LOST")
+    code, text, _ = invoke(entry, arguments, "guided-repeat")
+    require(code == 0 and "Already deployed and healthy" in text and op.inspect("serriantide")["Id"] == current["Id"], "GUIDED_REPEAT_CHANGED_WEBSITE")
+    print("PASS PREBUILT installed guided 173-to-175, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)

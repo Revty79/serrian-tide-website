@@ -1,0 +1,1547 @@
+{
+  "format": "serrian-artwork-package",
+  "version": 1,
+  "collection": {
+    "id": "de7007ad-d2df-4ca4-8d5b-f5337978df92",
+    "version": 1,
+    "name": "Serrian Tide original starter collection",
+    "description": "Ground, paths, vegetation, objects and building components, with modern and science-fiction examples. Exact physical grid and artwork pixels remain independent.",
+    "genres": [
+      "fantasy",
+      "historical",
+      "modern",
+      "science-fiction",
+      "general"
+    ],
+    "tags": [
+      "starter",
+      "original"
+    ]
+  },
+  "assets": [
+    {
+      "id": "13aa1377-5665-478b-98bc-c6c53c027965",
+      "version": 1,
+      "kind": "tile-sheet",
+      "name": "Village and wilderness",
+      "genres": [
+        "fantasy",
+        "historical",
+        "general"
+      ],
+      "tags": [
+        "original",
+        "starter"
+      ],
+      "file": {
+        "path": "images/serrian-environment.png",
+        "sha256": "bd501dadb9efc53d83f8996095af69eaa486885ea95b707e6e46084cf18aaf7f",
+        "bytes": 2175155
+      },
+      "width": 1024,
+      "height": 1024,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 8,
+        "rows": 8,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Grass",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Dirt",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "dirt"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Sand",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "sand"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Stone",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Deep water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "deep water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Shallow water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "shallow water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Mud",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "mud"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Gravel",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "gravel"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Moss",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "moss"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Dry grass",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "dry grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Snow",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "snow"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "Cave rock",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "cave rock"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "Stone floor",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone floor"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "Terracotta roof",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "terracotta roof"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Wood floor",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "wood floor"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 16,
+          "name": "Tree",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "tree"
+          ],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 17,
+          "name": "Pine",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "pine"
+          ],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 18,
+          "name": "Shrub",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "shrub"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 19,
+          "name": "Flowers",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "flowers"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 20,
+          "name": "Boulder",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "boulder"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 21,
+          "name": "Rock cluster",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "rock cluster"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 22,
+          "name": "Tall grass",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "tall grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 23,
+          "name": "Stacked logs",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "stacked logs"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 24,
+          "name": "Well",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "well"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 25,
+          "name": "Crate",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "crate"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 26,
+          "name": "Barrel",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "barrel"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 27,
+          "name": "Bench",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "bench"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 28,
+          "name": "Table",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "table"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 29,
+          "name": "Chair",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "chair"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 30,
+          "name": "Bed",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "bed"
+          ],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 31,
+          "name": "Torch",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "torch"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 32,
+          "name": "Cottage",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "cottage"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 33,
+          "name": "Large cottage",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "large cottage"
+          ],
+          "footprint": [
+            6,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 34,
+          "name": "Terracotta roof component",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "terracotta roof component"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 35,
+          "name": "Slate roof",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "slate roof"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 36,
+          "name": "Stone wall east–west",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone wall east–west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 37,
+          "name": "Stone wall north–south",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone wall north–south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 38,
+          "name": "Stone corner",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone corner"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 39,
+          "name": "Timber wall east–west",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber wall east–west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 40,
+          "name": "Timber wall north–south",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber wall north–south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 41,
+          "name": "Timber corner",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber corner"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 42,
+          "name": "Closed door",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "closed door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 43,
+          "name": "Open door",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "open door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 44,
+          "name": "Window",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "window"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 45,
+          "name": "Palisade gate",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "palisade gate"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 46,
+          "name": "Stairs down",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stairs down"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 47,
+          "name": "Cave entrance",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "cave entrance"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 48,
+          "name": "Road isolated",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road isolated"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 49,
+          "name": "Road north",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 50,
+          "name": "Road east",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 51,
+          "name": "Road north east",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 52,
+          "name": "Road south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 53,
+          "name": "Road north south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 54,
+          "name": "Road east south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 55,
+          "name": "Road north east south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 56,
+          "name": "Road west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 57,
+          "name": "Road north east south variant",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east south variant"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 58,
+          "name": "Road east west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 59,
+          "name": "Road north south west variant",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south west variant"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 60,
+          "name": "Road south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 61,
+          "name": "Road north south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 62,
+          "name": "Road east south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 63,
+          "name": "Road crossroads",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road crossroads"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "world",
+        "regional",
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [
+        {
+          "id": "Dirt paths",
+          "neighbors": "cardinal-4",
+          "frames": [
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            51,
+            58,
+            55,
+            60,
+            61,
+            62,
+            63
+          ],
+          "turns": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork; generation and technical packing provenance retained.",
+        "name": "Serrian Tide original starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original owner-requested image generation for the Atlas starter library; source sheets and provenance accompany the application.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide original starter artwork (AI-assisted generation)",
+        "terms": "Created for the owner-requested Serrian Tide Atlas library and its portable packages. This metadata is provenance intake, not an imported rights approval. Review intended display, modification, recipient and editable-export uses before official publication; no final commercial policy is established here.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    {
+      "id": "64ab47e4-72f3-4fae-b6a5-ea26368b65ac",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Modern and science-fiction objects",
+      "genres": [
+        "modern",
+        "military",
+        "science-fiction",
+        "cyberpunk",
+        "post-apocalyptic"
+      ],
+      "tags": [
+        "original",
+        "starter"
+      ],
+      "file": {
+        "path": "images/serrian-genres.png",
+        "sha256": "7b5bc85bec3895a7adca3bf6404d9b80b731989b1b63ec757ce838e014c9f44d",
+        "bytes": 274841
+      },
+      "width": 512,
+      "height": 512,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Sedan",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "sedan"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Van",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "van"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Street barrier",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "street barrier"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Streetlamp",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "streetlamp"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Concrete barricade",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "concrete barricade"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Park bench",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "park bench"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Utility cabinet",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "utility cabinet"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Cargo container",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "cargo container"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Spacecraft",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "spacecraft"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Rover",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "rover"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Metal wall",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "metal wall"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Bulkhead door",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "bulkhead door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "Console",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "console"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "Energy unit",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "energy unit"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "Cargo pod",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "cargo pod"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Antenna dish",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "antenna dish"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "world",
+        "regional",
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork; generation and technical packing provenance retained.",
+        "name": "Serrian Tide original starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original owner-requested image generation for the Atlas starter library; source sheets and provenance accompany the application.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide original starter artwork (AI-assisted generation)",
+        "terms": "Created for the owner-requested Serrian Tide Atlas library and its portable packages. This metadata is provenance intake, not an imported rights approval. Review intended display, modification, recipient and editable-export uses before official publication; no final commercial policy is established here.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    }
+  ],
+  "dependencies": []
+}

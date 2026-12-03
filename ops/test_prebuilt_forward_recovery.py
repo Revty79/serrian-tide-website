@@ -69,6 +69,26 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(updater.Stopped, "WRITER_DATABASE_CHANGED"):
             updater.writer_diagnostic(op, {"report": {"database": {"name": "owned", "role": "postgres", "port": 55444}}}, IMAGE)
 
+    def test_guided_lease_allows_only_its_verified_kernel_endpoints_and_keeps_other_clients_strict(self):
+        expected = {"name": "owned", "role": "postgres", "port": 55444}
+        rows = [{"pid": index, "client_address": "127.0.0.1", "client_port": 40000 + index, "application_name": "serrian-environment-operator"} for index in (1, 2, 3)]
+        op = SimpleNamespace(output=None, env_file=Path("synthetic.env"), docker=unittest.mock.Mock(side_effect=lambda *_a, **_k: SimpleNamespace(stdout=json.dumps({"identity": expected, "clients": rows}).encode())))
+        host = {"container": {"Id": "website"}, "report": {"database": expected}}
+        observer = SimpleNamespace(container_snapshot=lambda: {"Id": "verified-observer"})
+        with patch.object(updater, "website_socket_clients", side_effect=lambda _op, h: {("127.0.0.1", 40001 if h["container"]["Id"] == "website" else 40002)}):
+            with self.assertRaises(updater.Stopped) as failure:
+                updater.writer_diagnostic(op, host, IMAGE, running=True, owned_observer=observer)
+            self.assertIn('"pid":3', str(failure.exception))
+            self.assertNotIn('"pid":2', str(failure.exception))
+            rows.pop()
+            self.assertTrue(updater.writer_diagnostic(op, host, IMAGE, running=True, owned_observer=observer)["passed"])
+        op.docker.reset_mock()
+        def invalid_lease(): raise updater.Stopped("GUIDED_OBSERVER_IDENTITY")
+        observer.container_snapshot = invalid_lease
+        with patch.object(updater, "website_socket_clients", return_value=set()), self.assertRaises(updater.Stopped):
+            updater.writer_diagnostic(op, host, IMAGE, running=True, owned_observer=observer)
+        op.docker.assert_not_called()
+
     def test_kernel_socket_ownership_uses_real_endpoints_and_valid_javascript(self):
         programs=[]
         rows=[{"local":"0100007F:9C41","remote":"0100007F:1538"},{"local":"0100007F:9C42","remote":"0200007F:1538"}]

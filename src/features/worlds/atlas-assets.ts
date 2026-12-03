@@ -26,7 +26,7 @@ export const assetCommandSchema=z.discriminatedUnion("action",[
 ]);
 export type AssetCommand=z.infer<typeof assetCommandSchema>;
 export type AssetImport=Extract<AssetCommand,{action:"import"}>;
-export type AssetObject={sha256:string;bytes:number;type:"original"|"128"|"768"|"1536"};
+export type AssetObject={sha256:string;bytes:number;type:"original"|"128"|"768"|"1536"|"pixel"};
 export type AssetVersion={assetId:string;version:number;metadata:AssetMetadata;filename:string;format:string;width:number;height:number;bytes:number;createdAt:string;objects:AssetObject[]};
 export type LibraryAsset={canManage?:boolean;id:string;revision:number;headVersion:number;archived:boolean;versions:AssetVersion[];usage:{worldId:string;kind:string;mapId:string;revision:number}[]};
 export type AssetLibrary={available:boolean;canEdit:boolean;assets:LibraryAsset[];revision:number;favorites:string[];recent:string[];usedBytes:number};

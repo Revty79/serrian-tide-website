@@ -24,13 +24,14 @@ export async function atlasMigrationFolder(root: string, last: number) {
   for (const e of journal.entries) await copyFile(`drizzle/${e.tag}.sql`, path.join(folder, `${e.tag}.sql`));
   return folder;
 }
-export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: string; port: number; databaseUrl: string; migrateCurrent: () => Promise<void> }) => Promise<void>, baseline = 167) {
+export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: string; port: number; databaseUrl: string; migrateCurrent: () => Promise<void>; quiesce:()=>Promise<void> }) => Promise<void>, baseline = 167) {
   const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-v2-")), data = path.join(root, "postgres"), port = await atlasFreePort();
   assert.ok(path.resolve(data).startsWith(path.resolve(tmpdir()) + path.sep));
   const bin = process.env.SERRIAN_TEST_POSTGRES_BIN ?? (process.platform === "win32" ? "C:/Program Files/PostgreSQL/18/bin" : "");
   const executable = (name: string) => bin ? path.join(bin, `${name}${process.platform === "win32" ? ".exe" : ""}`) : name;
   const databaseUrl = `postgresql://postgres@127.0.0.1:${port}/serrian_atlas_v2_dev`;
-  let started = false, pool: pg.Pool | undefined;
+  let started = false, pool: pg.Pool | undefined,poolsClosed=false;
+  async function quiesce(){if(pool&&!poolsClosed){poolsClosed=true;const application=await import("../src/db");await application.pool.end();await pool.end();}}
   await mkdir("artifacts/atlas-v2", { recursive: true });
   await writeFile("artifacts/atlas-v2/last-owned-database.json", JSON.stringify({ root, data, port, databaseUrl, baseline }, null, 2));
   const previousUrl = process.env.DATABASE_URL;
@@ -49,14 +50,14 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
     await migrate(drizzle(pool), { migrationsFolder: await atlasMigrationFolder(root, baseline) });
     process.env.DATABASE_URL = databaseUrl;
     for(const[key,directory]of Object.entries(storageVariables))process.env[key]=path.join(root,directory);
-    await run({ pool, root, port, databaseUrl, migrateCurrent: async () => { await migrate(drizzle(pool!), { migrationsFolder: "drizzle" }); } });
+    await run({ pool, root, port, databaseUrl, quiesce, migrateCurrent: async () => { await migrate(drizzle(pool!), { migrationsFolder: "drizzle" }); } });
   } catch (error) {
     if(!started)console.error((await readFile(path.join(root,"postgres.log"),"utf8").catch(()=>"No owned PostgreSQL startup log.")).slice(-12000));
     await writeFile(path.join(root, "failure.txt"), error instanceof Error ? error.stack ?? error.message : String(error));
     throw error;
   } finally {
     // Services import the one process-owned pool only after DATABASE_URL is set.
-    if (pool) { const application = await import("../src/db"); await application.pool.end(); await pool.end(); }
+    await quiesce();
     if (previousUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previousUrl;
     for(const[key,value]of Object.entries(previousStorage))if(value===undefined)delete process.env[key];else process.env[key]=value;
     if (started) {

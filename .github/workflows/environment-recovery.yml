@@ -35,4 +35,11 @@ jobs:
         run: |
           docker run --network none --name serrian-owned-pixel-map-fresh serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-map-disposable.test.ts --fresh
           docker run --network none --name serrian-owned-pixel-map-upgrade serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-map-disposable.test.ts
+      - name: Atomic private artwork, exact-version rights and portable package integrity
+        run: docker run --network none --name serrian-owned-artwork-library serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-artwork-disposable.test.ts
+      - name: Guided independent prefix schema, transactional populated upgrades and exact rollback
+        run: |
+          docker run --network none --name serrian-owned-guided-prefix serrian-recovery node --conditions=react-server --import tsx scripts/guided-schema-disposable.test.ts
+          docker run --network none --name serrian-owned-guided-173 serrian-recovery node --conditions=react-server --import tsx scripts/guided-transaction-disposable.test.ts
+          docker run --network none --name serrian-owned-guided-168 serrian-recovery node --conditions=react-server --import tsx scripts/guided-transaction-disposable.test.ts --older-prefix
       # No backup, keys, source data or database files are uploaded as CI artifacts.

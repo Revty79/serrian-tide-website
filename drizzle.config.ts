@@ -11,6 +11,7 @@ if (!process.env.DATABASE_URL) {
 export default defineConfig({
   schema: [
     "./src/db/world-pixel-map-schema.ts",
+    "./src/db/artwork-library-schema.ts",
     "./src/db/world-continuity-update-schema.ts",
     "./src/db/world-continuity-schema.ts",
     "./src/db/world-gameplay-schema.ts",

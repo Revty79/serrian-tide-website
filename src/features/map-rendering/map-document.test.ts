@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { emptyMap, mapDocument, mapChunk, compressChunk, expandChunk } from "./map-document";
+import { emptyMap, mapDocument, mapChunk, compressChunk, expandChunk, mapReader } from "./map-document";
+import {objectDrawing} from "./model";
+
+test("new original starter v2 and retained v1 resolve only their immutable sheet geometry",()=>{
+ const current=emptyMap(randomUUID()),old={...current,artwork:[{id:"starter",version:1,columns:4,rows:4,framePixels:64 as const}]};
+ assert.match(mapReader(mapDocument.parse(old),{},"old",()=>"").artwork[0].url,/\/v1\//);
+ assert.match(mapReader(current,{},"new",()=>"").artwork[0].url,/\/v2\//);
+ assert.throws(()=>mapDocument.parse({...old,artwork:[{...old.artwork[0],version:2}]}));
+});
+test("nested artwork transforms preserve a noncentral logical anchor and rectangular footprint",()=>{
+ const pose=objectDrawing({id:randomUUID(),layer:randomUUID(),tile:{artwork:"starter",frame:0,turn:1,mirrorX:true},x:10,y:10,width:2,height:4,anchorX:.5,anchorY:1,turn:1,mirrorX:true,mirrorY:false});
+ assert.deepEqual(pose,{x:12,y:10,width:4,height:2,turn:0,mirrorX:false,mirrorY:false});
+});
 
 test("physical calibration is independent of art resolution and tactical geometry cannot drift", () => {
  const doc = emptyMap(randomUUID(), "tactical"); for (const pixels of [32, 64, 128]) assert.deepEqual(mapDocument.parse({ ...doc, artworkPixels: pixels }).calibration, { unit: "ft", x: 3, y: 3 });

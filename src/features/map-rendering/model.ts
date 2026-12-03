@@ -15,6 +15,14 @@ export type MapRenderObject = Readonly<{
   /** Anchor is a fraction of the artwork rectangle, independent of its pixels. */
   anchorX: number; anchorY: number; turn: 0 | 1 | 2 | 3; mirrorX: boolean; mirrorY: boolean;
 }>;
+/** Texture transforms act about its centre inside the logical footprint;
+ * the object's quarter turn alone rotates that footprint about its anchor. */
+export function objectDrawing(object:MapRenderObject){
+ const dx=(.5-object.anchorX)*object.width,dy=(.5-object.anchorY)*object.height;
+ const [x,y]=object.turn===1?[-dy,dx]:object.turn===2?[-dx,-dy]:object.turn===3?[dy,-dx]:[dx,dy];
+ const inner=object.tile.turn??0,reflected=object.mirrorX!==object.mirrorY;
+ return {x:object.x+x,y:object.y+y,width:inner%2?object.height:object.width,height:inner%2?object.width:object.height,turn:((object.turn+(reflected?-inner:inner)+4)%4) as 0|1|2|3,mirrorX:object.mirrorX!==!!object.tile.mirrorX,mirrorY:object.mirrorY!==!!object.tile.mirrorY};
+}
 export interface MapRenderReader {
   readonly width: number;
   readonly height: number;

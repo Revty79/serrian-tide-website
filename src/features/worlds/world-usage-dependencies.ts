@@ -13,6 +13,7 @@ import { assertNewCatalogReferences, type CatalogRootKind } from "@/features/cat
 import { currentWorldUsageActor } from "./world-usage-service";
 import { assetRightsId, assertSourceUse, rightsSources } from "./source-rights-store";
 import { WorldError, worldUnavailable } from "./world-errors";
+import {pixelArtworkEntitled} from "./artwork-library-service";
 import type { WorldTransaction } from "./world-access-service";
 
 export type UsageDependency = { kind: CatalogRootKind; id: number; expectedVersion?:string } | { kind: "asset"; id: string; version: number; sourceWorldId: string };
@@ -52,7 +53,7 @@ export async function checkWorldUsageDependencies(tx: WorldTransaction, actorId:
         try {
           const rightsId = await assetRightsId(tx, dep.id, dep.version), sources = await rightsSources(tx, [rightsId]);
           // An original-asset claim from another creator is not a distribution license.
-          if (row.ownerId !== actorId && (sources[0]?.original || !sources[0]?.reviews.length)) throw new WorldError("This artwork needs independent recipient rights.", 403);
+          if (row.ownerId !== actorId && (sources[0]?.original || !sources[0]?.reviews.length)&&!await pixelArtworkEntitled(tx,actorId,dep.id,dep.version,dep.sourceWorldId)) throw new WorldError("This artwork needs independent recipient rights.", 403);
           await assertSourceUse(tx, rightsId, ["display", "customer-access", "editable-data"]);
           Object.assign(result, { sourceOwnerId: row.ownerId, version: String(row.version), rights: row.ownerId === actorId ? "owned" : "explicit", problem: null });
         } catch (e) { if (!(e instanceof WorldError)) throw e; result.rights = "restricted"; result.problem = "This artwork version lacks the required independently reviewed recipient rights."; }

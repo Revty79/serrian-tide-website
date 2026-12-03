@@ -114,7 +114,8 @@ def main():
         started = time.monotonic()
         process = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave)
         os.close(slave)
-        data, responded = bytearray(), False
+        data, prompt_offset, answer_index = bytearray(), 0, 0
+        answers = answer if isinstance(answer, list) else [] if answer is None else [answer]
         try:
             while time.monotonic() - started < 1800:
                 if select.select([master], [], [], .5)[0]:
@@ -125,10 +126,14 @@ def main():
                     if not chunk:
                         break
                     data.extend(chunk)
-                    if (b"Update now? [y/N]:" in data or b"Recover this exact verified release now? [y/N]:" in data) and not responded:
-                        require(answer is not None, "UNEXPECTED_CONFIRMATION")
-                        os.write(master, (answer + "\n").encode())
-                        responded = True
+                    prompts = [b"Update now? [y/N]:", b"Recover this exact verified release now? [y/N]:", b"Stop this website for the guided migration rehearsal? [y/N]:", b"Approve this exact live migration (or verified committed-state retry) and signed-image activation? [y/N]:", b"Create and rehearse a fresh current-schema forward-recovery point? [y/N]:", b"Retain this interrupted candidate stopped and continue reviewed forward recovery? [y/N]:"]
+                    found = [(data.find(prompt, prompt_offset), prompt) for prompt in prompts if data.find(prompt, prompt_offset) >= 0]
+                    if found:
+                        position, prompt = min(found)
+                        require(answer_index < len(answers), "UNEXPECTED_CONFIRMATION")
+                        os.write(master, (answers[answer_index] + "\n").encode())
+                        answer_index += 1
+                        prompt_offset = position + len(prompt)
                 if process.poll() is not None and not select.select([master], [], [], 0)[0]:
                     break
             else:
@@ -281,6 +286,8 @@ def main():
         print("PASS PREBUILT measured full update comparison " + json.dumps(metrics, sort_keys=True), flush=True)
         from integration_forward_recovery_a5 import run as forward_recovery
         forward_recovery(op,repo,task,registry,env_file,owned_ids,entry,arguments,invoke,commit,digest)
+        from integration_guided_a5 import run as guided_recovery
+        guided_recovery(op,repo,task,registry,env_file,owned_ids,entry,arguments,invoke,commit,digest)
     finally:
         # Only the new daemon is stopped. Its private data/images/receipts remain.
         if daemon.poll() is None and (task / "daemon.pid").exists():

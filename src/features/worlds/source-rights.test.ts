@@ -13,6 +13,15 @@ test("a later hold overrides prior approval and original declarations",()=>{
  const hold=reviewed({decision:"hold",reason:"New evidence requires review"});
  for(const original of [true,false])assert.equal(sourceUseProblem({original,parentIds:[],reviews:[hold,reviewed()]},"display"),hold.reason);
 });
+test("exact-image library policy retains purchased costs, explicit capabilities and later holds",()=>{
+ const libraryLicense={creator:"Fixture artist",copyright:"Fixture copyright",name:"Purchased fixture license",url:"https://example.invalid/license",source:"Fixture only",cost:"purchased" as const,credits:"Required fixture notice",terms:"Explicit synthetic image-only permission",display:true,modify:true,recipients:true,export:true};
+ const s={original:false,parentIds:[],reviews:[reviewed({classification:"special-review",noCostVerified:false})],libraryLicense};
+ assert.equal(sourceUseProblem(s,"editable-data"),null);
+ assert.match(sourceUseProblem({...s,libraryLicense:{...libraryLicense,export:false}},"editable-data")!,/license/);
+ assert.match(sourceUseProblem({...s,libraryLicense:{...libraryLicense,cost:"unknown"}},"display")!,/incomplete/);
+ assert.equal(sourceUseProblem({...s,reviews:[reviewed({decision:"hold",reason:"New copyright evidence"})]},"display"),"New copyright evidence");
+ assert.match(sourceUseProblem({...s,libraryLicense:undefined},"display")!,/incomplete/);
+});
 test("source clearance does not imply product/output compliance or unreviewed uses",()=>{
  const s={original:false,parentIds:[],reviews:[reviewed({outputVerified:false})]};
  assert.equal(sourceUseProblem(s,"modify"),null);

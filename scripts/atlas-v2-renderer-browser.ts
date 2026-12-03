@@ -64,6 +64,7 @@ try {
   assert.equal(await page.evaluate(() => window.atlasRendererTest.abortLoading()), 0);
   result.strictMode = await page.evaluate(() => window.atlasRendererTest.strictMode());
   assert.deepEqual(result.strictMode, { mounted: 1, remaining: 0, failures: [] });
+  result.loadingFailure=await page.evaluate(()=>window.atlasRendererTest.failedCanvas());assert.deepEqual(result.loadingFailure,{actionable:true,remaining:0});
   const denseLoad = await page.evaluate(() => window.atlasRendererTest.mount(1024, 64, "auto", 8));
   await page.evaluate(() => { window.atlasRendererTest.zoom(1 / window.atlasRendererTest.stats().camera.zoom); window.atlasRendererTest.center(512, 512); });
   const denseFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));

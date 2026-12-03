@@ -11,11 +11,16 @@ import pg from "pg";
 import {migrationHashes} from "../scripts/environment/migration-hashes";
 import {checkContinuityUnitSchema} from "./migration-0172-check.mjs";
 export async function checkWebsite(frozen=false){
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:10000,application_name:"serrian-website-check"}),client=await pool.connect().catch(async error=>{await pool.end();throw error;});
+ try{return await checkWebsiteOnConnection(client,frozen);}finally{client.release();await pool.end();}
+}
+/** Caller owns an idle connection and its session-level migration lock. No
+ * second observer is opened and no caller connection/lock is released. */
+export async function checkWebsiteOnConnection(client:pg.PoolClient,frozen=false){
  const receipt=await verifyBuild(process.cwd(),process.env.SERRIAN_RELEASE_COMMIT??"");
  if(process.env.SERRIAN_EXPECTED_SOURCE_HASH)assert.equal(receipt.sourceHash,process.env.SERRIAN_EXPECTED_SOURCE_HASH);
  // One observer connection owns the complete read-only verification. The
  // frozen witness never races the teardown of an earlier diagnostic pool.
- const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:10000,application_name:"serrian-website-check"}),client=await pool.connect().catch(async error=>{await pool.end();throw error;});
  try{
   await client.query("begin isolation level repeatable read read only");
   await client.query("set local statement_timeout='30s'");
@@ -39,6 +44,6 @@ export async function checkWebsite(frozen=false){
   }
   await client.query("commit");
   return {passed:true,commit:receipt.commit,buildId:receipt.buildId,sourceHash:receipt.sourceHash,readOnly:true,migrations:journal.entries.length,roots:observed.roots,auth:observed.auth,database:{host:observed.database.host,name:observed.database.name,role:observed.database.role,port:observed.database.port},...stateHash?{stateHash}:{}};
- }finally{await client.query("rollback").catch(()=>{});client.release();await pool.end();}
+ }finally{await client.query("rollback").catch(()=>{});}
 }
 if(process.argv.includes("--check")||process.argv.includes("--frozen"))checkWebsite(process.argv.includes("--frozen")).then(v=>console.log(JSON.stringify(v))).catch(error=>{const known=["SCHEMA_MIGRATION_REQUIRED","MIGRATION_HASH","SCHEMA_CONSTRAINTS","SCHEMA_TRANSFER_TABLES","WRITERS_ACTIVE"],code=known.find(value=>String(error?.message).startsWith(value)||error?.code===value)??safeProbeFailure(error);if(code==="WRITERS_ACTIVE"&&error.writerClients)console.error("WRITER_DIAGNOSTIC: "+JSON.stringify({clients:error.writerClients,truncated:!!error.truncated}));console.error("WEBSITE_PREFLIGHT_FAILED: "+code);process.exitCode=1;});

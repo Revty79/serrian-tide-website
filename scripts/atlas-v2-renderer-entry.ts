@@ -52,9 +52,17 @@ const fixture = {
     await new Promise<void>((resolve, reject) => {
       root.render(createElement(StrictMode, null, createElement(MapCanvas, { reader: rendererFixture(64, 64), onReady: created => { if (created) resolve(); }, onError: error => { failures.push(error.message); reject(error); } })));
     });
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    if(target.querySelector('[role="region"]')?.getAttribute("aria-busy")!=="false"||target.textContent?.includes("Loading map"))throw Error("Canvas loading state did not acknowledge the ready surface");
     const mounted = parent.querySelectorAll("canvas").length;
     root.unmount(); await new Promise(resolve => setTimeout(resolve, 100)); target.remove();
     return { mounted, remaining: parent.querySelectorAll("canvas").length, failures };
+  },
+  async failedCanvas(){
+    const target=document.createElement("div");target.style.height="400px";parent.appendChild(target);const root=createRoot(target),base=rendererFixture(64,64),reader={...base,artwork:base.artwork.map(a=>({...a,url:"/atlas-v2/starter/v1/absent.png"}))};
+    try{await new Promise<void>((resolve,reject)=>{root.render(createElement(MapCanvas,{reader,onReady:created=>{if(created)reject(Error("Unavailable artwork unexpectedly mounted"));},onError:()=>resolve()}));});await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));if(!target.querySelector('[role="alert"]')?.textContent?.includes("Reload this page")||target.querySelector('[role="region"]')?.getAttribute("aria-busy")!=="false")throw Error("Failed canvas must expose a supported retry instruction");}
+    finally{root.unmount();await new Promise(resolve=>setTimeout(resolve,100));target.remove();}
+    if(parent.querySelectorAll("canvas").length!==0)throw Error("Failed canvas leaked a renderer");return {actionable:true,remaining:0};
   },
   async concurrentReplacement() { await Promise.all([64, 128, 32, 64].map(pixels => surface!.replace(rendererFixture(256, pixels as 32 | 64 | 128, `replace-${pixels}`)))); return surface!.stats(); },
   async layerOrder(emptyVisible: boolean) {

@@ -28,14 +28,17 @@ export const sourceReviewSchema=z.object({
  if(!v.uses.includes("display"))c.addIssue({code:"custom",message:"Approval must cover map display."});
 });
 export type SourceReview=z.infer<typeof sourceReviewSchema>;
-export type RightsSource={id:string;ownerId:string;subjectKind:string;subjectId:string;subjectVersion:string;evidence:SourceEvidence|null;original:boolean;parentIds:string[];createdAt:string;reviews:(SourceReview&{revision:number;reviewerId:string;createdAt:string})[]};
+export type RightsSource={id:string;ownerId:string;subjectKind:string;subjectId:string;subjectVersion:string;evidence:SourceEvidence|null;original:boolean;parentIds:string[];createdAt:string;reviews:(SourceReview&{revision:number;reviewerId:string;createdAt:string})[];libraryLicense?:import("@/features/map-rendering/artwork-package").ArtworkLicense};
 export type ReferenceWithdrawal={sourceId:string;reason:string;createdAt:string};
 export const referenceWithdrawalReceiptSchema=z.object({sourceId:z.string().uuid(),reason:text,firstUseAt:z.iso.datetime(),proof:z.literal("never-approved-no-accepted-content-since-attachment")}).strict();
 export type RightsSummary={available:boolean;sources:RightsSource[];uses:{sourceId:string;kind:string;targetId:string;version:string;note:string}[];credits:string[];holds:string[];canRegister:boolean;canReview:boolean;withdrawnReferences?:ReferenceWithdrawal[]};
-export function sourceUseProblem(source:Pick<RightsSource,"original"|"reviews"|"parentIds">,use:SourceUse,output=false):string|null{
+export function sourceUseProblem(source:Pick<RightsSource,"original"|"reviews"|"parentIds"|"libraryLicense">,use:SourceUse,output=false):string|null{
  const review=source.reviews[0];
  if(!review)return source.original||source.parentIds.length?null:"Needs a source-rights review.";
  if(review.decision!=="approved")return review.reason;
+ // This server-verified sidecar is restricted to exact image versions and the
+ // latest central review. Geographic/source-intake policies remain unchanged.
+ if(source.libraryLicense){const l=source.libraryLicense;if(l.cost==="unknown"||!review.serviceVerified||!review.upstreamVerified||!l.terms.trim())return "Artwork license review is incomplete.";if(!review.uses.includes(use)||!l.display||use==="modify"&&!l.modify||use==="editable-data"&&!l.export||["customer-access","digital-images","print"].includes(use)&&!l.recipients)return "This artwork license does not cover the requested use.";if((output||use==="customer-access")&&(!review.outputVerified||!review.recipientRightsVerified))return "Artwork recipient and output rights require review.";return null;}
  if(!["original","public-domain","attribution"].includes(review.classification)||!review.noCostVerified||!review.upstreamVerified||!review.serviceVerified)return "Source review is incomplete.";
  if(!review.uses.includes(use))return `This source is not approved for ${use.replaceAll("-"," ")}.`;
  if((output||use==="customer-access")&&(!review.outputVerified||!review.recipientRightsVerified))return "Source rights were reviewed, but product attribution and recipient rights still need verification.";

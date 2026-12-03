@@ -4,7 +4,22 @@ import test from "node:test";
 import { emptyMap } from "./map-document";
 import { draftTile, mapHash, paintMap, type MapDraft } from "./map-edit";
 import { worldContentHash } from "../worlds/world-continuity-codec";
+import {starterRoads} from "./starter-artwork";
 const tile = { artwork: "starter", frame: 1 };
+
+test("cardinal path transitions cross chunk boundaries and update after erase without changing metadata or other terrain",async()=>{
+ const layer=randomUUID(),base:MapDraft={document:emptyMap(layer),bodies:{}},path={artwork:"starter",frame:48};
+ const horizontal=await paintMap(base,layer,"line",[{x:29,y:31},{x:34,y:31}],path,1,starterRoads);
+ assert.equal(draftTile(horizontal,layer,31,31)?.frame,starterRoads.frames[10]);
+ const junction=await paintMap(horizontal,layer,"line",[{x:31,y:29},{x:31,y:33}],path,1,starterRoads);
+ assert.equal(draftTile(junction,layer,31,31)?.frame,starterRoads.frames[15]);
+ const erased=await paintMap(junction,layer,"erase",[{x:32,y:31}],path,1,starterRoads);
+ assert.equal(draftTile(erased,layer,31,31)?.frame,starterRoads.frames[13]);assert.equal(draftTile(erased,layer,32,31),null);
+ assert.equal(draftTile(junction,layer,31,31)?.frame,starterRoads.frames[15]);
+ const manual=await paintMap(base,layer,"line",[{x:29,y:31},{x:34,y:31}],{artwork:"starter",frame:51});
+ assert.equal(draftTile(manual,layer,31,31)?.frame,51);
+ const water=await paintMap(junction,layer,"brush",[{x:30,y:30}],{artwork:"starter",frame:4},1,starterRoads);assert.equal(draftTile(water,layer,30,30)?.frame,4);
+});
 test("browser and server chunk identities match exactly, including numeric keys and private text", async () => { const value = { version: 1, runs: [[0, 3, tile]], mechanics: { "10": { notes: "A \"quoted\" note 🌲", elevation: -2 }, "2": { wall: true } } }; assert.equal(await mapHash(value), worldContentHash(value)); });
 test("rapid brush strokes interpolate and erase only artwork while source drafts remain exact", async () => {
  const layer = randomUUID(), original: MapDraft = { document: emptyMap(layer), bodies: {} }, before = JSON.stringify(original);
