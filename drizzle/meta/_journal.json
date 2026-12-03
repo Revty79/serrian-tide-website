@@ -1254,6 +1254,13 @@
       "when": 1796322000000,
       "tag": "0178_map_settlement_structures",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796323000000,
+      "tag": "0179_connected_maps_and_construction",
+      "breakpoints": true
     }
   ]
 }

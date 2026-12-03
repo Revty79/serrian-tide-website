@@ -230,6 +230,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
       const target = sourceTarget(fk.table,fk.foreignColumns,fk.columns.map(c=>row.payload[c]));
       if (target && target.key !== row.key) dependencies.push(target.key);
     }
+    if(row.tableName==="world_pixel_map"){const parent=mapDocument.parse(row.payload.document).parent;if(parent){const target=sourceTarget("world_pixel_map",["id"],[parent.mapId]);if(!target)throw new WorldError("A connected map has no authorized parent source dependency. No source was created.",409);dependencies.push(target.key);}}
     if(row.tableName==="world_pixel_map")for(const feature of mapDocument.parse(row.payload.document).geography??[]){
       if(!feature.geographyId)continue;const target=sourceTarget("world_geography",["id"],[feature.geographyId]);if(!target)throw new WorldError("A map feature references geography outside this authorized source projection. No source was created.",409);dependencies.push(target.key);
     }

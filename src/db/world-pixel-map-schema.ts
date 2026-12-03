@@ -6,6 +6,7 @@ import { worldGeography } from "./world-atlas-schema";
 import { atlasAssetVersion } from "./world-asset-schema";
 import {worldSettlementProfile} from "./world-town-schema";
 import {worldTownPlace,worldShop,worldShopLocation} from "./world-town-commerce-schema";
+import {artworkCollectionVersion} from "./artwork-library-schema";
 import type { MapDocument, MapChunk } from "@/features/map-rendering/map-document";
 export const worldPixelChunk = pgTable("world_pixel_chunk", { hash: text("hash").primaryKey(), body: jsonb("body").$type<MapChunk>().notNull(), createdAt: timestamp("created_at").notNull().defaultNow() }, t => [check("world_pixel_chunk_hash_check", sql`${t.hash} ~ '^[a-f0-9]{64}$'`)]);
 export const worldPixelChunkOverview=pgTable("world_pixel_chunk_overview",{
@@ -23,8 +24,20 @@ export const worldPixelMap = pgTable("world_pixel_map", {
   document: jsonb("document").$type<MapDocument>().notNull(), revision: integer("revision").notNull(), protected: boolean("protected").notNull(),
   creatorId: text("creator_id").notNull().references(() => user.id, { onDelete: "restrict" }), authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }),
   archivedAt: timestamp("archived_at"), createdAt: timestamp("created_at").notNull().default(sql`now()`), updatedAt: timestamp("updated_at").notNull().default(sql`now()`),
-}, t => [unique("world_pixel_map_id_world_uq").on(t.id, t.worldId), foreignKey({ name: "world_pixel_map_location_fk", columns: [t.geographyId, t.worldId], foreignColumns: [worldGeography.id, worldGeography.worldId] }).onDelete("restrict"), index("world_pixel_map_world_idx").on(t.worldId, t.archivedAt), index("world_pixel_map_geography_idx").on(t.geographyId)]);
+}, t => [unique("world_pixel_map_id_world_uq").on(t.id, t.worldId), foreignKey({ name: "world_pixel_map_location_fk", columns: [t.geographyId, t.worldId], foreignColumns: [worldGeography.id, worldGeography.worldId] }).onDelete("restrict"), index("world_pixel_map_world_idx").on(t.worldId, t.archivedAt), index("world_pixel_map_geography_idx").on(t.geographyId),index("world_pixel_map_parent_idx").on(t.worldId,sql`(${t.document}->'parent'->>'mapId')`).where(sql`${t.archivedAt} IS NULL`)]);
 export const worldPixelMapVersion = pgTable("world_pixel_map_version", { mapId: text("map_id").notNull().references(() => worldPixelMap.id, { onDelete: "restrict" }), revision: integer("revision").notNull(), authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }), snapshot: jsonb("snapshot").notNull(), createdAt: timestamp("created_at").notNull().defaultNow() }, t => [primaryKey({ columns: [t.mapId, t.revision] })]);
+export const worldPixelParentUse=pgTable("world_pixel_parent_use",{mapId:text("map_id").notNull(),revision:integer("revision").notNull(),worldId:text("world_id").notNull(),parentId:text("parent_id").notNull()},t=>[
+ primaryKey({columns:[t.mapId,t.revision]}),check("world_pixel_parent_use_check",sql`${t.mapId}<>${t.parentId}`),index("world_pixel_parent_use_parent_idx").on(t.parentId,t.worldId),
+ foreignKey({name:"world_pixel_parent_use_map_id_revision_fkey",columns:[t.mapId,t.revision],foreignColumns:[worldPixelMapVersion.mapId,worldPixelMapVersion.revision]}).onDelete("restrict"),
+ foreignKey({name:"world_pixel_parent_use_map_id_world_id_fkey",columns:[t.mapId,t.worldId],foreignColumns:[worldPixelMap.id,worldPixelMap.worldId]}).onDelete("restrict"),
+ foreignKey({name:"world_pixel_parent_use_parent_id_world_id_fkey",columns:[t.parentId,t.worldId],foreignColumns:[worldPixelMap.id,worldPixelMap.worldId]}).onDelete("restrict"),
+]);
+export const worldPixelConstructionUse=pgTable("world_pixel_construction_use",{mapId:text("map_id").notNull(),revision:integer("revision").notNull(),instanceId:text("instance_id").notNull(),collectionId:text("collection_id").notNull(),collectionVersion:integer("collection_version").notNull(),definitionId:text("definition_id").notNull(),definitionVersion:integer("definition_version").notNull(),kind:text("kind").notNull()},t=>[
+ primaryKey({columns:[t.mapId,t.revision,t.instanceId]}),index("world_pixel_construction_use_collection_idx").on(t.collectionId,t.collectionVersion),
+ check("world_pixel_construction_use_kind_check",sql`${t.kind} IN ('kit','template')`),check("world_pixel_construction_use_check",sql`${t.instanceId} ~ '^[a-f0-9-]{36}$' AND ${t.definitionId} ~ '^[a-f0-9-]{36}$' AND ${t.definitionVersion}>0`),
+ foreignKey({name:"world_pixel_construction_use_map_id_revision_fkey",columns:[t.mapId,t.revision],foreignColumns:[worldPixelMapVersion.mapId,worldPixelMapVersion.revision]}).onDelete("restrict"),
+ foreignKey({name:"world_pixel_construction_use_collection_id_collection_version_fkey",columns:[t.collectionId,t.collectionVersion],foreignColumns:[artworkCollectionVersion.collectionId,artworkCollectionVersion.version]}).onDelete("restrict"),
+]);
 export const worldPixelStructureUse=pgTable("world_pixel_structure_use",{mapId:text("map_id").notNull(),revision:integer("revision").notNull(),objectId:text("object_id").notNull(),worldId:text("world_id").notNull(),townId:text("town_id"),placeId:text("place_id"),shopId:text("shop_id"),geographyId:text("geography_id"),interiorId:text("interior_id")},t=>[
  primaryKey({columns:[t.mapId,t.revision,t.objectId]}),check("world_pixel_structure_use_object_id_check",sql`${t.objectId} ~ '^[a-f0-9-]{36}$'`),index("world_pixel_structure_use_world_idx").on(t.worldId),
  foreignKey({name:"world_pixel_structure_use_map_id_revision_fkey",columns:[t.mapId,t.revision],foreignColumns:[worldPixelMapVersion.mapId,worldPixelMapVersion.revision]}).onDelete("restrict"),

@@ -213,5 +213,9 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-structures-disposable.test.ts
       - name: Actual-image native settlement placement and construction
         run: node --conditions=react-server --import tsx scripts/atlas-v2-structures-browser.test.ts
+      - name: Connected-map concurrency, source updates and construction permissions
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-disposable.test.ts
+      - name: Actual-image native hierarchy, kit/template management and navigation recovery
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-browser.test.ts
       # This job is mandatory in exact main release qualification. It uploads
       # no database, private image, source fixture, key or environment archive.

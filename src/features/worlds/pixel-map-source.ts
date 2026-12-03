@@ -1,4 +1,5 @@
 import "server-only";
+import {projectMapParent} from "./pixel-map-connections";
 import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase} from "./pixel-map-geography";
 import { sql } from "drizzle-orm";
 import { mapDocument, type MapChunk, type MapDocument } from "@/features/map-rendering/map-document";
@@ -10,8 +11,8 @@ import { WorldError } from "./world-errors";
  * its reader. Projection bodies are immutable CAS entries; no original map,
  * head, history, source chunk or private annotation is changed. */
 export async function ordinaryPixelSource(tx: WorldTransaction, raw: unknown,worldId?:string): Promise<MapDocument> {
-  const parsed=mapDocument.parse(raw);if((parsed.geography?.length||parsed.objects.some(o=>o.structure))&&!worldId)throw new WorldError("Geographic source projection requires its original World scope.",409);
-  const hidden=worldId?await hiddenMapPlaces(tx,worldId):new Set<string>(),document=ordinaryMapGeography(parsed,hidden), layers = document.layers.filter(l => l.visible), visible = new Set(layers.map(l => l.id));
+  const parsed=mapDocument.parse(raw);if((parsed.parent||parsed.geography?.length||parsed.objects.some(o=>o.structure))&&!worldId)throw new WorldError("Geographic source projection requires its original World scope.",409);
+  const hidden=worldId?await hiddenMapPlaces(tx,worldId):new Set<string>(),document=await projectMapParent(tx,worldId??"",ordinaryMapGeography(parsed,hidden),true), layers = document.layers.filter(l => l.visible), visible = new Set(layers.map(l => l.id));
   const chunks: Record<string, string> = {}, projected = new Map<string, string>();
   const selected = Object.entries(document.chunks).filter(([key]) => visible.has(key.split(":")[0]));
   const hashes = [...new Set(selected.map(([, hash]) => hash))];

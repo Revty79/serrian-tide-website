@@ -10,7 +10,7 @@ import type {WorldEditorProof} from "../src/features/worlds/world-permissions";
 async function main() {
  const groups: string[] = [];
  await withAtlasV2Database(async ({ pool, migrateCurrent }) => {
-  if (process.argv.includes("--fresh")) { await migrateCurrent(); assert.equal((await pool.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n, 179); assert.equal((await pool.query("select count(*)::int n from information_schema.tables where table_schema='public' and (table_name like 'world_pixel_%' or table_name='atlas_pixel_artwork')")).rows[0].n, 8); groups.push("fresh owned PostgreSQL 18 applies all 179 reviewed migrations and creates the eight map/artwork/overview/reference tables"); return; }
+  if (process.argv.includes("--fresh")) { await migrateCurrent(); assert.equal((await pool.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n, 180); assert.equal((await pool.query("select count(*)::int n from information_schema.tables where table_schema='public' and (table_name like 'world_pixel_%' or table_name='atlas_pixel_artwork')")).rows[0].n, 10); groups.push("fresh owned PostgreSQL 18 applies all 180 reviewed migrations and creates the ten map/artwork/overview/reference tables"); return; }
   for (const actor of ["creator", "god-a", "god-b", "outsider"]) { await pool.query('insert into "user"(id,name,email,username)values($1,$1,$2,$1)', [actor, `${actor}@example.invalid`]); await pool.query("insert into user_role(user_id,role)values($1,'god')", [actor]); await pool.query("insert into session(id,token,user_id,expires_at,updated_at)values($1,$1,$2,(clock_timestamp() at time zone 'UTC')+interval '2 hours',now())", [`session-${actor}`, actor]); }
   const worlds = await import("../src/features/worlds/world-service"), service = await import("../src/features/worlds/pixel-map-service"), { db } = await import("../src/db");
   const worldId = await worlds.createWorld("creator", { name: "Owned synthetic map World" }), timelineId = (await worlds.getWorld("creator", worldId)).selectedTimeline.id;
@@ -18,8 +18,8 @@ async function main() {
   const before = (await pool.query("select to_jsonb(w) row from world w where id=$1", [worldId])).rows[0].row, oldLedger = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
   assert.equal(oldLedger.length, 173); await migrateCurrent();
   assert.deepEqual((await pool.query("select to_jsonb(w) row from world w where id=$1", [worldId])).rows[0].row, before); assert.deepEqual((await pool.query("select * from drizzle.__drizzle_migrations order by id limit 173")).rows, oldLedger);
-  assert.equal((await pool.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n, 179);
-  groups.push("populated 173-to-179 migrations preserves the exact existing World and all 173 ledger entries; pre-migration map catalog remains safely unavailable");
+  assert.equal((await pool.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n, 180);
+  groups.push("populated 173-to-180 migrations preserves the exact existing World and all 173 ledger entries; pre-migration map catalog remains safely unavailable");
   const regions = await import("../src/features/worlds/region-definitions-service"), geographyId = (await regions.changeRegionDefinition("creator", worldId, { action: "save", requestId: randomUUID(), id: null, revision: null, draft: { name: "Village region", description: "A real World location", context: "region", parentId: null } })).id;
   const layer = randomUUID(), document = emptyMap(layer, "tactical"), body = mapChunk.parse({ version: 1, runs: [[0, 1024, { artwork: "starter", frame: 0 }]], mechanics: { "10": { classification: "grass", elevation: 5, notes: "CREATOR-PRIVATE-MAP" } } }), hash = worldContentHash(body);
   document.chunks[`${layer}:0:0`] = hash; document.chunks[`${layer}:1:0`] = hash; document.chunks[`${layer}:0:1`] = hash; document.chunks[`${layer}:1:1`] = hash;
