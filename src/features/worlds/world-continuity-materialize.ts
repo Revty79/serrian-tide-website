@@ -6,6 +6,7 @@ import type { WorldTransaction } from "./world-access-service";
 import { WorldError } from "./world-errors";
 import { continuityTables } from "./world-continuity-tables";
 import { remapWorldJson, worldContentHash, type WorldSnapshotRow } from "./world-continuity-codec";
+import {mapDocument} from "@/features/map-rendering/map-document";
 
 export type MaterializedWorldRow = { source: WorldSnapshotRow; payload: Record<string, unknown>; localKey: Record<string, unknown> };
 /** Allocate identities once, then resolve only reviewed FK columns and typed
@@ -26,6 +27,7 @@ export function mapContinuityRows(rows: readonly WorldSnapshotRow[], sourceWorld
   return rows.map(source => {
     if (source.referenceOnly) return { source, payload: source.payload, localKey: { referenceOnly: true } };
     const plan = continuityTables.get(source.tableName)!, payload = { ...source.payload };
+    if (source.tableName === "world_pixel_map") payload.document = mapDocument.parse(payload.document);
     for (const col of plan.primary) if (typeof payload[col] === "string" && ids.has(payload[col] as string)) payload[col] = ids.get(payload[col] as string)!;
     for (const fk of plan.foreignKeys) if (continuityTables.has(fk.table) || fk.table === "world_timeline") for (const col of fk.columns) if (typeof payload[col] === "string" && ids.has(payload[col] as string)) payload[col] = ids.get(payload[col] as string)!;
     // These identities are enforced by the established SQL domain guards

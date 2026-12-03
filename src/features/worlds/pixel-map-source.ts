@@ -1,0 +1,31 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { mapDocument, type MapChunk, type MapDocument } from "@/features/map-rendering/map-document";
+import type { WorldTransaction } from "./world-access-service";
+import { worldContentHash } from "./world-continuity-codec";
+import { WorldError } from "./world-errors";
+
+/** An ordinary editable source contains the same public visual projection as
+ * its reader. Projection bodies are immutable CAS entries; no original map,
+ * head, history, source chunk or private annotation is changed. */
+export async function ordinaryPixelSource(tx: WorldTransaction, raw: unknown): Promise<MapDocument> {
+  const document = mapDocument.parse(raw), layers = document.layers.filter(l => l.visible), visible = new Set(layers.map(l => l.id));
+  const chunks: Record<string, string> = {}, projected = new Map<string, string>();
+  const selected = Object.entries(document.chunks).filter(([key]) => visible.has(key.split(":")[0]));
+  const hashes = [...new Set(selected.map(([, hash]) => hash))];
+  const size = (await tx.execute<{ bytes: string }>(sql`select coalesce(sum(octet_length(body::text)),0)::text bytes from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows[0];
+  if (Number(size.bytes) > 32 * 1024 * 1024) throw new WorldError("The ordinary map projection exceeds its 32 MiB preparation allowance. No partial source was accepted.", 413);
+  const rows = (await tx.execute<{ hash: string; body: MapChunk }>(sql`select hash,body from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows;
+  if (rows.length !== hashes.length) throw new WorldError("A source map chunk is unavailable. No partial release was created.", 409);
+  const used = new Set<string>();
+  for (const row of rows) {
+    if (worldContentHash(row.body) !== row.hash) throw new WorldError("A source map chunk failed its immutable checksum.", 409);
+    const body = { ...row.body, mechanics: {} }; body.runs.forEach(r => used.add(r[2].artwork));
+    const hash = worldContentHash(body); projected.set(row.hash, hash);
+    await tx.execute(sql`insert into world_pixel_chunk(hash,body) values(${hash},${JSON.stringify(body)}::jsonb) on conflict(hash) do nothing`);
+  }
+  selected.forEach(([key, hash]) => { chunks[key] = projected.get(hash)!; });
+  const objects = document.objects.filter(o => visible.has(o.layer)).map(o => { used.add(o.tile.artwork); return { ...o, mechanics: {} }; });
+  const artwork = document.artwork.filter(a => used.has(a.id)); if (!artwork.length) artwork.push({ id: "starter", version: 1, framePixels: document.artworkPixels, columns: 4, rows: 4 });
+  return mapDocument.parse({ ...document, layers: layers.length ? layers : [{ id: document.layers[0].id, name: "Ground", visible: true, locked: false, opacity: 1 }], objects, artwork, chunks });
+}

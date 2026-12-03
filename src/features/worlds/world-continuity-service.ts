@@ -26,6 +26,10 @@ export async function lockContinuityCampaign(tx: WorldTransaction, userId: strin
 export function snapshotUsageDependencies(rows: readonly WorldSnapshotRow[]): UsageDependency[] {
   const dependencies:UsageDependency[]=rows.filter(r=>r.tableName==="world_shop_offering").map(r=>{const pin=rows.find(p=>p.tableName==="@catalog_item"&&p.payload.id===r.payload.item_id);return{kind:"item",id:Number(r.payload.item_id),...(pin?{expectedVersion:String(pin.payload.sourceVersion)}:{})};});
   dependencies.push(...rows.filter(r=>r.tableName==="@atlas_asset_usage").map(r=>({kind:"asset" as const,id:String(r.payload.asset_id),version:Number(r.payload.asset_version),sourceWorldId:String(r.payload.sourceWorldId)})));
+  for (const row of rows.filter(r=>r.tableName==="world_pixel_map")) {
+    const document = row.payload.document as { artwork: {id:string;version:number}[] };
+    dependencies.push(...document.artwork.filter(a=>a.id!=="starter").map(a=>({kind:"asset" as const,id:a.id,version:a.version,sourceWorldId:String(row.payload.world_id)})));
+  }
   return [...new Map(dependencies.map(dep=>[`${dep.kind}:${dep.id}:${"version"in dep?dep.version:""}`,dep])).values()];
 }
 async function campaignContentCounts(tx: WorldTransaction, campaignId: number | null) {

@@ -42,6 +42,10 @@ async function main() {
     assert(!migrationHashes(Buffer.from(published + "\n-- changed SQL\n"), tag).includes(ledger[172].hash));
     let actualApplicationHealth = false;
     if (process.argv.includes("--application")) {
+      // Preserve the actual historical mixed ledger while applying only later
+      // migrations required by the exact application under test.
+      await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
+      assert.deepEqual((await pool.query("select hash,created_at::text from drizzle.__drizzle_migrations order by id limit 173")).rows, ledger);
       assert.equal(process.env.GITHUB_ACTIONS, "true"); assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
       const application = process.env.SERRIAN_INFRA_TEST_RELEASE!; assert.equal(application, "/app");
       const port = await atlasFreePort(), log = createWriteStream(path.join(root, "mixed-signed-application.log"));

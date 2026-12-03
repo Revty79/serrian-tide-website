@@ -11,6 +11,7 @@ import { snapshotUuid, stableWorldJson, worldContentHash, type WorldSnapshotRow 
 import { inheritedProjection, type HistoricalSnapshot, type HistoryContext } from "./branching-history";
 import { continuityVersionGraph } from "./world-continuity-graph";
 import {captureWorldReferenceRows} from "./world-continuity-reference-capture";
+import {ordinaryPixelSource} from "./pixel-map-source";
 
 export const WORLD_SNAPSHOT_ROWS = 20000, WORLD_SNAPSHOT_BYTES = 33554432;
 const publicPermission = { actorId: "source-release-projection", role: "viewer" as const, scopes: [...worldScopes], protectedContent: false, canEdit: false, canCreateWorld: false, grantRevision: null };
@@ -36,6 +37,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   const needed=(await tx.execute<{kind:string;id:string}>(sql`select * from (${continuityVersionGraph(worldId,timelineId)}) graph limit 20001`)).rows;
   if(needed.length>WORLD_SNAPSHOT_ROWS)throw new WorldError("This effective version graph exceeds the 20,000-record baseline allowance.",413);
   for (const [name, plan] of continuityTables) {
+    if (name === "world_pixel_map" && !(await tx.execute<{ready:boolean}>(sql`select to_regclass('public.world_pixel_map') is not null ready`)).rows[0].ready) continue;
     let condition = name === "world" ? sql`id=${worldId}` : name==="world_timeline"?sql`world_id=${worldId} and id=${timelineId}`:plan.columns.some(c => c.name === "world_id") ? sql`world_id=${worldId}` : name === "world_entry_era" ? sql`entry_id in (select id from world_historical_entry where world_id=${worldId})` : null;
     if (!condition) throw new WorldError(`The ${name} capture scope has not been reviewed. No baseline was created.`, 409);
     const loreVersion=name==="world_lore_version"?"id":plan.foreignKeys.some(f=>f.table==="world_lore_version"&&f.columns.includes("version_id"))?"version_id":null;
@@ -48,6 +50,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
     if (count > WORLD_SNAPSHOT_ROWS || bytes > WORLD_SNAPSHOT_BYTES || size.largest > WORLD_SNAPSHOT_BYTES) throw new WorldError("This source exceeds the bounded 20,000-record / 32 MiB baseline allowance. No partial release was created. Preserve the original and prepare a smaller reviewed source.", 413);
     const rows = (await tx.execute<{ payload: Row }>(sql`select to_jsonb(s) payload from ${sql.identifier(name)} s where ${condition} limit ${WORLD_SNAPSHOT_ROWS + 1}`)).rows.map(r => r.payload);
     tables.set(name, protectedContent ? rows : rows.map(ordinaryRow).filter((r): r is Row => !!r));
+    if (name === "world_pixel_map" && !protectedContent) for (const row of tables.get(name)!) row.document = await ordinaryPixelSource(tx, row.document);
   }
   const get = (table: string) => tables.get(table) ?? [];
   const [timeline] = (await tx.execute<{ is_primary: boolean }>(sql`select is_primary from world_timeline where world_id=${worldId} and id=${timelineId}`)).rows;
@@ -190,6 +193,7 @@ export async function captureWorldDefinitionRows(tx: WorldTransaction, worldId: 
   function sourceTarget(table:string,columns:string[],values:unknown[]){const signature=JSON.stringify([table,columns]);let index=sourceTargets.get(signature);if(!index){index=new Map(sourceRows.filter(r=>r.tableName===table).map(r=>[JSON.stringify(columns.map(c=>r.payload[c])),r]));sourceTargets.set(signature,index);}return index.get(JSON.stringify(values));}
   const loreVersionsById=new Map(get("world_lore_version").map(r=>[r.id,r])),historyVersionsById=new Map(get("world_history_version").map(r=>[r.id,r])),calendarVersionsById=new Map(get("world_calendar_version").map(r=>[r.id,r])),loreIdentitiesById=new Map(get("world_lore_identity").map(r=>[r.id,r]));
   function unit(tableName: string, row: Row): { family: string; unitKey: string } {
+    if (tableName === "world_pixel_map") return { family: "pixel-maps", unitKey: `pixel-map:${row.id}` };
     if (tableName === "world") return { family: "overview", unitKey: "overview" };
     if(tableName==="world_timeline")return{family:"timelines",unitKey:`timeline:${row.id}`};
     if (tableName === "world_lore_identity") return { family: String(row.family), unitKey: `lore:${row.id}` };

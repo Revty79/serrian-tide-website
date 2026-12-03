@@ -47,7 +47,8 @@ export async function checkWorldUsageDependencies(tx: WorldTransaction, actorId:
       if (!Number.isSafeInteger(dep.version) || dep.version < 1) throw worldUnavailable();
       const [row] = await tx.select({ ownerId: atlasAsset.ownerId, archived: atlasAsset.archived, version: atlasAssetVersion.version }).from(atlasAsset).innerJoin(atlasAssetVersion, and(eq(atlasAssetVersion.assetId, atlasAsset.id), eq(atlasAssetVersion.version, dep.version))).where(eq(atlasAsset.id, dep.id)).for("share");
       const [used] = await tx.select({ assetId: atlasAssetUsage.assetId }).from(atlasAssetUsage).where(and(eq(atlasAssetUsage.worldId, dep.sourceWorldId), eq(atlasAssetUsage.assetId, dep.id), eq(atlasAssetUsage.assetVersion, dep.version))).limit(1);
-      if (row && used && !row.archived) {
+      const pixelUsed = !used && (await tx.execute(sql`select 1 from world_pixel_asset_use u join world_pixel_map m on m.id=u.map_id where m.world_id=${dep.sourceWorldId} and u.asset_id=${dep.id} and u.asset_version=${dep.version} limit 1`)).rows.length > 0;
+      if (row && (used || pixelUsed) && !row.archived) {
         try {
           const rightsId = await assetRightsId(tx, dep.id, dep.version), sources = await rightsSources(tx, [rightsId]);
           // An original-asset claim from another creator is not a distribution license.
