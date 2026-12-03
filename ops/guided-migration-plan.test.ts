@@ -16,7 +16,7 @@ test("reviewed 0172 mixed checksum remains an exact prefix, never a general alia
 test("the exact distinct historical DEV artwork draft has one explicit forward repair, never an inferred SQL alias",()=>{
  const tag="0174_artwork_library",draft=readFileSync("ops/historical-migrations/0174_artwork_library.initial-dev.sql"),hash="06cc5fdde9e7dc842464376fa55b8fd9f9dfe794c2ee6331da0a7aefe39a6d7a";
  assert.equal(sha(draft),hash);assert.notDeepEqual(draft,files.get(tag));assert.deepEqual(historicalMigrationBytes(files.get(tag)!,tag,hash),draft);
- const old=structuredClone(ledger.slice(0,175));old[174].hash=hash;const plan=migrationPlan(journal,files,old,reviewed);assert.equal(plan.from,175);assert.equal(plan.to,176);assert.deepEqual(plan.steps.map(e=>e.tag),["0175_artwork_draft_forward_repair"]);
+ const old=structuredClone(ledger.slice(0,175));old[174].hash=hash;const plan=migrationPlan(journal,files,old,reviewed);assert.equal(plan.from,175);assert.equal(plan.to,journal.length);assert.deepEqual(plan.steps.map(e=>e.tag),journal.slice(175).map(e=>e.tag));assert.equal(plan.steps[0].tag,"0175_artwork_draft_forward_repair");
  const changed=new Map(files);changed.set(tag,Buffer.concat([files.get(tag)!,Buffer.from("-- different SQL\n")]));assert.throws(()=>migrationPlan(journal,changed,old,reviewed),/DIVERGENT_LEDGER/);
  old[174].hash="0".repeat(64);assert.throws(()=>migrationPlan(journal,files,old,reviewed),/DIVERGENT_LEDGER/);
 });
@@ -26,5 +26,5 @@ test("ahead, divergent, missing/duplicate/out-of-order, changed SQL and unknown 
  assert.throws(()=>migrationPlan(journal,files,ledger.slice(0,167),reviewed),/UNSUPPORTED_OLDER_PREFIX/);
  const changed=new Map(files),last=journal.at(-1)!;changed.set(last.tag,Buffer.concat([changed.get(last.tag)!,Buffer.from("\n-- different SQL bytes\n")]));assert.throws(()=>migrationPlan(journal,changed,ledger.slice(0,173),reviewed),/UNREVIEWED_MIGRATION/);
  assert.throws(()=>migrationPlan(journal,files,ledger.slice(0,173),[]),/UNREVIEWED_MIGRATION/);
- assert.throws(()=>migrationPlan([...journal,{idx:journal.length,tag:"0176_unreviewed",when:last.when+1}],new Map([...files,["0176_unreviewed",Buffer.from("select 1;\n")]]),ledger,reviewed),/UNREVIEWED_MIGRATION/);
+ assert.throws(()=>migrationPlan([...journal,{idx:journal.length,tag:"0177_unreviewed",when:last.when+1}],new Map([...files,["0177_unreviewed",Buffer.from("select 1;\n")]]),ledger,reviewed),/UNREVIEWED_MIGRATION/);
 });

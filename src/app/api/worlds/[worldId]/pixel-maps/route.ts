@@ -1,10 +1,29 @@
 import { worldRequest } from "@/features/worlds/http";
-import { listPixelMaps, getPixelMap, changePixelMap, pixelMapHistory } from "@/features/worlds/pixel-map-service";
+import { listPixelMaps, getPixelMap, getPixelMapWindow, changePixelMap, pixelMapHistory } from "@/features/worlds/pixel-map-service";
 import { WorldError } from "@/features/worlds/world-errors";
 import { ordinaryKnowledge } from "@/features/worlds/knowledge-preview";
 import { MAP_LIMITS } from "@/features/map-rendering/map-document";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ worldId: string }> };
-export async function GET(request: Request, { params }: Context) { return worldRequest(request, false, async userId => { const worldId = z.string().uuid().parse((await params).worldId), q = new URL(request.url).searchParams, mapId = q.get("id"), ordinary = ordinaryKnowledge(q); if (q.has("history")) { if (!mapId || ordinary) throw new WorldError("Map history requires the full authoring view.", 403); return pixelMapHistory(userId, worldId, mapId, Number(q.get("offset") ?? 0),Number(q.get("checkpointOffset")??0)); } return mapId ? getPixelMap(userId, worldId, mapId, q.has("revision") ? Number(q.get("revision")) : undefined, ordinary) : listPixelMaps(userId, worldId, q.get("archived") === "1", Number(q.get("offset") ?? 0), ordinary); }); }
+export async function GET(request: Request, { params }: Context) {
+  return worldRequest(request, false, async userId => {
+    const worldId = z.string().uuid().parse((await params).worldId);
+    const q = new URL(request.url).searchParams, mapId = q.get("id"), ordinary = ordinaryKnowledge(q);
+    if (q.has("history")) {
+      if (!mapId || ordinary) throw new WorldError("Map history requires the full authoring view.", 403);
+      return pixelMapHistory(userId, worldId, mapId, Number(q.get("offset") ?? 0), Number(q.get("checkpointOffset") ?? 0));
+    }
+    if (q.has("window")) {
+      if (!mapId || !["revision", "x", "y", "across", "down"].every(key => q.get(key)?.trim())) {
+        throw new WorldError("Choose a saved map, revision and chunk area.", 400);
+      }
+      const window = { x: Number(q.get("x")), y: Number(q.get("y")), across: Number(q.get("across")), down: Number(q.get("down")) };
+      return getPixelMapWindow(userId, worldId, mapId, Number(q.get("revision")), window, ordinary);
+    }
+    return mapId
+      ? getPixelMap(userId, worldId, mapId, q.has("revision") ? Number(q.get("revision")) : undefined, ordinary, q.get("manifest")==="1")
+      : listPixelMaps(userId, worldId, q.get("archived") === "1", Number(q.get("offset") ?? 0), ordinary);
+  });
+}
 export async function POST(request: Request, { params }: Context) { return worldRequest(request, true, async userId => { if (!request.headers.get("content-type")?.startsWith("application/json")) throw new WorldError("Submit a JSON map request.", 415); const reader = request.body?.getReader(); if (!reader) throw new WorldError("A map request is required.", 400); const decoder = new TextDecoder("utf-8", { fatal: true }); let size = 0, text = ""; try { for (;;) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > MAP_LIMITS.requestBytes) { await reader.cancel(); throw new WorldError("Map request exceeds 8 MiB. Your draft is retained.", 413); } text += decoder.decode(part.value, { stream: true }); } text += decoder.decode(); } finally { reader.releaseLock(); } return changePixelMap(userId, z.string().uuid().parse((await params).worldId), JSON.parse(text)); }); }

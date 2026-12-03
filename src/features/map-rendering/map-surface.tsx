@@ -1,25 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { MapPointer, MapRenderReader, MapSurface } from "./model";
+import type { MapCamera, MapPointer, MapRenderReader, MapSurface } from "./model";
 
 /** Owns exactly one surface. StrictMode's discarded async mount is cancelled. */
-export function MapCanvas({ reader, onReady, onPointer, onError, label = "Atlas map" }: {
+export function MapCanvas({ reader, onReady, onPointer, onCamera, onError, label = "Atlas map" }: {
   reader: MapRenderReader; label?: string;
   onReady?: (surface: MapSurface | null) => void;
   onPointer?: (event: MapPointer) => void;
+  onCamera?: (camera:MapCamera)=>void;
   onError?: (error: Error) => void;
 }) {
   const element = useRef<HTMLDivElement>(null), surface = useRef<MapSurface | null>(null);
   const initializing=useRef(true);
   const [loading,setLoading]=useState<"loading"|"ready"|"failed">("loading");
-  const callbacks = useRef({ onReady, onPointer, onError });
-  useEffect(() => { callbacks.current = { onReady, onPointer, onError }; }, [onReady, onPointer, onError]);
+  const callbacks = useRef({ onReady, onPointer, onCamera, onError });
+  useEffect(() => { callbacks.current = { onReady, onPointer, onCamera, onError }; }, [onReady, onPointer, onCamera, onError]);
   const latest = useRef(reader);
   useEffect(() => {
     latest.current = reader;
     let active=true;
-    if(!initializing.current)void surface.current?.replace(reader).then(()=>{if(active)setLoading("ready");}).catch(error => {if(active){setLoading("failed");callbacks.current.onError?.(error);}});
+    if(!initializing.current){queueMicrotask(()=>{if(active)setLoading("loading");});void surface.current?.replace(reader).then(()=>{if(active)setLoading("ready");}).catch(error => {if(active){setLoading("failed");callbacks.current.onError?.(error);}});}
     return ()=>{active=false;};
   }, [reader]);
   useEffect(() => {
@@ -28,7 +29,7 @@ export function MapCanvas({ reader, onReady, onPointer, onError, label = "Atlas 
     const initial = latest.current;
     void import("./phaser-surface").then(({ createMapSurface }) => {
       if (controller.signal.aborted || !element.current) return;
-      return createMapSurface(element.current, initial, { signal: controller.signal, onPointer: event => callbacks.current.onPointer?.(event), onError: error => callbacks.current.onError?.(error) });
+      return createMapSurface(element.current, initial, { signal: controller.signal, onPointer: event => callbacks.current.onPointer?.(event), onCamera:camera=>callbacks.current.onCamera?.(camera), onError: error => callbacks.current.onError?.(error) });
     }).then(async created => {
       if (!created || controller.signal.aborted) { void created?.dispose(); return; }
       surface.current = created;

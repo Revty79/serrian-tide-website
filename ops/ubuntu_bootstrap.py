@@ -113,8 +113,8 @@ class Bootstrap(Operator):
 
     def ledger(self):
         journal = json.loads(self.git("show", self.commit + ":drizzle/meta/_journal.json"))
-        supported = {162: "0161_atlas_expanded_numerical_terrain", 163: "0162_atlas_source_rights", 164: "0163_atlas_refinement_expansion", 165: "0164_atlas_crossing_refinement", 166: "0165_atlas_shared_relief", 167: "0166_atlas_shared_erosion", 168: "0167_atlas_source_capacity", 173: "0172_world_continuity_unit_updates", 174: "0173_world_pixel_maps", 175: "0174_artwork_library", 176: "0175_artwork_draft_forward_repair"}
-        require(supported.get(len(journal["entries"])) == journal["entries"][-1]["tag"], "BOOTSTRAP_RELEASE_SCHEMA: select a reviewed 162-, 163-, 164-, 165-, 166-, 167-, 168-, 173-, 174-, 175- or 176-entry release")
+        supported = {162: "0161_atlas_expanded_numerical_terrain", 163: "0162_atlas_source_rights", 164: "0163_atlas_refinement_expansion", 165: "0164_atlas_crossing_refinement", 166: "0165_atlas_shared_relief", 167: "0166_atlas_shared_erosion", 168: "0167_atlas_source_capacity", 173: "0172_world_continuity_unit_updates", 174: "0173_world_pixel_maps", 175: "0174_artwork_library", 176: "0175_artwork_draft_forward_repair", 177: "0176_large_map_windows"}
+        require(supported.get(len(journal["entries"])) == journal["entries"][-1]["tag"], "BOOTSTRAP_RELEASE_SCHEMA: select a reviewed 162-, 163-, 164-, 165-, 166-, 167-, 168-, 173-, 174-, 175-, 176- or 177-entry release")
         require(all(count > len(journal["entries"]) or journal["entries"][count - 1]["tag"] == tag for count, tag in supported.items()), "BOOTSTRAP_RELEASE_SCHEMA: a reviewed historical prefix identity changed")
         result = []
         for entry in journal["entries"]:

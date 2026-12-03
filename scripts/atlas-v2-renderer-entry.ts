@@ -74,7 +74,7 @@ const fixture = {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   },
   async limits() {
-    for (const size of [0, 1025]) { try { await surface!.replace(rendererFixture(size, 64)); throw Error("Invalid map dimensions accepted"); } catch (error) { if (!(error instanceof Error) || error.message !== "Map exceeds the renderer resource bounds") throw error; } }
+    for (const size of [0, 32769]) { try { await surface!.replace(rendererFixture(size, 64)); throw Error("Invalid map dimensions accepted"); } catch (error) { if (!(error instanceof Error) || error.message !== "Map exceeds the renderer resource bounds") throw error; } }
     surface!.center({ x: -1000, y: -1000 });
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const outside = surface!.stats(); surface!.fit(); return outside;

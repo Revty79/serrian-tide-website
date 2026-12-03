@@ -1,3 +1,4 @@
+.workspace { min-width: 0; }
 .workbench { position: relative; min-width: 0; }
 .toolbar { position: sticky; top: calc(var(--st-navigation-height, 0px) + .5rem); z-index: 30; padding: .65rem; background: var(--st-surface); }
 .toolstrip, .commands { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-x: auto; padding: .2rem; scrollbar-width: thin; }
@@ -11,12 +12,42 @@
 .palette, .properties { padding: .8rem; max-height: max(320px, min(65dvh, 680px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .palette label { display: block; }
 .properties { grid-column: 1 / -1; }
-.canvas { min-width: 0; }
+.canvas { min-width: 0; overscroll-behavior: contain; }
 .frame { height: min(65dvh, 680px); min-height: 320px; }
+.workspace[data-expanded] { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: .65rem; z-index: 1000; background: var(--st-page); color: var(--st-text); border: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; overscroll-behavior: none; }
+.workspace[data-expanded]::backdrop { background: var(--st-page); }
+.workspace[data-expanded] > * { margin-block: 0; flex: 0 0 auto; }
+.workspace[data-expanded] > .introduction { display: none; }
+.workspace[data-expanded] > .saveHeader { max-height: 18dvh; overflow-y: auto; overscroll-behavior: contain; padding: .5rem; }
+.workspace[data-expanded] > .saveHeader > p { margin-block: .2rem; }
+.workspace[data-expanded] > .workbench { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+.workspace[data-expanded] .toolbar { position: relative; top: 0; flex: 0 0 auto; }
+.workspace[data-expanded] .grid { flex: 1 1 0; min-height: 0; margin-top: 0; grid-template-columns: 12rem minmax(0, 1fr) 15rem; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.workspace[data-expanded] .palette, .workspace[data-expanded] .properties { grid-column: auto; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.workspace[data-expanded] .palette[hidden], .workspace[data-expanded] .properties[hidden] { display: none; }
+.workspace[data-expanded] .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr) 15rem; }
+.workspace[data-expanded] .grid:has(.properties[hidden]) { grid-template-columns: 12rem minmax(0, 1fr); }
+.workspace[data-expanded] .grid:has(.palette[hidden]):has(.properties[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.workspace[data-expanded] .canvas { display: flex; min-height: 0; flex-direction: column; }
+.workspace[data-expanded] .frame { flex: 1 1 0; height: auto; min-height: 0; }
+.workspace[data-expanded] .frame > div { min-height: 0; }
+.workspace[data-expanded] .canvas > p { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .workspace[data-expanded] .grid { grid-template-columns: minmax(0, 1fr); position: relative; }
+  .workspace[data-expanded] .canvas { grid-column: 1; grid-row: 1; }
+  .workspace[data-expanded] .palette, .workspace[data-expanded] .properties { position: absolute; z-index: 20; top: 0; bottom: 0; width: min(18rem, 85%); background: var(--st-surface); }
+  .workspace[data-expanded] .palette { left: 0; }
+  .workspace[data-expanded] .properties { right: 0; }
+  .workspace[data-expanded] .grid:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 1320px) {
   .grid { grid-template-columns: 12rem minmax(0, 1fr) 15rem; }
   .properties { grid-column: auto; }
+  .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr) 15rem; }
+  .grid:has(.properties[hidden]) { grid-template-columns: 12rem minmax(0, 1fr); }
+  .grid:has(.palette[hidden]):has(.properties[hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
+@media (min-width: 700px) and (max-width: 1319px) { .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 699px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .palette { max-height: 160px; }

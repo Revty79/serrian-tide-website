@@ -1,4 +1,5 @@
 import "server-only";
+import type { MapChunkOverview } from "@/features/map-rendering/map-overview";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { worldGeography } from "@/db/world-atlas-schema";
 import { worldCreationOperation } from "@/db/world-town-commerce-schema";
 import {pixelMapCommand} from "@/features/map-rendering/map-commands";
 import { MAP_LIMITS, mapDocument, mapChunk, validTile, type MapDocument, type MapChunk } from "@/features/map-rendering/map-document";
+import { mapChunkWindow, windowChunkReferences, type MapChunkWindow } from "@/features/map-rendering/map-window";
 import { worldReadAccess, worldWriteTransaction } from "./world-service";
 import { worldOrdinaryContent, type WorldTransaction } from "./world-access-service";
 import { worldContentHash } from "./world-continuity-codec";
@@ -19,37 +21,104 @@ const id = z.string().uuid(), rev = z.number().int().positive();
 export {pixelMapCommand} from "@/features/map-rendering/map-commands";
 function unavailable(): never { throw new WorldError("This map is unavailable in the selected World.", 404); }
 export async function pixelMapAvailable() { return !!(await db.execute<{ ready: boolean }>(sql`select to_regclass('public.world_pixel_map') is not null ready`)).rows[0].ready; }
+async function pixelMapWindowsAvailable() { return !!(await db.execute<{ready:boolean}>(sql`select to_regclass('public.world_pixel_chunk_overview') is not null ready`)).rows[0].ready; }
 export async function listPixelMaps(userId: string, worldId: string, archived = false, offset = 0, forceOrdinary = false) {
   await worldReadAccess(userId, worldId, false, "atlas"); z.number().int().min(0).max(100000).parse(offset);
   if (!await pixelMapAvailable()) return { ready: false, records: [], hasMore: false };
   const records = (await db.execute<{ id: string; name: string; description: string; revision: number; family: string; width: number; height: number; geographyId: string | null; protected: boolean }>(sql`select id,name,description,revision,document->>'family' family,(document->>'width')::int width,(document->>'height')::int height,geography_id "geographyId",protected from world_pixel_map where world_id=${worldId} and (archived_at is not null)=${archived} ${worldOrdinaryContent(worldId,forceOrdinary) ? sql`and not protected` : sql``} order by name,id limit 51 offset ${offset}`)).rows;
-  return { ready: true, records: records.slice(0, 50), hasMore: records.length > 50 };
+  return { ready: true, largeMaps:await pixelMapWindowsAvailable(), records: records.slice(0, 50), hasMore: records.length > 50 };
 }
-async function readBodies(tx: Pick<WorldTransaction, "execute">, document: MapDocument) {
-  const hashes = [...new Set(Object.values(document.chunks))];
+async function readBodies(tx: Pick<WorldTransaction, "execute">, chunks: MapDocument["chunks"]) {
+  const hashes = [...new Set(Object.values(chunks))];
   const size = (await tx.execute<{ bytes: string; n: number }>(sql`select coalesce(sum(octet_length(body::text)),0)::text bytes,count(*)::int n from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows[0];
   if (size.n !== hashes.length) throw new WorldError("A pinned map chunk is missing. Preserve the map and its recovery backup.", 409);
   if (Number(size.bytes) > 32 * 1024 * 1024) throw new WorldError("This map exceeds the 32 MiB hydrated editor allowance. Its saved history is retained.", 413);
   return Object.fromEntries((await tx.execute<{ hash: string; body: MapChunk }>(sql`select hash,body from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows.map(row => { const body = mapChunk.parse(row.body); if (worldContentHash(body) !== row.hash) throw new WorldError("An immutable map chunk failed its checksum. Preserve recovery evidence.", 409); return [row.hash, body]; }));
 }
-export async function getPixelMap(userId: string, worldId: string, mapId: string, revision?: number, forceOrdinary = false) {
+async function readMapRevision(userId: string, worldId: string, mapId: string, revision: number | undefined, forceOrdinary: boolean, windowRead = false) {
   await worldReadAccess(userId, worldId, false, "atlas"); id.parse(mapId);
-  const [current] = await db.select().from(worldPixelMap).where(and(eq(worldPixelMap.id, mapId), eq(worldPixelMap.worldId, worldId))); if (!current || worldOrdinaryContent(worldId, forceOrdinary) && current.protected) unavailable();
+  const ordinary = worldOrdinaryContent(worldId, forceOrdinary);
+  const [current] = await db.select().from(worldPixelMap).where(and(eq(worldPixelMap.id, mapId), eq(worldPixelMap.worldId, worldId))); if (!current || ordinary && current.protected) unavailable();
   let row = current;
-  if (revision !== undefined) { rev.parse(revision); if (worldOrdinaryContent(worldId, forceOrdinary)) unavailable(); const found = (await db.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${mapId} and revision=${revision}`)).rows[0]; if (!found) unavailable(); row = { ...current, document: found.snapshot.document as MapDocument, revision, name: String(found.snapshot.name), description: String(found.snapshot.description), geographyId: found.snapshot.geography_id as string | null }; }
-  let document = mapDocument.parse(row.document); let bodies = await readBodies(db, document);
-  // Ordinary readers receive only visible visual content. Mechanical/private
-  // annotations and historical/hidden layers never cross this read boundary.
-  if (worldOrdinaryContent(worldId, forceOrdinary)) {
-    const layers = document.layers.filter(l => l.visible), layerIds = new Set(layers.map(l => l.id));
-    const chunks = Object.fromEntries(Object.entries(document.chunks).filter(([key]) => layerIds.has(key.split(":")[0])));
-    const safeBodies: Record<string, MapChunk> = {}; const safeChunks: Record<string, string> = {};
-    for (const [key, hash] of Object.entries(chunks)) { const body = { ...bodies[hash], mechanics: {} }; const safeHash = worldContentHash(body); safeBodies[safeHash] = body; safeChunks[key] = safeHash; }
-    const objects = document.objects.filter(o => layerIds.has(o.layer)).map(o => ({ ...o, mechanics: {} }));
-    const used = new Set([...Object.values(safeBodies).flatMap(b => b.runs.map(r => r[2].artwork)), ...objects.map(o => o.tile.artwork)]);
-    document = { ...document, layers: layers.length ? layers.map(l => ({ ...l, locked: true })) : [{ id: current.document.layers[0].id, name: "Visible map", visible: true, locked: true, opacity: 1 }], chunks: safeChunks, objects, artwork: document.artwork.filter(a => used.has(a.id) || a.id === "starter") }; bodies = safeBodies;
+  if (revision !== undefined) {
+    rev.parse(revision);
+    if (ordinary && (!windowRead || revision !== current.revision)) unavailable();
+    if (revision !== current.revision) {
+      const found = (await db.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${mapId} and revision=${revision}`)).rows[0];
+      if (!found) unavailable();
+      row = { ...current, document: found.snapshot.document as MapDocument, revision, name: String(found.snapshot.name), description: String(found.snapshot.description), geographyId: found.snapshot.geography_id as string | null };
+    }
   }
-  return { id: row.id, worldId, name: row.name, description: row.description, geographyId: row.geographyId, revision: row.revision, archived: !!current.archivedAt, protected: current.protected, creatorId: current.creatorId, authorId: current.authorId, document, bodies };
+  return { row, current, ordinary };
+}
+
+function visibleChunks(document: MapDocument, chunks: MapDocument["chunks"]) {
+  const visible = new Set(document.layers.filter(layer => layer.visible).map(layer => layer.id));
+  return Object.fromEntries(Object.entries(chunks).filter(([key]) => visible.has(key.split(":")[0])));
+}
+
+function ordinaryChunkBodies(chunks: MapDocument["chunks"], bodies: Record<string, MapChunk>, document:MapDocument) {
+  const safeBodies: Record<string, MapChunk> = {}, safeChunks: Record<string, string> = {};
+  for (const [key, hash] of Object.entries(chunks)) {
+    const body = { ...bodies[hash], mechanics: {} };
+    if (!body.runs.length && !document.layers.find(l=>l.id===key.split(":")[0])?.background) continue;
+    const safeHash = worldContentHash(body);
+    safeBodies[safeHash] = body;
+    safeChunks[key] = safeHash;
+  }
+  return { bodies: safeBodies, chunks: safeChunks };
+}
+
+export async function getPixelMapWindow(userId: string, worldId: string, mapId: string, revision: number, window: MapChunkWindow, forceOrdinary = false) {
+  const area = mapChunkWindow.parse(window);
+  const { row, ordinary } = await readMapRevision(userId, worldId, mapId, revision, forceOrdinary, true);
+  const document = mapDocument.parse(row.document);
+  if ((area.x + area.across) * 32 >= document.width + 32 || (area.y + area.down) * 32 >= document.height + 32) {
+    throw new WorldError("The requested map area lies outside the saved map.", 400);
+  }
+  const references = windowChunkReferences(document, area);
+  const chunks = ordinary ? visibleChunks(document, references) : references;
+  const bodies = await readBodies(db, chunks);
+  return { revision: row.revision, ...(ordinary ? ordinaryChunkBodies(chunks, bodies, document) : { chunks, bodies }) };
+}
+
+async function mapOverviews(chunks:MapDocument["chunks"]){
+ const hashes=[...new Set(Object.values(chunks))];
+ const rows=(await db.execute<{hash:string;visual_hash:string;summary:MapChunkOverview}>(sql`select hash,visual_hash,summary from world_pixel_chunk_overview where hash=any(${sql.param(hashes)}::text[])`)).rows;
+ if(rows.length!==hashes.length)throw new WorldError("A pinned overview is unavailable. Preserve the map and recovery evidence.",409);
+ return new Map(rows.map(row=>[row.hash,row]));
+}
+export async function getPixelMap(userId: string, worldId: string, mapId: string, revision?: number, forceOrdinary = false, manifestOnly = false) {
+ const {row,current,ordinary}=await readMapRevision(userId,worldId,mapId,revision,forceOrdinary);
+ let document=mapDocument.parse(row.document);const overviews:Record<string,MapChunkOverview>={};
+  const windowed=manifestOnly&&await pixelMapWindowsAvailable();
+ let bodies:Record<string,MapChunk>={};
+ const references=ordinary?visibleChunks(document,document.chunks):document.chunks;
+ if(windowed){
+  const summaries=await mapOverviews(references);
+  const safeChunks:Record<string,string>={};
+  for(const[key,hash]of Object.entries(references)){
+   const summary=summaries.get(hash)!,identity=ordinary?summary.visual_hash:hash;
+   if(ordinary&&!summary.summary.coverage&&!document.layers.find(l=>l.id===key.split(":")[0])?.background)continue;
+   safeChunks[key]=identity;overviews[identity]=summary.summary;
+  }
+  if(ordinary){
+   const layers=document.layers.filter(l=>l.visible),ids=new Set(layers.map(l=>l.id));
+   const objects=document.objects.filter(o=>ids.has(o.layer)).map(o=>({...o,mechanics:{}}));
+   const used=new Set([...Object.values(overviews).flatMap(o=>o.artwork??[]),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork)]);
+   document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safeChunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};
+  }
+ }else{
+  bodies=await readBodies(db,references);
+  if(ordinary){
+   const layers=document.layers.filter(l=>l.visible),ids=new Set(layers.map(l=>l.id));
+   const safe=ordinaryChunkBodies(references,bodies,document);
+   const objects=document.objects.filter(o=>ids.has(o.layer)).map(o=>({...o,mechanics:{}}));
+   const used=new Set([...Object.values(safe.bodies).flatMap(b=>b.runs.map(r=>r[2].artwork)),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork)]);
+   document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safe.chunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};bodies=safe.bodies;
+  }
+ }
+ return {id:row.id,worldId,name:row.name,description:row.description,geographyId:row.geographyId,revision:row.revision,archived:!!current.archivedAt,protected:current.protected,creatorId:current.creatorId,authorId:current.authorId,document,bodies,...(windowed?{windowed:true,overviews}:{})};
 }
 /** Artwork delivery must not hydrate every map body for each texture/metadata
  * request. Ordinary readers still need one checksum-verified visible use. */
@@ -64,22 +133,37 @@ export async function pixelMapArtworkPinned(userId:string,worldId:string,mapId:s
   if(!parsed.artwork.some(a=>a.id===assetId&&a.version===version))return false;
   if(!ordinary)return true;
   const visible=new Set(parsed.layers.filter(l=>l.visible).map(l=>l.id));
-  if(parsed.objects.some(o=>visible.has(o.layer)&&o.tile.artwork===assetId))return true;
+  if(parsed.objects.some(o=>visible.has(o.layer)&&o.tile.artwork===assetId)||parsed.layers.some(l=>l.visible&&l.background?.artwork===assetId))return true;
   const hashes=[...new Set(Object.entries(parsed.chunks).filter(([key])=>visible.has(key.split(":")[0])).map(([,hash])=>hash))];
   const row=(await db.execute<{hash:string;body:MapChunk}>(sql`select c.hash,c.body from world_pixel_chunk c where c.hash=any(${sql.param(hashes)}::text[]) and exists(select 1 from jsonb_array_elements(c.body->'runs') r where r->2->>'artwork'=${assetId}) limit 1`)).rows[0];
   if(!row)return false;
   if(worldContentHash(mapChunk.parse(row.body))!==row.hash)throw new WorldError("An immutable visible map chunk failed its checksum. Preserve recovery evidence.",409);
   return true;
 }
-async function validateBodies(tx: WorldTransaction, userId: string, document: MapDocument, bodies: Record<string, MapChunk>, previous?: MapDocument,retainedMapId?:string) {
+async function validateBodies(tx: WorldTransaction, userId: string, document: MapDocument, bodies: Record<string, MapChunk>, previous?: MapDocument,retainedMapId?:string,trustedChunks?:MapDocument) {
   if (Buffer.byteLength(JSON.stringify({ document, bodies })) > MAP_LIMITS.requestBytes) throw new WorldError("Save exceeds the 8 MiB request allowance. Your draft is retained.", 413);
-  const old = new Set(Object.values(previous?.chunks ?? {})), wanted = new Set(Object.values(document.chunks));
+  const old = new Set([...Object.values(previous?.chunks ?? {}),...Object.values(trustedChunks?.chunks??{})]), wanted = new Set(Object.values(document.chunks));
   if (Object.keys(bodies).some(hash => !wanted.has(hash))) throw new WorldError("Only chunks referenced by this save may be submitted.", 400);
   for (const hash of wanted) if (!old.has(hash) && !bodies[hash]) throw new WorldError("A new chunk must include its exact body; another map's hash does not grant access.", 400);
   for (const [hash, body] of Object.entries(bodies)) { if (worldContentHash(body) !== hash || body.runs.some(run => !validTile(document, run[2]))) throw new WorldError("Chunk checksum or pinned artwork is invalid.", 400); await tx.execute(sql`insert into world_pixel_chunk(hash,body) values(${hash},${JSON.stringify(body)}::jsonb) on conflict(hash) do nothing`); }
-  // Revalidate retained chunks against changed artwork manifests too.
-  const complete = await readBodies(tx, document);
-  for (const [key, hash] of Object.entries(document.chunks)) { const [, cx, cy] = key.split(":").map((part, i) => i ? Number(part) : part); const body = complete[hash]; for (const [start, count, tile] of body.runs) { if (!validTile(document, tile)) throw new WorldError("A retained tile requires its original pinned artwork manifest.", 400); for (let n = start; n < start + count; n++) if (Number(cx) * 32 + n % 32 >= document.width || Number(cy) * 32 + Math.floor(n / 32) >= document.height) throw new WorldError("Resize must explicitly crop tiles beyond the new bounds.", 400); } }
+  // Validate in bounded batches; saves never hydrate the complete map.
+  // Retained bodies remain immutable, but changed positions/dimensions and
+  // artwork pins must still be checked against every exact run and metadata cell.
+  const entries=Object.entries(document.chunks),hashes=[...new Set(entries.map(([,hash])=>hash))];
+  const unchanged=previous&&JSON.stringify(previous.artwork)===JSON.stringify(document.artwork)&&document.width>=previous.width&&document.height>=previous.height;
+  const needed=new Set(entries.filter(([key,hash])=>!unchanged||previous!.chunks[key]!==hash).map(([,hash])=>hash));
+  for(let start=0;start<hashes.length;start+=64){
+   const batch=hashes.slice(start,start+64).filter(hash=>needed.has(hash));if(!batch.length)continue;
+   const complete=await readBodies(tx,Object.fromEntries(batch.map(hash=>[hash,hash])));
+   for(const[key,hash]of entries){if(!batch.includes(hash))continue;const[,cx,cy]=key.split(":"),body=complete[hash];
+    for(const[first,count,tile]of body.runs){
+     if(!validTile(document,tile))throw new WorldError("A retained tile requires its exact pinned artwork.",400);
+     const end=first+count-1,maxX=Math.floor(first/32)===Math.floor(end/32)?end%32:31;
+     if(Number(cx)*32+maxX>=document.width||Number(cy)*32+Math.floor(end/32)>=document.height)throw new WorldError("Resize must explicitly crop tiles beyond the new bounds.",400);
+    }
+    for(const position of Object.keys(body.mechanics)){const n=Number(position);if(Number(cx)*32+n%32>=document.width||Number(cy)*32+Math.floor(n/32)>=document.height)throw new WorldError("Resize must explicitly crop metadata beyond the new bounds.",400);}
+   }
+  }
   for (const art of document.artwork.filter(a => a.id !== "starter")) {
     const asset = (await tx.execute<{ owner_id: string; archived: boolean; width: number; height: number; frame_pixels: number; columns: number; rows: number }>(sql`select a.owner_id,a.archived,v.width,v.height,p.frame_pixels,p.columns,p.rows from atlas_asset a join atlas_asset_version v on v.asset_id=a.id and v.version=${art.version} join atlas_pixel_artwork p on p.asset_id=v.asset_id and p.version=v.version where a.id=${art.id} for share of a`)).rows[0];
     const retained=!!previous?.artwork.some(a=>a.id===art.id&&a.version===art.version)||!!retainedMapId&&!!(await tx.execute(sql`select 1 from world_pixel_asset_use where map_id=${retainedMapId} and asset_id=${art.id} and asset_version=${art.version} limit 1`)).rows.length;
@@ -92,6 +176,7 @@ async function validateBodies(tx: WorldTransaction, userId: string, document: Ma
 }
 export async function changePixelMap(userId: string, worldId: string, input: unknown) {
   const c = pixelMapCommand.parse(input), inputHash = worldContentHash(c);
+  if((c.action==="create"||c.action==="save")&&(c.document.width>1024||c.document.height>1024||c.document.family==="continental"||c.document.wrapEastWest||c.document.layers.some(l=>l.background!==undefined))&&!await pixelMapWindowsAvailable())throw new WorldError("Large maps and repeated terrain require the reviewed Atlas database update through serrian-update. Your draft is retained.",409);
   return worldWriteTransaction(userId, worldId, async tx => {
     if (worldOrdinaryContent(worldId)) throw new WorldError("Full map editing requires protected-content editing access. This visual preview is read-only.", 403);
     const [retry] = await tx.select().from(worldCreationOperation).where(eq(worldCreationOperation.requestId, c.requestId));
@@ -106,16 +191,22 @@ export async function changePixelMap(userId: string, worldId: string, input: unk
     } else {
       let values: typeof worldPixelMap.$inferInsert;
       if (c.action === "create" || c.action === "save") {
-        await validateBodies(tx, userId, c.document, c.bodies, current?.document,current?.id);
+        let copySource:MapDocument|undefined;
+        if(c.action==="create"&&c.from){
+          const source=(await tx.execute<{document:MapDocument}>(sql`select v.snapshot->'document' document from world_pixel_map m join world_pixel_map_version v on v.map_id=m.id and v.revision=${c.from.revision} where m.id=${c.from.mapId} and m.world_id=${worldId}`)).rows[0];
+          if(!source)throw new WorldError("The exact source map revision is unavailable in this World. Your draft is retained.",409);
+          copySource=mapDocument.parse(source.document);
+        }
+        await validateBodies(tx, userId, c.document, c.bodies, current?.document,current?.id,copySource);
         if (c.geographyId) { const [place] = await tx.select().from(worldGeography).where(and(eq(worldGeography.id, c.geographyId), eq(worldGeography.worldId, worldId))); if (!place || place.archivedAt) throw new WorldError("Choose an active location from this World.", 400); }
         values = { id: c.mapId, worldId, name: c.name, description: c.description, geographyId: c.geographyId, protected: c.protected, document: c.document, creatorId: current?.creatorId ?? userId, authorId: userId, revision: (current?.revision ?? 0) + 1 };
       } else if (c.action === "duplicate") {
         // Duplicating creates a new use. A retained historical map does not
         // grant fresh library authority after archive or grant revocation.
-        await validateBodies(tx,userId,current.document,await readBodies(tx,current.document));
+        await validateBodies(tx,userId,current.document,{},undefined,undefined,current.document);
         values = { ...current, id: randomUUID(), name: c.name, creatorId: userId, authorId: userId, revision: 1, archivedAt: null, createdAt: new Date(), updatedAt: new Date() };
       }
-      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); await validateBodies(tx, userId, document, await readBodies(tx, document), current.document,current.id); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
+      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); await validateBodies(tx, userId, document, {}, current.document,current.id,document); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
       else { if (!!current.archivedAt === (c.action === "archive")) throw new WorldError("This map already has the requested archive state.", 409); values = { ...current, revision: current.revision + 1, authorId: userId, archivedAt: c.action === "archive" ? new Date() : null, updatedAt: new Date() }; }
       if (c.action === "create" || c.action === "duplicate") await tx.insert(worldPixelMap).values(values);
       else await tx.update(worldPixelMap).set({ name: values.name, description: values.description, geographyId: values.geographyId, document: values.document, protected: values.protected, revision: values.revision, authorId: userId, archivedAt: values.archivedAt, updatedAt: new Date() }).where(eq(worldPixelMap.id, current.id));

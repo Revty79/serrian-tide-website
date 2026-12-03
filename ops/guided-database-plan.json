@@ -49,6 +49,12 @@
       "tag": "0175_artwork_draft_forward_repair",
       "when": 1796303849141,
       "sha256": "1a12d1bf9c6f95f915a99cd2d2ca8abeac9bde86318846f4764a16f5269d71f1"
+    },
+    {
+      "idx": 176,
+      "tag": "0176_large_map_windows",
+      "when": 1796320000000,
+      "sha256": "1e796ac3e4b3fe20b03893aa52dc56fbb28ed986826e93ac5a9c2cec6aee1130"
     }
   ]
 }

@@ -113,7 +113,7 @@ class GuidedPolicyTests(unittest.TestCase):
 
     def test_exact_node_and_python_approval_plans_agree_on_actual_frozen_sql(self):
         sources = Sources()
-        for length in (168, 173, 174, 175, 176):
+        for length in (168, 173, 174, 175, 176, 177):
             ledger = sources.ledger[:length]
             observed = guided.classify(sources, "a" * 40, ledger, policy)
             code = "import fs from 'node:fs';import {migrationPlan}from './ops/guided-migration-plan.ts';const input=JSON.parse(fs.readFileSync(0,'utf8'));console.log(JSON.stringify(migrationPlan(input.journal,new Map(input.files.map(([k,v])=>[k,Buffer.from(v,'base64')])),input.ledger,input.reviewed)));"

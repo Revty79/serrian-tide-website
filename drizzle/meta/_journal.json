@@ -1233,6 +1233,13 @@
       "when": 1796303849141,
       "tag": "0175_artwork_draft_forward_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796320000000,
+      "tag": "0176_large_map_windows",
+      "breakpoints": true
     }
   ]
 }

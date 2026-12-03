@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { hashPassword } from "better-auth/crypto";
+import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
+import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
+
+async function main() {
+ await mkdir("artifacts/atlas-v2-major-pass-3",{recursive:true});
+ const results: string[] = [];
+ await withAtlasV2Database(async fixture => {
+  await fixture.migrateCurrent();
+  const actor="workspace-fixture-owner",username="workspacefixture",password="Owned-Workspace-Only-Password!";
+  await fixture.pool.query('insert into "user"(id,name,email,username,display_username,email_verified)values($1,$1,$2,$3,$3,true)',[actor,"workspace@example.invalid",username]);
+  await fixture.pool.query("insert into user_role(user_id,role)values($1,'god')",[actor]);
+  await fixture.pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at)values('workspace-credential','local:credential',$1,'credential',$1,$2,now())",[actor,await hashPassword(password)]);
+  const {createWorld}=await import("../src/features/worlds/world-service");
+  const worldId=await createWorld(actor,{name:"Owned workspace World"});
+  await withAtlasV2Browser(fixture.root,fixture.databaseUrl,async(browser,base)=>{
+   const context=await browser.newContext({viewport:{width:1680,height:1100}}),page=await context.newPage(),errors:string[]=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   try {
+    assert.equal((await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}})).status(),200);
+    await page.goto(`${base}/worlds/${worldId}?tab=atlas`);
+    await page.getByText("You are editing",{exact:true}).waitFor();
+    await page.getByText("Create a map",{exact:true}).click();
+    await page.getByLabel("New map name",{exact:true}).fill("Workspace village");
+    await page.getByLabel("Map family",{exact:true}).selectOption("tactical");
+    await page.getByRole("button",{name:"Create map",exact:true}).click();
+    const workspace=page.getByRole("region",{name:"Atlas V2 mapmaker",exact:true}),canvas=page.locator("canvas");
+    await page.getByRole("status").filter({hasText:"Saved · revision 1"}).first().waitFor();
+    await canvas.waitFor(); await canvas.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.querySelector('[aria-label^="Map canvas:"]')?.getAttribute("aria-busy")==="false");
+    const identity=await canvas.elementHandle();assert.ok(identity);
+    const box=async()=>{const b=await canvas.boundingBox();assert.ok(b);return b;};
+    const idle=async()=>{await page.waitForFunction(()=>![...document.querySelectorAll('[role="status"]')].some(s=>s.textContent==="Working…"));await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));};
+    const position=async()=>{const b=await box();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await idle();return (await page.locator('p').filter({hasText:/^Column /}).innerText()).match(/^Column (-?\d+), row (-?\d+)/)?.[0];};
+    const undo=()=>page.getByRole("button",{name:/^Undo \(/}).innerText();
+    await page.getByRole("button",{name:"Grass",exact:true}).click();
+    const startUndo=await undo(),b=await box(),pageY=await page.evaluate(()=>window.scrollY);
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+    await page.mouse.move(b.x+b.width+20,b.y+b.height/2,{steps:6});await page.mouse.up();await idle();
+    assert.equal(await undo(),startUndo,"Leaving the canvas cancels the incomplete stroke");
+    assert.equal(await page.evaluate(()=>window.scrollY),pageY);
+    // Native middle-click must never start browser autoscroll.
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down({button:"middle"});await page.mouse.move(b.x+b.width+20,b.y+b.height/2);await page.mouse.up({button:"middle"});await idle();
+    assert.equal(await page.evaluate(()=>window.scrollY),pageY);
+    assert.equal(await undo(),startUndo);
+    // Focus can be interrupted before a pointerup ever reaches the browser.
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));await page.mouse.up();await idle();
+    assert.equal(await undo(),startUndo,"Losing window focus cancels the active stroke");
+    await canvas.focus();await page.keyboard.down("ArrowRight");
+    await page.getByLabel("New map name",{exact:true}).focus();await page.keyboard.up("ArrowRight");
+    const afterBlur=await position();await page.waitForTimeout(100);assert.equal(await position(),afterBlur,"Canvas blur clears held pan keys");
+    await page.getByRole("button",{name:"Center map",exact:true}).click();await idle();
+    results.push("embedded pointer exit/release and native middle-button drag leave the page and draft intact");
+    await canvas.click({position:{x:b.width/2,y:b.height/2}});await idle();
+    assert.equal(await undo(),"Undo (1)");
+    const center=await position();
+    for(let i=0;i<3;i++){
+      await page.getByRole("button",{name:"Full Screen",exact:true}).click();
+      await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).waitFor();await idle();
+      assert.equal(await page.evaluate(el=>el===document.querySelector("canvas"),identity),true);
+      assert.equal(await canvas.count(),1);assert.equal(await undo(),"Undo (1)");
+      assert.equal(await position(),center,"Camera center survives a renderer resize");
+      assert.equal(await page.getByLabel("Artwork",{exact:true}).inputValue(),"starter");
+      assert.equal(await page.getByRole("button",{name:"Grass",exact:true}).getAttribute("aria-pressed"),"true");
+      if(i===0)await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-native-fullscreen.png"});
+      if(i===1)await page.keyboard.press("Escape");else await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();
+      await workspace.waitFor();await idle();assert.equal(await position(),center);
+    }
+    results.push("three native full-screen transitions, explicit exit/Escape, one stable canvas, unsaved draft/undo/artwork/camera retained");
+    // A refused native request uses the viewport top layer with the same surface.
+    await page.evaluate(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Owned fallback test","NotAllowedError"));});
+    await page.getByRole("button",{name:"Full Screen",exact:true}).click();await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).waitFor();await idle();
+    assert.equal(await page.evaluate(()=>!!document.querySelector('[aria-label="Atlas V2 mapmaker"]:popover-open')),true);
+    assert.equal(await page.evaluate(el=>el===document.querySelector("canvas"),identity),true);
+    const y=await page.evaluate(()=>window.scrollY),c=await box();
+    await page.mouse.move(c.x+c.width/2,c.y+c.height/2);await page.mouse.wheel(0,-300);await idle();
+    assert.equal(await page.evaluate(()=>window.scrollY),y,"Canvas wheel zoom is locally contained");
+    const beforePan=await position();
+    await canvas.focus();await page.keyboard.down("Space");await page.mouse.move(c.x+c.width*.6,c.y+c.height*.5);await page.mouse.down();await page.mouse.move(c.x+c.width*.4,c.y+c.height*.5,{steps:5});await page.mouse.up();await page.keyboard.up("Space");await idle();
+    assert.notEqual(await position(),beforePan);assert.equal(await undo(),"Undo (1)","Pan is independent from painting");
+    const palette=page.locator('[id^="atlas-palette-"]');
+    await palette.evaluate(el=>{el.scrollTop=0;});const p=await palette.boundingBox();assert.ok(p);
+    const panPosition=await position();await page.mouse.move(p.x+p.width/2,p.y+p.height-20);await page.mouse.wheel(0,600);await idle();
+    assert.ok(await palette.evaluate(el=>el.scrollTop)>0);assert.equal(await position(),panPosition);assert.equal(await page.evaluate(()=>window.scrollY),y);
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-fallback.png"});
+    results.push("refused native full screen uses top layer; wheel zoom, deliberate Space-pan and independent palette scroll do not paint or scroll the page");
+    await page.setViewportSize({width:1280,height:820});await idle();const resizedCenter=await position();
+    await page.keyboard.press("Escape");await workspace.waitFor();await idle();assert.equal(await position(),resizedCenter);
+    // Older browsers without either top-layer API still use the same element.
+    await page.evaluate(()=>Object.defineProperty(HTMLElement.prototype,"showPopover",{configurable:true,value:undefined}));
+    await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
+    assert.equal(await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).evaluate(el=>el.parentElement===document.body),true);
+    assert.equal(await page.evaluate(el=>el===document.querySelector("canvas"),identity),true);
+    await page.keyboard.press("Escape");await workspace.waitFor();await idle();
+    assert.equal(await workspace.evaluate(el=>el.parentElement===document.body),false);
+    await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
+    const edges=await box();await page.mouse.move(edges.x+edges.width/2,edges.y+edges.height/2);
+    for(let i=0;i<2;i++){await page.mouse.wheel(0,-1000);await idle();}
+    for(const[x,y]of [[2,edges.height/2],[edges.width-2,edges.height/2],[edges.width/2,2],[edges.width/2,edges.height-2]]){await canvas.click({position:{x,y}});await idle();}
+    assert.equal(await undo(),"Undo (5)","All four canvas edges accept one intentional stroke each");
+    const beforeTyping=await position(),nameField=page.getByLabel("Name",{exact:true});await nameField.fill("Workspace village w a s d");await nameField.press("Home");await nameField.fill("Workspace village");assert.equal(await position(),beforeTyping,"Text-field shortcuts do not pan the map");
+    await page.keyboard.press("Escape");await workspace.waitFor();await idle();
+    results.push("no-fullscreen/no-popover fallback retains and restores the same DOM; all four canvas edges paint once; text-field shortcuts leave the camera intact");
+    await page.getByRole("button",{name:"Save map",exact:true}).click();await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
+    const row=(await fixture.pool.query("select id,document from world_pixel_map where world_id=$1",[worldId])).rows[0];
+    assert.ok(Object.keys(row.document.chunks).length);assert.deepEqual(row.document.calibration,{unit:"ft",x:3,y:3});
+    await page.reload();await canvas.waitFor();await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
+    assert.equal(await canvas.count(),1);
+    await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
+    const small=await box();assert.ok(small.width>250&&small.height>150);
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-phone-viewport.png"});
+    await page.keyboard.press("Escape");await workspace.waitFor();await idle();
+    assert.equal(await page.evaluate(()=>document.body.style.overflow),"");
+    await page.getByRole("navigation",{name:"World workspace",exact:true}).getByRole("button",{name:"Overview",exact:true}).click();await canvas.waitFor({state:"detached"});assert.equal(await canvas.count(),0);
+    assert.deepEqual(errors,[]);
+    results.push("resize, full-screen save/readback/reopen, phone viewport, restored body scroll and zero canvases after leaving Atlas");
+   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-failure.png",fullPage:true}).catch(()=>{});await writeFile("artifacts/atlas-v2-major-pass-3/workspace-failure.json",JSON.stringify({url:page.url(),errors,body:await page.locator("body").innerText()},null,2));throw error;}
+   finally{await context.close();}
+  });
+ },175);
+ await writeFile("artifacts/atlas-v2-major-pass-3/workspace-results.json",JSON.stringify({passed:true,results},null,2));console.log(JSON.stringify({passed:true,results},null,2));
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -195,5 +195,13 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-portable-disposable.test.ts --provided-observer
       - name: Renderer loading, unavailable-image refusal, StrictMode and cleanup
         run: node --import tsx scripts/atlas-v2-renderer-browser.ts --lifecycle-only
+      - name: Native expanded workspace, gesture interruptions and both fallback modes
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-workspace-browser.test.ts
+      - name: Native IndexedDB partial-base recovery and unknown-reference refusal
+        run: node --import tsx scripts/atlas-v2-renderer-browser.ts --drafts-only
+      - name: Populated large-map windows and preserved hydration refusal
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-large-map-disposable.test.ts
+      - name: Actual-image populated family targets and unchanged resource gates
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-large-map-browser.test.ts
       # This job is mandatory in exact main release qualification. It uploads
       # no database, private image, source fixture, key or environment archive.

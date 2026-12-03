@@ -10,7 +10,7 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
 
 /** Runs this main checkout's current inputs in an owned temporary runtime.
  * Never loads owner environment files, uses their .next, or restarts a service. */
-export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean}={}) {
+export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string, serverMemory:()=>Promise<{bytes:number;scope:string}>) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean}={}) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
   const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
   let checkout:string;
@@ -61,7 +61,14 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
     assert.ok(ready, "Owned runtime startup deadline exceeded");
     const executablePath=process.env.SERRIAN_TEST_CHROME??(process.platform==="win32"?"C:/Program Files/Google/Chrome/Application/chrome.exe":undefined);
     browser = await chromium.launch({...(executablePath?{executablePath}:{}),headless: true,...(options.softwareRendering?{args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}:{}) });
-    await run(browser, base);
+    await run(browser, base, async()=>{
+      if(image){const bytes=Number(execFileSync("docker",["exec",container,"node","-e","process.stdout.write(require('node:fs').readFileSync('/sys/fs/cgroup/memory.current','utf8').trim())"],{windowsHide:true,encoding:"utf8"}).trim());assert.ok(Number.isSafeInteger(bytes)&&bytes>0);return{bytes,scope:"owned production container cgroup current"};}
+      if(process.platform==="win32"){
+        const raw=execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",`$atlasPid=(Get-NetTCPConnection -LocalPort ${port} -State Listen | Select-Object -First 1).OwningProcess; $atlasProcess=Get-CimInstance Win32_Process -Filter "ProcessId=$atlasPid"; [pscustomobject]@{command=$atlasProcess.CommandLine;bytes=(Get-Process -Id $atlasPid).WorkingSet64}|ConvertTo-Json -Compress`],{windowsHide:true,encoding:"utf8"});
+        const result=JSON.parse(raw);assert.ok(String(result.command).toLowerCase().includes(checkout.toLowerCase()),"Refuse measuring an unrelated listener");assert.ok(Number.isSafeInteger(result.bytes)&&result.bytes>0);return{bytes:result.bytes,scope:"owned Next.js development listener RSS"};
+      }
+      const status=await readFile(`/proc/${server!.pid}/status`,"utf8"),match=status.match(/^VmRSS:\s+(\d+) kB$/m);assert.ok(match);return{bytes:Number(match[1])*1024,scope:"owned development runtime launcher RSS"};
+    });
   } finally {
     await browser?.close();
     if(image&&server?.pid&&server.exitCode===null){

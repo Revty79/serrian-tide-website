@@ -1,4 +1,5 @@
 import type PhaserTypes from "phaser";
+import { installMapInput } from "./map-input";
 import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
 
 export type SurfaceOptions = {
@@ -24,6 +25,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const cell = options.cellPixels ?? 64;
   if (!Number.isInteger(cell) || cell < 16 || cell > 128) throw Error("Unsupported display cell size");
   let reader = initial, closed = false, loaded = false, generation = 0;
+  let overviewUrl: string | null = null;
   let overview: PhaserTypes.GameObjects.Image | undefined, overviewTexture: PhaserTypes.Textures.CanvasTexture | undefined;
   let lines: PhaserTypes.GameObjects.Graphics, showGrid = false, overviewMode = false;
   let highlights: PhaserTypes.GameObjects.Graphics, selectedCells = new Set<number>();
@@ -32,10 +34,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   let cameraSignature = "", chunkRevision = "", overviewKey = "";
   const artwork = new Map<string, LoadedArt>(), chunks = new Map<string, Chunk>();
   const sprites = new Map<string, PhaserTypes.GameObjects.Image>();
-  const events = new AbortController(), keys = new Set<string>();
-  const touches = new Map<number, { x: number; y: number }>();
-  let gesture: { x: number; y: number; distance: number } | undefined;
-  let previousPointer: { x: number; y: number } | undefined, painting = false;
+  const events = new AbortController();
+  let input: ReturnType<typeof installMapInput> | undefined;
   let disposePromise: Promise<void> | undefined;
   let replaceQueue = Promise.resolve();
   let readyResolve: () => void, readyReject: (reason: unknown) => void;
@@ -48,13 +48,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const notify = (event: PointerEvent, phase: MapPointer["phase"]) => options.onPointer?.({ phase, point: point(event), buttons: event.buttons, pointerType: event.pointerType });
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), 0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
+  const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
   function fit() {
-    camera().setZoom(Math.max(0.01, Math.min(4, Math.min(camera().width / (reader.width * cell), camera().height / (reader.height * cell)) * 0.94)));
+    camera().setZoom(Math.max(minZoom(), Math.min(4, Math.min(camera().width / (reader.width * cell), camera().height / (reader.height * cell)) * 0.94)));
     camera().centerOn(reader.width * cell / 2, reader.height * cell / 2);
   }
   function zoom(factor: number, at?: { x: number; y: number }) {
     const cam = camera(); cam.preRender(); const before = at && cam.getWorldPoint(at.x, at.y);
-    cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.01, 8));
+    cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, minZoom(), 8));
     if (at && before) { cam.preRender(); const after = cam.getWorldPoint(at.x, at.y); cam.scrollX += before.x - after.x; cam.scrollY += before.y - after.y; }
   }
   async function loadArtwork() {
@@ -87,13 +88,20 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       artwork.set(art.id, { definition: art, key, image });
     }
   }
-  async function buildOverview(sequence: number) {
+  async function buildOverview(sequence: number, previous:MapRenderReader) {
+    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&JSON.stringify([previous.artwork,previous.layers,previous.objects])===JSON.stringify([reader.artwork,reader.layers,reader.objects])&&!!previous.overviewChunks&&!!reader.overviewChunks;
+    const dirty=canPatch?[...new Set([...Object.keys(previous.overviewChunks!),...Object.keys(reader.overviewChunks!)])].filter(key=>{const a=previous.overviewChunks![key],b=reader.overviewChunks![key];return a!==b||previous.overviewBodies?.has(a)!==reader.overviewBodies?.has(b);}).map(key=>{const[,x,y]=key.split(":");return{x:Number(x)*32,y:Number(y)*32};}):null;
+    if(dirty?.length===0)return;
     const unit = Math.min(4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
     const width = Math.ceil(reader.width * unit), height = Math.ceil(reader.height * unit);
     const nextKey = `map-overview-${sequence}`;
     const texture = scene.textures.createCanvas(nextKey, width, height);
     if (!texture) throw Error("Overview texture allocation failed");
-    const ctx = texture.context;
+    const target = texture.context;
+    if(dirty&&overviewTexture){target.drawImage(overviewTexture.canvas,0,0);target.beginPath();for(const point of dirty)target.rect(point.x*unit,point.y*unit,32*unit,32*unit);target.clip();target.clearRect(0,0,width,height);}
+    const layerCanvas=document.createElement("canvas");layerCanvas.width=width;layerCanvas.height=height;
+    const ctx=layerCanvas.getContext("2d")!;
+    if(dirty){ctx.beginPath();for(const point of dirty)ctx.rect(point.x*unit,point.y*unit,32*unit,32*unit);ctx.clip();}
     // Actual artwork is downsampled once per frame, then stamped into a bounded overview.
     const stamps = new Map<string, CanvasPattern>();
     const stamp = (tile: MapTile) => {
@@ -109,8 +117,22 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const equalTile = (a: MapTile | null, b: MapTile | null) => a === b || (a !== null && b !== null && a.artwork === b.artwork && a.frame === b.frame && (a.turn ?? 0) === (b.turn ?? 0) && !!a.mirrorX === !!b.mirrorX && !!a.mirrorY === !!b.mirrorY);
     let slice = performance.now();
     for (const layer of reader.layers.filter(layer => layer.visible)) {
-      ctx.globalAlpha = layer.opacity;
-      for (let y = 0; y < reader.height; y++) {
+      ctx.clearRect(0,0,width,height);ctx.globalAlpha=1;
+      if(layer.background){const pattern=stamp(layer.background);if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,width,height);}}
+      if (reader.overviewSpans) {
+        for (const { x, y, width, height, tile, clear, opacity } of reader.overviewSpans(layer.id)) {
+          if (closed) return;
+          if (sequence !== generation) { scene.textures.remove(nextKey); return; }
+          if(clear)ctx.clearRect(x*unit,y*unit,width*unit,height*unit);
+          const pattern = tile&&stamp(tile);
+          ctx.globalAlpha=opacity??1;
+          if (pattern) {
+            ctx.fillStyle = pattern;
+            ctx.fillRect(x * unit, y * unit, width * unit, height * unit);
+          }
+          if (performance.now() - slice > 8) { await pause(); slice = performance.now(); }
+        }
+      } else for (let y = 0; y < reader.height; y++) {
         if (closed) return;
         if (sequence !== generation) { scene.textures.remove(nextKey); return; }
         // Run-length stamping avoids a draw call for every populated grass cell.
@@ -123,6 +145,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         }
         if (performance.now() - slice > 8) { await pause(); slice = performance.now(); }
       }
+      ctx.globalAlpha=1;
       for (const object of reader.objects.filter(object => object.layer === layer.id)) {
         const art = artwork.get(object.tile.artwork); if (!art) continue;
         const { frame } = object.tile, pixels = art.definition.framePixels;
@@ -130,12 +153,13 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         ctx.save(); ctx.translate(pose.x * unit, pose.y * unit); ctx.rotate(pose.turn * Math.PI / 2); ctx.scale(pose.mirrorX ? -1 : 1, pose.mirrorY ? -1 : 1);
         ctx.drawImage(art.image, frame % art.definition.columns * pixels, Math.floor(frame / art.definition.columns) * pixels, pixels, pixels, -pose.width * unit/2, -pose.height * unit/2, pose.width * unit, pose.height * unit); ctx.restore();
       }
+      target.globalAlpha=layer.opacity;target.drawImage(layerCanvas,0,0);
     }
     ctx.globalAlpha = 1;
     if (closed) return;
     if (sequence !== generation) { scene.textures.remove(nextKey); return; }
     texture.refresh(); overview?.destroy(); if (overviewKey) scene.textures.remove(overviewKey);
-    overviewKey = nextKey; overviewTexture = texture;
+    overviewKey = nextKey; overviewTexture = texture;overviewUrl=null;
     overview = scene.add.image(0, 0, nextKey).setOrigin(0).setDisplaySize(reader.width * cell, reader.height * cell).setDepth(-1000);
     cameraSignature = "";
   }
@@ -207,48 +231,30 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
-      reader = next; clearChunks(); clearSprites(); await loadArtwork();
+      const previous=reader;reader = next; clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
-      await buildOverview(sequence); chunkRevision = next.revision; cameraSignature = "";
+      await buildOverview(sequence,previous); chunkRevision = next.revision; cameraSignature = "";
     });
     return replaceQueue;
   }
   function installInput() {
-    const canvas = game.canvas; canvas.tabIndex = 0; canvas.setAttribute("aria-label", "Map canvas. Arrow keys or W A S D pan; plus and minus zoom; Home fits the map.");
-    canvas.style.touchAction = "none";
-    const listen = <K extends keyof HTMLElementEventMap>(name: K, fn: (event: HTMLElementEventMap[K]) => void, passive = false) => canvas.addEventListener(name, fn as EventListener, { signal: events.signal, passive });
-    listen("contextmenu", event => event.preventDefault());
-    listen("wheel", event => { event.preventDefault(); const box = canvas.getBoundingClientRect(); zoom(Math.exp(-event.deltaY * 0.0015), { x: event.clientX - box.left, y: event.clientY - box.top }); });
-    listen("keydown", event => {
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", " "].includes(event.key)) { event.preventDefault(); keys.add(event.key); }
-      if (["+", "=", "-", "Home"].includes(event.key)) { event.preventDefault(); if (event.key === "Home") fit(); else zoom(event.key === "-" ? 0.8 : 1.25); }
-    });
-    listen("keyup", event => { keys.delete(event.key); });
-    listen("blur", () => keys.clear());
-    listen("pointerdown", event => {
-      canvas.focus({ preventScroll: true }); canvas.setPointerCapture(event.pointerId); previousPointer = { x: event.clientX, y: event.clientY };
-      if (event.pointerType === "touch") touches.set(event.pointerId, previousPointer);
-      if (touches.size >= 2) { if (painting) notify(event, "cancel"); painting = false; gesture = undefined; }
-      else if (event.button === 0 && !keys.has(" ")) { painting = true; notify(event, "down"); }
-    });
-    listen("pointermove", event => {
-      if (event.pointerType === "touch" && touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (touches.size >= 2) {
-        const [a, b] = [...touches.values()], now = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
-        if (gesture) { const box = canvas.getBoundingClientRect(); if (gesture.distance > 0) zoom(now.distance / gesture.distance, { x: now.x - box.left, y: now.y - box.top }); camera().scrollX -= (now.x - gesture.x) / camera().zoom; camera().scrollY -= (now.y - gesture.y) / camera().zoom; }
-        gesture = now;
-      } else if (previousPointer && (event.buttons === 4 || (keys.has(" ") && event.buttons === 1))) { camera().scrollX -= (event.clientX - previousPointer.x) / camera().zoom; camera().scrollY -= (event.clientY - previousPointer.y) / camera().zoom; }
-      else notify(event, "move");
-      previousPointer = { x: event.clientX, y: event.clientY };
-    });
-    const end = (event: PointerEvent, phase: "up" | "cancel") => { if (painting) notify(event, phase); painting = false; touches.delete(event.pointerId); if (touches.size < 2) gesture = undefined; previousPointer = undefined; if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId); };
-    listen("pointerup", event => end(event, "up")); listen("pointercancel", event => end(event, "cancel"));
-    listen("lostpointercapture", event => { if (painting) end(event, "cancel"); });
+    input = installMapInput(game.canvas, {
+      pointer: notify, fit, zoom,
+      pan: (dx, dy) => { camera().scrollX -= dx / camera().zoom; camera().scrollY -= dy / camera().zoom; },
+    }, events.signal);
   }
-  const resize = new ResizeObserver(() => { if (!closed && loaded) { game.scale.resize(Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight)); cameraSignature = ""; } });
+  const resize = new ResizeObserver(() => {
+    if (!closed && loaded) {
+      const center = cameraState();
+      input?.cancel();
+      game.scale.resize(Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight));
+      camera().centerOn(center.x * cell, center.y * cell);
+      cameraSignature = "";
+    }
+  });
   function dispose(): Promise<void> {
     if (disposePromise) return disposePromise;
-    closed = true; generation++; events.abort(); resize.disconnect(); keys.clear(); touches.clear();
+    closed = true; generation++; events.abort(); resize.disconnect();
     selectedCells.clear();selectedBounds=undefined;
     options.signal?.removeEventListener("abort", abort);
     disposePromise = new Promise<void>(resolve => {
@@ -275,11 +281,12 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
     update(_time: number, delta: number) {
       if (closed || !loaded) return; frames++; lastFrameMs = delta;
+      if(reader.wrapEastWest){const width=reader.width*cell,center=camera().scrollX+camera().width/2;if(center<0||center>=width)camera().scrollX=((center%width)+width)%width-camera().width/2;}
       const pan = Math.min(delta, 50) * 0.6 / camera().zoom;
-      if (keys.has("ArrowLeft") || keys.has("a")) camera().scrollX -= pan;
-      if (keys.has("ArrowRight") || keys.has("d")) camera().scrollX += pan;
-      if (keys.has("ArrowUp") || keys.has("w")) camera().scrollY -= pan;
-      if (keys.has("ArrowDown") || keys.has("s")) camera().scrollY += pan;
+      if (input?.keys.has("ArrowLeft") || input?.keys.has("a")) camera().scrollX -= pan;
+      if (input?.keys.has("ArrowRight") || input?.keys.has("d")) camera().scrollX += pan;
+      if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
+      if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
       if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
@@ -296,6 +303,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   if (options.signal?.aborted) abort();
   try { await ready; } catch (error) { await dispose(); throw error; }
   return {
+    overviewImage:()=>overviewTexture?(overviewUrl??=overviewTexture.canvas.toDataURL("image/png")):null,
     replace, fit, center: point => camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell),
     zoom, grid: visible => { showGrid = visible; renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {

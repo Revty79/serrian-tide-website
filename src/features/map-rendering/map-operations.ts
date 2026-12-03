@@ -1,5 +1,6 @@
-import { mapDocument, type MapDocument } from "./map-document";
-import { draftTile, mapMutation, type MapDraft } from "./map-edit";
+import { assertMapDimensions } from "./map-family";
+import { expandChunk, mapDocument, type MapDocument } from "./map-document";
+import { draftTile, mapMutation, MAX_EDIT_CELLS, type MapDraft } from "./map-edit";
 import type { MapPoint } from "./model";
 import {mapChunk} from "./map-document";
 
@@ -8,10 +9,13 @@ export type MapSelection = { layer: string; cells: number[] };
  * it never infers a movement footprint or a mechanical collision rule. */
 export function objectContainsPoint(object:MapDocument["objects"][number],point:MapPoint){const dx=point.x-object.x,dy=point.y-object.y,[x,y]=object.turn===1?[dy,-dx]:object.turn===2?[-dx,-dy]:object.turn===3?[-dy,dx]:[dx,dy];return x>=-object.anchorX*object.width&&x<=(1-object.anchorX)*object.width&&y>=-object.anchorY*object.height&&y<=(1-object.anchorY)*object.height;}
 export function selectCells(doc: MapDocument, layer: string, points: readonly MapPoint[], mode: "single" | "rectangle" | "polygon", previous?: MapSelection): MapSelection {
- const cells = new Set(previous?.layer === layer ? previous.cells : []), add = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < doc.width && y < doc.height) cells.add(y * doc.width + x); };
+ const tooLarge = () => { throw Error("Select a smaller map area. The previous selection is intact."); };
+ const cells = new Set(previous?.layer === layer ? previous.cells : []), add = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < doc.width && y < doc.height) { cells.add(y * doc.width + x); if (cells.size > MAX_EDIT_CELLS) tooLarge(); } };
  if (!points.length) return { layer, cells: [...cells] }; if (points.length > 128) throw Error("Use at most 128 selection vertices");
  if (mode === "single") add(points[0].x, points[0].y);
  else { const x0 = Math.max(0, Math.min(...points.map(p => p.x))), y0 = Math.max(0, Math.min(...points.map(p => p.y))), x1 = Math.min(doc.width - 1, Math.max(...points.map(p => p.x))), y1 = Math.min(doc.height - 1, Math.max(...points.map(p => p.y)));
+  const area = Math.max(0, x1 - x0 + 1) * Math.max(0, y1 - y0 + 1);
+  if (area > MAX_EDIT_CELLS || mode === "polygon" && area * points.length > MAX_EDIT_CELLS * 16) tooLarge();
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
    let inside = mode === "rectangle"; if (mode === "polygon") for (let i = 0, j = points.length - 1; i < points.length; j = i++) { const a = points[i], b = points[j]; if ((a.y > y + 0.5) !== (b.y > y + 0.5) && x + 0.5 < (b.x - a.x) * (y + 0.5 - a.y) / (b.y - a.y) + a.x) inside = !inside; }
    if (inside) add(x, y);
@@ -43,7 +47,7 @@ export function changeLayer(draft: MapDraft, layerId: string, action: "add" | "d
  else if (action === "visibility") layer.visible = !layer.visible;
  else if (action === "lock") layer.locked = !layer.locked;
  else layer.name = name;
- return { document: mapDocument.parse(document), bodies: draft.bodies };
+ return { ...draft, document: mapDocument.parse(document) };
 }
 
 /** Document checkpoints share immutable bodies. Bounds include retained undo
@@ -59,18 +63,31 @@ export class MapUndo {
 
 export type ResizeAnchor = "north-west" | "north-center" | "north-east" | "center-west" | "center-center" | "center-east" | "south-west" | "south-center" | "south-east";
 export function resizePlan(draft: MapDraft,width:number,height:number,anchor:ResizeAnchor){
- if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1024||height>1024)throw Error("Map dimensions must be 1–1024 cells");
+ assertMapDimensions(draft.document.family,width,height);
  const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-draft.document.width:Math.floor((width-draft.document.width)/2),dy=vertical==="north"?0:vertical==="south"?height-draft.document.height:Math.floor((height-draft.document.height)/2);
+ if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,croppedTiles:0,croppedMetadata:0,croppedObjects:0};
+ if(Object.keys(draft.document.chunks).length*1024>MAX_EDIT_CELLS)throw Error("Moving or cropping this map exceeds the one-million-cell resize allowance. Northwest expansion preserves all sparse chunks without that scan.");
  let croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
- for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
+ for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];if(!body)throw Error("Load this saved area before moving or cropping it. Northwest expansion keeps unloaded chunks intact.");for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
  const croppedObjects=draft.document.objects.filter(o=>outside(o.x,o.y)).length;
  if((dx||dy||croppedTiles||croppedMetadata||croppedObjects)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
  return{width,height,anchor,dx,dy,croppedTiles,croppedMetadata,croppedObjects};
 }
-export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor):Promise<MapDraft>{
- const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
+export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor,signal?:AbortSignal):Promise<MapDraft>{
+ signal?.throwIfAborted();const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
  if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
  const target:MapDraft={document:{...draft.document,width,height,chunks:{},objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>inside(o.x,o.y))},bodies:{}},mutation=mapMutation(target);
- for(const[key,hash]of Object.entries(draft.document.chunks)){const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);for(const[start,count,tile]of body.runs)for(let n=start;n<start+count;n++){const x=Number(cx)*32+n%32+plan.dx,y=Number(cy)*32+Math.floor(n/32)+plan.dy;if(inside(x,y))mutation.set(layer,x,y,tile);}for(const[n,value]of Object.entries(body.mechanics)){const x=Number(cx)*32+Number(n)%32+plan.dx,y=Number(cy)*32+Math.floor(Number(n)/32)+plan.dy;if(inside(x,y))mutation.metadata(layer,x,y,value);}}
+ let visited=0;
+ for(const[key,hash]of Object.entries(draft.document.chunks)){
+  const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);
+  const cells=expandChunk(body);
+  for(let n=0;n<1024;n++){
+   const x=Number(cx)*32+n%32+plan.dx,y=Number(cy)*32+Math.floor(n/32)+plan.dy;
+   if(inside(x,y))mutation.set(layer,x,y,cells[n]);
+  }
+  for(const[n,value]of Object.entries(body.mechanics)){const x=Number(cx)*32+Number(n)%32+plan.dx,y=Number(cy)*32+Math.floor(Number(n)/32)+plan.dy;if(inside(x,y))mutation.metadata(layer,x,y,value);}
+  if(++visited%8===0){await new Promise<void>(resolve=>setTimeout(resolve,0));signal?.throwIfAborted();}
+ }
+
  return mutation.finish();
 }

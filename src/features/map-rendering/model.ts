@@ -8,7 +8,7 @@ export type MapArtwork = Readonly<{
   rows: number;
 }>;
 export type MapTile = Readonly<{ artwork: string; frame: number; turn?: 0 | 1 | 2 | 3; mirrorX?: boolean; mirrorY?: boolean }>;
-export type MapRenderLayer = Readonly<{ id: string; visible: boolean; opacity: number }>;
+export type MapRenderLayer = Readonly<{ id: string; visible: boolean; opacity: number; background?: MapTile | null }>;
 export type MapRenderObject = Readonly<{
   id: string; layer: string; tile: MapTile;
   x: number; y: number; width: number; height: number;
@@ -26,12 +26,18 @@ export function objectDrawing(object:MapRenderObject){
 export interface MapRenderReader {
   readonly width: number;
   readonly height: number;
+  readonly wrapEastWest?: boolean;
   readonly revision: string;
   readonly artwork: readonly MapArtwork[];
   readonly layers: readonly MapRenderLayer[];
   readonly objects: readonly MapRenderObject[];
+  /** Exact rectangles made from the saved chunk runs, in logical cells. */
+  readonly overviewChunks?: Readonly<Record<string,string>>;
+  readonly overviewBodies?: ReadonlySet<string>;
+  overviewSpans?(layer: string, area?: {x0:number;y0:number;x1:number;y1:number}): Iterable<MapOverviewSpan>;
   tileAt(layer: string, x: number, y: number): MapTile | null;
 }
+export type MapOverviewSpan = Readonly<{ x: number; y: number; width: number; height: number; tile: MapTile | null; opacity?: number; clear?: boolean }>;
 export type MapPoint = Readonly<{ x: number; y: number }>;
 export type MapPointer = Readonly<{ phase: "down" | "move" | "up" | "cancel"; point: MapPoint; buttons: number; pointerType: string }>;
 export type MapCamera = Readonly<{ x: number; y: number; zoom: number }>;
@@ -51,6 +57,7 @@ export interface MapSurface {
   highlight(cells: readonly number[] | null): void;
   stats(): MapSurfaceStats;
   canvas(): HTMLCanvasElement;
+  overviewImage?(): string | null;
   dispose(): Promise<void>;
 }
-export const MAP_RENDER_LIMITS = Object.freeze({ mapEdge: 1024, layers: 8, objects: 4096, chunkCells: 32, retainedChunks: 48, detailCells: 24000, overviewEdge: 1024, textureBytes: 64 * 1024 * 1024 });
+export const MAP_RENDER_LIMITS = Object.freeze({ mapEdge: 32768, layers: 8, objects: 4096, chunkCells: 32, retainedChunks: 48, detailCells: 24000, overviewEdge: 1024, textureBytes: 64 * 1024 * 1024 });

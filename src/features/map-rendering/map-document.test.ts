@@ -28,7 +28,7 @@ test("sparse runs round-trip holes and orientation without repeating uniform ter
 });
 test("bounded documents reject foreign layers, absent artwork, invalid references and coordinates", () => {
  const doc = emptyMap(randomUUID()), layer = doc.layers[0].id;
- for (const change of [{ width: 1025 }, { height: 0 }, { layers: [...doc.layers, ...doc.layers] }, { chunks: { [`${layer}:2:0`]: "a".repeat(64) } }, { chunks: { [`${randomUUID()}:0:0`]: "a".repeat(64) } }]) assert.throws(() => mapDocument.parse({ ...doc, ...change }));
+ for (const change of [{ width: 8193 }, { height: 0 }, { layers: [...doc.layers, ...doc.layers] }, { chunks: { [`${layer}:2:0`]: "a".repeat(64) } }, { chunks: { [`${randomUUID()}:0:0`]: "a".repeat(64) } }]) assert.throws(() => mapDocument.parse({ ...doc, ...change }));
  const object = { id: randomUUID(), layer, tile: { artwork: "starter", frame: 99 }, x: 0, y: 0, width: 1, height: 1, anchorX: 0.5, anchorY: 0.5, turn: 0, mirrorX: false, mirrorY: false, mechanics: {} };
  assert.throws(() => mapDocument.parse({ ...doc, objects: [object] }));
  assert.throws(() => mapDocument.parse({ ...doc, objects: [{ ...object, tile: { artwork: "starter", frame: 1 }, x: 64 }] }));

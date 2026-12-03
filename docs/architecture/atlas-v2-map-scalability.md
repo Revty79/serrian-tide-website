@@ -1,5 +1,23 @@
 # Atlas V2 practical scalability
 
+## Major Pass 3A implementation
+
+The owner has authorized Major Pass 3. The retained Major Pass 2 planning and measurements below describe their original checkpoint; their 1024-edge activation limit is superseded by the new immutable `0176_large_map_windows` migration and its reviewed updater plan. See the [complete assignment](atlas-v2-major-pass-3-assignment.md) and [current pass report](../operations/atlas-v2-major-pass-3.md). Source implementation alone does not establish final release or target migration readiness.
+
+The new family bounds are 1024 square for building/interior/mobile/tactical, 4096 square for underground, 8192 square for local/settlement/regional, 16384 square for continental, and 32768 columns by 16384 rows for world maps. Any positive smaller rectangle is supported. Tactical calibration remains exactly 3 ft square; other physical scales remain independent and optional.
+
+Large opening uses an exact revision manifest and immutable overview summaries, then retrieves at most 16 chunk positions across up to eight layers per request. The existing 32 MiB full-hydration refusal remains; the editor instead uses a byte-bounded, scope-fenced 32 MiB LRU and never allocates a planetary grid. Dirty and active-edit bodies cannot be evicted. Hash checks, account/World/privacy checks, revision pins, unchanged CAS identities, the 8192-reference and 4 MiB document bounds, 8 MiB save bounds, 48 renderer chunks and existing texture budgets remain enforced. Immutable primary-key indexes cover body/overview lookup; spatial lookup enumerates requested manifest keys directly.
+
+A layer can repeat one pinned artwork tile over its logical extent without storing individual cells. Explicit chunks override that background, including transparent erased holes. Overview updates patch changed chunk rectangles in a bounded texture. Close views retain the real nearest-neighbor artwork; summaries are a navigation aid rather than exact replacement data. A 35,748,336-byte owned body fixture proves that full hydration still refuses while windowed opening, ordinary projection and editing remain available.
+
+Editing limits apply to work performed, independently of map dimensions: 256-cell brushes; at most 1,048,576 visited cells per edit or selection; cancellable/yielding paint and resize work; and explicit refusal with the original draft intact. Northwest expansion preserves unloaded chunk identities without a full scan. Moving/cropping at most 1024 populated chunk positions requires their exact bodies within the cache budget; a larger transform refuses before mutation. Checkpoints, restore, duplication and an exact older-base draft copy use bounded server-side validation. Partial device packets retain exact original revision references and require a live comparison before recovery; they are not portable server backups.
+
+The full-screen workspace reuses one editor and renderer, with native full screen, a popover top layer, and a same-element viewport fallback. Canvas-local pointer capture/cancellation, middle-button default prevention, focus/visibility cleanup, wheel containment and keyboard scope operate in both modes. Side panels scroll independently; normal page scroll/inert/focus state is restored on exit. Logical camera center and unsaved state survive layout changes. Switching maps initializes the newly selected map's own view.
+
+Final populated/connected construction, all genres, hosted actual-image measurements, signed installed-command acceptance and owner/artistic/physical-device review remain separate Major Pass 3 requirements. Do not interpret the DEV measurements as a completed Major Pass 3 release.
+
+## Retained Major Pass 2 planning and evidence
+
 The owner's Major Pass 2 supplement prioritizes approachable mapmaking, reliable editing and ordinary-computer performance. It does not authorize scientific geographic simulation or extreme-map implementation. Preserve the accepted 2A–2D foundation, original roadmap, artwork/continuity/rights requirements and guided deployment supplement.
 
 Logical dimensions, artwork pixels, physical calibration and camera zoom are independent. Tactical cells remain exactly 3 ft square. World/regional calibration is configurable; an uncalibrated map has no invented distances. Detailed locations belong in connected maps at their appropriate scales.
