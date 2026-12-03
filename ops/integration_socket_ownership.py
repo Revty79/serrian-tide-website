@@ -40,7 +40,7 @@ def main():
                     assert args[:2]==("exec",name)
                     return docker("exec","--user","node",name,*args[2:],**kwargs)
             host={"container":{"Id":name,"State":{"Running":True}},"report":{"database":{"host":"127.0.0.1","port":port}}}
-            clients=updater.website_socket_clients(Operator(),host)
+            clients=updater.proc_socket_clients(Operator(),host)
             assert clients=={("127.0.0.1",ports["childPort"])},"Foreign root client received a website socket exception"
             print("PASS actual Linux container: node-owned socket identified without reading root supervisor FDs; root connection receives no writer exception",flush=True)
         finally:

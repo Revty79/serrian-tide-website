@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Permanent prebuilt frontend; original A5 owns all cutover and rollback logic."""
 import argparse
+import ctypes
 import copy
 import importlib.util
 import json
@@ -11,6 +12,7 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -105,7 +107,7 @@ export async function readWebsiteSockets(fs,uid){
 """
 
 
-def website_socket_clients(operator, host):
+def proc_socket_clients(operator, host):
     """Read actual website-owned sockets without host UID/name assumptions."""
     if not host["container"]["State"]["Running"]:
         return set()
@@ -140,6 +142,125 @@ def website_socket_clients(operator, host):
     return connections
 
 
+def cgroup_handle(directory):
+    """Read the kernel's full 64-bit cgroup ID, including inode generation.
+    Same name_to_handle_at lookup as Linux's cgroup selftests; never opens a
+    file by handle, writes cgroups or requests an additional capability."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    lookup = libc.name_to_handle_at
+    lookup.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
+    lookup.restype = ctypes.c_int
+    handle = ctypes.create_string_buffer(16)
+    struct.pack_into("=Ii", handle, 0, 8, 0)
+    mount = ctypes.c_int()
+    require(lookup(-100, os.fsencode(directory), handle, ctypes.byref(mount), 0) == 0
+            and struct.unpack_from("=I", handle)[0] == 8, "WRITER_DIAGNOSTIC: kernel cgroup identity is unavailable; keep the website running. No permission or capability change is attempted.")
+    value = struct.unpack_from("=Q", handle, 8)[0]
+    require(value > 1, "WRITER_DIAGNOSTIC: an exclusive website cgroup is required.")
+    return value
+
+
+def website_cgroup(container):
+    identity, pid = container.get("Id", ""), container.get("State", {}).get("Pid")
+    require(re.fullmatch(r"[a-f0-9]{64}", identity) and type(pid) is int and pid > 1 and container["State"].get("Running"), "WRITER_DIAGNOSTIC: exact running container/PID required.")
+    entries = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+    require(len(entries) == 1 and entries[0].startswith("0::/"), "WRITER_DIAGNOSTIC: reviewed cgroup-v2 ownership is required; keep the website running.")
+    relative = entries[0][3:]
+    parts = Path(relative).parts
+    require(".." not in parts and "." not in parts and any(part in (identity, "docker-" + identity + ".scope") for part in parts), "WRITER_DIAGNOSTIC: the kernel process cgroup does not identify this exact Docker container.")
+    directory = Path("/sys/fs/cgroup") / relative.lstrip("/")
+    require(directory.resolve() == directory and (Path("/sys/fs/cgroup") / "cgroup.controllers").is_file(), "WRITER_DIAGNOSTIC: unlinked cgroup-v2 metadata required.")
+    uids = re.findall(r"^Uid:\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s*$", Path(f"/proc/{pid}/status").read_text(), re.MULTILINE)
+    require(len(uids) == 1 and len(set(uids[0])) == 1 and int(uids[0][0]) > 0, "WRITER_DIAGNOSTIC: a consistent non-root website identity is required; no UID assumption or privilege change is permitted.")
+    return cgroup_handle(directory), int(uids[0][0]), pid
+
+
+def socket_record(payload):
+    """Decode Linux inet_diag_msg and its cgroup ID; reject unknown evidence."""
+    require(len(payload) >= 72, "WRITER_DIAGNOSTIC: truncated kernel socket record.")
+    family, state = payload[0], payload[1]
+    require(family in (2, 10), "WRITER_DIAGNOSTIC: unsupported kernel address family.")
+    if state != 1:
+        return None
+    ports = struct.unpack_from("!HH", payload, 4)
+    size, af = (4, socket.AF_INET) if family == 2 else (16, socket.AF_INET6)
+    def address(offset):
+        return normalized_address(socket.inet_ntop(af, payload[offset:offset + size]))
+    group, offset = None, 72
+    while offset < len(payload):
+        require(offset + 4 <= len(payload), "WRITER_DIAGNOSTIC: truncated socket attribute.")
+        length, kind = struct.unpack_from("=HH", payload, offset)
+        require(length >= 4 and offset + length <= len(payload), "WRITER_DIAGNOSTIC: malformed socket attribute.")
+        if kind & 0x3fff == 21:  # INET_DIAG_CGROUP_ID, Linux UAPI
+            require(length == 12 and group is None, "WRITER_DIAGNOSTIC: ambiguous cgroup socket identity.")
+            group = struct.unpack_from("=Q", payload, offset + 4)[0]
+        offset += (length + 3) & ~3
+    require(offset == len(payload) and group is not None and group > 0, "WRITER_DIAGNOSTIC: kernel socket cgroup evidence is missing.")
+    return {"local": (address(8), ports[0]), "remote": (address(24), ports[1]), "uid": struct.unpack_from("=I", payload, 64)[0], "cgroup": group}
+
+
+def kernel_sockets():
+    """Unprivileged read-only NETLINK_SOCK_DIAG; no BPF, sudo or ptrace."""
+    require(sys.platform.startswith("linux"), "WRITER_DIAGNOSTIC: Linux kernel ownership observation is required.")
+    rows, total, deadline = [], 0, time.monotonic() + 10
+    with socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 4) as channel:
+        channel.bind((0, 0))
+        channel.settimeout(5)
+        port = channel.getsockname()[0]
+        for family in (2, 10):
+            sequence = int.from_bytes(os.urandom(4), "little") or 1
+            request = struct.pack("=BBBBI", family, 6, 0, 0, 2) + bytes(40) + struct.pack("=II", 0xffffffff, 0xffffffff)
+            channel.sendto(struct.pack("=IHHII", len(request) + 16, 20, 0x301, sequence, port) + request, (0, 0))
+            done = False
+            while not done:
+                require(time.monotonic() < deadline, "WRITER_DIAGNOSTIC: kernel observation deadline exceeded; keep the website running.")
+                channel.settimeout(min(5, max(.01, deadline - time.monotonic())))
+                data, sender = channel.recvfrom(1024 * 1024)
+                total += len(data)
+                require(sender[0] == 0 and total <= 32 * 1024 * 1024, "WRITER_DIAGNOSTIC: unavailable or oversized kernel socket evidence.")
+                offset = 0
+                while offset < len(data):
+                    require(offset + 16 <= len(data), "WRITER_DIAGNOSTIC: truncated netlink header.")
+                    length, kind, flags, seq, recipient = struct.unpack_from("=IHHII", data, offset)
+                    require(length >= 16 and offset + length <= len(data) and seq == sequence and recipient in (0, port) and not flags & 0x10, "WRITER_DIAGNOSTIC: incomplete or mismatched kernel dump; retry before stopping the website.")
+                    payload = data[offset + 16:offset + length]
+                    if kind == 3:
+                        require(len(payload) >= 4 and struct.unpack_from("=i", payload)[0] == 0, "WRITER_DIAGNOSTIC: kernel dump did not complete.")
+                        done = True
+                    elif kind == 2:
+                        require(len(payload) >= 4 and struct.unpack_from("=i", payload)[0] == 0, "WRITER_DIAGNOSTIC: kernel socket query refused; no permission change is attempted.")
+                    else:
+                        require(kind == 20 and not done, "WRITER_DIAGNOSTIC: unexpected kernel message.")
+                        row = socket_record(payload)
+                        if row:
+                            rows.append(row)
+                            require(len(rows) <= 100000, "WRITER_DIAGNOSTIC: kernel socket inventory exceeded its safe bound.")
+                    offset += (length + 3) & ~3
+                require(offset == len(data), "WRITER_DIAGNOSTIC: malformed netlink alignment.")
+    return rows
+
+
+def normalized_address(value):
+    address = ipaddress.ip_address(value)
+    return str(address.ipv4_mapped if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped else address)
+
+
+def website_socket_clients(operator, host):
+    if not host["container"]["State"]["Running"]:
+        return set()
+    try:
+        observed = operator.inspect(host["container"]["Id"])
+        identity = website_cgroup(observed)
+        target = host["report"]["database"]
+        addresses = {normalized_address(item[4][0]) for item in socket.getaddrinfo(target["host"].strip("[]"), target["port"], type=socket.SOCK_STREAM)}
+        rows = kernel_sockets()
+        fresh = operator.inspect(observed["Id"])
+        require(fresh["Image"] == observed["Image"] and website_cgroup(fresh) == identity, "WRITER_DIAGNOSTIC: the website process/cgroup changed during observation; retry safely.")
+        return {row["local"] for row in rows if row["cgroup"] == identity[0] and row["uid"] == identity[1] and row["remote"][0] in addresses and row["remote"][1] == target["port"]}
+    except (OSError, ValueError, AttributeError):
+        raise Stopped("WRITER_DIAGNOSTIC: read-only kernel ownership evidence is unavailable. Keep the website running and review host cgroup/socket-diagnostic support; no permission or client exception was added.") from None
+
+
 def writer_diagnostic(operator, host, image_id, running=False):
     allowed = website_socket_clients(operator, host) if running else set()
     expected = {key: host["report"]["database"][key] for key in ("name", "role", "port")}
@@ -151,7 +272,7 @@ def writer_diagnostic(operator, host, image_id, running=False):
     clients = result["clients"]
     def socket_key(row):
         try:
-            return (str(ipaddress.ip_address(row.get("client_address", ""))), row.get("client_port"))
+            return (normalized_address(row.get("client_address", "")), row.get("client_port"))
         except (ValueError,TypeError):
             return (None, row.get("client_port"))
     unexpected = [row for row in clients if socket_key(row) not in allowed]

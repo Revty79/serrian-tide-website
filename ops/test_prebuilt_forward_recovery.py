@@ -76,7 +76,7 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(args[:2],("exec",OLD));programs.append(args[-1]);return SimpleNamespace(stdout=json.dumps(rows).encode(),returncode=0)
         op=SimpleNamespace(docker=docker)
         host={"container":{"Id":OLD,"State":{"Running":True}},"report":{"database":{"host":"127.0.0.1","port":5432}}}
-        self.assertEqual(updater.website_socket_clients(op,host),{("127.0.0.1",40001)})
+        self.assertEqual(updater.proc_socket_clients(op,host),{("127.0.0.1",40001)})
         result=subprocess.run(["node","--input-type=module","--check"],input=programs[0].encode(),capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr.decode())
 
@@ -99,7 +99,7 @@ console.log('PASS foreign UID is never trusted; exited processes and absent IPv6
     def test_socket_refusal_reports_only_safe_error_codes(self):
         op=SimpleNamespace(docker=lambda *_a,**_k:SimpleNamespace(returncode=1,stdout=b'{"failed":true,"code":"EACCES","syscall":"readlink","message":"secret fixture"}'))
         host={"container":{"Id":OLD,"State":{"Running":True}}}
-        with self.assertRaises(updater.Stopped) as error:updater.website_socket_clients(op,host)
+        with self.assertRaises(updater.Stopped) as error:updater.proc_socket_clients(op,host)
         self.assertIn('EACCES/readlink',str(error.exception));self.assertNotIn('secret fixture',str(error.exception))
 
     def test_actual_cutover_failure_before_witness_never_restarts_incompatible_old(self):
