@@ -130,6 +130,22 @@ class UpdatePolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(Stopped, "MIGRATION_APPROVAL_REQUIRED"):
                 verify_ledger(rows, expected)
 
+    def test_reviewed_0172_mixed_checksum_is_pinned_to_exact_tag_and_canonical_sql(self):
+        from serrian_update import migration_hashes
+        history = Git(Path(__file__).resolve().parent.parent)
+        tag = "0172_world_continuity_unit_updates"
+        lf = history.blob("1bb215aea7d544e3012ddad63ddef5eb0a6eb14a", "drizzle/" + tag + ".sql").replace(b"\r\n", b"\n")
+        mixed = lf[:-1] + b"\r\n"
+        alias = "704ac132f4842c07d4d026bc08a54acefa24a0afbd5620a4af523565339b1cb0"
+        self.assertEqual(hashlib.sha256(lf).hexdigest(), "56b78b1389735f0fb07633b6d048266537898a6a2421e17103ae15bc37c2043c")
+        self.assertEqual(hashlib.sha256(mixed).hexdigest(), alias)
+        for raw in (lf, lf.replace(b"\n", b"\r\n"), mixed):
+            self.assertIn(alias, migration_hashes(raw, tag))
+        self.assertNotIn(alias, migration_hashes(lf, "0171_continuity_entrance_places"))
+        self.assertNotIn(alias, migration_hashes(lf.replace(b"BEFORE INSERT", b"AFTER INSERT"), tag))
+        self.assertNotIn(hashlib.sha256(lf.replace(b"\n", b"\r\n", 1)).hexdigest(), migration_hashes(lf, tag))
+        self.assertNotIn("0" * 64, migration_hashes(lf, tag))
+
     def test_actual_a3_release_refuses_pre_a3_ledger(self):
         repo = Path(__file__).resolve().parent.parent
         history = Git(repo)

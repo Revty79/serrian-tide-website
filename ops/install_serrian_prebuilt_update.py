@@ -77,17 +77,27 @@ def prior_command(target, git, root):
     require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022 and info.st_size < 4096, "INSTALL_CONFLICT: preserve the unrelated/unprotected command.")
     content = target.read_bytes()
     lines = content.decode().splitlines()
-    require(len(lines) == 3 and lines[0] == "#!/bin/sh" and lines[1] == "# Serrian Tide managed updater v1", "INSTALL_CONFLICT: only the reviewed original managed updater can be upgraded automatically.")
+    require(len(lines) == 3 and lines[0] == "#!/bin/sh" and lines[1] in ("# Serrian Tide managed updater v1", "# Serrian Tide managed prebuilt updater v2"), "INSTALL_CONFLICT: only a reviewed managed updater can be upgraded automatically.")
+    prebuilt = lines[1] == "# Serrian Tide managed prebuilt updater v2"
     arguments = shlex.split(lines[2])
     require(len(arguments) == 8 and arguments[:4] == ["exec", "/usr/bin/python3", "-I", "-B"] and arguments[5] == "--installation" and arguments[7] == "$@", "INSTALL_CONFLICT: unrecognized launcher is preserved.")
     entry, configuration = Path(arguments[4]), Path(arguments[6])
     package = legacy.private_directory(entry.parent)
-    require(package.parent == root and configuration == package / "installation.json" and entry.name == "serrian_update.py", "INSTALL_CONFLICT: unexpected existing private package.")
+    require(package.parent == (root / "prebuilt" if prebuilt else root) and configuration == package / "installation.json" and entry.name == ("serrian_prebuilt_update.py" if prebuilt else "serrian_update.py"), "INSTALL_CONFLICT: unexpected existing private package.")
     config = legacy.private_json(configuration)
-    require(config.get("version") == 1 and config.get("repo") == str(git.repo) and config.get("uid") == os.getuid() and config.get("command") == str(target) and legacy.SHA.fullmatch(config.get("commit", "")) and package.name == config["commit"], "INSTALL_CONFLICT: existing updater contract differs.")
+    require(config.get("version") == (2 if prebuilt else 1) and config.get("repo") == str(git.repo) and config.get("uid") == os.getuid() and config.get("command") == str(target) and legacy.SHA.fullmatch(config.get("commit", "")) and package.name == config["commit"], "INSTALL_CONFLICT: existing updater contract differs.")
     require(git.ancestor(config["commit"], "origin/main"), "INSTALL_CONFLICT: existing updater source is not on main.")
-    data = git.blob(config["commit"], "ops/serrian_update.py")
-    require(entry.read_bytes() == data and config.get("runtimeSha256") == legacy.digest(data), "INSTALL_CONFLICT: existing updater bytes changed.")
+    if prebuilt:
+        expected = {name: git.blob(config["commit"], "ops/" + name) for name in runtime.MODULES}
+        require(config.get("verifier") == str(package / "gh") and config.get("modules") == {name: legacy.digest(data) for name, data in expected.items()}, "INSTALL_CONFLICT: existing prebuilt package contract differs.")
+        for name, data in expected.items():
+            info = (package / name).lstat()
+            require(stat.S_ISREG(info.st_mode) and not (package / name).is_symlink() and info.st_uid == os.getuid() and not info.st_mode & 0o077 and (package / name).read_bytes() == data, "INSTALL_CONFLICT: existing prebuilt module bytes or permissions changed.")
+        verifier_info = (package / "gh").lstat()
+        require(stat.S_ISREG(verifier_info.st_mode) and not (package / "gh").is_symlink() and verifier_info.st_uid == os.getuid() and not verifier_info.st_mode & 0o077 and legacy.digest((package / "gh").read_bytes()) == runtime.GH_BINARY_SHA, "INSTALL_CONFLICT: existing verifier changed.")
+    else:
+        data = git.blob(config["commit"], "ops/serrian_update.py")
+        require(entry.read_bytes() == data and config.get("runtimeSha256") == legacy.digest(data), "INSTALL_CONFLICT: existing updater bytes changed.")
     # Decline to replace even a launcher while its own command is active.
     import fcntl
     descriptor = os.open(package / "update.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)

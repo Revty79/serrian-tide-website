@@ -37,3 +37,9 @@ drizzle/0160_world_canon_geography_copy.sql text eol=lf
 
 # Keep the new checked crossing migration identical across rehearsals and hosts.
 drizzle/0164_atlas_crossing_refinement.sql text eol=lf
+
+# New migrations 0173 onward are LF in every checkout; historical SQL is untouched.
+drizzle/017[3-9]_*.sql text eol=lf
+drizzle/01[89][0-9]_*.sql text eol=lf
+drizzle/0[2-9][0-9][0-9]_*.sql text eol=lf
+drizzle/[1-9][0-9][0-9][0-9]_*.sql text eol=lf

@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import os
+import stat
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -29,6 +31,34 @@ def statement():
 
 
 class PrebuiltTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX private-package permissions and flock")
+    def test_existing_prebuilt_upgrade_verifies_every_old_module_and_refuses_edits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); package = root / "prebuilt" / GOOD
+            package.mkdir(parents=True, mode=0o700)
+            target = root / "serrian-update"; target.write_bytes(installer.launcher(package)); target.chmod(0o755)
+            sources = {name: ("reviewed old " + name).encode() for name in updater.MODULES}
+            for name, data in sources.items(): (package / name).write_bytes(data); (package / name).chmod(0o600)
+            verifier = b"owned verifier fixture"; (package / "gh").write_bytes(verifier); (package / "gh").chmod(0o700)
+            config = {"version": 2, "repo": str(root), "uid": os.getuid(), "command": str(target), "commit": GOOD, "verifier": str(package / "gh"), "modules": {name: updater.legacy.digest(data) for name, data in sources.items()}}
+            (package / "installation.json").write_text(json.dumps(config)); (package / "installation.json").chmod(0o600)
+            git = SimpleNamespace(repo=root, ancestor=lambda *_args: True, blob=lambda _commit, name: sources[name.removeprefix("ops/")])
+            original_lstat = Path.lstat
+            def checked_stat(path, *args, **kwargs):
+                if path == target: return SimpleNamespace(st_mode=stat.S_IFREG | 0o755, st_uid=0, st_size=len(target.read_bytes()))
+                return original_lstat(path, *args, **kwargs)
+            with patch.object(Path, "lstat", checked_stat), patch.object(updater, "GH_BINARY_SHA", updater.legacy.digest(verifier)):
+                self.assertEqual(installer.prior_command(target, git, root), updater.legacy.digest(target.read_bytes()))
+                (package / "prebuilt_release.py").write_bytes(b"modified")
+                with self.assertRaisesRegex(updater.Stopped, "INSTALL_CONFLICT"):
+                    installer.prior_command(target, git, root)
+                (package / "prebuilt_release.py").write_bytes(sources["prebuilt_release.py"])
+                import fcntl
+                with (package / "update.lock").open("w") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    with self.assertRaisesRegex(updater.Stopped, "UPDATE_BUSY"):
+                        installer.prior_command(target, git, root)
+
     def test_fixed_repo_ids_source_attempt_subject_and_transparency_are_all_required(self):
         self.assertEqual(release.verify_statement(statement(), GOOD, DIGEST, PUBLICATION)["source"], GOOD)
         for field in statement()[0]["verificationResult"]["signature"]["certificate"]:
@@ -121,6 +151,16 @@ class PrebuiltTests(unittest.TestCase):
         with patch.object(Operator, "run", return_value=None) as invoke:
             operator.docker("create", "--name", "test", "image")
             self.assertEqual(invoke.call_args.args[0][:3], ["docker", "create", "--pull=never"])
+
+    def test_previous_image_with_older_ledger_cannot_be_an_automatic_rollback(self):
+        from ubuntu_deploy import Operator
+        cls = updater.adapter(Operator, None, SimpleNamespace(), None, None, None, None, {})
+        op = cls(Path.cwd(), GOOD)
+        host = {"report": {"database": {"ledger": [{"created_at": "10", "hash": "a" * 64}]}}}
+        with patch.object(updater.legacy, "deployed_commit", return_value=GOOD), patch.object(updater.legacy, "expected_ledger", return_value=[{"created_at": "10", "hashes": {"a" * 64}}]):
+            self.assertTrue(op.previous_application_compatible(host))
+        with patch.object(updater.legacy, "deployed_commit", return_value=GOOD), patch.object(updater.legacy, "expected_ledger", return_value=[]):
+            self.assertFalse(op.previous_application_compatible(host))
 
     def test_installer_fixed_root_scope_and_no_automatic_service_actions(self):
         self.assertIn("os.link(target, retained", installer.PUBLISH)

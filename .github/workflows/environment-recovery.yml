@@ -27,4 +27,6 @@ jobs:
           docker run --network none --name serrian-owned-atlas-continuity serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-continuity-disposable.test.ts
           docker run --network none --name serrian-owned-atlas-upgrade serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-upgrade-recovery-disposable.test.ts
           docker run --network none --name serrian-owned-atlas-capacity serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-capacity-disposable.test.ts
+      - name: Historical 0172 mixed checksum and read-only schema refusals
+        run: docker run --network none --env GITHUB_ACTIONS=true --env RUNNER_ENVIRONMENT=github-hosted --name serrian-owned-0172-compat serrian-recovery node --conditions=react-server --import tsx scripts/migration-0172-compat-disposable.test.ts --application
       # No backup, keys, source data or database files are uploaded as CI artifacts.

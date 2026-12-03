@@ -112,6 +112,13 @@ class DeploymentTests(unittest.TestCase):
             op.cutover(host, "new-image", "hash")
         self.assertFalse(op.states["old"])
 
+    def test_incompatible_previous_schema_never_restarts_even_with_equal_state(self):
+        op, host = self.case(healthy=False)
+        with patch.object(op, "previous_application_compatible", return_value=False), self.assertRaisesRegex(Refused, "UNSAFE_ROLLBACK"):
+            op.cutover(host, "new-image", "hash")
+        self.assertFalse(any(op.states.values()))
+        self.assertFalse(any(event[:2] == ("start", "old") for event in op.events))
+
     def test_memory_and_disk_fail_before_any_cutover(self):
         for available, disk in [(5 * GIB, 30 * GIB), (30 * GIB, 11 * GIB)]:
             with self.assertRaises(Refused):

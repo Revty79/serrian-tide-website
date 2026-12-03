@@ -190,13 +190,29 @@ def main():
         original_launcher = command_path.read_bytes()
         code, text, _ = invoke(repo / "ops/install_serrian_prebuilt_update.py", ["--repo", str(repo), "--commit", commit], "install-registry-unavailable")
         require(code != 0 and command_path.read_bytes() == original_launcher and op.inspect(old_id)["State"]["Running"], "INACCESSIBLE_REGISTRY_REPLACED_UPDATER")
+        # The currently installed prebuilt v2 must upgrade too, not merely v1.
+        # This is the genuine published/qualified Major Pass 1 tooling, with its
+        # own real CI and signature verification and no substituted old bytes.
+        previous_release = "1bb215aea7d544e3012ddad63ddef5eb0a6eb14a"
+        previous_bundle = task / "previous-prebuilt-tooling"
+        previous_bundle.mkdir(mode=0o700)
+        for name in ("install_serrian_prebuilt_update.py", "serrian_prebuilt_update.py", "prebuilt_release.py", "serrian_update.py"):
+            (previous_bundle / name).write_bytes(legacy.Git(repo).blob(previous_release, "ops/" + name))
+        code, text, _ = invoke(previous_bundle / "install_serrian_prebuilt_update.py", ["--repo", str(repo), "--commit", previous_release], "previous-prebuilt-install", original=True)
+        require(code == 0 and op.inspect(old_id)["State"]["Running"], "PREVIOUS_PREBUILT_INSTALL_FAILED")
+        previous_launcher = command_path.read_bytes()
         for scenario in ("install", "install-repeat"):
             code, text, _ = invoke(repo / "ops/install_serrian_prebuilt_update.py", ["--repo", str(repo), "--commit", commit], scenario)
             require(code == 0 and op.inspect(old_id)["State"]["Running"], "PREBUILT_INSTALLER_FAILED")
         require(any(p.read_bytes() == original_launcher for p in command_path.parent.glob(".serrian-update-retained-*")) and (old_package / "serrian_update.py").exists(), "OLD_UPDATER_NOT_RETAINED")
-        say("real original-to-prebuilt root launcher upgrade and repeat installation preserve old package/website")
+        require(any(p.read_bytes() == previous_launcher for p in command_path.parent.glob(".serrian-update-retained-*")), "PREVIOUS_PREBUILT_NOT_RETAINED")
+        say("real original and Major Pass 1 prebuilt v2 launcher upgrades and repeat installation preserve packages/website")
         entry = package / "serrian_prebuilt_update.py"
         arguments = ["--installation", str(package / "installation.json")]
+        code, text, _ = invoke(entry, [*arguments, "--status"], "read-only-status")
+        require(code == 0 and '"ledgerCompatible": true' in text and '"functionBodyExact": true' in text and op.inspect(old_id)["State"]["Running"], "READ_ONLY_0172_STATUS_FAILED")
+        status_events = json.loads((task / "read-only-status-events.json").read_text())
+        require(not any(event in status_events for event in ("pull", "stop", "start", "rename", "build", "buildx")), "STATUS_CHANGED_APPLICATION")
         for scenario in ("registry-unavailable", "mismatched-image", "corrupt-signature", "interrupted-download"):
             code, text, _ = invoke(entry, arguments, scenario)
             require(code != 0 and op.inspect(old_id)["State"]["Running"] and env_file.read_bytes() == original, "UNVERIFIED_IMAGE_CHANGED_WRITER")

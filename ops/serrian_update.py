@@ -169,14 +169,23 @@ def select_release(git, github):
     raise Stopped("NO_ELIGIBLE_UPDATE: no forward release in the latest 100 main commits has all required CI passes. Keep the running website and retry after CI succeeds. Local commits are never reset.")
 
 
+def migration_hashes(raw, tag):
+    lf = raw.replace(b"\r\n", b"\n")
+    hashes = {digest(raw), digest(lf), digest(lf.replace(b"\n", b"\r\n"))}
+    # Reviewed 0172 only: final CRLF, other 25 line endings LF. Canonical SQL
+    # identity is mandatory; this is not a general mixed-ending normalization.
+    if tag == "0172_world_continuity_unit_updates" and digest(lf) == "56b78b1389735f0fb07633b6d048266537898a6a2421e17103ae15bc37c2043c":
+        hashes.add("704ac132f4842c07d4d026bc08a54acefa24a0afbd5620a4af523565339b1cb0")
+    return hashes
+
+
 def expected_ledger(git, commit):
     journal = json.loads(git.blob(commit, "drizzle/meta/_journal.json"))
     result = []
     for index, entry in enumerate(journal["entries"]):
         require(entry["idx"] == index and re.fullmatch(r"[0-9]{4}_[A-Za-z0-9_]+", entry["tag"]), "MIGRATION_CONTRACT: invalid published migration history.")
         raw = git.blob(commit, "drizzle/" + entry["tag"] + ".sql")
-        lf = raw.replace(b"\r\n", b"\n")
-        result.append({"created_at": str(entry["when"]), "hashes": {digest(raw), digest(lf), digest(lf.replace(b"\n", b"\r\n"))}})
+        result.append({"created_at": str(entry["when"]), "hashes": migration_hashes(raw, entry["tag"])})
     return result
 
 

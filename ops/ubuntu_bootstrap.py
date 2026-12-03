@@ -119,7 +119,11 @@ class Bootstrap(Operator):
         for entry in journal["entries"]:
             data = self.run(["git", "show", self.commit + ":drizzle/" + entry["tag"] + ".sql"]).stdout
             lf = data.replace(b"\r\n", b"\n")
-            result.append({"timestamp": str(entry["when"]), "hashes": sorted({sha(data), sha(lf), sha(lf.replace(b"\n", b"\r\n"))})})
+            hashes = {sha(data), sha(lf), sha(lf.replace(b"\n", b"\r\n"))}
+            # Exact reviewed final-CRLF representation of historical 0172 only.
+            if entry["tag"] == "0172_world_continuity_unit_updates" and sha(lf) == "56b78b1389735f0fb07633b6d048266537898a6a2421e17103ae15bc37c2043c":
+                hashes.add("704ac132f4842c07d4d026bc08a54acefa24a0afbd5620a4af523565339b1cb0")
+            result.append({"timestamp": str(entry["when"]), "hashes": sorted(hashes)})
         return result
 
     def resources(self):

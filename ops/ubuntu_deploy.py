@@ -354,6 +354,7 @@ class Operator:
         renamed = False
         new_id = None
         old_stopped = False
+        previous_compatible = self.previous_application_compatible(host)
         self.save("cutover-plan.json", {"oldContainer": old["Id"], "oldImage": old["Image"], "newImage": image_id, "rollbackName": rollback, "originalRestart": restart, "commit": self.commit})
         try:
             self.docker("update", "--restart=no", old["Id"])
@@ -390,7 +391,7 @@ class Operator:
                     unchanged = self.check(host, image_id, source_hash, frozen=True)["stateHash"] == before
                 except Exception:
                     unchanged = False
-            if old_stopped and unchanged:
+            if old_stopped and unchanged and previous_compatible:
                 if renamed:
                     self.docker("rename", old["Id"], "serriantide")
                 self.docker("update", "--restart=" + restart, old["Id"])
@@ -398,8 +399,14 @@ class Operator:
                 require(self.await_health(old["Id"], 3003), "ROLLBACK_HEALTH: prior exact container needs operator review")
                 self.save("rollback.json", {"automaticRollback": True, "databaseAndFilesUnchanged": True, "oldContainer": old["Id"], "oldImage": old["Image"], "failedContainer": failed if new_id else None})
                 raise Refused("DEPLOY_FAILED_ROLLED_BACK: exact previous container restored; no database/file change was observed") from None
-            self.save("unsafe-rollback.json", {"automaticRollback": False, "reason": "state changed or equality not provable", "oldContainer": old["Id"], "newContainer": new_id, "bothRetained": True})
-            raise Refused("UNSAFE_ROLLBACK: accepted writes, migration, file changes or an unavailable witness prevent automatic rollback; retain both containers and use the reviewed recovery procedure") from None
+            self.save("unsafe-rollback.json", {"automaticRollback": False, "reason": "state changed, equality not provable or previous application schema incompatible", "previousApplicationCompatible": previous_compatible, "oldContainer": old["Id"], "newContainer": new_id, "bothRetained": True})
+            raise Refused("UNSAFE_ROLLBACK: accepted writes, migration, file changes, incompatible previous schema or an unavailable witness prevent automatic rollback; retain both containers and use the reviewed recovery procedure") from None
+
+    def previous_application_compatible(self, host):
+        # The original application-only operator keeps its existing contract.
+        # The verified updater additionally checks the prior exact source ledger
+        # when an owner has already migrated outside the updater.
+        return True
 
     def save(self, name, value):
         if self.output:

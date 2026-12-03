@@ -43,3 +43,17 @@ test("bootstrap recovery reaches its explicit input guard without an implicit ap
  assert.equal(result.stdout,"");
  assert.equal(result.stderr.trim(),"HOST_PROBE_FAILED: BOOTSTRAP_RECOVERY_PATH");
 });
+
+test("0172 accepts only its exact reviewed historical mixed representation",async()=>{
+ const tag="0172_world_continuity_unit_updates",lf=(await readFile(`drizzle/${tag}.sql`,"utf8")).replaceAll("\r\n","\n"),hash=(text:string)=>createHash("sha256").update(text).digest("hex"),mixed=lf.slice(0,-1)+"\r\n",alias="704ac132f4842c07d4d026bc08a54acefa24a0afbd5620a4af523565339b1cb0";
+ assert.equal(hash(lf),"56b78b1389735f0fb07633b6d048266537898a6a2421e17103ae15bc37c2043c");assert.equal(hash(mixed),alias);
+ assert(migrationHashes(Buffer.from(lf),tag).includes(alias));assert(migrationHashes(Buffer.from(lf.replaceAll("\n","\r\n")),tag).includes(alias));
+ assert(!migrationHashes(Buffer.from(lf),"0171_continuity_entrance_places").includes(alias));assert(!migrationHashes(Buffer.from(lf.replace("BEFORE INSERT","AFTER INSERT")),tag).includes(alias));
+ assert(!migrationHashes(Buffer.from(lf),tag).includes(hash(lf.replace("\n","\r\n"))));assert(!migrationHashes(Buffer.from(lf),tag).includes("0".repeat(64)));
+});
+
+test("all future migration paths use deterministic LF without changing historical attributes",async()=>{
+ for(const name of ["0173_future","0179_future","0180_future","0199_future","0200_future","0999_future","1000_future","9999_future"]){const result=spawnSync("git",["check-attr","eol","--",`drizzle/${name}.sql`],{encoding:"utf8",windowsHide:true});assert.equal(result.status,0);assert(result.stdout.trim().endsWith(": lf"));}
+ const old=spawnSync("git",["check-attr","eol","--","drizzle/0172_world_continuity_unit_updates.sql"],{encoding:"utf8",windowsHide:true});assert(old.stdout.trim().endsWith(": unspecified"));
+ const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));for(const entry of journal.entries.filter((e:{idx:number})=>e.idx>=173)){const bytes=await readFile(`drizzle/${entry.tag}.sql`);assert(!bytes.includes(13),"New migration SQL must contain LF only");assert.equal(bytes.at(-1),10,"New migration SQL requires a final LF");}
+});
