@@ -54,20 +54,31 @@ export async function safeDirectory(directory:string){
 export async function checkRootLayout(roots:EnvironmentProfile["roots"]){const values=ROOT_KINDS.map(k=>path.resolve(roots[k]));for(const p of values)await safeDirectory(p);for(let i=0;i<values.length;i++)for(let j=i+1;j<values.length;j++){const a=values[i].toLowerCase(),b=values[j].toLowerCase();requireCondition(a!==b&&!a.startsWith(b+path.sep)&&!b.startsWith(a+path.sep),"OVERLAPPING_ROOTS","The three private roots must be separate, non-overlapping directories.");}}
 export async function capacity(directory:string,required:number){const value=await statfs(directory,{bigint:true}),available=value.bavail*value.bsize;requireCondition(BigInt(Math.ceil(required))<=available,"INSUFFICIENT_SPACE","The destination does not have the required conservative free-space reserve.");return Number(available);}
 export async function writable(directory:string){await access(directory,constants.R_OK|constants.W_OK|constants.X_OK);}
+// Bound open streams and copy operations while retaining deterministic catalog
+// order. Drain every started operation before reporting any refusal.
+function privateFileIO(){
+ const active=new Set<Promise<void>>();let failure:unknown,failed=false;
+ return {async add(run:()=>Promise<void>){if(active.size>=8)await Promise.race(active);if(failed)throw failure;const done=Promise.resolve().then(run).catch(error=>{if(!failed){failed=true;failure=error;}}).finally(()=>active.delete(done));active.add(done);return {done};},async settle(){await Promise.all(active);},async finish(){await Promise.all(active);if(failed)throw failure;}};
+}
 export async function inventoryFiles(roots:EnvironmentProfile["roots"],fileLimit=250000,signal?:AbortSignal){
   requireCondition(fileLimit===250000||fileLimit===CATALOG_FILE_LIMIT,"FILE_LIMIT","Choose a supported private-file catalog bound.");
-  await checkRootLayout(roots);const result:StoredFile[]=[],links=new Map<string,{key:string;count:number;sha256:string}>(),names=new Set<string>();
+  await checkRootLayout(roots);const result:StoredFile[]=[],links=new Map<string,{key:string;count:number;sha256?:string;waiting?:StoredFile[]}>(),names=new Set<string>(),io=privateFileIO();
   async function walk(root:typeof ROOT_KINDS[number],relative:string){for(const e of (await readdir(path.join(roots[root],relative),{withFileTypes:true})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){signal?.throwIfAborted();const key=relative?relative+"/"+e.name:e.name;safeKey(key);const file=path.join(roots[root],...key.split("/")),s=await lstat(file,{bigint:true});requireCondition(!s.isSymbolicLink(),"LINKED_PATH","A private storage tree contains a symbolic link.");if(s.isDirectory())await walk(root,key);else{
     requireCondition(s.isFile()&&result.length<fileLimit,"FILE_LIMIT",fileLimit===250000?"Storage contains a non-file object or exceeds the documented 250,000-file snapshot bound.":"Storage contains a non-file object or exceeds the documented 500,000-file catalog bound.");const full=root+"/"+key,lower=full.toLowerCase();requireCondition(!names.has(lower),"PATH_COLLISION","Storage contains paths that collide on Windows.");names.add(lower);
-    const identity=root+":"+s.dev+":"+s.ino,anchor=links.get(identity),sha256=anchor?.sha256??await fileDigest(file);const row:StoredFile={root,key,bytes:Number(s.size),sha256};if(anchor&&anchor.count<512){row.linkTo=anchor.key;anchor.count++;}else links.set(identity,{key:full,count:1,sha256});result.push(row);
+    const identity=root+":"+s.dev+":"+s.ino,prior=links.get(identity),anchor=prior??{key:full,count:1,waiting:[]},row:StoredFile={root,key,bytes:Number(s.size),sha256:anchor.sha256??""};
+    if(prior&&prior.count<512){row.linkTo=prior.key;prior.count++;}else if(prior){prior.key=full;prior.count=1;}else links.set(identity,anchor);
+    result.push(row);if(!anchor.sha256)anchor.waiting!.push(row);
+    if(!prior)await io.add(async()=>{anchor.sha256=await fileDigest(file);for(const waiting of anchor.waiting!)waiting.sha256=anchor.sha256;delete anchor.waiting;});
   }}}
-  for(const root of ROOT_KINDS)await walk(root,"");return result;
+  try{for(const root of ROOT_KINDS)await walk(root,"");await io.finish();return result;}catch(error){await io.settle();throw error;}
 }
 export async function retainedFile(root:string,key:string){safeKey(key);let at=await realpath(root);for(const [i,part]of key.split("/").entries()){at=path.join(at,part);const s=await lstat(at);requireCondition(!s.isSymbolicLink()&&(i===key.split("/").length-1?s.isFile():s.isDirectory()),"LINKED_PATH","A retained object is missing or traverses a link.");}return at;}
 export async function copyFiles(files:StoredFile[],sourceRoots:EnvironmentProfile["roots"],destinationRoots:EnvironmentProfile["roots"],signal?:AbortSignal){
-  const byId=new Map(files.map(f=>[fileIdentity(f),f]));for(const f of files){signal?.throwIfAborted();const from=await retainedFile(sourceRoots[f.root],f.key),target=path.join(destinationRoots[f.root],...f.key.split("/"));let anchor:string|undefined;if(f.linkTo){const first=byId.get(f.linkTo);requireCondition(first&&first.root===f.root,"HARDLINK_IDENTITY","An internal hardlink has an invalid anchor.");anchor=path.join(destinationRoots[first.root],...first.key.split("/"));}
-    await publishRasterFile(from,target,f.sha256,f.bytes,anchor);
-  }
+  const byId=new Map(files.map(f=>[fileIdentity(f),f])),needed=new Set(files.flatMap(f=>f.linkTo?[f.linkTo]:[])),anchors=new Map<string,Promise<void>>(),io=privateFileIO();
+  try{for(const f of files){signal?.throwIfAborted();let anchor:string|undefined,ready:Promise<void>|undefined;if(f.linkTo){const first=byId.get(f.linkTo);requireCondition(first&&first.root===f.root,"HARDLINK_IDENTITY","An internal hardlink has an invalid anchor.");anchor=path.join(destinationRoots[first.root],...first.key.split("/"));ready=anchors.get(f.linkTo);requireCondition(ready,"HARDLINK_IDENTITY","A hardlink anchor must precede its dependent file.");}
+    const {done}=await io.add(async()=>{await ready;signal?.throwIfAborted();const from=await retainedFile(sourceRoots[f.root],f.key),target=path.join(destinationRoots[f.root],...f.key.split("/"));await publishRasterFile(from,target,f.sha256,f.bytes,anchor);});
+    if(needed.has(fileIdentity(f)))anchors.set(fileIdentity(f),done);
+  }await io.finish();}catch(error){await io.settle();throw error;}
 }
 export type PrivateKey={version:1;keyId:string;publicKey:string;privateKey:string;encryptionKey:string};
 export type TrustKey=Pick<PrivateKey,"version"|"keyId"|"publicKey">;
