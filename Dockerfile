@@ -27,7 +27,7 @@ RUN mkdir /runtime-libs && ldd /usr/lib/postgresql/18/bin/postgres /usr/lib/post
 FROM ubuntu:24.04 AS runtime
 ARG SERRIAN_BUILD_COMMIT
 LABEL org.opencontainers.image.revision="$SERRIAN_BUILD_COMMIT" org.serriantide.mode="website" org.opencontainers.image.source="https://github.com/Revty79/serrian-tide-website"
-RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates locales git libatomic1 libstdc++6 && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y ca-certificates locales tzdata git libatomic1 libstdc++6 && rm -rf /var/lib/apt/lists/* \
  && if getent group 1000 >/dev/null; then existing_group="$(getent group 1000 | cut -d: -f1)"; if [ "$existing_group" != node ]; then groupmod --new-name node "$existing_group"; fi; else groupadd --gid 1000 node; fi \
  && if getent passwd 1000 >/dev/null; then existing_user="$(getent passwd 1000 | cut -d: -f1)"; if [ "$existing_user" != node ]; then usermod --login node "$existing_user"; fi; usermod --home /home/node --move-home node; else useradd --uid 1000 --gid node --create-home node; fi \
  && test "$(id -u node)" = 1000 && test "$(id -g node)" = 1000
@@ -36,7 +36,7 @@ WORKDIR /app
 COPY --from=postgres-tools /usr/lib/postgresql/18 /usr/lib/postgresql/18
 COPY --from=postgres-tools /usr/share/postgresql /usr/share/postgresql
 COPY --from=postgres-tools /runtime-libs/ /usr/local/lib/
-RUN ldconfig && test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.39' && node --version && /usr/lib/postgresql/18/bin/pg_dump --version && /usr/lib/postgresql/18/bin/pg_restore --version && /usr/lib/postgresql/18/bin/psql --version
+RUN ldconfig && test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.39' && test -f /usr/share/zoneinfo/UTC && test -f /usr/share/zoneinfo/America/Denver && node --version && /usr/lib/postgresql/18/bin/pg_dump --version && /usr/lib/postgresql/18/bin/pg_restore --version && /usr/lib/postgresql/18/bin/psql --version
 ENV PATH="/usr/lib/postgresql/18/bin:${PATH}" NEXT_TELEMETRY_DISABLED=1 SERRIAN_RELEASE_COMMIT="$SERRIAN_BUILD_COMMIT" NODE_ENV=production
 COPY --from=build /app /app
 # Image remains public-code only. The service user owns only explicitly mounted data/cache.
