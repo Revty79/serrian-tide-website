@@ -21,6 +21,17 @@ async function main() {
     await page.getByText("You are editing", {exact:true}).waitFor(); await page.getByText("Create a map", { exact: true }).click(); await page.getByLabel("New map name", { exact: true }).fill("Browser village"); await page.getByLabel("Map family", { exact: true }).selectOption("tactical"); await page.getByRole("button", { name: "Create map", exact: true }).waitFor({ state: "visible" });
     await page.getByRole("button", { name: "Create map", exact: true }).click(); await page.locator("canvas").waitFor(); await page.getByRole("status").filter({ hasText: "Saved · revision 1" }).waitFor();
     const mapId = (await fixture.pool.query("select id from world_pixel_map where world_id=$1", [worldId])).rows[0].id;
+    // Owner regression: choosing a tool must not scroll the canvas out of view.
+    for(const viewport of [{width:1680,height:1100},{width:390,height:844}]){
+      await page.setViewportSize(viewport);await page.locator("canvas").scrollIntoViewIfNeeded();
+      const y=await page.evaluate(()=>window.scrollY);
+      await page.getByRole("button",{name:"object",exact:true}).click();
+      const c=await page.locator("canvas").boundingBox(),t=await page.getByRole("region",{name:"Canvas editing toolbar",exact:true}).boundingBox();
+      await page.screenshot({path:`artifacts/atlas-v2/canvas-tools-${viewport.width}.png`});
+      await writeFile(`artifacts/atlas-v2/canvas-tools-${viewport.width}.json`,JSON.stringify({viewport,canvas:c,toolbar:t,scrollBefore:y,scrollAfter:await page.evaluate(()=>window.scrollY)},null,2));
+      assert.ok(c&&t);assert.ok(t.y>=0&&t.y+t.height<=viewport.height,"Tool bar remains in the viewport");assert.ok(c.y+c.height>t.y+t.height&&c.y<viewport.height,"Canvas remains visible beside tool selection");assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-y)<3,"Choosing a tool must not require a vertical page round trip");
+    }
+    await page.setViewportSize({width:1680,height:1100});await page.getByRole("button",{name:"brush",exact:true}).click();
     await page.getByRole("button", { name: "Grass", exact: true }).click(); const canvas = page.locator("canvas"); await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox(); assert.ok(box);
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 8 }); await page.mouse.up();
     await page.getByRole("button", { name: "Save map", exact: true }).waitFor({ state: "visible" }); await page.getByRole("button", { name: "Save map", exact: true }).click(); await page.getByRole("status").filter({ hasText: "Saved · revision 2" }).waitFor();
