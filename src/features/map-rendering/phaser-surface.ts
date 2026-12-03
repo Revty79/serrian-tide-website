@@ -128,7 +128,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         if(!feature.visible||feature.layer!==layer.id||(feature.kind!=="terrain"&&feature.kind!=="route"))continue;
         const pattern=stamp(feature.tile as MapTile);if(!pattern)continue;ctx.fillStyle=ctx.strokeStyle=pattern;
         for(const offset of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
-          ctx.beginPath();terrainOutline(feature).forEach((p,n)=>{if(n)ctx.lineTo((p.x+offset)*unit,p.y*unit);else ctx.moveTo((p.x+offset)*unit,p.y*unit);});
+          ctx.beginPath();terrainOutline(feature).forEach((p,n)=>{const center=feature.kind==="route"?.5:0;if(n)ctx.lineTo((p.x+offset+center)*unit,(p.y+center)*unit);else ctx.moveTo((p.x+offset+center)*unit,(p.y+center)*unit);});
           if(feature.kind==="terrain"){ctx.closePath();ctx.fill("evenodd");}else{ctx.lineWidth=feature.width*unit;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();}
         }
       }

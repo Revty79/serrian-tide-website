@@ -33,6 +33,7 @@ export const mapDocument = z.object({ version: z.literal(1), constructionVersion
    for(const feature of doc.geography){
     if(!doc.layers.some(l=>l.id===feature.layer))issue("A geographic feature needs its original map layer.");
     if(featurePoints(feature).some(p=>p.y>doc.height||p.x<(doc.wrapEastWest?-doc.width:0)||p.x>(doc.wrapEastWest?doc.width*2:doc.width))||doc.wrapEastWest&&featureBounds(feature).x1-featureBounds(feature).x0>doc.width)issue("A complete geographic feature must fit its logical map extent.");
+    if("transition"in feature&&feature.transition?.interiorFrame!==undefined&&!validTile(doc,{artwork:feature.tile.artwork,frame:feature.transition.interiorFrame}))issue("A path interior requires its exact pinned artwork frame.");
     if("tile"in feature&&!validTile(doc,feature.tile)||"transition"in feature&&feature.transition&&feature.transition.frames.some(frame=>!validTile(doc,{artwork:feature.tile.artwork,frame})))issue("Geographic artwork and transitions require exact pinned frames.");
    }
   }

@@ -3,8 +3,8 @@ import type {MapDocument,MapTileValue} from "./map-document";
 
 const point=z.object({x:z.number().finite().min(-32768).max(65536),y:z.number().finite().min(0).max(32768)}).strict();
 const color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const transition=z.object({frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional()}).strict();
-export const mapConstructionSketch=z.object({kind:z.enum(["terrain","boundary","label","marker"]),layer:z.uuid(),points:z.array(point).min(1).max(128),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict();
+const transition=z.object({interiorFrame:z.number().int().min(0).max(4095).optional(),frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional()}).strict();
+export const mapConstructionSketch=z.object({kind:z.enum(["terrain","route","boundary","label","marker"]),layer:z.uuid(),points:z.array(point).min(1).max(128),width:z.number().int().min(1).max(256).optional(),snapRoutes:z.boolean().optional(),transition:transition.optional(),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict();
 export type MapConstructionSketch=z.infer<typeof mapConstructionSketch>;
 export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
  const common={id:z.uuid(),layer:z.uuid(),name:z.string().max(160),classification:z.string().max(80),geographyId:z.uuid().nullable(),visible:z.boolean(),protected:z.boolean(),minZoom:z.number().finite().min(.00001).max(8),maxZoom:z.number().finite().min(.00001).max(8)};
@@ -18,6 +18,7 @@ export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
   if(feature.minZoom>feature.maxZoom)ctx.addIssue({code:"custom",message:"The label's zoom interval must be in order."});
   if(feature.kind==="label"&&!feature.name.trim())ctx.addIssue({code:"custom",message:"Enter some label text."});
   if(feature.kind==="terrain"&&Math.abs(polygonArea(feature.points))<.000001)ctx.addIssue({code:"custom",message:"A terrain outline needs some area. Move a corner."});
+  if(feature.kind==="route"&&!feature.points.some(p=>p.x!==feature.points[0].x||p.y!==feature.points[0].y))ctx.addIssue({code:"custom",message:"A path needs at least two distinct points."});
  });
 }
 export type MapGeographicFeature=z.infer<ReturnType<typeof geographicFeatureSchema>>;
@@ -39,17 +40,18 @@ export function featureBounds(feature:MapGeographicFeature):GeographicBounds{
  return{x0:Math.min(...points.map(p=>p.x))-padding,y0:Math.min(...points.map(p=>p.y))-padding,x1:Math.max(...points.map(p=>p.x))+padding,y1:Math.max(...points.map(p=>p.y))+padding};
 }
 const intersects=(a:GeographicBounds,b:GeographicBounds)=>a.x0<=b.x1&&a.x1>=b.x0&&a.y0<=b.y1&&a.y1>=b.y0;
-type IndexedFeature={feature:MapGeographicFeature;order:number;bounds:GeographicBounds;offset:number};
+type IndexedFeature={feature:MapGeographicFeature;order:number;bounds:GeographicBounds;offset:number;segment?:number};
 type Node={bounds:GeographicBounds;items?:IndexedFeature[];left?:Node;right?:Node};
 function tree(items:IndexedFeature[]):Node|undefined{
  if(!items.length)return;
- const bounds={x0:Math.min(...items.map(i=>i.bounds.x0)),y0:Math.min(...items.map(i=>i.bounds.y0)),x1:Math.max(...items.map(i=>i.bounds.x1)),y1:Math.max(...items.map(i=>i.bounds.y1))};
+ const bounds={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};for(const item of items){bounds.x0=Math.min(bounds.x0,item.bounds.x0);bounds.y0=Math.min(bounds.y0,item.bounds.y0);bounds.x1=Math.max(bounds.x1,item.bounds.x1);bounds.y1=Math.max(bounds.y1,item.bounds.y1);}
  if(items.length<=8)return{bounds,items};
  const axis=bounds.x1-bounds.x0>=bounds.y1-bounds.y0?"x0":"y0";items.sort((a,b)=>a.bounds[axis]-b.bounds[axis]);const half=Math.floor(items.length/2);
  return{bounds,left:tree(items.slice(0,half)),right:tree(items.slice(half))};
 }
 function candidates(node:Node|undefined,bounds:GeographicBounds,result:IndexedFeature[]){if(!node||!intersects(node.bounds,bounds))return;if(node.items){for(const item of node.items)if(intersects(item.bounds,bounds))result.push(item);}else{candidates(node.left,bounds,result);candidates(node.right,bounds,result);}}
 export function segmentDistance(point:GeographicPoint,a:GeographicPoint,b:GeographicPoint){const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0;return Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy);}
+export function routeCovers(point:GeographicPoint,a:GeographicPoint,b:GeographicPoint,radius:number){const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0,x=point.x-a.x-t*dx,y=point.y-a.y-t*dy,d=x*x+y*y,r=radius*radius;return d<r-.000000001||Math.abs(d-r)<=.000000001&&(y>0||y===0&&x>=0);}
 type TerrainChunk={tiles:(MapTileValue|null)[];features:(MapGeographicFeature|undefined)[]};
 
 /** A spatial tree and two 48-chunk caches. Neither construction nor painting
@@ -63,7 +65,10 @@ export class MapTerrainIndex{
    const items:IndexedFeature[]=[];
    for(const[order,feature]of(document.geography??[]).entries())if(feature.layer===layer.id&&feature.visible&&(feature.kind==="terrain"||feature.kind==="route")){
     const bounds=featureBounds(feature);
-    for(const offset of document.wrapEastWest?[-document.width,0,document.width]:[0])items.push({feature,order,offset,bounds:{...bounds,x0:bounds.x0+offset,x1:bounds.x1+offset}});
+    for(const offset of document.wrapEastWest?[-document.width,0,document.width]:[0]){
+      if(feature.kind==="route")for(let segment=1;segment<feature.points.length;segment++){const a=feature.points[segment-1],b=feature.points[segment],pad=feature.width/2;items.push({feature,order,offset,segment,bounds:{x0:Math.min(a.x,b.x)+offset-pad,x1:Math.max(a.x,b.x)+offset+pad,y0:Math.min(a.y,b.y)-pad,y1:Math.max(a.y,b.y)+pad}});}
+      else items.push({feature,order,offset,bounds:{...bounds,x0:bounds.x0+offset,x1:bounds.x1+offset}});
+    }
    }
    this.roots.set(layer.id,tree(items));
   }
@@ -73,16 +78,18 @@ export class MapTerrainIndex{
   const key=`${layer}:${cx}:${cy}`,cached=this.raw.get(key);if(cached){this.raw.delete(key);this.raw.set(key,cached);return cached;}
   const background=this.document.layers.find(l=>l.id===layer)?.background??null,tiles:(MapTileValue|null)[]=Array(1024).fill(background),features:(MapGeographicFeature|undefined)[]=Array(1024);
   const x0=cx*32,y0=cy*32,items:IndexedFeature[]=[];candidates(this.roots.get(layer),{x0,y0,x1:x0+32,y1:y0+32},items);items.sort((a,b)=>a.order-b.order);
-  for(const{feature,offset}of items){
+  let previous:MapGeographicFeature|undefined,covered=new Uint8Array(1024),remaining=1024;
+  for(const{feature,offset,segment,bounds}of items){
+   if(feature!==previous){covered=new Uint8Array(1024);remaining=1024;previous=feature;}
    if(feature.kind==="terrain")for(let row=0;row<32&&y0+row<this.document.height;row++){
     const y=y0+row+.5,crossings:number[]=[];
     const points=terrainOutline(feature);for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a.y>y)!==(b.y>y))crossings.push(offset+a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));}
     crossings.sort((a,b)=>a-b);
     for(let i=0;i+1<crossings.length;i+=2){const first=Math.max(0,Math.ceil(crossings[i]-.5)-x0),end=Math.min(32,this.document.width-x0,Math.ceil(crossings[i+1]-.5)-x0);if(end>first){tiles.fill(feature.tile,row*32+first,row*32+end);features.fill(feature,row*32+first,row*32+end);}}
    }
-   else if(feature.kind==="route")for(let row=0;row<32&&y0+row<this.document.height;row++)for(let col=0;col<32&&x0+col<this.document.width;col++){
-    const point={x:x0+col+.5-offset,y:y0+row+.5};
-    for(let i=1;i<feature.points.length;i++)if(segmentDistance(point,feature.points[i-1],feature.points[i])<=feature.width/2){tiles[row*32+col]=feature.tile;features[row*32+col]=feature;break;}
+   else if(feature.kind==="route"&&remaining)for(let row=Math.max(0,Math.floor(bounds.y0-y0));row<Math.min(32,this.document.height-y0,Math.ceil(bounds.y1-y0)+1);row++)for(let col=Math.max(0,Math.floor(bounds.x0-x0));col<Math.min(32,this.document.width-x0,Math.ceil(bounds.x1-x0)+1);col++){
+    const index=row*32+col;if(covered[index])continue;const point={x:x0+col-offset,y:y0+row};
+    if(routeCovers(point,feature.points[segment!-1],feature.points[segment!],feature.width/2)){tiles[index]=feature.tile;features[index]=feature;covered[index]=1;remaining--;}
    }
   }
   const value={tiles,features};this.raw.set(key,value);if(this.raw.size>48)this.raw.delete(this.raw.keys().next().value!);return value;
@@ -97,7 +104,8 @@ export class MapTerrainIndex{
     const feature=chunk.features[n];if(!feature||(feature.kind!=="terrain"&&feature.kind!=="route")||!feature.transition)continue;
     const px=cx*32+n%32,py=cy*32+Math.floor(n/32);let mask=0;
     for(const[dx,dy,bit]of [[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]]){const tile=this.original(layer,px+dx,py+dy);if(tile&&tile.artwork===feature.tile.artwork&&feature.transition.frames.includes(tile.frame))mask|=bit;}
-    result[n]={...feature.tile,frame:feature.transition.frames[mask],turn:feature.transition.turns?.[mask]??0};
+    const fill=feature.kind==="route"&&feature.width>1&&feature.transition.interiorFrame!==undefined&&(mask===7||mask===11||mask===13||mask===14||mask===15);
+    result[n]={...feature.tile,frame:fill?feature.transition.interiorFrame!:feature.transition.frames[mask],turn:fill?0:feature.transition.turns?.[mask]??0};
    }
    this.displayed.set(key,result);if(this.displayed.size>48)this.displayed.delete(this.displayed.keys().next().value!);
   }

@@ -4,7 +4,7 @@ import type { MapPoint } from "./model";
 
 export type MapDraft = { document: MapDocument; bodies: Record<string, MapChunk>; baseChunks?: MapDocument["chunks"]; sketch?:MapConstructionSketch };
 export type PaintTool = "brush" | "erase" | "reset" | "fill" | "line" | "rectangle" | "outline";
-export type MapAutotile={frames:readonly number[];turns?:readonly number[]};
+export type MapAutotile={interiorFrame?:number;frames:readonly number[];turns?:readonly number[]};
 export const MAX_EDIT_CELLS = 1024 * 1024;
 const MAX_AUTOTILE_CELLS = MAX_EDIT_CELLS + 8192;
 type PaintProgress = { signal?: AbortSignal; onProgress?: (visited: number) => void };
