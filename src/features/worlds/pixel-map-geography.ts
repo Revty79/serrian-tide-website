@@ -1,5 +1,5 @@
 import "server-only";
-import type {MapDocument} from "@/features/map-rendering/map-document";
+import type {MapDocument,MapObject} from "@/features/map-rendering/map-document";
 import {geographicPrivatePlaces} from "./geographic-privacy";
 import type {WorldTransaction} from "./world-access-service";
 
@@ -12,3 +12,10 @@ export function ordinaryMapGeography(document:MapDocument,hidden:ReadonlySet<str
  return{...document,geography:document.geography.filter(f=>f.visible&&!f.protected&&visible.has(f.layer)).map(f=>({...f,geographyId:f.geographyId&&hidden.has(f.geographyId)?null:f.geographyId}))};
 }
 export const mapHasBase=(document:MapDocument,layer:string)=>!!document.layers.find(l=>l.id===layer)?.background||!!document.geography?.some(f=>f.layer===layer&&f.visible&&(f.kind==="terrain"||f.kind==="route"));
+export function ordinaryMapObject(object:MapObject,hidden:ReadonlySet<string>):MapObject{
+ const safe={...object,mechanics:{}};
+ if(!object.structure)return safe;
+ if(object.structure.protected){delete safe.structure;return safe;}
+ const structure={...object.structure};for(const field of ["townId","placeId","shopId","geographyId"]as const)if(structure[field]&&hidden.has(structure[field]))structure[field]=null;
+ return{...safe,structure};
+}

@@ -61,6 +61,12 @@
       "tag": "0177_map_geographic_construction",
       "when": 1796321000000,
       "sha256": "abb5844f8257c818e13775d560a0da2944b5ff6955b6d740788768fa5ad2822a"
+    },
+    {
+      "idx": 178,
+      "tag": "0178_map_settlement_structures",
+      "when": 1796322000000,
+      "sha256": "3dda61b76a6447c25d459bb2580f089281acadac61d6cd3a4f6f7ffdd0114443"
     }
   ]
 }

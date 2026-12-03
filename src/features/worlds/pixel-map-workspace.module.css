@@ -13,7 +13,7 @@
 .palette label { display: block; }
 .properties { grid-column: 1 / -1; }
 .canvas { min-width: 0; overscroll-behavior: contain; }
-.frame { height: min(65dvh, 680px); min-height: 320px; }
+.frame { position: relative; height: min(65dvh, 680px); min-height: 320px; }
 .workspace[data-expanded] { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: .65rem; z-index: 1000; background: var(--st-page); color: var(--st-text); border: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; overscroll-behavior: none; }
 .workspace[data-expanded]::backdrop { background: var(--st-page); }
 .workspace[data-expanded] > * { margin-block: 0; flex: 0 0 auto; }
@@ -52,7 +52,9 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
   .palette { max-height: 160px; }
   .palette details { margin-top: 0; }
-  .frame { height: 50dvh; min-height: 240px; }
+  .frame { position: relative; height: 50dvh; min-height: 240px; }
   .properties { max-height: none; }
   .toolbar { top: calc(var(--st-navigation-height, 0px) + .25rem); }
 }
+
+.placementStatus { position: absolute; top: .5rem; left: .5rem; max-width: calc(100% - 1rem); z-index: 5; pointer-events: none; margin: 0; border-radius: .4rem; padding: .35rem .5rem; background: var(--st-surface); color: var(--st-text); font-size: .85rem; }

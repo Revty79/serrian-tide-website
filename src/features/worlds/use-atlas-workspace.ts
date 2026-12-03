@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
  * viewport fallback even inside an ancestor with a CSS backdrop/filter. */
 export function useAtlasWorkspace(root: RefObject<HTMLElement | null>) {
   const previousFocus = useRef<HTMLElement | null>(null);
+  const previousScroll=useRef<{x:number;y:number}|null>(null);
   const relocation = useRef<{element:HTMLElement; marker:Comment}|null>(null);
   const [expanded, setExpanded] = useState(false), expandedRef = useRef(false);
   const exit = useCallback(async () => {
@@ -22,6 +23,7 @@ export function useAtlasWorkspace(root: RefObject<HTMLElement | null>) {
     const element = root.current;
     if (!element || expandedRef.current) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    previousScroll.current={x:window.scrollX,y:window.scrollY};
     expandedRef.current = true; setExpanded(true);
     try {
       if (!element.requestFullscreen) throw Error("Use viewport workspace");
@@ -36,7 +38,7 @@ export function useAtlasWorkspace(root: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!expanded) return;
     const element = root.current!;
-    const scroll = { x: window.scrollX, y: window.scrollY }, overflow = document.body.style.overflow;
+    const scroll = previousScroll.current??{ x: window.scrollX, y: window.scrollY }, overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const inactive: { element: HTMLElement; inert: boolean }[] = [];
     for (let branch: HTMLElement | null = element; branch?.parentElement; branch = branch.parentElement) {

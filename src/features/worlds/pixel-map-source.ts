@@ -1,5 +1,5 @@
 import "server-only";
-import {ordinaryMapGeography,hiddenMapPlaces,mapHasBase} from "./pixel-map-geography";
+import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase} from "./pixel-map-geography";
 import { sql } from "drizzle-orm";
 import { mapDocument, type MapChunk, type MapDocument } from "@/features/map-rendering/map-document";
 import type { WorldTransaction } from "./world-access-service";
@@ -10,8 +10,8 @@ import { WorldError } from "./world-errors";
  * its reader. Projection bodies are immutable CAS entries; no original map,
  * head, history, source chunk or private annotation is changed. */
 export async function ordinaryPixelSource(tx: WorldTransaction, raw: unknown,worldId?:string): Promise<MapDocument> {
-  const parsed=mapDocument.parse(raw);if(parsed.geography?.length&&!worldId)throw new WorldError("Geographic source projection requires its original World scope.",409);
-  const document=ordinaryMapGeography(parsed,worldId?await hiddenMapPlaces(tx,worldId):new Set()), layers = document.layers.filter(l => l.visible), visible = new Set(layers.map(l => l.id));
+  const parsed=mapDocument.parse(raw);if((parsed.geography?.length||parsed.objects.some(o=>o.structure))&&!worldId)throw new WorldError("Geographic source projection requires its original World scope.",409);
+  const hidden=worldId?await hiddenMapPlaces(tx,worldId):new Set<string>(),document=ordinaryMapGeography(parsed,hidden), layers = document.layers.filter(l => l.visible), visible = new Set(layers.map(l => l.id));
   const chunks: Record<string, string> = {}, projected = new Map<string, string>();
   const selected = Object.entries(document.chunks).filter(([key]) => visible.has(key.split(":")[0]));
   const hashes = [...new Set(selected.map(([, hash]) => hash))];
@@ -31,7 +31,7 @@ export async function ordinaryPixelSource(tx: WorldTransaction, raw: unknown,wor
    }
   }
   selected.forEach(([key, hash]) => { if(painted.has(hash)||!overlays.has(hash)&&mapHasBase(document,key.split(":")[0]))chunks[key] = projected.get(hash)!; });
-  const objects = document.objects.filter(o => visible.has(o.layer)).map(o => { used.add(o.tile.artwork); return { ...o, mechanics: {} }; });
+  const objects = document.objects.filter(o => visible.has(o.layer)).map(o => { used.add(o.tile.artwork); return ordinaryMapObject(o,hidden); });
   for(const feature of document.geography??[])if("tile"in feature)used.add(feature.tile.artwork);
   const artwork = document.artwork.filter(a => used.has(a.id)); if (!artwork.length) artwork.push({ id: "starter", version: 1, framePixels: document.artworkPixels, columns: 4, rows: 4 });
   return mapDocument.parse({ ...document, layers: layers.length ? layers : [{ id: document.layers[0].id, name: "Ground", visible: true, locked: false, opacity: 1 }], objects, artwork, chunks });

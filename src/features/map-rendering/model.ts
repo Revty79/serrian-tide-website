@@ -41,7 +41,7 @@ export interface MapRenderReader {
 }
 export type MapOverviewSpan = Readonly<{ x: number; y: number; width: number; height: number; tile: MapTile | null; opacity?: number; clear?: boolean }>;
 export type MapPoint = Readonly<{ x: number; y: number }>;
-export type MapPointer = Readonly<{ phase: "down" | "move" | "up" | "cancel"; point: MapPoint; buttons: number; pointerType: string }>;
+export type MapPointer = Readonly<{ phase: "down" | "move" | "up" | "cancel"; point: MapPoint; precise?:MapPoint; buttons: number; pointerType: string }>;
 export type MapCamera = Readonly<{ x: number; y: number; zoom: number }>;
 export type MapSurfaceStats = Readonly<{
   backend: "WebGL" | "Canvas";
@@ -52,6 +52,7 @@ export type MapSurfaceStats = Readonly<{
   camera: MapCamera; frames: number; lastFrameMs: number;
 }>;
 export interface MapSurface {
+  preview?(object:MapRenderObject|null,invalid?:boolean):void;
   replace(reader: MapRenderReader): Promise<void>;
   fit(): void;
   center(point?: MapPoint): void;

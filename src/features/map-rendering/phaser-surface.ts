@@ -1,4 +1,5 @@
 import type PhaserTypes from "phaser";
+import {structureBounds} from "./map-structures";
 import {featureBounds,featurePoints,terrainOutline} from "./map-geography";
 import { installMapInput } from "./map-input";
 import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
@@ -29,7 +30,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   let overviewUrl: string | null = null;
   let overview: PhaserTypes.GameObjects.Image | undefined, overviewTexture: PhaserTypes.Textures.CanvasTexture | undefined;
   let lines: PhaserTypes.GameObjects.Graphics, showGrid = false, overviewMode = false;
-  let geographicLines:PhaserTypes.GameObjects.Graphics;
+  let geographicLines:PhaserTypes.GameObjects.Graphics,placementLines:PhaserTypes.GameObjects.Graphics;
+  let placement:{object:import("./model").MapRenderObject;invalid:boolean}|null=null;
+  const placementSprites:PhaserTypes.GameObjects.Image[]=[];
   const geographicDecorations=new Map<string,PhaserTypes.GameObjects.Text|PhaserTypes.GameObjects.Image>();
   let decorationBytes=0,declutteredLabels=0;
   let wrappedOverviews:PhaserTypes.GameObjects.Image[]=[];
@@ -50,7 +53,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const clearChunks = () => { for (const chunk of chunks.values()) { chunk.layer.destroy(); chunk.map.destroy(); } chunks.clear(); activeTiles = 0; };
   const clearSprites = () => { for (const sprite of sprites.values()) sprite.destroy(); sprites.clear(); };
   const point = (event: PointerEvent): MapPoint => { const box = game.canvas.getBoundingClientRect(); camera().preRender(); const p = camera().getWorldPoint(event.clientX - box.left, event.clientY - box.top); const x=Math.floor(p.x/cell);return { x: reader.wrapEastWest?((x%reader.width)+reader.width)%reader.width:x, y: Math.floor(p.y / cell) }; };
-  const notify = (event: PointerEvent, phase: MapPointer["phase"]) => options.onPointer?.({ phase, point: point(event), buttons: event.buttons, pointerType: event.pointerType });
+  const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {const box=game.canvas.getBoundingClientRect();camera().preRender();const p=camera().getWorldPoint(event.clientX-box.left,event.clientY-box.top),x=p.x/cell;options.onPointer?.({ phase, point: point(event),precise:{x:reader.wrapEastWest?((x%reader.width)+reader.width)%reader.width:x,y:p.y/cell}, buttons: event.buttons, pointerType: event.pointerType });};
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
@@ -273,13 +276,21 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
     for(const[key,item]of geographicDecorations)if(!wanted.has(key)){item.destroy();geographicDecorations.delete(key);}
   }
+  function renderPlacement(){
+    placementLines?.clear();for(const sprite of placementSprites)sprite.destroy();placementSprites.length=0;if(!placement||closed)return;
+    const{object,invalid}=placement,art=artwork.get(object.tile.artwork);if(!art)return;const pose=objectDrawing(object),b=structureBounds(object);
+    for(const offset of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
+      const sprite=scene.add.image((pose.x+offset)*cell,pose.y*cell,art.key,object.tile.frame).setOrigin(.5).setDisplaySize(pose.width*cell,pose.height*cell).setRotation(pose.turn*Math.PI/2).setFlip(pose.mirrorX,pose.mirrorY).setAlpha(.55).setDepth(10002);placementSprites.push(sprite);
+      placementLines.setDepth(10003).lineStyle(2/camera().zoom,invalid?0xed775f:0xb6d77b,.95).strokeRect((b.x0+offset)*cell,b.y0*cell,(b.x1-b.x0)*cell,(b.y1-b.y0)*cell);
+    }
+  }
   async function replace(next: MapRenderReader): Promise<void> {
     if (closed) return Promise.resolve();
     if (![next.width, next.height].every(n => Number.isInteger(n) && n > 0 && n <= LIMIT.mapEdge) || next.layers.length < 1 || next.layers.length > LIMIT.layers || new Set(next.layers.map(layer => layer.id)).size !== next.layers.length || next.layers.some(layer => !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) || next.artwork.length > 16 || new Set(next.artwork.map(art => art.id)).size !== next.artwork.length || next.objects.length > LIMIT.objects) throw Error("Map exceeds the renderer resource bounds");
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
-      const previous=reader;reader = next; clearChunks(); clearSprites(); await loadArtwork();
+      const previous=reader;reader = next;placement=null;renderPlacement(); clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
       await buildOverview(sequence,previous); chunkRevision = next.revision; cameraSignature = "";
     });
@@ -323,7 +334,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     constructor() { super("atlas-map"); }
     create() {
       lines = this.add.graphics();
-      highlights=this.add.graphics();geographicLines=this.add.graphics();
+      highlights=this.add.graphics();geographicLines=this.add.graphics();placementLines=this.add.graphics();
       camera().setBackgroundColor("#242921");
       void replace(initial).then(() => { if (closed) return; loaded = true; fit(); installInput(); resize.observe(parent); readyResolve(); }, readyReject);
     }
@@ -336,7 +347,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
       if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
-      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
+      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography();renderPlacement(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
   }
   const scene: PhaserTypes.Scene = new MapScene();
@@ -352,6 +363,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   try { await ready; } catch (error) { await dispose(); throw error; }
   return {
     overviewImage:()=>overviewTexture?(overviewUrl??=overviewTexture.canvas.toDataURL("image/png")):null,
+    preview:(object,invalid=false)=>{if(closed)return;placement=object?{object,invalid}:null;renderPlacement();},
     replace, fit, center: point => camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell),
     zoom, grid: visible => { showGrid = visible; renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {

@@ -14,6 +14,7 @@ export function installMapInput(canvas: HTMLCanvasElement, actions: InputActions
   const keys = new Set<string>(), pointers = new Map<number, PointerEvent>();
   let painting: number | undefined, panning: number | undefined;
   let previous: Position | undefined, pinch: (Position & { distance: number }) | undefined;
+  let hover:PointerEvent|undefined;
   canvas.tabIndex = 0;
   canvas.setAttribute("aria-label", "Map canvas. Arrow keys or W A S D pan; Space-drag or middle-drag pans; plus and minus zoom; Home fits the map.");
   canvas.style.touchAction = "none";
@@ -28,7 +29,8 @@ export function installMapInput(canvas: HTMLCanvasElement, actions: InputActions
       const event = pointers.get(painting);
       painting = undefined;
       if (event) actions.pointer(event, "cancel");
-    }
+    }else if(hover)actions.pointer(hover,"cancel");
+    hover=undefined;
     panning = undefined; previous = undefined; pinch = undefined;
     const ids = [...pointers.keys()]; pointers.clear();
     for (const id of ids) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
@@ -64,6 +66,7 @@ export function installMapInput(canvas: HTMLCanvasElement, actions: InputActions
     else { painting = event.pointerId; actions.pointer(event, "down"); }
   });
   listen("pointermove", event => {
+    hover=event;
     if (!inside(event)) { if (pointers.has(event.pointerId)) cancel(); return; }
     if (!pointers.has(event.pointerId)) { if (!event.buttons) actions.pointer(event, "move"); return; }
     event.preventDefault();
@@ -86,9 +89,10 @@ export function installMapInput(canvas: HTMLCanvasElement, actions: InputActions
     if (!pointers.has(event.pointerId)) return;
     event.preventDefault();
     if (painting === event.pointerId) { painting = undefined; actions.pointer(event, inside(event) ? "up" : "cancel"); }
+    hover=undefined;
     cancel();
   });
-  listen("pointerleave", event => { if (pointers.has(event.pointerId)) cancel(); });
+  listen("pointerleave", cancel);
   listen("pointercancel", cancel);
   listen("lostpointercapture", event => { if (pointers.has(event.pointerId)) cancel(); });
   window.addEventListener("blur", cancel, { signal });
