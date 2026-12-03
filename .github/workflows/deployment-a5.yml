@@ -165,6 +165,8 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-18 "$VERIFIED_LIBURING"
           fi
           /usr/lib/postgresql/18/bin/initdb --version
+      - name: Actual-image guided observer, offline rehearsal and committed interruption
+        run: node --conditions=react-server --import tsx scripts/guided-runtime-image.test.ts
       - name: Browser dependencies for the same production image
         run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Native Admin individual, sheet, ZIP, historical-map and measured village workflow
@@ -173,7 +175,5 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-portable-disposable.test.ts --provided-observer
       - name: Renderer loading, unavailable-image refusal, StrictMode and cleanup
         run: node --import tsx scripts/atlas-v2-renderer-browser.ts --lifecycle-only
-      - name: Actual-image guided observer, offline rehearsal and committed interruption
-        run: node --conditions=react-server --import tsx scripts/guided-runtime-image.test.ts
       # This job is mandatory in exact main release qualification. It uploads
       # no database, private image, source fixture, key or environment archive.

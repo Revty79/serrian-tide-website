@@ -10,7 +10,7 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
 
 /** Runs this main checkout's current inputs in an owned temporary runtime.
  * Never loads owner environment files, uses their .next, or restarts a service. */
-export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>, options:{artworkWrites?:boolean}={}) {
+export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean}={}) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
   const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
   let checkout:string;
@@ -60,7 +60,7 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
     while (Date.now() < deadline) { if (server.exitCode !== null) throw Error("Owned Next runtime stopped; inspect pass-1c-browser-runtime.log"); try { ready = (await fetch(`${base}/login`, { signal: AbortSignal.timeout(4000) })).ok; } catch { /* Startup only. */ } if (ready) break; await new Promise(resolve => setTimeout(resolve, 500)); }
     assert.ok(ready, "Owned runtime startup deadline exceeded");
     const executablePath=process.env.SERRIAN_TEST_CHROME??(process.platform==="win32"?"C:/Program Files/Google/Chrome/Application/chrome.exe":undefined);
-    browser = await chromium.launch({...(executablePath?{executablePath}:{}),headless: true });
+    browser = await chromium.launch({...(executablePath?{executablePath}:{}),headless: true,...(options.softwareRendering?{args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}:{}) });
     await run(browser, base);
   } finally {
     await browser?.close();
@@ -70,7 +70,7 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
     }else if (server?.pid && server.exitCode === null) {
       if (process.platform === "win32") {
         const state=execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",`Get-CimInstance Win32_Process -Filter 'ProcessId=${server.pid}' | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress`],{windowsHide:true,encoding:"utf8"}).trim();
-        if(state){const process=JSON.parse(state);assert.equal(process.ProcessId,server.pid);assert.ok(process.CommandLine.includes("node_modules/next/dist/bin/next")&&new RegExp(`--port[\\s\"]+${port}(?:\\s|\"|$)`).test(process.CommandLine),"Refuse stopping a reused or unrelated process");try{execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });}catch(error){if((error as{status?:number}).status!==128)throw error;/* Parent exited during cleanup; the owned port must still close below. */}}
+        if(state){const process=JSON.parse(state);assert.equal(process.ProcessId,server.pid);assert.ok(process.CommandLine.includes("node_modules/next/dist/bin/next")&&new RegExp(`--port[\\s\"]+${port}(?:\\s|\"|$)`).test(process.CommandLine),"Refuse stopping a reused or unrelated process");try{execFileSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });}catch(error){const remaining=execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",`Get-CimInstance Win32_Process -Filter 'ProcessId=${server.pid}' | Select-Object ProcessId | ConvertTo-Json -Compress`],{windowsHide:true,encoding:"utf8"}).trim();if(remaining)throw error;/* Proven exited parent; the owned port must still close below. */}}
       }
       else process.kill(-server.pid, "SIGTERM");
     }

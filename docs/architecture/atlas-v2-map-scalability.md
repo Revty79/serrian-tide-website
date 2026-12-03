@@ -31,15 +31,41 @@ The new 2E artwork manager/packages, comprehensive 2F proof and guided migration
 
 ## Native sparse-editor measurements
 
-The owned 2F browser uses only the website's controls to author and save a 64-square village: 4,096 ground cells, two layers, 24 objects, grass, shore/water, connected automatic roads, seven cottages, well, vegetation and imported fantasy/modern/science-fiction artwork. A normal reload matches the exact saved document. A one-cell edit sends one body (7,716 request bytes), compared with the four-body village save (17,487 bytes); the other three body hashes remain exact.
+The owned 2F browser uses only the website's controls to author and save a 64-square village: 4,096 ground cells, two layers, 24 objects, grass, shore/water, connected automatic roads, seven cottages, well, vegetation and imported fantasy/modern/science-fiction artwork. A normal reload matches the exact saved document. In the final measured journey, selecting Ground before the one-cell edit sends one changed body (10,927 request bytes), compared with the four-body village save (17,487 bytes); the other three body hashes remain exact. The earlier 7,716-byte sample painted on the structures layer. Its original receipts and screenshots remain retained rather than being relabeled as this different edit.
 
 The same saved village then expands through the reviewed northwest resize to 256 and 1024 square. All original chunks, objects and exact 3-ft calibration survive. Actual focused keyboard navigation, rectangular selection, a brush edit and normal reopening pass at each size. Expansion sends zero body payloads; the following one-cell edit sends one. No dense million-cell map is allocated.
 
 | Logical edge | Retained chunks after edit | Unique body bytes | Expansion through save acknowledgement | Edit request bytes | Pan p95 | Sampled JS heap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 256 | 6 | 11,408 | 1,962 ms | 7,826 | 18.2 ms | 162.2 MiB |
-| 1024 | 7 | 11,493 | 1,816 ms | 7,940 | 18.1 ms | 150.4 MiB |
+| 256 | 5 | 11,413 | 1,834 ms | 7,716 | 18.1 ms | 171.4 MiB |
+| 1024 | 6 | 11,498 | 1,863 ms | 7,830 | 18.1 ms | 129.4 MiB |
 
 Each pan sample contains 120 real animation frames; the village sample contains 240. The test retains an explicit 100-ms p95 investigation threshold and a 512-MiB sampled-heap threshold, alongside every existing renderer/storage/history/request safeguard. The sampled heap is not peak memory or total GPU memory, and expansion time includes client work and the database acknowledgement. These are development Chrome measurements on the previously documented 12-thread desktop (browser reports 8 GiB device memory), not physical low-end/phone qualification or a production-server benchmark. The exact-image hosted journey remains mandatory. Private receipts/screenshots are `pass-2f-village-*`, `pass-2f-scalability-results.json` and `pass-2f-sparse-256/1024.png` under ignored `artifacts/atlas-v2/`.
 
 The canvas now explicitly displays loading and a supported page-reload instruction on rendering failure. Ready state waits for the latest reader; cancelled/StrictMode mounts do not publish a stale surface. Actual lifecycle tests prove ready/loading acknowledgement, an unavailable image's actionable error, repeated/cancelled mounts and zero leaked canvases. Preserve the first offscreen screenshot and the subsequent pre-render screenshot as observer errors. The corrected native capture requires a visible canvas, its ready acknowledgement and actual rendered frames; it does not turn a blank startup surface into visual acceptance.
+
+The final local journey also observes individual native operations through the ready acknowledgement and two animation frames. These single wall-clock samples include Playwright scheduling, ordinary browser work and warm caches; they are not isolated CPU timings or statistical latency guarantees.
+
+| Operation | Observed time |
+| --- | ---: |
+| Fill 4,096 ground cells | 285 ms |
+| Paint the water rectangle | 516 ms |
+| Select Ground as active layer | 159 ms |
+| Save the village through database acknowledgement | 1,143 ms |
+| Paint one ground cell | 274 ms |
+| Save its one changed chunk | 1,188 ms |
+| Reload saved editor through rendering readiness | 2,495 ms |
+| Leave Atlas for Overview, with zero canvases remaining | 373 ms |
+| Reopen Atlas with the exact persisted map | 807 ms |
+
+The original expanded timing run completed those application and database checks but its Windows harness reported taskkill status 255 after the positively identified owned parent had exited. That run remains a cleanup refusal. The corrected harness independently checks the PID is absent and still requires its owned port to close; a remaining/reused PID or serving port refuses. The complete repeated native journey then exited zero. Private evidence is `pass-2f-operation-timings-cleanup-refusal.log` and `pass-2f-operation-timings-final.log`; earlier results remain under `before-operation-timings-*`. No owner process or port was stopped.
+
+## Hosted software-rendering refusal and measurement boundary
+
+The first exact-image Ubuntu artwork run exceeded the unchanged 100-ms sparse-pan p95 guard. Its original assertion did not retain the numeric sample/backend. A separate visible/focused Chromium 151 software-WebGL run reproduces 116.9-ms p95 at 256. An adaptive Canvas trial also produces 116.9 ms and was fully reverted; its code/result remain retained as a failed candidate. No backend optimization is claimed from it.
+
+Independent empty-page and decoration-only controls run near 60 fps. Reopening the same retained owned village in one context profiles at 50.1-ms p95, predominantly idle/native time. A diagnostic removal of backdrop blur reaches 16.8 ms; the shared card styling remains unchanged. That comparison is diagnostic only, and its hidden-canvas control cannot establish equivalent focused navigation. It qualifies no release. The native journey now completes all two-account functionality before closing the finished Admin page, then samples the one visible editor with the same dimensions, content, inputs, 100-ms p95, 512-MiB heap, persistence and renderer bounds. The resulting single-editor software/default hosted tests still require their actual passing results. Multiple simultaneously active software-composited contexts are not silently counted as a passed workload.
+
+The complete corrected journey passes at **66.9-ms p95 at both 256 and 1024** under visible/focused Chromium 151 / SwiftShader WebGL 1.0, with sampled heaps 88.9 and 101.8 MiB. It retains the populated village, both-account import/publication/update/archive/export assertions, exact database readback, 3-ft geometry, incremental requests and normal reopen/cleanup. Source renderer/backend and card appearance are unchanged. The older simultaneous-active-context workload remains failed; no claim of physical-device or multi-window software performance is made. The final hosted default-browser test remains mandatory. Private receipt: `pass-2f-single-editor-software-chromium-151.log`.
+
+The explicit `--software-renderer` diagnostic option is confined to newly owned browser fixtures and trusted local test content, following [Chromium's documented SwiftShader switches](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md). It changes no installed browser profile, website, server or release safeguard. Hardware timing evidence remains under `hardware-operation-timings-*`; failing software logs, the refused Canvas diff, blank-page controls and retained-map CPU profiles remain separate private artifacts.

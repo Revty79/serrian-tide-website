@@ -74,12 +74,16 @@ async function main(){
     for(const[name,fraction]of [["Sedan",.35],["Spacecraft",.7]] as const){await map.getByRole("button",{name,exact:true}).click();await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();assert.ok(b);await canvas.click({position:{x:b.width*fraction,y:b.height*.65}});}
     await map.getByRole("button",{name:"Save map",exact:true}).click();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 3$/}).waitFor();const genres=(await fixture.pool.query("select document->'objects' objects from world_pixel_map where id=$1",[saved.id])).rows[0].objects;assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===0&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===8&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));
     await map.screenshot({path:"artifacts/atlas-v2/pass-2e-native-cross-genre.png",fullPage:true});
+    // Both-account import/publication/update/export checks are complete. Keep
+    // the editor benchmark to one visible workspace; headless contexts can
+    // continue compositing the finished Admin page as another visible window.
+    if(process.argv.includes("--village")||process.argv.includes("--scalability"))await page.close();
     if(process.argv.includes("--village"))groups.push(await(await import("./atlas-v2-village-browser")).villageMapBrowser(map,fixture.pool,saved.id));
     if(process.argv.includes("--scalability"))groups.push(await(await import("./atlas-v2-scalability-browser")).scalabilityMapBrowser(map,fixture.pool,saved.id));
     assert.deepEqual(errors,[]);
     groups.push("native Admin individual upload, genre/rights/footprint configuration, validated image preview, explicit import and independent publication","separate G.O.D. immediately discovers official publication without redeployment; custom Atlas object save/reopen preserves exact ID/version, 2 by 3 footprint, bottom anchor and 3 ft tactical cells","native retained-file update and archive preserve version-one map images; portable fantasy/modern/science-fiction spritesheet package imports and publishes through the same website");
-   }catch(error){for(const [n,page] of pages.entries()){await page.screenshot({path:`artifacts/atlas-v2/pass-2e-failure-${n}.png`,fullPage:true}).catch(()=>{});await writeFile(`artifacts/atlas-v2/pass-2e-failure-${n}.json`,JSON.stringify({url:page.url(),body:await page.locator("body").innerText(),errors},null,2));}throw error;}finally{await admin.close();await creator.close();}
-  },{artworkWrites:true});
+   }catch(error){for(const [n,page] of pages.entries()){if(page.isClosed())continue;await page.screenshot({path:`artifacts/atlas-v2/pass-2e-failure-${n}.png`,fullPage:true}).catch(()=>{});await writeFile(`artifacts/atlas-v2/pass-2e-failure-${n}.json`,JSON.stringify({url:page.url(),body:await page.locator("body").innerText(),errors},null,2));}throw error;}finally{await admin.close();await creator.close();}
+  },{artworkWrites:true,softwareRendering:process.argv.includes("--software-renderer")});
  },173);
  await writeFile("artifacts/atlas-v2/pass-2e-browser-results.json",JSON.stringify({passed:true,groups},null,2));console.log(JSON.stringify({passed:true,groups},null,2));
 }
