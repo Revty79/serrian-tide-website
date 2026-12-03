@@ -18,7 +18,7 @@ async function main(){const evidence={cycles:40,selfExcluded:0,otherClientRefusa
   await observer.query("commit");
   await observer.query("create role serrian_owned_visibility_fixture login");
   const restrictedUrl=new URL(databaseUrl);restrictedUrl.username="serrian_owned_visibility_fixture";
-  const restricted=new pg.Client({connectionString:restrictedUrl.toString()});await restricted.connect();try{await restricted.query("begin read only");await assert.rejects(noOtherClients(restricted),error=>{const e=error as{code?:string;writerClients?:{pid:number;state:string|null}[]};assert.equal(e.code,"WRITERS_ACTIVE");assert.ok(e.writerClients?.some(c=>c.pid===self&&c.state===null));return true;});evidence.restrictedMetadataRefused=true;await restricted.query("rollback");}finally{await restricted.end();}
+  const restrictedPool=new pg.Pool({connectionString:restrictedUrl.toString(),max:1}),restricted=await restrictedPool.connect();try{await restricted.query("begin read only");await assert.rejects(noOtherClients(restricted),error=>{const e=error as{code?:string;writerClients?:{pid:number;state:string|null}[]};assert.equal(e.code,"WRITERS_ACTIVE");assert.ok(e.writerClients?.some(c=>c.pid===self&&c.state===null));return true;});evidence.restrictedMetadataRefused=true;await restricted.query("rollback");}finally{restricted.release();await restrictedPool.end();}
  }finally{await observer.query("rollback").catch(()=>{});observer.release();}
  },172);await writeFile("artifacts/atlas-v2/production-writer-regression.json",JSON.stringify({passed:true,evidence},null,2));console.log(JSON.stringify({passed:true,evidence},null,2));}
 main().catch(error=>{console.error(error);process.exitCode=1;});
