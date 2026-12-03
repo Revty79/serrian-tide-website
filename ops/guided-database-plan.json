@@ -43,6 +43,12 @@
       "tag": "0174_artwork_library",
       "when": 1796270593422,
       "sha256": "8becf58319ed2d04cc4935ce77dbdab2185eb543824b420d4e48a65ba18cecc5"
+    },
+    {
+      "idx": 175,
+      "tag": "0175_artwork_draft_forward_repair",
+      "when": 1796303849141,
+      "sha256": "1a12d1bf9c6f95f915a99cd2d2ca8abeac9bde86318846f4764a16f5269d71f1"
     }
   ]
 }

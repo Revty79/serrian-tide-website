@@ -29,12 +29,12 @@ class GuidedControllerTests(unittest.TestCase):
         operator.advance_guided_checkout = lambda: None
         state = {"migrations": 173}
         operator.previous_application_compatible = lambda value: value["report"]["database"]["ledger"] == [173]
-        plan = {"kind": "reviewed-prefix", "from": 173, "to": 175}
+        plan = {"kind": "reviewed-prefix", "from": 173, "to": 176}
         record = {"operation": operator.run_id, "initialAttempt": operator.run_id, "oldContainer": "old", "oldImage": "old-image", "originalHost": copy.deepcopy(host["report"]), "originalRestart": "unless-stopped", "commit": operator.commit, "plan": plan}
         phases, calls = [], []
         def release_check(_image, remaining_phases=0):
             calls.append("release-check")
-            if fail_at == "activation-ci" and state["migrations"] == 175: raise policy.Stopped("CI_NOT_PASSED")
+            if fail_at == "activation-ci" and state["migrations"] == 176: raise policy.Stopped("CI_NOT_PASSED")
             return []
         operator.recheck_guided_release = release_check
         queue = iter(answers)
@@ -46,10 +46,10 @@ class GuidedControllerTests(unittest.TestCase):
                 calls.append(command)
                 if command == fail_at: raise policy.Stopped("OWNED_TEST_FAULT")
                 if command == "preflight": return {"plan": plan}
-                if command == "freeze": return {"binding": {}, "from": 173, "to": 175}
+                if command == "freeze": return {"binding": {}, "from": 173, "to": 176}
                 if command == "approval": return {"approval": "a" * 64, "binding": {"snapshotId": "owned-point"}}
                 if command == "apply":
-                    state["migrations"] = 175
+                    state["migrations"] = 176
                     return {"alreadyApplied": False}
                 if command in ("check", "frozen-check"):
                     return {"passed": True, "commit": operator.commit, "sourceHash": "owned-source-hash", "roots": {}, "auth": {}, "stateHash": "exact-post-migration-state"}
@@ -67,7 +67,7 @@ class GuidedControllerTests(unittest.TestCase):
             calls.append("writers")
             if writers: raise policy.Stopped("WRITERS_ACTIVE")
 
-        fake_policy = SimpleNamespace(require=policy.require, Stopped=policy.Stopped, verify_ledger=lambda actual, expected: self.assertEqual(actual, expected), expected_ledger=lambda *_a: [175])
+        fake_policy = SimpleNamespace(require=policy.require, Stopped=policy.Stopped, verify_ledger=lambda actual, expected: self.assertEqual(actual, expected), expected_ledger=lambda *_a: [176])
         api = SimpleNamespace(legacy=fake_policy, writer_diagnostic=diagnostic, stopped_host=fresh)
         github = SimpleNamespace(verify=lambda _: calls.append("ci"))
         registry = SimpleNamespace(identity=lambda *_a: "candidate")
@@ -88,7 +88,7 @@ class GuidedControllerTests(unittest.TestCase):
     def test_actual_a5_cutover_uses_post_migration_compatibility_and_final_frozen_witness(self):
         result, operator, state, calls, phases = self.execute()
         self.assertTrue(result["passed"])
-        self.assertEqual(state["migrations"], 175)
+        self.assertEqual(state["migrations"], 176)
         self.assertLess(calls.index("offline-rehearsal"), calls.index("apply"))
         self.assertEqual(calls[:calls.index("apply")].count("approve"), 2)
         self.assertIn("frozen-check", calls)
@@ -100,7 +100,7 @@ class GuidedControllerTests(unittest.TestCase):
         result, operator, state, calls, _ = self.execute(healthy=False)
         self.assertIsInstance(result, engine.Refused)
         self.assertIn("UNSAFE_ROLLBACK", str(result))
-        self.assertEqual(state["migrations"], 175)
+        self.assertEqual(state["migrations"], 176)
         self.assertFalse(any(operator.states.values()))
         self.assertNotIn(("start", "old"), operator.events)
         self.assertEqual(calls.count("frozen-check"), 2)
@@ -126,7 +126,7 @@ class GuidedControllerTests(unittest.TestCase):
         host = {"report": {key: key for key in ("container", "image", "network", "port", "listen", "envSha256", "envFile", "mounts", "roots", "auth", "daemonId")}}
         host["report"]["database"] = {key: key for key in ("host", "name", "role", "port", "version")}
         record = {"originalHost": copy.deepcopy(host["report"])}
-        host["report"]["database"]["ledger"] = [175]
+        host["report"]["database"]["ledger"] = [176]
         guide.same_host(record, host, policy)
         for key in ("container", "envSha256", "mounts", "roots", "auth", "daemonId"):
             changed = copy.deepcopy(host)
@@ -153,7 +153,7 @@ class GuidedControllerTests(unittest.TestCase):
     def test_changed_ci_after_schema_commit_prevents_activation_and_incompatible_restart(self):
         result, operator, state, calls, _ = self.execute(fail_at="activation-ci")
         self.assertIsInstance(result, policy.Stopped)
-        self.assertEqual(state["migrations"], 175)
+        self.assertEqual(state["migrations"], 176)
         self.assertFalse(operator.states["old"])
         self.assertFalse(any(event[0] in ("create", "start") for event in operator.events))
         self.assertEqual(calls[-1], "close")

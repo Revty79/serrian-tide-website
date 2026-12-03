@@ -26,6 +26,12 @@ Phase receipts survive frontend death. Resume closes only its proven orphan sour
 
 Eight focused controller cases pass using the actual A5 cutover engine with modeled source/registry boundaries. They cover separate approvals, pre-stop foreign-client/resource refusal, backup/rehearsal/request failure, final witness, failed startup and a failed critical CI recheck after SQL with the incompatible old writer retained. Nine pure/source-lease policy tests and the additional strict kernel-owned observer exception test pass. These are not actual installed guided acceptance. The actual-image observer/offline rehearsal job and the publisher's signed installed-command interruption/partial-candidate/current-schema-recovery matrix remain mandatory and pending for these unpublished inputs. Existing installed packages continue their own qualified contract until explicitly upgraded.
 
+## Reviewed 0175 forward repair and actual source locale
+
+The 176-entry plan adds `0175_artwork_draft_forward_repair` without editing historical 0174. The exact earlier DEV draft is a separately reviewed SQL history, not an equivalent checksum representation. Reconstruct that historical prefix from its pinned retained bytes; compare its entire actual schema before accepting the pending repair. Only the empty unguarded draft is supported. Canonical populated 0174 installations preserve every existing row, reservation and guard. Unknown hashes, mutated SQL and nonempty unguarded drafts refuse. The new ledger entry appends truthfully; earlier rows are never rewritten.
+
+The owner's read-only Production diagnostic reports libc provider `c`, `en_US.UTF-8` collation and ctype, NULL locale, and collation version `2.39`. The public website/recovery runtime therefore uses Ubuntu 24.04 with matching libc and verified PG18 packages. The actual-image test creates its owned source with precisely those five settings and requires the offline restored/migrated rehearsal to match. Both pre-maintenance locale proof and the final paired restore comparison remain strict. Changing an expected version or pretending an incompatible collation matches is prohibited. These runtime changes require fresh hosted image and installed-command qualification.
+
 ## Reused infrastructure
 
 - `prebuilt_release.py`: exact latest-attempt CI eligibility, immutable registry digest and independent cryptographic provenance.

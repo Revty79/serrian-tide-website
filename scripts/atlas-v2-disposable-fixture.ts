@@ -24,7 +24,7 @@ export async function atlasMigrationFolder(root: string, last: number) {
   for (const e of journal.entries) await copyFile(`drizzle/${e.tag}.sql`, path.join(folder, `${e.tag}.sql`));
   return folder;
 }
-export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: string; port: number; databaseUrl: string; migrateCurrent: () => Promise<void>; quiesce:()=>Promise<void> }) => Promise<void>, baseline = 167) {
+export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: string; port: number; databaseUrl: string; migrateCurrent: () => Promise<void>; quiesce:()=>Promise<void> }) => Promise<void>, baseline = 167, options: { productionLocale?: boolean } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-v2-")), data = path.join(root, "postgres"), port = await atlasFreePort();
   assert.ok(path.resolve(data).startsWith(path.resolve(tmpdir()) + path.sep));
   const bin = process.env.SERRIAN_TEST_POSTGRES_BIN ?? (process.platform === "win32" ? "C:/Program Files/PostgreSQL/18/bin" : "");
@@ -38,15 +38,21 @@ export async function withAtlasV2Database(run: (fixture: { pool: pg.Pool; root: 
   const storageVariables={SERRIAN_TERRAIN_ROOT:"terrain",SERRIAN_RASTER_ROOT:"raster",SERRIAN_ASSET_ROOT:"assets"};
   const previousStorage=Object.fromEntries(Object.keys(storageVariables).map(key=>[key,process.env[key]]));
   try {
-    execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
+    const postgresEnv={...process.env};
+    if(options.productionLocale){
+      assert.equal(process.platform,"linux","Production locale rehearsal requires the reviewed Linux runtime");
+      const locales=path.join(root,"locales");await mkdir(locales);execFileSync("localedef",["--no-archive","--inputfile","en_US","--charmap","UTF-8",path.join(locales,"en_US.UTF-8")],{windowsHide:true,stdio:"pipe"});postgresEnv.LOCPATH=locales;
+    }
+    execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { env:postgresEnv, windowsHide: true, stdio: "pipe" });
     // Hosted PG packages default to a postgres-owned /var/run socket path.
     // This cluster uses its own private temporary socket directory and TCP port.
     if(process.platform!=="win32")assert.match(root,/^[a-zA-Z0-9_./-]+$/);
     const sockets=process.platform==="win32"?"":` -k ${root}`;
-    execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}${sockets}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
+    execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}${sockets}`, "-w", "start"], { env:postgresEnv, windowsHide: true, stdio: "ignore" }); started = true;
     const admin = new pg.Pool({ connectionString: `postgresql://postgres@127.0.0.1:${port}/postgres` });
-    try { await admin.query("create database serrian_atlas_v2_dev"); } finally { await admin.end(); }
+    try { await admin.query(options.productionLocale?"create database serrian_atlas_v2_dev with template template0 encoding 'UTF8' locale_provider libc lc_collate 'en_US.UTF-8' lc_ctype 'en_US.UTF-8'":"create database serrian_atlas_v2_dev"); } finally { await admin.end(); }
     pool = new pg.Pool({ connectionString: databaseUrl });
+    if(options.productionLocale)assert.deepEqual((await pool.query("select datlocprovider provider,datcollate collate,datctype ctype,datlocale locale,datcollversion version from pg_database where datname=current_database()")).rows[0],{provider:"c",collate:"en_US.UTF-8",ctype:"en_US.UTF-8",locale:null,version:"2.39"});
     await migrate(drizzle(pool), { migrationsFolder: await atlasMigrationFolder(root, baseline) });
     process.env.DATABASE_URL = databaseUrl;
     for(const[key,directory]of Object.entries(storageVariables))process.env[key]=path.join(root,directory);

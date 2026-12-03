@@ -166,6 +166,20 @@ class UpdatePolicyTests(unittest.TestCase):
         self.assertNotIn(hashlib.sha256(lf.replace(b"\n", b"\r\n", 1)).hexdigest(), migration_hashes(lf, tag))
         self.assertNotIn("0" * 64, migration_hashes(lf, tag))
 
+    def test_reviewed_artwork_draft_is_exact_and_requires_its_forward_migration(self):
+        from serrian_update import migration_hashes
+        repo = Path(__file__).resolve().parent.parent
+        tag = "0174_artwork_library"
+        raw = (repo / "drizzle" / (tag + ".sql")).read_bytes()
+        draft = (repo / "ops/historical-migrations/0174_artwork_library.initial-dev.sql").read_bytes()
+        old_hash = "06cc5fdde9e7dc842464376fa55b8fd9f9dfe794c2ee6331da0a7aefe39a6d7a"
+        self.assertEqual(hashlib.sha256(draft).hexdigest(), old_hash)
+        self.assertNotEqual(draft, raw)
+        self.assertIn(old_hash, migration_hashes(raw, tag))
+        self.assertNotIn(old_hash, migration_hashes(raw + b"-- modified SQL\n", tag))
+        self.assertNotIn(old_hash, migration_hashes(raw, "0173_world_pixel_maps"))
+        self.assertNotIn("0" * 64, migration_hashes(raw, tag))
+
     def test_actual_a3_release_refuses_pre_a3_ledger(self):
         repo = Path(__file__).resolve().parent.parent
         history = Git(repo)

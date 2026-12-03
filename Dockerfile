@@ -10,18 +10,33 @@ ARG SERRIAN_BUILD_CPUS=1
 RUN SERRIAN_BUILD_COMMIT="$SERRIAN_BUILD_COMMIT" SERRIAN_BUILD_HEAP_MIB="$SERRIAN_BUILD_HEAP_MIB" SERRIAN_BUILD_CPUS="$SERRIAN_BUILD_CPUS" node ops/build-website.mjs
 
 # Obtain the PG18 tools, matching support files and their actual shared libraries.
-FROM postgres:18-bookworm AS postgres-tools
+FROM ubuntu:24.04 AS postgres-tools
+# Production's libc en_US.UTF-8 collation is 2.39. Use the matching Ubuntu
+# runtime for owned PG18 rehearsal, with verified PGDG packages and no cluster.
+RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates curl gnupg \
+ && curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc \
+ && test "$(gpg --show-keys --with-colons /tmp/pgdg.asc | awk -F: '$1=="fpr" {print $10; exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 \
+ && install -m 0644 /tmp/pgdg.asc /usr/share/keyrings/pgdg.asc \
+ && printf '%s\n' 'deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
+ && mkdir -p /etc/postgresql-common \
+ && printf '%s\n' 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf \
+ && apt-get update && apt-get install --no-install-recommends -y postgresql-18 \
+ && test ! -d /var/lib/postgresql/18/main
 RUN mkdir /runtime-libs && ldd /usr/lib/postgresql/18/bin/postgres /usr/lib/postgresql/18/bin/initdb /usr/lib/postgresql/18/bin/pg_ctl /usr/lib/postgresql/18/bin/pg_dump /usr/lib/postgresql/18/bin/pg_restore /usr/lib/postgresql/18/bin/psql | awk '/=> \/.*\(/ {print $3}' | sort -u | while read lib; do case "$lib" in */libc.so.*|*/libm.so.*|*/libpthread.so.*|*/libdl.so.*|*/librt.so.*) ;; *) cp -L "$lib" /runtime-libs/ ;; esac; done
 
-FROM node:22-bookworm-slim AS runtime
+FROM ubuntu:24.04 AS runtime
 ARG SERRIAN_BUILD_COMMIT
 LABEL org.opencontainers.image.revision="$SERRIAN_BUILD_COMMIT" org.serriantide.mode="website" org.opencontainers.image.source="https://github.com/Revty79/serrian-tide-website"
-RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates locales git && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates locales git libatomic1 libstdc++6 && rm -rf /var/lib/apt/lists/* \
+ && if getent group 1000 >/dev/null; then existing_group="$(getent group 1000 | cut -d: -f1)"; if [ "$existing_group" != node ]; then groupmod --new-name node "$existing_group"; fi; else groupadd --gid 1000 node; fi \
+ && if getent passwd 1000 >/dev/null; then existing_user="$(getent passwd 1000 | cut -d: -f1)"; if [ "$existing_user" != node ]; then usermod --login node "$existing_user"; fi; usermod --home /home/node --move-home node; else useradd --uid 1000 --gid node --create-home node; fi \
+ && test "$(id -u node)" = 1000 && test "$(id -g node)" = 1000
+COPY --from=build /usr/local/ /usr/local/
 WORKDIR /app
 COPY --from=postgres-tools /usr/lib/postgresql/18 /usr/lib/postgresql/18
 COPY --from=postgres-tools /usr/share/postgresql /usr/share/postgresql
 COPY --from=postgres-tools /runtime-libs/ /usr/local/lib/
-RUN ldconfig && /usr/lib/postgresql/18/bin/pg_dump --version && /usr/lib/postgresql/18/bin/pg_restore --version && /usr/lib/postgresql/18/bin/psql --version
+RUN ldconfig && test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.39' && node --version && /usr/lib/postgresql/18/bin/pg_dump --version && /usr/lib/postgresql/18/bin/pg_restore --version && /usr/lib/postgresql/18/bin/psql --version
 ENV PATH="/usr/lib/postgresql/18/bin:${PATH}" NEXT_TELEMETRY_DISABLED=1 SERRIAN_RELEASE_COMMIT="$SERRIAN_BUILD_COMMIT" NODE_ENV=production
 COPY --from=build /app /app
 # Image remains public-code only. The service user owns only explicitly mounted data/cache.

@@ -37,6 +37,8 @@ jobs:
           docker run --network none --name serrian-owned-pixel-map-upgrade serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-map-disposable.test.ts
       - name: Atomic private artwork, exact-version rights and portable package integrity
         run: docker run --network none --name serrian-owned-artwork-library serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-artwork-disposable.test.ts
+      - name: Exact historical artwork draft and populated canonical forward repair
+        run: docker run --network none --name serrian-owned-artwork-draft-repair serrian-recovery node --conditions=react-server --import tsx scripts/artwork-draft-repair-disposable.test.ts
       - name: Guided independent prefix schema, transactional populated upgrades and exact rollback
         run: |
           docker run --network none --name serrian-owned-guided-prefix serrian-recovery node --conditions=react-server --import tsx scripts/guided-schema-disposable.test.ts

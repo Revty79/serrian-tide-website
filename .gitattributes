@@ -43,3 +43,4 @@ drizzle/017[3-9]_*.sql text eol=lf
 drizzle/01[89][0-9]_*.sql text eol=lf
 drizzle/0[2-9][0-9][0-9]_*.sql text eol=lf
 drizzle/[1-9][0-9][0-9][0-9]_*.sql text eol=lf
+ops/historical-migrations/*.sql text eol=lf

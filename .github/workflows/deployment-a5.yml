@@ -55,9 +55,10 @@ jobs:
           fi
           /usr/lib/postgresql/18/bin/initdb --version
       - name: Bounded exact-source website build (4 GiB, one CPU, 3328 MiB Node heap)
+        timeout-minutes: 20
         run: |
           python3 - <<'PY'
-          import os, pathlib, sys, subprocess
+          import os, pathlib, sys, subprocess, threading
           sys.path.insert(0, 'ops')
           from ubuntu_deploy import Operator
           os.umask(0o077)
@@ -65,8 +66,27 @@ jobs:
           operator = Operator(pathlib.Path.cwd(), commit)
           operator.output = pathlib.Path('artifacts/deployment-a5/ci').resolve()
           operator.output.mkdir(parents=True, mode=0o700)
+          # This file contains only the public Git archive's isolated build,
+          # never live configuration or deployment evidence. Retain progress
+          # even when a hosted runner cancels before failure diagnostics run.
+          stopped = threading.Event()
+          def public_build_progress():
+              offset = 0
+              while not stopped.wait(5):
+                  log = operator.output / 'build.log'
+                  if log.is_file():
+                      with log.open('rb') as stream:
+                          stream.seek(offset)
+                          chunk = stream.read()
+                          offset = stream.tell()
+                      if chunk:
+                          print(chunk.decode('utf-8', errors='replace'), end='', flush=True)
+          threading.Thread(target=public_build_progress, daemon=True).start()
           archive, source = operator.expected_source()
-          operator.build(archive, 'serriantide:' + commit)
+          try:
+              operator.build(archive, 'serriantide:' + commit)
+          finally:
+              stopped.set()
           operator.checked_image('serriantide:' + commit, source)
           print((operator.output / 'build-resources.json').read_text())
           metadata = operator.docker('run', '--rm', '--network', 'none', '--read-only', 'serriantide:' + commit, 'node', '--input-type=module', '-e', "import fs from 'node:fs';console.log(JSON.stringify({receipt:JSON.parse(fs.readFileSync('.serrian-build.json')),metrics:JSON.parse(fs.readFileSync('.serrian-build-metrics.json'))}));")
