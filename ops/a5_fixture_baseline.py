@@ -4,4 +4,6 @@ This is test input only, never a production release selection or CI override.
 The updater, trusted-origin, and prebuilt tests share the image built from it.
 """
 
-BASELINE = "6b58ef37de482dd08e196fbbbf343398d50bf9e7"
+# Source-built test baseline, not a qualified Production release selection.
+# Its 177-entry schema and owned fixture must match the candidate exactly.
+BASELINE = "fb2a94e97d2474369eba4c5a5bcbb9e3187c2e79"
