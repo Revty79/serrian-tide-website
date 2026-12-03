@@ -1,9 +1,9 @@
 .workbench { position: relative; min-width: 0; }
-.toolbar { position: sticky; top: calc(var(--st-navigation-height, 0px) + .5rem); z-index: 30; padding: .65rem; background: var(--st-surface, #16131f); }
+.toolbar { position: sticky; top: calc(var(--st-navigation-height, 0px) + .5rem); z-index: 30; padding: .65rem; background: var(--st-surface); }
 .toolstrip, .commands { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-x: auto; padding: .2rem; scrollbar-width: thin; }
 .toolstrip > *, .commands > * { flex: 0 0 auto; }
 .toolstrip button, .commands button { min-height: 2.5rem; padding: .4rem .65rem; white-space: nowrap; }
-.toolstrip button[aria-pressed="true"] { outline: 2px solid #fcd34d; outline-offset: -2px; }
+.toolstrip button[aria-pressed="true"] { outline: 2px solid var(--st-secondary); outline-offset: -2px; }
 .commands { margin-top: .25rem; font-size: .85rem; }
 .commands label { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .commands input { max-width: 4rem; }
