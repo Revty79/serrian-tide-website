@@ -70,6 +70,7 @@ jobs:
         run: |
           node --conditions=react-server --import tsx scripts/atlas-v2-continuity-disposable.test.ts --browser
           node --conditions=react-server --import tsx scripts/atlas-v2-authoring-disposable.test.ts --updates --deep-updates --browser
+          node --conditions=react-server --import tsx scripts/atlas-v2-map-browser.test.ts
       - name: Real PG18, actual Next.js, authentication, cutover and rollback
         run: python3 ops/integration_deployment_a5.py
       - name: Installed one-command updater against two real releases and populated PG18

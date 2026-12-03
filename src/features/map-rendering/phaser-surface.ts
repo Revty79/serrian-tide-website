@@ -229,7 +229,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         if (gesture) { const box = canvas.getBoundingClientRect(); if (gesture.distance > 0) zoom(now.distance / gesture.distance, { x: now.x - box.left, y: now.y - box.top }); camera().scrollX -= (now.x - gesture.x) / camera().zoom; camera().scrollY -= (now.y - gesture.y) / camera().zoom; }
         gesture = now;
       } else if (previousPointer && (event.buttons === 4 || (keys.has(" ") && event.buttons === 1))) { camera().scrollX -= (event.clientX - previousPointer.x) / camera().zoom; camera().scrollY -= (event.clientY - previousPointer.y) / camera().zoom; }
-      else if (painting) notify(event, "move");
+      else notify(event, "move");
       previousPointer = { x: event.clientX, y: event.clientY };
     });
     const end = (event: PointerEvent, phase: "up" | "cancel") => { if (painting) notify(event, phase); painting = false; touches.delete(event.pointerId); if (touches.size < 2) gesture = undefined; previousPointer = undefined; if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId); };
