@@ -81,15 +81,47 @@ def stopped_host(operator, module, git, receipt, image_id):
     return {"report": report, "approval": module.sha(module.canonical(report)), "resources": {"memoryAvailable": memory["MemAvailable"], "diskFree": min(shutil.disk_usage(operator.repo).free, shutil.disk_usage(info["DockerRootDir"]).free)}, "container": old, "env": env, "mounts": mounts}
 
 
+WEBSITE_SOCKET_OBSERVER = r"""
+export async function readWebsiteSockets(fs,uid){
+ const inodes=new Set();
+ for(const pid of await fs.readdir('/proc')){
+  if(!/^[0-9]+$/.test(pid))continue;
+  let descriptors;
+  try{
+   // Docker helpers may use another UID. Their sockets confer no website
+   // exception: any such database client remains unexpected and will refuse.
+   if((await fs.stat('/proc/'+pid)).uid!==uid)continue;
+   descriptors=await fs.readdir('/proc/'+pid+'/fd');
+  }catch(e){if(e.code==='ENOENT'||e.code==='ESRCH')continue;throw e;}
+  for(const fd of descriptors){try{const link=await fs.readlink('/proc/'+pid+'/fd/'+fd),m=/^socket:\[([0-9]+)\]$/.exec(link);if(m)inodes.add(m[1]);}catch(e){if(e.code!=='ENOENT'&&e.code!=='ESRCH')throw e;}}
+ }
+ const sockets=[];
+ for(const file of ['/proc/net/tcp','/proc/net/tcp6']){
+  let text;try{text=await fs.readFile(file,'utf8');}catch(e){if(file.endsWith('tcp6')&&e.code==='ENOENT')continue;throw e;}
+  for(const line of text.split('\n').slice(1)){const f=line.trim().split(/\s+/);if(f.length>9&&f[3]==='01'&&inodes.has(f[9]))sockets.push({local:f[1],remote:f[2]});}
+ }
+ return sockets;
+}
+"""
+
+
 def website_socket_clients(operator, host):
-    """Read actual website-owned socket inodes in its existing PID namespace.
-    No database connection, application-name exception or host-UID assumption.
-    """
+    """Read actual website-owned sockets without host UID/name assumptions."""
     if not host["container"]["State"]["Running"]:
         return set()
-    source = r"""import fs from 'node:fs/promises';const inodes=new Set();for(const pid of await fs.readdir('/proc')){if(!/^[0-9]+$/.test(pid))continue;let descriptors;try{descriptors=await fs.readdir('/proc/'+pid+'/fd');}catch(e){if(e.code==='ENOENT')continue;throw e;}for(const fd of descriptors){try{const link=await fs.readlink('/proc/'+pid+'/fd/'+fd),m=/^socket:\[([0-9]+)\]$/.exec(link);if(m)inodes.add(m[1]);}catch(e){if(e.code!=='ENOENT')throw e;}}}const sockets=[];for(const file of['/proc/net/tcp','/proc/net/tcp6']){for(const line of(await fs.readFile(file,'utf8')).split('\n').slice(1)){const f=line.trim().split(/\s+/);if(f.length>9&&f[3]==='01'&&inodes.has(f[9]))sockets.push({local:f[1],remote:f[2]});}}console.log(JSON.stringify(sockets));"""
+    source = "import fs from 'node:fs/promises';\n" + WEBSITE_SOCKET_OBSERVER + "\ntry{console.log(JSON.stringify(await readWebsiteSockets(fs,process.getuid())));}catch(e){const code=/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'UNKNOWN';const syscall=/^[a-z]+$/.test(e.syscall??'')?e.syscall:'unknown';console.log(JSON.stringify({failed:true,code,syscall}));process.exitCode=1;}"
     operator.stage = "read-only website socket ownership diagnostic"
-    rows = json.loads(operator.docker("exec", host["container"]["Id"], "node", "--input-type=module", "-e", source).stdout)
+    result=operator.docker("exec",host["container"]["Id"],"node","--input-type=module","-e",source,allow_failure=True)
+    if result.returncode:
+        try:
+            failure=json.loads(result.stdout)
+            code=failure.get("code","")
+            syscall=failure.get("syscall","")
+        except (ValueError,AttributeError):
+            code,syscall="UNKNOWN","unknown"
+        require(re.fullmatch(r"[A-Z0-9_]{1,40}",str(code)) and re.fullmatch(r"[a-z]{1,40}",str(syscall)),"WRITER_DIAGNOSTIC: socket inspection failed; retain the running website and private diagnostics.")
+        raise Stopped("WRITER_DIAGNOSTIC: socket inspection refused ("+code+"/"+syscall+"). The website remains running; review container process permissions. No client or security exception was added.")
+    rows=json.loads(result.stdout)
     target = host["report"]["database"]
     try:
         addresses = {str(ipaddress.ip_address(row[4][0])) for row in socket.getaddrinfo(target["host"].strip("[]"), target["port"], type=socket.SOCK_STREAM)}

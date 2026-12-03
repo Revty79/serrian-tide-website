@@ -67,12 +67,34 @@ class RecoveryTests(unittest.TestCase):
         programs=[]
         rows=[{"local":"0100007F:9C41","remote":"0100007F:1538"},{"local":"0100007F:9C42","remote":"0200007F:1538"}]
         def docker(*args,**_kwargs):
-            self.assertEqual(args[:2],("exec",OLD));programs.append(args[-1]);return SimpleNamespace(stdout=json.dumps(rows).encode())
+            self.assertEqual(args[:2],("exec",OLD));programs.append(args[-1]);return SimpleNamespace(stdout=json.dumps(rows).encode(),returncode=0)
         op=SimpleNamespace(docker=docker)
         host={"container":{"Id":OLD,"State":{"Running":True}},"report":{"database":{"host":"127.0.0.1","port":5432}}}
         self.assertEqual(updater.website_socket_clients(op,host),{("127.0.0.1",40001)})
         result=subprocess.run(["node","--input-type=module","--check"],input=programs[0].encode(),capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr.decode())
+
+    def test_socket_reader_excludes_foreign_uid_and_handles_only_disappearance(self):
+        source=updater.WEBSITE_SOCKET_OBSERVER+r"""
+const error=code=>Object.assign(Error('private fixture message must not be reported'),{code});
+const fs={
+ async readdir(p){if(p==='/proc')return ['1','2','3','4','self'];if(p==='/proc/1/fd')throw error('EACCES');return ['0'];},
+ async stat(p){if(p==='/proc/3')throw error('ESRCH');return {uid:p==='/proc/1'?0:1000};},
+ async readlink(p){if(p==='/proc/4/fd/0')throw error('ESRCH');return 'socket:[123]';},
+ async readFile(p){if(p.endsWith('tcp6'))throw error('ENOENT');return 'header\n0: 0100007F:9C41 0100007F:1538 01 0:0 0:0 0 1000 0 123\n';}
+};
+const rows=await readWebsiteSockets(fs,1000);if(rows.length!==1||rows[0].local!=='0100007F:9C41')throw Error('OWNERSHIP');
+fs.readlink=async()=>{throw error('EACCES');};let refused=false;try{await readWebsiteSockets(fs,1000);}catch(e){refused=e.code==='EACCES';}if(!refused)throw Error('OWN_UID_PERMISSION_BYPASS');
+console.log('PASS foreign UID is never trusted; exited processes and absent IPv6 handled; own-UID permission failure remains strict');
+"""
+        result=subprocess.run(["node","--input-type=module"],input=source.encode(),capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr.decode())
+
+    def test_socket_refusal_reports_only_safe_error_codes(self):
+        op=SimpleNamespace(docker=lambda *_a,**_k:SimpleNamespace(returncode=1,stdout=b'{"failed":true,"code":"EACCES","syscall":"readlink","message":"secret fixture"}'))
+        host={"container":{"Id":OLD,"State":{"Running":True}}}
+        with self.assertRaises(updater.Stopped) as error:updater.website_socket_clients(op,host)
+        self.assertIn('EACCES/readlink',str(error.exception));self.assertNotIn('secret fixture',str(error.exception))
 
     def test_actual_cutover_failure_before_witness_never_restarts_incompatible_old(self):
         test = DeploymentTests(); op, host = test.case()
