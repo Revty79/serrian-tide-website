@@ -12,6 +12,7 @@ import re
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 spec = importlib.util.spec_from_file_location("serrian_prebuilt_legacy", Path(__file__).with_name("serrian_update.py"))
@@ -89,6 +90,37 @@ def verify_statement(results, commit, digest, publication):
     raise Stopped("IMAGE_ATTESTATION_IDENTITY: signed source, repository identity, workflow attempt or subject does not match this release.")
 
 
+def attestation_bundles(url, headers):
+    """Retry transport availability only; never retry or accept invalid evidence."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), legacy.NoRedirect())
+    for attempt in range(3):
+        try:
+            with opener.open(urllib.request.Request(url, headers=headers), timeout=30) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+        except urllib.error.HTTPError as error:
+            status = error.code
+            error.close()
+            retry = status in (408, 429, 500, 502, 503, 504)
+            reason = "HTTP_" + str(status)
+        except (OSError, TimeoutError):
+            retry, reason = True, "TRANSPORT"
+        else:
+            require(len(raw) <= 8 * 1024 * 1024, "IMAGE_ATTESTATION: oversized response.")
+            try:
+                payload = json.loads(raw)
+            except ValueError:
+                raise Stopped("IMAGE_ATTESTATION: invalid response JSON; no cutover or build.") from None
+            bundles = payload.get("attestations", []) if isinstance(payload, dict) else None
+            require(isinstance(bundles, list) and 0 < len(bundles) <= 100
+                    and all(isinstance(entry, dict) and isinstance(entry.get("bundle"), dict) for entry in bundles),
+                    "IMAGE_ATTESTATION: signed evidence unavailable or malformed.")
+            return bundles
+        if not retry or attempt == 2:
+            raise Stopped("IMAGE_ATTESTATION_UNAVAILABLE: " + reason + "; cannot retrieve signed release evidence after "
+                          + str(attempt + 1) + " attempt(s); no cutover or build.") from None
+        time.sleep(attempt + 1)
+
+
 class Registry:
     def __init__(self, verifier):
         self.verifier = str(verifier)
@@ -104,14 +136,7 @@ class Registry:
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if token:
             headers["Authorization"] = "Bearer " + token
-        try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({}), legacy.NoRedirect()).open(urllib.request.Request(url, headers=headers), timeout=30) as response:
-                raw = response.read(8 * 1024 * 1024 + 1)
-            require(len(raw) <= 8 * 1024 * 1024, "IMAGE_ATTESTATION: oversized response.")
-            bundles = json.loads(raw).get("attestations", [])
-            require(isinstance(bundles, list) and 0 < len(bundles) <= 100, "IMAGE_ATTESTATION: signed evidence unavailable.")
-        except (OSError, ValueError):
-            raise Stopped("IMAGE_ATTESTATION_UNAVAILABLE: cannot retrieve signed release evidence; no cutover or build.") from None
+        bundles = attestation_bundles(url, headers)
         with tempfile.TemporaryDirectory(prefix="serrian-attestation-") as directory:
             bundle = Path(directory) / "bundle.jsonl"
             bundle.write_text("\n".join(json.dumps(b["bundle"]) for b in bundles), encoding="utf-8")

@@ -1,6 +1,7 @@
 """Fail-closed identity, eligibility, transport and shared-engine regressions."""
 import copy
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +10,7 @@ import stat
 import tempfile
 from types import SimpleNamespace
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import prebuilt_release as release
@@ -31,6 +33,48 @@ def statement():
 
 
 class PrebuiltTests(unittest.TestCase):
+    def test_attestation_transient_transport_retries_then_still_verifies_signature(self):
+        opener = SimpleNamespace(open=unittest.mock.Mock(side_effect=[
+            urllib.error.HTTPError("https://private.invalid", 503, "secret response", {}, None),
+            urllib.error.URLError("credential-bearing transport text"),
+            io.BytesIO(b'{"attestations":[{"bundle":{"fixture":true}}]}')]))
+        with patch.object(release.urllib.request, "build_opener", return_value=opener), patch.object(release.time, "sleep") as sleep, \
+                patch.object(release, "command", return_value=json.dumps(statement()).encode()) as verify:
+            self.assertEqual(release.Registry("/private/gh").verify(GOOD, DIGEST, PUBLICATION)["source"], GOOD)
+            self.assertEqual(opener.open.call_count, 3)
+            self.assertEqual(sleep.call_args_list, [unittest.mock.call(1), unittest.mock.call(2)])
+            self.assertEqual(verify.call_count, 1)
+
+    def test_attestation_permanent_and_exhausted_failures_remain_private_and_fail_closed(self):
+        for status, attempts in ((401, 1), (403, 1), (404, 1), (429, 3), (503, 3)):
+            error = urllib.error.HTTPError("https://secret.invalid/token", status, "secret detail", {}, None)
+            opener = SimpleNamespace(open=unittest.mock.Mock(side_effect=error))
+            with self.subTest(status=status), patch.object(release.urllib.request, "build_opener", return_value=opener), \
+                    patch.object(release.time, "sleep"), patch.object(release, "command") as verify:
+                with self.assertRaisesRegex(release.Stopped, "HTTP_" + str(status)) as caught:
+                    release.Registry("/private/gh").verify(GOOD, DIGEST, PUBLICATION)
+                self.assertEqual(opener.open.call_count, attempts)
+                self.assertNotIn("secret", str(caught.exception))
+                verify.assert_not_called()
+
+    def test_attestation_invalid_payload_and_bad_signature_never_gain_a_retry(self):
+        for data in (b"not JSON", b"[]", b'{"attestations":[]}', b'{"attestations":[{}]}', b"x" * (8 * 1024 * 1024 + 1)):
+            opener = SimpleNamespace(open=unittest.mock.Mock(return_value=io.BytesIO(data)))
+            with self.subTest(length=len(data)), patch.object(release.urllib.request, "build_opener", return_value=opener), \
+                    patch.object(release.time, "sleep") as sleep, patch.object(release, "command") as verify:
+                with self.assertRaises(release.Stopped):
+                    release.Registry("/private/gh").verify(GOOD, DIGEST, PUBLICATION)
+                self.assertEqual(opener.open.call_count, 1)
+                sleep.assert_not_called()
+                verify.assert_not_called()
+        opener = SimpleNamespace(open=unittest.mock.Mock(return_value=io.BytesIO(b'{"attestations":[{"bundle":{}}]}')))
+        with patch.object(release.urllib.request, "build_opener", return_value=opener), patch.object(release.time, "sleep") as sleep, \
+                patch.object(release, "command", side_effect=release.Stopped("IMAGE_VERIFICATION_FAILED")):
+            with self.assertRaises(release.Stopped):
+                release.Registry("/private/gh").verify(GOOD, DIGEST, PUBLICATION)
+            self.assertEqual(opener.open.call_count, 1)
+            sleep.assert_not_called()
+
     @unittest.skipUnless(os.name == "posix", "POSIX private-package permissions and flock")
     def test_existing_prebuilt_upgrade_verifies_every_old_module_and_refuses_edits(self):
         with tempfile.TemporaryDirectory() as directory:
