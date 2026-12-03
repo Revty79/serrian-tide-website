@@ -6,6 +6,13 @@ import { worldGeography } from "./world-atlas-schema";
 import { atlasAssetVersion } from "./world-asset-schema";
 import type { MapDocument, MapChunk } from "@/features/map-rendering/map-document";
 export const worldPixelChunk = pgTable("world_pixel_chunk", { hash: text("hash").primaryKey(), body: jsonb("body").$type<MapChunk>().notNull(), createdAt: timestamp("created_at").notNull().defaultNow() }, t => [check("world_pixel_chunk_hash_check", sql`${t.hash} ~ '^[a-f0-9]{64}$'`)]);
+export const worldPixelChunkOverview=pgTable("world_pixel_chunk_overview",{
+ hash:text("hash").primaryKey(),visualHash:text("visual_hash").notNull(),summary:jsonb("summary").$type<import("@/features/map-rendering/map-overview").MapChunkOverview>().notNull(),
+},t=>[
+ foreignKey({name:"world_pixel_chunk_overview_hash_fkey",columns:[t.hash],foreignColumns:[worldPixelChunk.hash]}).onDelete("restrict"),
+ check("world_pixel_chunk_overview_visual_hash_check",sql`${t.visualHash} ~ '^[a-f0-9]{64}$'`),
+ check("world_pixel_chunk_overview_summary_check",sql`jsonb_typeof(${t.summary})='object' AND (${t.summary}->>'coverage')::numeric BETWEEN 0 AND 1 AND octet_length(${t.summary}::text)<=1024`),
+]);
 /** Only current independently owned map heads enter source snapshots. Immutable
  * chunk bodies are content addressed, and history is never copied wholesale. */
 export const worldPixelMap = pgTable("world_pixel_map", {
