@@ -47,16 +47,16 @@ class PrebuiltTests(unittest.TestCase):
             def checked_stat(path, *args, **kwargs):
                 if path == target: return SimpleNamespace(st_mode=stat.S_IFREG | 0o755, st_uid=0, st_size=len(target.read_bytes()))
                 return original_lstat(path, *args, **kwargs)
-            with patch.object(Path, "lstat", checked_stat), patch.object(updater, "GH_BINARY_SHA", updater.legacy.digest(verifier)):
+            with patch.object(Path, "lstat", checked_stat), patch.object(installer.runtime, "GH_BINARY_SHA", updater.legacy.digest(verifier)):
                 self.assertEqual(installer.prior_command(target, git, root), updater.legacy.digest(target.read_bytes()))
                 (package / "prebuilt_release.py").write_bytes(b"modified")
-                with self.assertRaisesRegex(updater.Stopped, "INSTALL_CONFLICT"):
+                with self.assertRaisesRegex(installer.Stopped, "INSTALL_CONFLICT"):
                     installer.prior_command(target, git, root)
                 (package / "prebuilt_release.py").write_bytes(sources["prebuilt_release.py"])
                 import fcntl
                 with (package / "update.lock").open("w") as lock:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    with self.assertRaisesRegex(updater.Stopped, "UPDATE_BUSY"):
+                    with self.assertRaisesRegex(installer.Stopped, "UPDATE_BUSY"):
                         installer.prior_command(target, git, root)
 
     def test_fixed_repo_ids_source_attempt_subject_and_transparency_are_all_required(self):
