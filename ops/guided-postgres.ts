@@ -15,6 +15,16 @@ import {historicalMigrationBytes,type JournalEntry,type LedgerEntry} from "./gui
 
 const namePattern=/^[a-z][a-z0-9_]{2,60}$/;
 export type GuidedCluster={root:string;port:number;pgBin:string;url:(database:string)=>string;createDatabase:(name:string)=>Promise<void>};
+/** Use the same provisioning choices as the existing paired restore, against
+ * a new empty database in this positively owned cluster. No source URL/data. */
+export async function verifyGuidedLocale(cluster:GuidedCluster,locale:DatabaseState["locale"]){
+ const name="serrian_guided_locale_"+randomUUID().replaceAll("-",""),literal=(value:string)=>"E'"+value.replaceAll("\\","\\\\").replaceAll("'","''")+"'",provider=locale.provider==="c"?"libc":locale.provider==="i"?"icu":"builtin";
+ const selection=locale.provider==="c"?`lc_collate ${literal(locale.collate)} lc_ctype ${literal(locale.ctype)}`:locale.provider==="i"?`icu_locale ${literal(locale.locale!)}`:`builtin_locale ${literal(locale.locale!)}`;
+ const admin=new pg.Pool({connectionString:cluster.url("postgres"),max:1});
+ try{assert.equal(path.resolve((await admin.query("select current_setting('data_directory') directory")).rows[0].directory),path.join(cluster.root,"data"),"OWNED_LOCALE_PROBE_REQUIRED");await admin.query(`create database "${name}" with template template0 encoding 'UTF8' locale_provider ${provider} ${selection}`);}finally{await admin.end();}
+ const pool=new pg.Pool({connectionString:cluster.url(name),max:1});
+ try{const actual=(await pool.query("select datlocprovider provider,datcollate collate,datctype ctype,datlocale locale,datcollversion version from pg_database where datname=current_database()")).rows[0];assert.deepEqual(actual,locale,"SOURCE_LOCALE_REQUIRES_MATCHING_RUNTIME");return {verified:true,locale:actual};}finally{await pool.end();}
+}
 export async function withGuidedPostgres<T>(operation:string,run:(cluster:GuidedCluster)=>Promise<T>,options:{locale?:DatabaseState["locale"]}={}):Promise<T>{
  assert.ok(path.isAbsolute(operation));const info=await lstat(operation);assert.ok(info.isDirectory()&&!info.isSymbolicLink());await privatePermissions(operation);
  const marker=JSON.parse(await readFile(path.join(operation,"guided-operation.json"),"utf8"));assert.equal(marker.kind,"serrian-guided-operation");assert.equal(marker.version,1);assert.match(marker.id,/^[a-f0-9-]{36}$/);

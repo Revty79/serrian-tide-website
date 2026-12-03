@@ -6,10 +6,10 @@ import {readFile,lstat,readdir} from "node:fs/promises";
 import {randomUUID} from "node:crypto";
 import path from "node:path";
 import {createInterface} from "node:readline";
-import {canonicalJson,digest,profileSchema,safeKey,type EnvironmentProfile} from "../scripts/environment/model";
+import {canonicalJson,digest,profileSchema,databaseStateSchema,safeKey,type EnvironmentProfile,type DatabaseState} from "../scripts/environment/model";
 import {privatePermissions,safeDirectory,createPrivateDirectory,keygen,privateKey,trustKey,signJson,verifiedJson,inventoryFiles,checkRootLayout,capacity} from "../scripts/environment/private-files";
 import {migrationPlan,type JournalEntry,type ReviewedMigration} from "./guided-migration-plan";
-import {withGuidedPostgres,expectedPrefix} from "./guided-postgres";
+import {withGuidedPostgres,expectedPrefix,verifyGuidedLocale} from "./guided-postgres";
 import {verifyBuild} from "./stamp-build.mjs";
 import type {GuidedWitness} from "./guided-transaction";
 import type {GuidedRehearsalBinding} from "./guided-rehearsal";
@@ -45,15 +45,16 @@ export async function guidedSource(operation:string){
  try{
   assert.equal((await client.query("select pg_try_advisory_lock(19372026,175) acquired")).rows[0].acquired,true,"GUIDED_DATABASE_BUSY");await identity(client,profile);if(config.preflightWhileRunning!==true)await noOtherClients(client);
   const prefixFile=path.join(input,"prefix-schema.json");
-  async function prefixProof(ledger:{hash:string;created_at:string}[],schemaSha256:string){
-   const proof={version:1,sourceHash:config.sourceHash,ledger,schemaSha256};
+  const localeOf=(who:Record<string,unknown>)=>databaseStateSchema.shape.locale.parse({provider:who.provider,collate:who.collate,ctype:who.ctype,locale:who.locale,version:who.collation_version});
+  async function prefixProof(ledger:{hash:string;created_at:string}[],schemaSha256:string,locale:DatabaseState["locale"]){
+   const proof={version:1,sourceHash:config.sourceHash,ledger,schemaSha256,locale};
    if(await exists(prefixFile)){assert.deepEqual(await verifiedJson(prefixFile,trust),proof,"SOURCE_SCHEMA_CHANGED_SINCE_PREFLIGHT");return;}
-   await withGuidedPostgres(operation,async cluster=>{assert.equal((await expectedPrefix(cluster,"serrian_guided_prefix",journal,files,ledger)).schemaSha256,schemaSha256,"PARTIAL_OR_UNEXPECTED_SOURCE_SCHEMA");});await signJson(prefixFile,proof,key);
+   await withGuidedPostgres(operation,async cluster=>{await verifyGuidedLocale(cluster,locale);assert.equal((await expectedPrefix(cluster,"serrian_guided_prefix",journal,files,ledger)).schemaSha256,schemaSha256,"PARTIAL_OR_UNEXPECTED_SOURCE_SCHEMA");},{locale});await signJson(prefixFile,proof,key);
   }
   async function preflight(){
    assert.equal(captured,undefined);await client.query("begin isolation level repeatable read read only");let ledger,actualSchema,who,pid;
-   try{who=await identity(client,profile);ledger=(await migrationHistory(client)).map(m=>({hash:m.hash,created_at:m.createdAt}));actualSchema=await schemaHash(client);pid=(await client.query("select pg_backend_pid() pid")).rows[0].pid;await client.query("commit");}finally{await client.query("rollback").catch(()=>{});}
-   const plan=migrationPlan(journal,files,ledger,reviewed);assert.ok(plan.kind==="reviewed-prefix"||config.allowCurrentRecovery===true,"CURRENT_SCHEMA_REQUIRES_FORWARD_RECOVERY_MODE");await prefixProof(ledger,actualSchema);
+   try{who=await identity(client,profile);const locale=(await client.query("select daticurules rules,pg_catalog.pg_database_collation_actual_version(oid) actual_version from pg_database where datname=current_database()")).rows[0];assert.ok((locale.rules===null||locale.rules==="")&&locale.actual_version===who.collation_version,"SOURCE_LOCALE_REQUIRES_MATCHING_RUNTIME");ledger=(await migrationHistory(client)).map(m=>({hash:m.hash,created_at:m.createdAt}));actualSchema=await schemaHash(client);pid=(await client.query("select pg_backend_pid() pid")).rows[0].pid;await client.query("commit");}finally{await client.query("rollback").catch(()=>{});}
+   const plan=migrationPlan(journal,files,ledger,reviewed);assert.ok(plan.kind==="reviewed-prefix"||config.allowCurrentRecovery===true,"CURRENT_SCHEMA_REQUIRES_FORWARD_RECOVERY_MODE");await prefixProof(ledger,actualSchema,localeOf(who));
    let ddlAuthority:unknown=null;
    if(plan.kind==="reviewed-prefix"){
     // These privileges are actually required by the reviewed transaction:
@@ -69,23 +70,23 @@ export async function guidedSource(operation:string){
    async function estimate(root:string,relative=""){for(const entry of await readdir(path.join(root,relative),{withFileTypes:true})){const key=relative?relative+"/"+entry.name:entry.name;safeKey(key);const info=await lstat(path.join(root,key));assert.ok(!info.isSymbolicLink(),"LINKED_PRIVATE_STORAGE");if(info.isDirectory())await estimate(root,key);else{assert.ok(info.isFile()&&++fileCount<=250000,"GUIDED_PRIVATE_FILE_LIMIT");physicalBytes+=Math.ceil(info.size/4096)*4096+1024;assert.ok(Number.isSafeInteger(physicalBytes),"GUIDED_STORAGE_SIZE_LIMIT");}}}
    for(const root of Object.values(profile.roots))await estimate(root);
    const requiredBytes=Number(who.bytes)*10+physicalBytes*2+128*1024*1024+profile.reserveBytes;assert.ok(Number.isSafeInteger(requiredBytes));const availableBytes=await capacity(operation,requiredBytes);
-   return {passed:true,readOnly:true,observerPid:pid,plan,schemaSha256:actualSchema,ddlAuthority,capacity:{files:fileCount,conservativeFileBytes:physicalBytes,requiredBytes,availableBytes},database:{host:profile.database.expectedHost,name:who.name,role:who.role,port:who.port,major:Math.floor(who.version/10000),databaseBytes:Number(who.bytes),locale:{provider:who.provider,collate:who.collate,ctype:who.ctype,locale:who.locale,version:who.collation_version}}};
+   return {passed:true,readOnly:true,observerPid:pid,plan,schemaSha256:actualSchema,ddlAuthority,rehearsalLocaleVerified:true,capacity:{files:fileCount,conservativeFileBytes:physicalBytes,requiredBytes,availableBytes},database:{host:profile.database.expectedHost,name:who.name,role:who.role,port:who.port,major:Math.floor(who.version/10000),databaseBytes:Number(who.bytes),locale:localeOf(who)}};
   }
   async function freeze(){
    assert.equal(captured,undefined,"This worker already captured its exact source point");
    // Catalog comparison to independently replayed history catches partial SQL
    // even if the ledger still appears to be an accepted older prefix.
-   await client.query("begin isolation level repeatable read read only");let ledger,actualSchema;
-   try{await noOtherClients(client);ledger=(await migrationHistory(client)).map(m=>({hash:m.hash,created_at:m.createdAt}));actualSchema=await schemaHash(client);await client.query("commit");}finally{await client.query("rollback").catch(()=>{});}
+   await client.query("begin isolation level repeatable read read only");let ledger,actualSchema,locale;
+   try{await noOtherClients(client);locale=localeOf(await identity(client,profile));ledger=(await migrationHistory(client)).map(m=>({hash:m.hash,created_at:m.createdAt}));actualSchema=await schemaHash(client);await client.query("commit");}finally{await client.query("rollback").catch(()=>{});}
    migrationPlan(journal,files,ledger,reviewed);
    if(!await exists(snapshot)){
     assert.ok(ledger.length<journal.length||config.allowCurrentRecovery===true,"A current-schema operation requires explicit forward-recovery mode");
-    await prefixProof(ledger,actualSchema);
+    await prefixProof(ledger,actualSchema,locale);
    }
    if(!await exists(snapshot))await backupEnvironment(profile,snapshot,keyFile,"Guided updater: "+marker.id,"ALL_APPLICATION_JOB_IMPORT_AND_DIRECT_WRITERS_STOPPED",undefined,client);
    const manifest=await verifySnapshot(snapshot,trust);assert.equal(manifest.sourceDatabaseName,profile.database.expectedName,"PAIRED_SOURCE_DATABASE_IDENTITY");assert.equal(manifest.sourceEnvironment,profile.environmentId,"PAIRED_SOURCE_ENVIRONMENT_IDENTITY");const before={database:manifest.database,files:manifest.files},fresh=await observe();
    const originalLedger=before.database.migrations.map(m=>({hash:m.hash,created_at:m.createdAt})),plan=migrationPlan(journal,files,originalLedger,reviewed);assert.ok(plan.kind==="reviewed-prefix"||config.allowCurrentRecovery===true,"CURRENT_SCHEMA_REQUIRES_FORWARD_RECOVERY_MODE");
-   const savedPrefix=await verifiedJson(prefixFile,trust);assert.deepEqual(savedPrefix,{version:1,sourceHash:config.sourceHash,ledger:originalLedger,schemaSha256:before.database.schemaSha256},"INDEPENDENT_PREFIX_PROOF_DIFFERS_FROM_SNAPSHOT");
+   const savedPrefix=await verifiedJson(prefixFile,trust);assert.deepEqual(savedPrefix,{version:1,sourceHash:config.sourceHash,ledger:originalLedger,schemaSha256:before.database.schemaSha256,locale:before.database.locale},"INDEPENDENT_PREFIX_PROOF_DIFFERS_FROM_SNAPSHOT");
    const binding:GuidedRehearsalBinding={version:1,commit:config.commit,digest:config.digest,sourceHash:config.sourceHash,snapshotId:manifest.snapshotId,planHash:plan.planHash,beforeHash:guidedWitnessHash(before)};
    const target=path.join(input,"rehearsal-input.json");if(await exists(target))assert.deepEqual(await verifiedJson(target,trust),binding);else await signJson(target,binding,key);
    captured={plan,before,binding};const freshHash=guidedWitnessHash(fresh);let alreadyCommitted=false;
