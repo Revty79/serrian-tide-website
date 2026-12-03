@@ -5,7 +5,7 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
-import {canonicalJson,digest,quoteIdentifier as q,requireCondition,type DatabaseState,type EnvironmentProfile} from "./model";
+import {canonicalJson,digest,quoteIdentifier as q,requireCondition,EnvironmentError,type DatabaseState,type EnvironmentProfile} from "./model";
 import {loadBundle,verifyBundle} from "../raster-bundles";
 import {readTerrainTile} from "../../src/features/worlds/terrain-storage";
 import {readAssetObject} from "../../src/features/worlds/atlas-asset-storage";
@@ -36,7 +36,11 @@ export async function tables(client:pg.Pool|pg.PoolClient){return (await client.
 // Non-superusers can see another role's session but not its backend_type.
 // An unclassified session cannot establish a safe writer freeze. Refresh the
 // transaction-local activity snapshot before every pre/post capture check.
-export async function noOtherClients(client:pg.PoolClient){await client.query("select pg_catalog.pg_stat_clear_snapshot()");const r=await client.query("select count(*)::int n from pg_stat_activity where datid=(select oid from pg_database where datname=current_database()) and (backend_type='client backend' or backend_type is null) and pid<>pg_backend_pid()");requireCondition(r.rows[0].n===0,"WRITERS_ACTIVE","Other database clients or sessions with restricted metadata remain connected. Stop the website, jobs, importers and direct writers before freezing.");}
+export async function noOtherClients(client:pg.PoolClient){
+ await client.query("select pg_catalog.pg_stat_clear_snapshot()");
+ const r=await client.query("select pid,usename role,application_name,host(client_addr) client_address,client_port,state,backend_type,round(extract(epoch from clock_timestamp()-backend_start))::int connected_seconds,round(extract(epoch from clock_timestamp()-xact_start))::int transaction_seconds from pg_stat_activity where datid=(select oid from pg_database where datname=current_database()) and (backend_type='client backend' or backend_type is null) and pid<>pg_backend_pid() order by pid limit 101");
+ if(r.rows.length){const known=["serrian-website-readonly-preflight","serrian-website-check","serrian-environment-operator","serrian-writer-diagnostic"],writerClients=r.rows.slice(0,100).map(({application_name,...row})=>({...row,application:known.includes(application_name)?application_name:/pgadmin/i.test(application_name??"")?"pgAdmin":/vscode|visual studio/i.test(application_name??"")?"VS Code":"other"}));throw Object.assign(new EnvironmentError("WRITERS_ACTIVE","Other database clients or sessions with restricted metadata remain connected. Disconnect the listed client, job, importer or DEV instance before retrying; no session is terminated automatically."),{writerClients,truncated:r.rows.length>100});}
+}
 export async function lockWriters(client:pg.PoolClient){await noOtherClients(client);const list=await tables(client);requireCondition(list.every(t=>t.kind!=="f"),"UNSUPPORTED_DATABASE","Foreign tables require a separately reviewed external data authority.");await client.query("set local lock_timeout='2s'");for(const t of list)if(t.kind!=="m")await client.query(`lock table ${q(t.schema)}.${q(t.name)} in share mode nowait`);return list.length;}
 async function tableHashes(client:pg.PoolClient){const results=[];for(const t of await tables(client)){
   requireCondition(t.kind!=="f","UNSUPPORTED_DATABASE","Foreign-table contents cannot be silently omitted.");const hash=createHash("sha256");let rows=0;await client.query(`declare infra_rows no scroll cursor for select to_jsonb(t)::text value from ${q(t.schema)}.${q(t.name)} t order by to_jsonb(t)::text collate "C"`);

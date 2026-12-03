@@ -106,6 +106,13 @@ def main():
             if args.scenario == "startup-failure" and operation == "create" and "--name" in command and command[command.index("--name") + 1] == "serriantide":
                 command = [*command[:-1], "-e", "DATABASE_URL=postgresql://inert:unused@127.0.0.1:1/unavailable", command[-1]]
             result = original_run(command, *more, **kwargs)
+            if args.scenario == "forward-freeze-race" and operation == "stop":
+                fixture = json.loads((task / "forward-writer-fixture.json").read_text())
+                if command[-1] == fixture["oldContainer"] and "after-stop-client-injected" not in events:
+                    from integration_forward_recovery_a5 import start_other_client
+                    from ubuntu_deploy import Operator
+                    start_other_client(Operator(Path.cwd(), args.commit), task, fixture["raceToken"])
+                    events.append("after-stop-client-injected")
             if args.scenario == "mismatched-image" and command[1:4] == ["manifest", "inspect", "--verbose"] and result.returncode == 0:
                 payload = json.loads(result.stdout)
                 payload["Descriptor"]["digest"] = "sha256:" + "0" * 64

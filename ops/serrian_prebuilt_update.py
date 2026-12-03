@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Permanent prebuilt frontend; original A5 owns all cutover and rollback logic."""
 import argparse
+import copy
 import importlib.util
 import json
+import ipaddress
 import os
 from pathlib import Path
+import re
+import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -17,6 +22,115 @@ spec.loader.exec_module(release)
 legacy, require, Stopped = release.legacy, release.require, release.Stopped
 MODULES = ("serrian_prebuilt_update.py", "prebuilt_release.py", "serrian_update.py")
 GH_BINARY_SHA = "b768184570b12536be4ac1528893f6340d1c6a7b40b56ad45bca9cd0e87ad34d"
+
+
+def recovery_receipt(git, run_id):
+    """Only an actual stopped-before-create refusal is eligible for this repair.
+    No arbitrary image/SHA or inferred old-container restart is exposed."""
+    require(re.fullmatch(r"[a-f0-9]{32}", run_id or ""), "RECOVERY_RECEIPT: supply the exact deployment run ID.")
+    parent = legacy.private_directory(Path(git.run("rev-parse", "--absolute-git-dir")) / "serrian-deployment")
+    directory = legacy.private_directory(parent / run_id)
+    plan = legacy.private_json(directory / "cutover-plan.json")
+    refused = legacy.private_json(directory / "unsafe-rollback.json")
+    validate_recovery_receipt(plan,refused,(directory / "success.json").exists(),(directory / "new-container.json").exists())
+    return {"runId": run_id, "directory": str(directory), "plan": plan}
+
+
+def validate_recovery_receipt(plan,refused,succeeded=False,candidate_created=False):
+    require(not succeeded and not candidate_created, "RECOVERY_REVIEW_REQUIRED: a candidate was created or succeeded; preserve both containers for separate review.")
+    require(refused.get("automaticRollback") is False and refused.get("previousApplicationCompatible") is False and refused.get("newContainer") is None and refused.get("oldContainer") == plan.get("oldContainer"), "RECOVERY_RECEIPT: this is not the reviewed stopped/incompatible/no-candidate state.")
+    require(legacy.SHA.fullmatch(plan.get("commit", "")) and all(re.fullmatch(r"sha256:[a-f0-9]{64}", plan.get(k, "")) for k in ("oldImage", "newImage")) and re.fullmatch(r"[a-f0-9]{64}", plan.get("oldContainer", "")), "RECOVERY_RECEIPT: exact source/image/container identities are required.")
+    require(re.fullmatch(r"(?:no|always|unless-stopped|on-failure(?::[1-9][0-9]*)?)", plan.get("originalRestart", "")), "RECOVERY_RECEIPT: unrecognized original restart policy.")
+    require(re.fullmatch(r"serriantide-rollback-[a-f0-9]{32}", plan.get("rollbackName", "")), "RECOVERY_RECEIPT: exact retained rollback name is required.")
+
+
+def optional_container(operator, name):
+    result = operator.docker("inspect", name, allow_failure=True)
+    return json.loads(result.stdout)[0] if result.returncode == 0 else None
+
+
+def stopped_host(operator, module, git, receipt, image_id):
+    """Fresh read-only target reconstruction from the retained exact container.
+    The ordinary running-container guard stays intact on the normal update path."""
+    require(os.name == "posix", "RECOVERY_HOST: use the reviewed Ubuntu host.")
+    context = json.loads(operator.docker("context", "inspect").stdout)[0]
+    require(context["Endpoints"]["docker"]["Host"].startswith("unix://"), "DOCKER_CONTEXT: only the local host daemon is supported.")
+    plan = receipt["plan"]
+    old = operator.inspect(plan["oldContainer"])
+    live = optional_container(operator, "serriantide")
+    original_name = old.get("Name") == "/serriantide" and live is not None and live["Id"] == old["Id"]
+    retained_name = re.fullmatch(r"/serriantide-rollback-[a-f0-9]{32}", old.get("Name", "")) and live is None
+    require((original_name or retained_name) and old["Image"] == plan["oldImage"], "RECOVERY_CONTAINER_CHANGED: retain all containers and review the original receipt.")
+    require(not old["State"]["Running"] and not old["State"].get("Restarting") and not old["State"].get("Paused") and old["HostConfig"]["RestartPolicy"]["Name"] == "no" and old["HostConfig"]["NetworkMode"] == "host", "RECOVERY_WRITER_STATE: the original must remain stopped with restart disabled.")
+    data = module.private_file(operator.env_file)
+    env = module.parse_env(data)
+    actual = dict(value.split("=", 1) for value in old["Config"].get("Env", []) if "=" in value)
+    require(all(actual.get(key) == value for key, value in env.items()), "RECOVERY_CONFIG_CHANGED: protected environment and retained container differ; do not rewrite either.")
+    listen = actual.get("SERRIAN_WEBSITE_LISTEN")
+    require(actual.get("PORT") == "3003" and listen in ("127.0.0.1", "0.0.0.0", "::"), "RECOVERY_LISTEN: retain the original explicit address and port.")
+    declared = {"roots": {kind: {"path": env.get(key, "")} for key, kind in zip(module.ROOT_KEYS, ("terrain", "artwork", "raster"))}}
+    provisional = {"mounts": module.mapped_roots(old, env, declared)}
+    operator.stage = "read-only stopped-container target diagnostic"
+    args = ["run", "--rm", "-i", "--entrypoint", "node", "--network", "host", "--read-only", "--memory", "512m", "--memory-swap", "512m", "--env-file", str(operator.env_file), "-e", "SERRIAN_PROBE_READ_ONLY_ROOTS=1", *operator.mount_args(provisional), image_id, "--max-old-space-size=256", "--input-type=module", "-", "--probe"]
+    probe = json.loads(operator.docker(*args, data=git.blob(operator.commit, "ops/host-probe.mjs")).stdout)
+    require(probe.get("passed") and probe.get("readOnly") and probe.get("websiteListen") is None, "RECOVERY_PORT_OCCUPIED: port 3003 must be unoccupied; no process is stopped automatically.")
+    mounts = module.mapped_roots(old, env, probe)
+    info = json.loads(operator.docker("info", "--format", "{{json .}}").stdout)
+    memory = {line.split(":")[0]: int(line.split()[1]) * 1024 for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith(("MemAvailable:", "MemTotal:"))}
+    report = {"version": 1, "container": old["Id"], "containerName":old["Name"],"image": old["Image"], "network": "host", "port": 3003, "listen": listen, "envSha256": module.sha(data), "envFile": str(operator.env_file), "mounts": [{key: m.get(key) for key in ("Type", "Name", "Source", "Destination", "RW")} for m in mounts], "roots": probe["roots"], "database": probe["database"], "auth": probe["auth"], "daemonId": info["ID"], "recoveryOf": receipt["runId"]}
+    return {"report": report, "approval": module.sha(module.canonical(report)), "resources": {"memoryAvailable": memory["MemAvailable"], "diskFree": min(shutil.disk_usage(operator.repo).free, shutil.disk_usage(info["DockerRootDir"]).free)}, "container": old, "env": env, "mounts": mounts}
+
+
+def website_socket_clients(operator, host):
+    """Read actual website-owned socket inodes in its existing PID namespace.
+    No database connection, application-name exception or host-UID assumption.
+    """
+    if not host["container"]["State"]["Running"]:
+        return set()
+    source = r"""import fs from 'node:fs/promises';const inodes=new Set();for(const pid of await fs.readdir('/proc')){if(!/^[0-9]+$/.test(pid))continue;let descriptors;try{descriptors=await fs.readdir('/proc/'+pid+'/fd');}catch(e){if(e.code==='ENOENT')continue;throw e;}for(const fd of descriptors){try{const link=await fs.readlink('/proc/'+pid+'/fd/'+fd),m=/^socket:\[([0-9]+)\]$/.exec(link);if(m)inodes.add(m[1]);}catch(e){if(e.code!=='ENOENT')throw e;}}}const sockets=[];for(const file of['/proc/net/tcp','/proc/net/tcp6']){for(const line of(await fs.readFile(file,'utf8')).split('\n').slice(1)){const f=line.trim().split(/\s+/);if(f.length>9&&f[3]==='01'&&inodes.has(f[9]))sockets.push({local:f[1],remote:f[2]});}}console.log(JSON.stringify(sockets));"""
+    operator.stage = "read-only website socket ownership diagnostic"
+    rows = json.loads(operator.docker("exec", host["container"]["Id"], "node", "--input-type=module", "-e", source).stdout)
+    target = host["report"]["database"]
+    try:
+        addresses = {str(ipaddress.ip_address(row[4][0])) for row in socket.getaddrinfo(target["host"].strip("[]"), target["port"], type=socket.SOCK_STREAM)}
+    except (OSError, ValueError):
+        raise Stopped("WRITER_DIAGNOSTIC: cannot verify configured database socket endpoints; leave the website running.") from None
+    def decode(value):
+        address, port = value.split(":")
+        require(re.fullmatch(r"(?:[A-Fa-f0-9]{8}|[A-Fa-f0-9]{32})", address) and re.fullmatch(r"[A-Fa-f0-9]{4}", port), "WRITER_DIAGNOSTIC: unrecognized kernel socket identity.")
+        raw = b"".join(bytes.fromhex(address[i:i + 8])[::-1] for i in range(0, len(address), 8))
+        return str(ipaddress.ip_address(raw)), int(port, 16)
+    connections = set()
+    for row in rows:
+        local, remote = decode(row["local"]), decode(row["remote"])
+        if remote[0] in addresses and remote[1] == target["port"]:
+            connections.add(local)
+    return connections
+
+
+def writer_diagnostic(operator, host, image_id, running=False):
+    allowed = website_socket_clients(operator, host) if running else set()
+    expected = {key: host["report"]["database"][key] for key in ("name", "role", "port")}
+    source = """import pg from 'pg';const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:10000,application_name:'serrian-writer-diagnostic'});try{const c=await pool.connect();try{await c.query('begin read only');await c.query(\"set local statement_timeout='15s'\");const identity=(await c.query('select current_database() name,current_user role,inet_server_port() port')).rows[0];const clients=(await c.query(\"select pid,usename role,application_name,host(client_addr) client_address,client_port,state,backend_type,round(extract(epoch from clock_timestamp()-backend_start))::int connected_seconds,round(extract(epoch from clock_timestamp()-xact_start))::int transaction_seconds from pg_stat_activity where datid=(select oid from pg_database where datname=current_database()) and (backend_type='client backend' or backend_type is null) and pid<>pg_backend_pid() order by pid\")).rows;await c.query('commit');console.log(JSON.stringify({identity,clients}));}finally{await c.query('rollback').catch(()=>{});c.release();}}finally{await pool.end();}"""
+    operator.stage = "read-only database writer diagnostics"
+    args = ["run", "--rm", "-i", "--network", "host", "--read-only", "--memory", "512m", "--memory-swap", "512m", "--env-file", str(operator.env_file), "--entrypoint", "node", image_id, "--max-old-space-size=256", "--input-type=module", "-"]
+    result = json.loads(operator.docker(*args, data=source.encode()).stdout)
+    require(result.get("identity") == expected, "WRITER_DATABASE_CHANGED: actual target differs; no application is changed.")
+    clients = result["clients"]
+    def socket_key(row):
+        try:
+            return (str(ipaddress.ip_address(row.get("client_address", ""))), row.get("client_port"))
+        except (ValueError,TypeError):
+            return (None, row.get("client_port"))
+    unexpected = [row for row in clients if socket_key(row) not in allowed]
+    # No query text, credentials, environment or connection strings are logged.
+    safe = [{key: row.get(key) for key in ("pid", "role", "client_address", "client_port", "state", "backend_type", "connected_seconds", "transaction_seconds")} for row in unexpected]
+    report = {"readOnly": True, "database": expected, "knownWebsiteClients": len(clients) - len(unexpected), "unexpectedClients": safe, "passed": not unexpected}
+    if operator.output:
+        operator.save("writer-diagnostic-" + uuid.uuid4().hex + ".json", report)
+    if unexpected:
+        raise Stopped("WRITERS_ACTIVE: other database clients remain connected: " + json.dumps(safe, separators=(",", ":")) + ". Disconnect pgAdmin/VS Code, other DEV instances, jobs and importers using this Production database, then retry the same command. No sessions were killed; the final frozen-state check remains required.")
+    return report
 
 
 def schema_diagnostic(operator, git, host):
@@ -103,6 +217,7 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
             # A5 has completed the real source/build, DB/files/auth/schema and
             # isolated Next.js smoke checks before the single owner confirmation.
             self.save("prebuilt-ci.json", {"checks": github.verify(self.commit)})
+            writer_diagnostic(self, host, image_id, running=True)
             emit("Image and A5 checks passed. PostgreSQL, mounts, sessions and port 3003 will be preserved.")
             emit("Leave the website and tunnel running. Close pgAdmin and stop other database/file writers before confirming.")
             if not self.previous_application_compatible(host):
@@ -117,6 +232,7 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
             require(fresh["approval"] == host["approval"], "HOST_CHANGED: the writer/configuration changed while awaiting confirmation.")
             module.resource_check(fresh["resources"]["memoryAvailable"], fresh["resources"]["diskFree"], build_mib=2048)
             require(registry.identity(self, self.registry_digest) == image_id, "IMAGE_CHANGED: local digest identity changed before cutover.")
+            writer_diagnostic(self, fresh, image_id, running=True)
             super().update()
             started = time.monotonic()
             result = super().cutover(fresh, image_id, source_hash)
@@ -125,7 +241,114 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
     return PrebuiltOperator
 
 
-def update(config, github=None, registry=None, confirm=input, emit=print, status_only=False):
+def recover_forward(config, run_id, github=None, registry=None, confirm=input, emit=print, status_only=False):
+    git = legacy.Git(config["repo"])
+    git.fetch()
+    receipt = recovery_receipt(git, run_id)
+    commit = receipt["plan"]["commit"]
+    require(git.ancestor(commit, "origin/main"), "RECOVERY_RELEASE: the exact failed release must remain on main.")
+    github = github or release.GitHub()
+    registry = registry or release.Registry(config["verifier"])
+    checks = github.verify(commit)
+    publication = next(check for check in checks if check["workflow"] == release.WORKFLOW)
+    digest = registry.resolve(commit)
+    registry.verify(commit, digest, publication)
+    emit("Verified exact failed release " + commit + " and signed image " + release.IMAGE + "@" + digest)
+    with legacy.selected_operator(git, commit, github) as (original, module):
+        normal = adapter(type(original), module, git, github, registry, confirm, emit, {}, publication)
+
+        class RecoveryOperator(normal):
+            def fetch(self):
+                # Recovery uses immutable source/image bytes and must not rewind
+                # or fast-forward the owner's possibly newer main checkout.
+                git.fetch()
+                require(git.ancestor(commit, "origin/main"), "RECOVERY_RELEASE_CHANGED: preserve the stopped state.")
+
+            def host(self):
+                image_id = registry.identity(self, self.registry_digest)
+                require(image_id == receipt["plan"]["newImage"], "RECOVERY_IMAGE_CHANGED: the signed image differs from the original cutover plan.")
+                return stopped_host(self, module, git, receipt, image_id)
+
+            def cutover(self, host, image_id, source_hash):
+                require(not self.previous_application_compatible(host), "RECOVERY_STATE_CHANGED: previous compatibility differs from this reviewed refusal; no old application is restarted.")
+                self.save("forward-recovery-plan.json", {"recoveryOf": run_id, "commit": commit, "digest": self.registry_digest, "oldContainer": receipt["plan"]["oldContainer"], "oldRemainsIncompatible": True, "databaseMigration": False, "databaseRestore": False})
+                writer_diagnostic(self, host, image_id)
+                emit("Target/schema, signed image, private roots and isolated application checks passed. The incompatible old application stays stopped. No database migration or restore will run.")
+                if confirm("Recover this exact verified release now? [y/N]: ").strip().lower() not in ("y", "yes"):
+                    return {"passed": True, "cancelled": True, "commit": commit, "recoveryOf": run_id}
+                fresh = self.host()
+                require(fresh["approval"] == host["approval"], "RECOVERY_HOST_CHANGED: target/configuration changed during review.")
+                module.resource_check(fresh["resources"]["memoryAvailable"], fresh["resources"]["diskFree"], build_mib=2048)
+                writer_diagnostic(self, fresh, image_id)
+                require(registry.identity(self, self.registry_digest) == image_id, "RECOVERY_IMAGE_CHANGED: retain the original receipt.")
+                # The exact tested A5 engine still captures the final frozen
+                # state, retains the old container, starts one verified writer,
+                # checks real HTTP/schema/roots and refuses unsafe rollback.
+                # No checkout update or incompatible-old-image start occurs.
+                # A failed stop disabled the live old policy. Restore the
+                # original reviewed policy for the NEW container only.
+                approved = copy.deepcopy(fresh)
+                restart = receipt["plan"]["originalRestart"]
+                name, _, retries = restart.partition(":")
+                approved["container"]["HostConfig"]["RestartPolicy"] = {"Name": name, "MaximumRetryCount": int(retries) if retries else 0}
+                result = type(original).cutover(self, approved, image_id, source_hash)
+                result.update(recoveryOf=run_id, forwardRecovery=True)
+                return result
+
+        operator = RecoveryOperator(git.repo, commit)
+        operator.registry_digest = digest
+        try:
+            live = optional_container(operator,"serriantide")
+            if live and live["Id"] != receipt["plan"]["oldContainer"] and live["State"]["Running"]:
+                old = operator.inspect(receipt["plan"]["oldContainer"])
+                require(old["Image"] == receipt["plan"]["oldImage"] and not old["State"]["Running"] and old["HostConfig"]["RestartPolicy"]["Name"] == "no" and re.fullmatch(r"/serriantide-rollback-[a-f0-9]{32}", old.get("Name", "")), "RECOVERY_RETAINED_IDENTITY: review the preserved original container.")
+                require(live["Image"] == receipt["plan"]["newImage"] and registry.identity(operator, digest) == live["Image"], "RECOVERY_CURRENT_IMAGE: another application is running; no change is permitted.")
+                policy=live["HostConfig"]["RestartPolicy"]
+                restart=policy["Name"]+((":"+str(policy["MaximumRetryCount"])) if policy["Name"]=="on-failure" and policy["MaximumRetryCount"] else "")
+                require(restart==receipt["plan"]["originalRestart"],"RECOVERY_RESTART_POLICY: the website is running but its restart policy differs from the original receipt; review it without restarting the old application.")
+                host = module.Operator.host(operator)
+                require(legacy.deployed_commit(operator, host) == commit, "RECOVERY_CURRENT_SOURCE: running source differs from the signed receipt release.")
+                old_env = dict(v.split("=", 1) for v in old["Config"].get("Env", []) if "=" in v)
+                require(all(old_env.get(key) == value for key, value in host["env"].items()), "RECOVERY_CONFIG_CHANGED: original protected configuration differs.")
+                old_mounts = module.mapped_roots(old, host["env"], host["report"])
+                shape = lambda mounts: [{key: m.get(key) for key in ("Type", "Name", "Source", "Destination", "RW")} for m in mounts]
+                require(shape(old_mounts) == shape(host["mounts"]), "RECOVERY_MOUNTS_CHANGED: original private storage mapping differs.")
+                legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, commit))
+                _archive, source_hash = operator.expected_source()
+                require(operator.checked_image(live["Image"], source_hash) == live["Image"] and operator.http_health(live["Id"], 3003), "RECOVERY_CURRENT_HEALTH: verify source and real Next.js health; no restart is attempted.")
+                operator.check(host, live["Image"], source_hash)
+                emit("This exact signed release is already recovered and healthy. No application, database, storage, configuration or session change.")
+                return {"passed": True, "readOnly": True, "unchanged": True, "recoveryOf": run_id, "commit": commit, "digest": digest, "oldRemainsStopped": True, "websiteChanged": False}
+            if not status_only:
+                if operator.docker("image", "inspect", release.IMAGE + "@" + digest, allow_failure=True).returncode != 0:
+                    registry.pull(digest)
+            host = operator.host()
+            current = legacy.deployed_commit(operator, host)
+            require(git.ancestor(current, commit), "RECOVERY_DOWNGRADE_REFUSED: preserve the retained newer/different source.")
+            legacy.verify_ledger(host["report"]["database"]["ledger"], legacy.expected_ledger(git, commit))
+            require(legacy.configuration_epoch(git, current, legacy=True) == legacy.configuration_epoch(git, commit), "RECOVERY_CONFIGURATION: configuration requires independent review.")
+            image_id = registry.identity(operator, digest)
+            _archive, source_hash = operator.expected_source()
+            require(operator.checked_image(image_id, source_hash) == image_id, "RECOVERY_SOURCE: immutable build/source identity differs.")
+            operator.check(host, image_id, source_hash)
+            writer_diagnostic(operator, host, image_id)
+            if status_only:
+                return {"passed": True, "readOnly": True, "recoveryOf": run_id, "selectedRelease": commit, "digest": digest, "ledgerCompatible": True, "websiteChanged": False, "oldRemainsStopped": True, "nextCommand": "serrian-update --recover-forward " + run_id}
+            result = operator.deploy(host["approval"], module.FROZEN)
+            if not result.get("cancelled"):
+                emit("Forward recovery complete: " + commit + ". The exact incompatible old container remains retained and stopped. Normal future use: serrian-update")
+            return result
+        except module.Refused as error:
+            location = operator.run_id if operator.output and (operator.output / "unsafe-rollback.json").exists() else run_id
+            raise Stopped(str(error) + "; supported retry: serrian-update --recover-forward " + location) from None
+
+
+def update(config, github=None, registry=None, confirm=input, emit=print, status_only=False, recovery_run=None):
+    if recovery_run:
+        result = recover_forward(config, recovery_run, github, registry, confirm, emit, status_only)
+        if status_only:
+            emit(json.dumps(result, indent=2))
+        return result
     started = time.monotonic()
     github = github or release.GitHub()
     registry = registry or release.Registry(config["verifier"])
@@ -164,6 +387,13 @@ def update(config, github=None, registry=None, confirm=input, emit=print, status
             emit("Elapsed excluding confirmation: " + str(round(metrics["totalSecondsExcludingConfirmation"], 1)) + " seconds.")
             return result
         except module.Refused as error:
+            if operator.output and (operator.output / "unsafe-rollback.json").exists():
+                try:
+                    writer_diagnostic(operator, host, registry.identity(operator, operator.registry_digest))
+                    emit("No other database clients remain now. The earlier frozen refusal may have been transient; its original private diagnostics are retained.")
+                except Stopped as diagnostic:
+                    emit(str(diagnostic))
+                raise Stopped(str(error) + "; supported forward recovery: serrian-update --recover-forward " + operator.run_id) from None
             raise Stopped(str(error)) from None
 
 
@@ -171,6 +401,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Download a verified Serrian Tide release and update after one confirmation.")
     parser.add_argument("--installation", required=True, help=argparse.SUPPRESS)
     parser.add_argument("--status", action="store_true", help="Verify release, actual ledger and historical 0172 schema read-only; do not deploy.")
+    parser.add_argument("--recover-forward", metavar="DEPLOYMENT_RUN_ID", help="Review and recover the exact signed release from a stopped/incompatible/no-candidate deployment receipt. Never restores or migrates data.")
     args = parser.parse_args(argv)
     try:
         require(sys.platform.startswith("linux") and os.getuid() != 0, "OWNER_REQUIRED: run serrian-update without sudo.")
@@ -196,7 +427,7 @@ def main(argv=None):
                 raise Stopped("INTERRUPTED: retain the running website and private A5 recovery receipts.")
             signal.signal(signal.SIGINT, interrupted)
             signal.signal(signal.SIGTERM, interrupted)
-            result = update(config, confirm=confirmation, status_only=args.status)
+            result = update(config, confirm=confirmation, status_only=args.status, recovery_run=args.recover_forward)
             with (root / ("result-" + uuid.uuid4().hex + ".json")).open("x", encoding="utf-8") as output:
                 json.dump(result, output, indent=2)
         return 0

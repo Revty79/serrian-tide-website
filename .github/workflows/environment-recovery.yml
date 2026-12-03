@@ -21,6 +21,8 @@ jobs:
         run: docker run --network none --name serrian-owned-integrity serrian-recovery node --conditions=react-server --import tsx --test scripts/environment.test.ts
       - name: Source licensing, immutable provenance, copies and migration rollback
         run: docker run --network none --name serrian-owned-source-rights serrian-recovery node --conditions=react-server --import tsx scripts/worlds-source-rights-disposable.test.ts
+      - name: Actual PostgreSQL writer diagnostics, observer exclusion and restricted metadata
+        run: docker run --network none --name serrian-owned-writer-visibility serrian-recovery node --conditions=react-server --import tsx scripts/deployment-writer-disposable.test.ts
       - name: Atlas V2 usage authority and populated continuity migration integrity
         run: |
           docker run --network none --name serrian-owned-atlas-usage serrian-recovery node --conditions=react-server --import tsx scripts/atlas-v2-usage-disposable.test.ts

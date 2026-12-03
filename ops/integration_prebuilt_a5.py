@@ -125,7 +125,7 @@ def main():
                     if not chunk:
                         break
                     data.extend(chunk)
-                    if b"Update now? [y/N]:" in data and not responded:
+                    if (b"Update now? [y/N]:" in data or b"Recover this exact verified release now? [y/N]:" in data) and not responded:
                         require(answer is not None, "UNEXPECTED_CONFIRMATION")
                         os.write(master, (answer + "\n").encode())
                         responded = True
@@ -279,6 +279,8 @@ def main():
         metrics["ratio"] = metrics["localBuildAndDeploySeconds"] / metrics["coldCandidateCompleteSeconds"]
         require(metrics["ratio"] > 1, "PREBUILT_NOT_FASTER: preserve timings and investigate; no performance completion claim.")
         print("PASS PREBUILT measured full update comparison " + json.dumps(metrics, sort_keys=True), flush=True)
+        from integration_forward_recovery_a5 import run as forward_recovery
+        forward_recovery(op,repo,task,registry,env_file,owned_ids,entry,arguments,invoke,commit,digest)
     finally:
         # Only the new daemon is stopped. Its private data/images/receipts remain.
         if daemon.poll() is None and (task / "daemon.pid").exists():
