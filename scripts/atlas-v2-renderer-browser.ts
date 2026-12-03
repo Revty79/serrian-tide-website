@@ -1,0 +1,103 @@
+/** Real Phaser browser benchmark on owned loopback files. No .env/database/server. */
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir, cpus, totalmem } from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import type {} from "./atlas-v2-renderer-entry";
+
+async function main() {
+const output = path.resolve("artifacts/atlas-v2/pass-2a-renderer"); await mkdir(output, { recursive: true });
+const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-v2-renderer-"));
+await build({ entryPoints: ["scripts/atlas-v2-renderer-entry.ts"], bundle: true, splitting: true, format: "esm", outdir: root, platform: "browser", logLevel: "warning", sourcemap: false });
+const server = createServer(async (request, response) => {
+  try {
+    const name = new URL(request.url!, "http://127.0.0.1").pathname;
+    if (name === "/") { response.setHeader("Content-Type", "text/html"); response.end('<!doctype html><html><meta charset="utf-8"><title>Owned Atlas renderer benchmark</title><style>html,body{margin:0;background:#191b18;color:#eadfbf;font:16px system-ui}header{height:48px;padding:0 16px;display:flex;align-items:center}#map{width:100vw;height:calc(100vh - 100px)}canvas{display:block}#outside{height:800px}</style><header>Serrian Tide · owned Phaser foundation comparison</header><div id="map"></div><p>Outside-canvas scrolling witness</p><div id="outside"></div><script type="module" src="/atlas-v2-renderer-entry.js"></script></html>'); return; }
+    assert(/^\/[a-zA-Z0-9_.-]+\.js$/.test(name) || /^\/atlas-v2\/starter\/v1\/tiles-(32|64|128)\.png$/.test(name));
+    if (new URL(request.url!, "http://127.0.0.1").searchParams.get("delay") === "250") await new Promise(resolve => setTimeout(resolve, 250));
+    const file = name.endsWith(".png") ? path.resolve("public" + name) : path.join(root, name.slice(1));
+    response.setHeader("Content-Type", name.endsWith(".png") ? "image/png" : "text/javascript"); response.end(await readFile(file));
+  } catch { response.writeHead(404); response.end(); }
+});
+await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+const address = server.address(); assert(address && typeof address !== "string");
+const browser = await chromium.launch({ headless: true, ...(process.env.SERRIAN_TEST_CHROME ? { executablePath: process.env.SERRIAN_TEST_CHROME } : process.platform === "win32" ? { executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe" } : {}) });
+const result: Record<string, unknown> = { version: 1, host: { platform: process.platform, cpu: cpus()[0]?.model, processors: cpus().length, memoryBytes: totalmem() }, fixture: "identical deterministic artwork, tile layout and object placement at each resolution", limits: { physicalDeviceAcceptance: false, productionEditor: false }, cases: [] };
+const pageErrors: string[] = [];
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage(); page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto(`http://127.0.0.1:${address.port}`); await page.waitForFunction(() => window.atlasRendererTest);
+  result.browser = await page.evaluate(() => window.atlasRendererTest.hardware());
+  for (const size of (process.argv.includes("--lifecycle-only") ? [] : [64, 256, 1024])) for (const pixels of [32, 64, 128] as const) {
+    const load = await page.evaluate(({ size, pixels }) => window.atlasRendererTest.mount(size, pixels), { size, pixels });
+    const overviewFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));
+    await page.screenshot({ path: path.join(output, `map-${size}-art-${pixels}-fit.png`) });
+    await page.evaluate(({ size }) => { window.atlasRendererTest.center(size / 2, size / 2); window.atlasRendererTest.zoom(1 / window.atlasRendererTest.stats().camera.zoom); window.atlasRendererTest.grid(true); }, { size });
+    await page.waitForTimeout(150);
+    const detailFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));
+    await page.screenshot({ path: path.join(output, `map-${size}-art-${pixels}-detail.png`) });
+    const beforePan = await page.evaluate(() => window.atlasRendererTest.stats());
+    await page.locator("canvas").focus(); await page.keyboard.down("ArrowRight");
+    const panFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200)); await page.keyboard.up("ArrowRight");
+    const afterPan = await page.evaluate(() => window.atlasRendererTest.stats());
+    assert(afterPan.camera.x > beforePan.camera.x, "Keyboard must pan the focused map");
+    assert(afterPan.activeChunks <= 48); assert(afterPan.estimatedTextureBytes <= 64 * 1024 * 1024);
+    const cdp = await context.newCDPSession(page); const heap = await cdp.send("Runtime.getHeapUsage"); await cdp.detach();
+    (result.cases as unknown[]).push({ size, pixels, load, overviewFrames, detailFrames, panFrames, detail: afterPan, heap });
+    console.log(JSON.stringify({ size, pixels, loadMs: Math.round(load.milliseconds), backend: load.stats.backend, detailP95: detailFrames.p95Ms, panP95: panFrames.p95Ms, activeChunks: afterPan.activeChunks }));
+    assert.deepEqual(await page.evaluate(() => window.atlasRendererTest.dispose()), { canvases: 0, errors: [] });
+  }
+  // Actual Canvas fallback (Phaser 4's deprecated backend), not an assumed API.
+  result.canvasFallback = await page.evaluate(() => window.atlasRendererTest.mount(64, 64, "canvas"));
+  assert.equal((result.canvasFallback as { stats: { backend: string } }).stats.backend, "Canvas");
+  await page.screenshot({ path: path.join(output, "canvas-fallback.png") });
+  await page.evaluate(() => window.atlasRendererTest.dispose());
+  // Repeated mount/unmount, cancellation, focused input and responsive dimensions.
+  const cleanup: unknown[] = [];
+  for (let i = 0; i < 12; i++) { await page.evaluate(() => window.atlasRendererTest.mount(64, 64)); cleanup.push(await page.evaluate(() => window.atlasRendererTest.dispose())); assert.equal(await page.evaluate(() => window.atlasRendererTest.abortMount()), 0); }
+  assert(cleanup.every(item => (item as { canvases: number }).canvases === 0)); result.cleanup = cleanup;
+  assert.equal(await page.evaluate(() => window.atlasRendererTest.abortLoading()), 0);
+  result.strictMode = await page.evaluate(() => window.atlasRendererTest.strictMode());
+  assert.deepEqual(result.strictMode, { mounted: 1, remaining: 0, failures: [] });
+  const denseLoad = await page.evaluate(() => window.atlasRendererTest.mount(1024, 64, "auto", 8));
+  await page.evaluate(() => { window.atlasRendererTest.zoom(1 / window.atlasRendererTest.stats().camera.zoom); window.atlasRendererTest.center(512, 512); });
+  const denseFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));
+  const denseStats = await page.evaluate(() => window.atlasRendererTest.stats());
+  assert(denseStats.activeChunks <= 48); assert.equal(denseStats.overview, false);
+  result.denseEightLayers = { load: denseLoad, frames: denseFrames, stats: denseStats };
+  await page.evaluate(() => window.atlasRendererTest.dispose());
+  await page.evaluate(() => window.atlasRendererTest.mount(64, 64));
+  await page.evaluate(() => window.atlasRendererTest.layerOrder(true)); const visibleEmpty = await page.screenshot();
+  await page.evaluate(() => window.atlasRendererTest.layerOrder(false)); const hiddenEmpty = await page.screenshot();
+  assert(visibleEmpty.equals(hiddenEmpty), "Hiding an empty layer must preserve object/tile ordering");
+  result.layerVisibilityOrder = true;
+  result.bounds = await page.evaluate(() => window.atlasRendererTest.limits());
+  assert.equal((result.bounds as { activeTiles: number }).activeTiles, 0);
+  result.concurrentReplacement = await page.evaluate(() => window.atlasRendererTest.concurrentReplacement());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100); assert.equal(await page.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).width), 390);
+  const touch = await context.newCDPSession(page);
+  const beforeTouch = await page.evaluate(() => window.atlasRendererTest.stats().camera.zoom);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 120, y: 220, id: 1 }, { x: 220, y: 220, id: 2 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 115, y: 230, id: 1 }, { x: 225, y: 230, id: 2 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 90, y: 230, id: 1 }, { x: 250, y: 230, id: 2 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert((await page.evaluate(() => window.atlasRendererTest.stats().camera.zoom)) > beforeTouch);
+  await page.screenshot({ path: path.join(output, "touch-responsive-390.png") }); await touch.detach();
+  // A wheel over the map is consumed; outside the map it scrolls the document.
+  await page.mouse.move(200, 200); await page.mouse.wheel(0, 300); await page.waitForTimeout(100); assert.equal(await page.evaluate(() => scrollY), 0);
+  await page.mouse.move(200, 820); await page.mouse.wheel(0, 300); await page.waitForTimeout(200); assert((await page.evaluate(() => scrollY)) > 0);
+  result.input = { keyboard: true, pinch: "CDP native touch events; not a physical-device claim", resize390: true, wheelScope: true };
+  await page.evaluate(() => window.atlasRendererTest.dispose());
+  assert.deepEqual(pageErrors, []); result.pageErrors = pageErrors;
+  await context.close();
+} finally {
+  await writeFile(path.join(output, process.argv.includes("--lifecycle-only") ? "lifecycle-results.json" : "results.json"), JSON.stringify(result, null, 2));
+  await browser.close(); await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+}
+}
+void main().catch(error => { console.error(error); process.exitCode = 1; });

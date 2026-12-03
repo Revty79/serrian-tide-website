@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "name": "phaser",
+      "version": "4.2.1",
+      "license": "MIT",
+      "dependencies": {
+        "eventemitter3": "^5.0.4"
+      },
+      "licenseSha256": "d59c20a9deb5dc240614b428dce5246ae561d15efeeebea0e069d73f0a78fbff"
+    },
+    {
+      "name": "eventemitter3",
+      "version": "5.0.4",
+      "license": "MIT",
+      "dependencies": {},
+      "licenseSha256": "3aecc12b1cb28832b5f65ab64291de96568c3f236a74d646281b4491f7bcadbf"
+    }
+  ]
+}

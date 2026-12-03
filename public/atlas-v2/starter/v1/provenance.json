@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "id": "serrian-village-starter",
+  "artworkVersion": 1,
+  "origin": "Original artwork generated for Serrian Tide using the built-in image_gen tool; no third-party asset pack or RPG Creator input.",
+  "source": {
+    "file": "source-alpha-v2.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 2380178,
+    "sha256": "8435d55c6bfe16feca8ac27bce06f49a37ed8d8ba811b6cbef36e9e6ea147ee5",
+    "transparentPixels": 323059
+  },
+  "earlierAttempt": "source-v1.png is retained unchanged. Its alpha channel had no zero-alpha pixels; it failed the object transparency check. A targeted built-in image_gen background-extraction edit produced this source.",
+  "requestedDescription": "Original top-down 16-bit pixel-art environment sheet, 4 columns by 4 rows, muted natural palette, upper-left light and lower-right shadows. Grass, dirt, sand, stone; blue water, horizontal dirt road in grass, vertical dirt road in grass, crossroads in grass; tree, shrub, boulder, well; red-roof cottage with bottom entrance, palisade, gate, wood floor. Terrain cells opaque and seamless; objects transparent, centered, contained with margin. No text, grid, copyrighted characters, logos or watermark.",
+  "processing": "Proportional rounded integer source-cell boundaries; nearest-neighbor resize; exact 4-by-4 RGBA packing. Source retained unchanged. Resolution variants share the same art.",
+  "perspective": "Top-down ground with small front-facing architectural facades",
+  "columns": 4,
+  "rows": 4,
+  "frames": [
+    {
+      "frame": 0,
+      "name": "grass",
+      "category": "terrain"
+    },
+    {
+      "frame": 1,
+      "name": "dirt",
+      "category": "terrain"
+    },
+    {
+      "frame": 2,
+      "name": "sand",
+      "category": "terrain"
+    },
+    {
+      "frame": 3,
+      "name": "stone",
+      "category": "terrain"
+    },
+    {
+      "frame": 4,
+      "name": "water",
+      "category": "terrain"
+    },
+    {
+      "frame": 5,
+      "name": "road-east-west",
+      "category": "terrain"
+    },
+    {
+      "frame": 6,
+      "name": "road-north-south",
+      "category": "terrain"
+    },
+    {
+      "frame": 7,
+      "name": "crossroads",
+      "category": "terrain"
+    },
+    {
+      "frame": 8,
+      "name": "tree",
+      "category": "object"
+    },
+    {
+      "frame": 9,
+      "name": "shrub",
+      "category": "object"
+    },
+    {
+      "frame": 10,
+      "name": "boulder",
+      "category": "object"
+    },
+    {
+      "frame": 11,
+      "name": "well",
+      "category": "object"
+    },
+    {
+      "frame": 12,
+      "name": "cottage",
+      "category": "object"
+    },
+    {
+      "frame": 13,
+      "name": "palisade",
+      "category": "object"
+    },
+    {
+      "frame": 14,
+      "name": "gate",
+      "category": "object"
+    },
+    {
+      "frame": 15,
+      "name": "wood-floor",
+      "category": "terrain"
+    }
+  ],
+  "variants": [
+    {
+      "framePixels": 32,
+      "width": 128,
+      "height": 128,
+      "bytes": 42944,
+      "sha256": "bcc487f3047b824c6cc780f7bc9ef0963ac48d826c79506ea18164ed98be9135"
+    },
+    {
+      "framePixels": 64,
+      "width": 256,
+      "height": 256,
+      "bytes": 161180,
+      "sha256": "65a2349230769d8cab475321297ce1148d14f82d3a833ae791a13325ac06fd0a"
+    },
+    {
+      "framePixels": 128,
+      "width": 512,
+      "height": 512,
+      "bytes": 615611,
+      "sha256": "a839e706ffc82a3316aa62691a7094a671aff185f4b34e576201f9c6b7de575e"
+    }
+  ],
+  "acceptance": "Foundation comparison artwork. Final seam, palette and village review belongs to Pass 2E/2F and independent owner review."
+}
