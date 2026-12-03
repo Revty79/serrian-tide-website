@@ -21,7 +21,7 @@ async function main() {
     await page.getByText("You are editing", {exact:true}).waitFor(); await page.getByText("Create a map", { exact: true }).click(); await page.getByLabel("New map name", { exact: true }).fill("Browser village"); await page.getByLabel("Map family", { exact: true }).selectOption("tactical"); await page.getByRole("button", { name: "Create map", exact: true }).waitFor({ state: "visible" });
     await page.getByRole("button", { name: "Create map", exact: true }).click(); await page.locator("canvas").waitFor(); await page.getByRole("status").filter({ hasText: "Saved · revision 1" }).waitFor();
     const mapId = (await fixture.pool.query("select id from world_pixel_map where world_id=$1", [worldId])).rows[0].id;
-    await page.getByRole("button", { name: "Grass", exact: true }).click(); const canvas = page.locator("canvas"); const box = await canvas.boundingBox(); assert.ok(box);
+    await page.getByRole("button", { name: "Grass", exact: true }).click(); const canvas = page.locator("canvas"); await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox(); assert.ok(box);
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 8 }); await page.mouse.up();
     await page.getByRole("button", { name: "Save map", exact: true }).waitFor({ state: "visible" }); await page.getByRole("button", { name: "Save map", exact: true }).click(); await page.getByRole("status").filter({ hasText: "Saved · revision 2" }).waitFor();
     const painted = (await fixture.pool.query("select document from world_pixel_map where id=$1", [mapId])).rows[0].document; assert.ok(Object.keys(painted.chunks).length > 0); assert.deepEqual(painted.calibration, { unit: "ft", x: 3, y: 3 });
@@ -30,6 +30,7 @@ async function main() {
     const object = (await fixture.pool.query("select document->'objects'->0 object from world_pixel_map where id=$1", [mapId])).rows[0].object; assert.equal(object.width, 3); assert.equal(object.turn, 1); assert.equal(object.mirrorX, true);
     await page.screenshot({ path: "artifacts/atlas-v2/pass-2c-map-editor.png", fullPage: true });
     await page.reload(); await page.locator("canvas").waitFor(); await page.getByRole("status").filter({ hasText: "Saved · revision 3" }).waitFor(); assert.equal(await page.getByRole("combobox", { name: "Open map", exact: true }).inputValue(), mapId);
+    if(process.argv.includes("--advanced"))groups.push(...await(await import("./atlas-v2-map-advanced-browser")).advancedMapBrowser(page,fixture.pool,worldId,mapId));
     const forbidden = await context.request.post(`${base}/api/worlds/${worldId}/terrain`, { headers: { Origin: base }, data: {} }); assert.equal(forbidden.status(), 410);
     const forged = await context.request.post(`${base}/api/worlds/${worldId}/pixel-maps`, { headers: { Origin: "https://forged.invalid" }, data: {} }); assert.equal(forged.status(), 403);
     assert.deepEqual(errors, []); groups.push("actual owned Next.js/React/Phaser: authenticated World editing control, create tactical map, interpolated stroke, explicit save, multi-cell object rotate/mirror, real database readback and normal reopen"); groups.push("new map endpoint retains CSRF; old terrain mutation stays retired");

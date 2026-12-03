@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { worldPixelMap } from "@/db/world-pixel-map-schema";
 import { worldGeography } from "@/db/world-atlas-schema";
 import { worldCreationOperation } from "@/db/world-town-commerce-schema";
+import {pixelMapCommand} from "@/features/map-rendering/map-commands";
 import { MAP_LIMITS, mapDocument, mapChunk, validTile, type MapDocument, type MapChunk } from "@/features/map-rendering/map-document";
 import { worldReadAccess, worldWriteTransaction } from "./world-service";
 import { worldOrdinaryContent, type WorldTransaction } from "./world-access-service";
@@ -14,16 +15,7 @@ import { WorldError } from "./world-errors";
 import { assertSourceUse, assetRightsId } from "./source-rights-store";
 
 const id = z.string().uuid(), rev = z.number().int().positive();
-const details = { name: z.string().trim().min(1).max(160), description: z.string().max(12000), geographyId: id.nullable(), protected: z.boolean() };
-const scope = { requestId: id, mapId: id };
-export const pixelMapCommand = z.discriminatedUnion("action", [
-  z.object({ ...scope, ...details, action: z.literal("create"), document: mapDocument, bodies: z.record(z.string().regex(/^[a-f0-9]{64}$/), mapChunk) }).strict(),
-  z.object({ ...scope, ...details, action: z.literal("save"), revision: rev, document: mapDocument, bodies: z.record(z.string().regex(/^[a-f0-9]{64}$/), mapChunk) }).strict(),
-  z.object({ ...scope, action: z.literal("duplicate"), revision: rev, name: details.name }).strict(),
-  z.object({ ...scope, action: z.enum(["archive", "restore"]), revision: rev }).strict(),
-  z.object({ ...scope, action: z.literal("checkpoint"), revision: rev, label: z.string().trim().min(1).max(160) }).strict(),
-  z.object({ ...scope, action: z.literal("restore-version"), revision: rev, sourceRevision: rev, confirm: z.literal(true) }).strict(),
-]);
+export {pixelMapCommand} from "@/features/map-rendering/map-commands";
 function unavailable(): never { throw new WorldError("This map is unavailable in the selected World.", 404); }
 export async function pixelMapAvailable() { return !!(await db.execute<{ ready: boolean }>(sql`select to_regclass('public.world_pixel_map') is not null ready`)).rows[0].ready; }
 export async function listPixelMaps(userId: string, worldId: string, archived = false, offset = 0, forceOrdinary = false) {
@@ -96,7 +88,7 @@ export async function changePixelMap(userId: string, worldId: string, input: unk
         if (c.geographyId) { const [place] = await tx.select().from(worldGeography).where(and(eq(worldGeography.id, c.geographyId), eq(worldGeography.worldId, worldId))); if (!place || place.archivedAt) throw new WorldError("Choose an active location from this World.", 400); }
         values = { id: c.mapId, worldId, name: c.name, description: c.description, geographyId: c.geographyId, protected: c.protected, document: c.document, creatorId: current?.creatorId ?? userId, authorId: userId, revision: (current?.revision ?? 0) + 1 };
       } else if (c.action === "duplicate") values = { ...current, id: randomUUID(), name: c.name, creatorId: userId, authorId: userId, revision: 1, archivedAt: null, createdAt: new Date(), updatedAt: new Date() };
-      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); await validateBodies(tx, userId, document, await readBodies(tx, document), current.document); values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
+      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); await validateBodies(tx, userId, document, await readBodies(tx, document), current.document); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
       else { if (!!current.archivedAt === (c.action === "archive")) throw new WorldError("This map already has the requested archive state.", 409); values = { ...current, revision: current.revision + 1, authorId: userId, archivedAt: c.action === "archive" ? new Date() : null, updatedAt: new Date() }; }
       if (c.action === "create" || c.action === "duplicate") await tx.insert(worldPixelMap).values(values);
       else await tx.update(worldPixelMap).set({ name: values.name, description: values.description, geographyId: values.geographyId, document: values.document, protected: values.protected, revision: values.revision, authorId: userId, archivedAt: values.archivedAt, updatedAt: new Date() }).where(eq(worldPixelMap.id, current.id));
@@ -105,9 +97,9 @@ export async function changePixelMap(userId: string, worldId: string, input: unk
     await tx.insert(worldCreationOperation).values({ requestId: c.requestId, worldId, authorId: userId, inputHash, result, snapshot: { kind: "pixel-map", mapId: c.mapId, action: c.action } }); return result;
   }, "atlas");
 }
-export async function pixelMapHistory(userId: string, worldId: string, mapId: string, offset = 0) {
-  await worldReadAccess(userId, worldId, false, "atlas"); if (worldOrdinaryContent(worldId)) unavailable(); await getPixelMap(userId, worldId, mapId); z.number().int().min(0).max(100000).parse(offset);
+export async function pixelMapHistory(userId: string, worldId: string, mapId: string, offset = 0, checkpointOffset=0) {
+  await worldReadAccess(userId, worldId, false, "atlas"); if (worldOrdinaryContent(worldId)) unavailable();id.parse(mapId);if(!(await db.select({id:worldPixelMap.id}).from(worldPixelMap).where(and(eq(worldPixelMap.id,mapId),eq(worldPixelMap.worldId,worldId)))).length)unavailable(); z.number().int().min(0).max(100000).parse(offset);z.number().int().min(0).max(100000).parse(checkpointOffset);
   const versions = (await db.execute<{ revision: number; name: string; authorId: string; createdAt: string }>(sql`select revision,snapshot->>'name' name,snapshot->>'author_id' "authorId",created_at::text "createdAt" from world_pixel_map_version where map_id=${mapId} order by revision desc limit 51 offset ${offset}`)).rows;
-  const checkpoints = (await db.execute(sql`select id,revision,label,created_at::text "createdAt" from world_pixel_map_checkpoint where map_id=${mapId} order by created_at desc,id limit 100`)).rows;
-  return { versions: versions.slice(0, 50), hasMore: versions.length > 50, checkpoints };
+  const checkpoints = (await db.execute(sql`select id,revision,label,created_at::text "createdAt" from world_pixel_map_checkpoint where map_id=${mapId} order by created_at desc,id limit 51 offset ${checkpointOffset}`)).rows;
+  return { versions: versions.slice(0, 50), hasMore: versions.length > 50, checkpoints:checkpoints.slice(0,50),hasMoreCheckpoints:checkpoints.length>50 };
 }

@@ -1,0 +1,76 @@
+import { mapDocument, type MapDocument } from "./map-document";
+import { draftTile, mapMutation, type MapDraft } from "./map-edit";
+import type { MapPoint } from "./model";
+import {mapChunk} from "./map-document";
+
+export type MapSelection = { layer: string; cells: number[] };
+/** Picking uses the same logical anchor/quarter-turn rectangle as rendering;
+ * it never infers a movement footprint or a mechanical collision rule. */
+export function objectContainsPoint(object:MapDocument["objects"][number],point:MapPoint){const dx=point.x-object.x,dy=point.y-object.y,[x,y]=object.turn===1?[dy,-dx]:object.turn===2?[-dx,-dy]:object.turn===3?[-dy,dx]:[dx,dy];return x>=-object.anchorX*object.width&&x<=(1-object.anchorX)*object.width&&y>=-object.anchorY*object.height&&y<=(1-object.anchorY)*object.height;}
+export function selectCells(doc: MapDocument, layer: string, points: readonly MapPoint[], mode: "single" | "rectangle" | "polygon", previous?: MapSelection): MapSelection {
+ const cells = new Set(previous?.layer === layer ? previous.cells : []), add = (x: number, y: number) => { if (x >= 0 && y >= 0 && x < doc.width && y < doc.height) cells.add(y * doc.width + x); };
+ if (!points.length) return { layer, cells: [...cells] }; if (points.length > 128) throw Error("Use at most 128 selection vertices");
+ if (mode === "single") add(points[0].x, points[0].y);
+ else { const x0 = Math.max(0, Math.min(...points.map(p => p.x))), y0 = Math.max(0, Math.min(...points.map(p => p.y))), x1 = Math.min(doc.width - 1, Math.max(...points.map(p => p.x))), y1 = Math.min(doc.height - 1, Math.max(...points.map(p => p.y)));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+   let inside = mode === "rectangle"; if (mode === "polygon") for (let i = 0, j = points.length - 1; i < points.length; j = i++) { const a = points[i], b = points[j]; if ((a.y > y + 0.5) !== (b.y > y + 0.5) && x + 0.5 < (b.x - a.x) * (y + 0.5 - a.y) / (b.y - a.y) + a.x) inside = !inside; }
+   if (inside) add(x, y);
+  }
+ }
+ return { layer, cells: [...cells].sort((a, b) => a - b) };
+}
+export type MapClipboard = { width: number; height: number; cells: { x: number; y: number; tile: ReturnType<typeof draftTile> }[]; artwork: MapDocument["artwork"] };
+export function copySelection(draft: MapDraft, selection: MapSelection): MapClipboard {
+ if (!selection.cells.length) throw Error("Select tiles first"); let x0 = draft.document.width, y0 = draft.document.height, x1 = 0, y1 = 0;
+ for (const n of selection.cells) { const x = n % draft.document.width, y = Math.floor(n / draft.document.width); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+ const cells = selection.cells.map(n => { const x = n % draft.document.width, y = Math.floor(n / draft.document.width); return { x: x - x0, y: y - y0, tile: draftTile(draft, selection.layer, x, y) }; }); return { width: x1 - x0 + 1, height: y1 - y0 + 1, cells, artwork: structuredClone(draft.document.artwork) };
+}
+export function transformClipboard(clip: MapClipboard, action: "rotate" | "mirrorX" | "mirrorY"): MapClipboard {
+ return { ...clip, width: action === "rotate" ? clip.height : clip.width, height: action === "rotate" ? clip.width : clip.height, cells: clip.cells.map(cell => { const point = action === "rotate" ? { x: clip.height - 1 - cell.y, y: cell.x } : action === "mirrorX" ? { x: clip.width - 1 - cell.x, y: cell.y } : { x: cell.x, y: clip.height - 1 - cell.y }; const tile = cell.tile && { ...cell.tile }; if (tile) { if (action === "rotate") tile.turn = ((tile.turn ?? 0) + 1) % 4; else { tile.turn = (4 - (tile.turn ?? 0)) % 4; tile[action] = !tile[action]; } } return { ...point, tile }; }) };
+}
+export async function clearSelection(draft: MapDraft, selection: MapSelection) { const mutation = mapMutation(draft); for (const n of selection.cells) mutation.set(selection.layer, n % draft.document.width, Math.floor(n / draft.document.width), null); return mutation.finish(); }
+export async function pasteSelection(draft: MapDraft, layer: string, clip: MapClipboard, at: MapPoint): Promise<MapDraft> {
+ if (at.x < 0 || at.y < 0 || at.x + clip.width > draft.document.width || at.y + clip.height > draft.document.height) throw Error("The complete pasted selection must fit inside the map");
+ const mutation = mapMutation(draft), required = new Set(clip.cells.flatMap(c => c.tile ? [c.tile.artwork] : []));
+ for (const art of clip.artwork.filter(a => required.has(a.id))) { const existing = mutation.document.artwork.find(a => a.id === art.id); if (existing && JSON.stringify(existing) !== JSON.stringify(art)) throw Error("Paste requires the exact pinned artwork version; no version was substituted"); if (!existing) mutation.document.artwork.push(art); }
+ for (const cell of clip.cells) mutation.set(layer, at.x + cell.x, at.y + cell.y, cell.tile); return mutation.finish();
+}
+export function changeLayer(draft: MapDraft, layerId: string, action: "add" | "duplicate" | "remove" | "up" | "down" | "visibility" | "lock" | "rename", name = "Layer"): MapDraft {
+ const document = structuredClone(draft.document), index = document.layers.findIndex(l => l.id === layerId), layer = document.layers[index]; if (!layer) throw Error("Choose a layer");
+ if (action === "add" || action === "duplicate") { const id = crypto.randomUUID(); document.layers.splice(index + 1, 0, action === "add" ? { id, name, visible: true, locked: false, opacity: 1 } : { ...layer, id, name }); if (action === "duplicate") { for (const [key, hash] of Object.entries(document.chunks)) if (key.startsWith(layerId + ":")) document.chunks[id + key.slice(layerId.length)] = hash; document.objects.push(...document.objects.filter(o => o.layer === layerId).map(o => ({ ...o, id: crypto.randomUUID(), layer: id }))); } }
+ else if (action === "remove") { if (layer.locked) throw Error("Unlock the layer before removing it"); if (document.layers.length === 1) throw Error("Keep at least one layer"); document.layers.splice(index, 1); document.chunks = Object.fromEntries(Object.entries(document.chunks).filter(([key]) => !key.startsWith(layerId + ":"))); document.objects = document.objects.filter(o => o.layer !== layerId); }
+ else if (action === "up" || action === "down") { const next = index + (action === "up" ? 1 : -1); if (next >= 0 && next < document.layers.length) [document.layers[index], document.layers[next]] = [document.layers[next], document.layers[index]]; }
+ else if (action === "visibility") layer.visible = !layer.visible;
+ else if (action === "lock") layer.locked = !layer.locked;
+ else layer.name = name;
+ return { document: mapDocument.parse(document), bodies: draft.bodies };
+}
+
+/** Document checkpoints share immutable bodies. Bounds include retained undo
+ * bodies, not just the current document. Accepted remote revisions are separate. */
+export class MapUndo {
+ past: { label: string; value: MapDraft }[] = []; future: { label: string; value: MapDraft }[] = [];
+ reset(){this.past=[];this.future=[];}
+ push(label: string, before: MapDraft) { this.past.push({ label, value: before }); this.future = []; while (this.past.length > 100 || this.bytes() > 32 * 1024 * 1024) this.past.shift(); }
+ bytes() { const bodies = new Map<string, unknown>(); let bytes = 0; for (const entry of [...this.past, ...this.future]) { bytes += new TextEncoder().encode(JSON.stringify(entry.value.document)).byteLength; for (const [hash,body] of Object.entries(entry.value.bodies)) bodies.set(hash,body); } for (const body of bodies.values()) bytes += new TextEncoder().encode(JSON.stringify(body)).byteLength; return bytes; }
+ undo(current: MapDraft) { const entry = this.past.pop(); if (!entry) return current; this.future.push({ label: entry.label, value: current }); return entry.value; }
+ redo(current: MapDraft) { const entry = this.future.pop(); if (!entry) return current; this.past.push({ label: entry.label, value: current }); return entry.value; }
+}
+
+export type ResizeAnchor = "north-west" | "north-center" | "north-east" | "center-west" | "center-center" | "center-east" | "south-west" | "south-center" | "south-east";
+export function resizePlan(draft: MapDraft,width:number,height:number,anchor:ResizeAnchor){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1024||height>1024)throw Error("Map dimensions must be 1–1024 cells");
+ const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-draft.document.width:Math.floor((width-draft.document.width)/2),dy=vertical==="north"?0:vertical==="south"?height-draft.document.height:Math.floor((height-draft.document.height)/2);
+ let croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
+ for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
+ const croppedObjects=draft.document.objects.filter(o=>outside(o.x,o.y)).length;
+ if((dx||dy||croppedTiles||croppedMetadata||croppedObjects)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
+ return{width,height,anchor,dx,dy,croppedTiles,croppedMetadata,croppedObjects};
+}
+export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor):Promise<MapDraft>{
+ const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
+ if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
+ const target:MapDraft={document:{...draft.document,width,height,chunks:{},objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>inside(o.x,o.y))},bodies:{}},mutation=mapMutation(target);
+ for(const[key,hash]of Object.entries(draft.document.chunks)){const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);for(const[start,count,tile]of body.runs)for(let n=start;n<start+count;n++){const x=Number(cx)*32+n%32+plan.dx,y=Number(cy)*32+Math.floor(n/32)+plan.dy;if(inside(x,y))mutation.set(layer,x,y,tile);}for(const[n,value]of Object.entries(body.mechanics)){const x=Number(cx)*32+Number(n)%32+plan.dx,y=Number(cy)*32+Math.floor(Number(n)/32)+plan.dy;if(inside(x,y))mutation.metadata(layer,x,y,value);}}
+ return mutation.finish();
+}

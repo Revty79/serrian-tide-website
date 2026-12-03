@@ -40,6 +40,7 @@ export interface MapSurface {
   center(point?: MapPoint): void;
   zoom(factor: number): void;
   grid(visible: boolean): void;
+  highlight(cells: readonly number[] | null): void;
   stats(): MapSurfaceStats;
   canvas(): HTMLCanvasElement;
   dispose(): Promise<void>;

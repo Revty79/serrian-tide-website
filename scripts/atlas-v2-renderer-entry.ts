@@ -9,6 +9,8 @@ let surface: MapSurface | undefined;
 const errors: string[] = [];
 const parent = document.querySelector<HTMLElement>("#map")!;
 const fixture = {
+  async deviceDrafts(){return(await import("./atlas-v2-map-device-browser-entry")).deviceDraftContracts();},
+  highlight(cells:readonly number[]|null){surface!.highlight(cells);},
   async mount(size: number, pixels: 32 | 64 | 128, backend: "auto" | "canvas" = "auto", layers = 3) {
     await surface?.dispose(); surface = undefined;
     const start = performance.now();

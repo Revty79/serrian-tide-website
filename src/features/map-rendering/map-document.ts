@@ -24,6 +24,7 @@ export const mapDocument = z.object({ version: z.literal(1), width: z.number().i
   for (const key of Object.keys(doc.chunks)) { const [layer, x, y] = key.split(":"); if (!doc.layers.some(l => l.id === layer) || Number(x) * 32 >= doc.width || Number(y) * 32 >= doc.height) issue("A chunk is outside its layer or logical dimensions."); }
   for (const obj of doc.objects) if (!doc.layers.some(l => l.id === obj.layer) || obj.x >= doc.width || obj.y >= doc.height || !validTile(doc, obj.tile)) issue("An object has an unavailable layer, artwork or position.");
   for (const art of doc.artwork) if (art.id === "starter" && (art.version !== 1 || art.columns !== 4 || art.rows !== 4)) issue("Starter artwork has an exact versioned manifest.");
+  if(doc.artwork.reduce((bytes,art)=>bytes+art.columns*art.rows*art.framePixels**2*4,0)+1024**2*4>64*1024*1024)issue("Pinned artwork exceeds the 64 MiB renderer texture budget.");
 });
 export type MapDocument = z.infer<typeof mapDocument>;
 export type MapChunk = z.infer<typeof mapChunk>;

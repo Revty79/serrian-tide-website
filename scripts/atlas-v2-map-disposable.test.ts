@@ -32,6 +32,8 @@ async function main() {
   assert.equal((await pool.query("select count(*)::int n from world_pixel_chunk")).rows[0].n, 1);
   await assert.rejects(pool.query("update world_pixel_chunk set body=body"), /immutable/); await assert.rejects(pool.query("delete from world_pixel_map_version"), /immutable/); await assert.rejects(pool.query("delete from world_pixel_map"), /Archive/);
   const checkpoint = await service.changePixelMap("creator", worldId, { action: "checkpoint", requestId: randomUUID(), mapId: saved.id, revision: 1, label: "Original village" }); assert.ok(checkpoint.checkpointId);
+  for(let n=0;n<55;n++)await pool.query("insert into world_pixel_map_checkpoint(id,map_id,revision,label,creator_id)values($1,$2,1,$3,'creator')",[randomUUID(),saved.id,`Owned checkpoint page ${n}`]);
+  const checkpointPage=await service.pixelMapHistory("creator",worldId,saved.id),checkpointTail=await service.pixelMapHistory("creator",worldId,saved.id,0,50);assert.equal(checkpointPage.checkpoints.length,50);assert.equal(checkpointPage.hasMoreCheckpoints,true);assert.equal(checkpointTail.checkpoints.length,6);assert.equal(checkpointTail.hasMoreCheckpoints,false);
   await assert.rejects(service.changePixelMap("creator", worldId, { action: "save", requestId: randomUUID(), mapId: saved.id, revision: 1, name: source.name, description: source.description, geographyId, protected: false, document: { ...document, calibration: { unit: "ft", x: 5, y: 5 } }, bodies: {} }), /exactly 3 ft/);
   for (const family of ["world", "regional", "settlement", "building", "interior", "underground", "mobile", "local", "tactical"] as const) assert.equal(mapDocument.parse(emptyMap(randomUUID(), family)).family, family);
   groups.push("exact tactical geometry, all map families, real location association, compressed shared chunks, checksum validation, explicit checkpoints, immutable versions and exact retry");
@@ -57,6 +59,7 @@ async function main() {
   await service.changePixelMap(a.actor, a.worldId, edit); await assert.rejects(service.changePixelMap(a.actor, a.worldId, { ...edit, requestId: randomUUID() }), /newer map revision/);
   assert.deepEqual(await service.getPixelMap(b.actor, b.worldId, b.mapId), bBefore); assert.deepEqual(await service.getPixelMap("creator", worldId, saved.id), source);
   await assert.rejects(service.getPixelMap(a.actor, a.worldId, b.mapId), /unavailable/);
+  await assert.rejects(service.pixelMapHistory(a.actor,a.worldId,b.mapId),/unavailable/);
   const forged = structuredClone(localDoc); forged.chunks[`${layer}:1:1`] = "a".repeat(64); await assert.rejects(service.changePixelMap(a.actor, a.worldId, { ...edit, requestId: randomUUID(), revision: 2, document: forged, bodies: {} }), /exact body/);
   const duplicate = await service.changePixelMap(a.actor, a.worldId, { action: "duplicate", requestId: randomUUID(), mapId: a.mapId, revision: 2, name: "A second independent map" }); assert.notEqual(duplicate.id, a.mapId); assert.equal((await service.listPixelMaps(b.actor, b.worldId)).records.length, 1);
   await service.changePixelMap(a.actor, a.worldId, { action: "restore-version", requestId: randomUUID(), mapId: a.mapId, revision: 2, sourceRevision: 1, confirm: true }); assert.deepEqual((await service.getPixelMap(a.actor, a.worldId, a.mapId)).document, aBefore.document);

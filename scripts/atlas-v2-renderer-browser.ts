@@ -32,6 +32,7 @@ try {
   const page = await context.newPage(); page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(`http://127.0.0.1:${address.port}`); await page.waitForFunction(() => window.atlasRendererTest);
   result.browser = await page.evaluate(() => window.atlasRendererTest.hardware());
+  if(process.argv.includes("--drafts-only")){result.deviceDrafts=await page.evaluate(()=>window.atlasRendererTest.deviceDrafts());assert.equal((result.deviceDrafts as {passed:boolean}).passed,true);assert.deepEqual(pageErrors,[]);await context.close();console.log(JSON.stringify(result.deviceDrafts));return;}
   for (const size of (process.argv.includes("--lifecycle-only") ? [] : [64, 256, 1024])) for (const pixels of [32, 64, 128] as const) {
     const load = await page.evaluate(({ size, pixels }) => window.atlasRendererTest.mount(size, pixels), { size, pixels });
     const overviewFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));
@@ -75,6 +76,7 @@ try {
   await page.evaluate(() => window.atlasRendererTest.layerOrder(false)); const hiddenEmpty = await page.screenshot();
   assert(visibleEmpty.equals(hiddenEmpty), "Hiding an empty layer must preserve object/tile ordering");
   result.layerVisibilityOrder = true;
+  const noSelection=await page.screenshot();await page.evaluate(()=>window.atlasRendererTest.highlight([1430,1431,1494,1495]));await page.waitForTimeout(40);assert(!noSelection.equals(await page.screenshot()),"Visible selection must be drawn");await page.evaluate(()=>window.atlasRendererTest.highlight(null));await page.waitForTimeout(40);assert(noSelection.equals(await page.screenshot()),"Clearing selection must restore the original drawing");result.selectionOverlay=true;
   result.bounds = await page.evaluate(() => window.atlasRendererTest.limits());
   assert.equal((result.bounds as { activeTiles: number }).activeTiles, 0);
   result.concurrentReplacement = await page.evaluate(() => window.atlasRendererTest.concurrentReplacement());
@@ -96,7 +98,7 @@ try {
   assert.deepEqual(pageErrors, []); result.pageErrors = pageErrors;
   await context.close();
 } finally {
-  await writeFile(path.join(output, process.argv.includes("--lifecycle-only") ? "lifecycle-results.json" : "results.json"), JSON.stringify(result, null, 2));
+  await writeFile(path.join(output, process.argv.includes("--drafts-only") ? "device-draft-results.json" : process.argv.includes("--lifecycle-only") ? "lifecycle-results.json" : "results.json"), JSON.stringify(result, null, 2));
   await browser.close(); await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 }
 }
