@@ -181,6 +181,12 @@ def main():
         else:
             raise AssertionError("Owned PostgreSQL fixture failed")
         op.docker("exec", db, "node", "--conditions=react-server", "--import", "tsx", "scripts/deployment-a5-fixture.ts", "--upgrade")
+        # The frozen witness explicitly selects UTC. Prove the genuine old
+        # runtime's PG server has its system timezone data before slow faults.
+        timezone_probe = "const{Pool}=require('pg'),fs=require('node:fs');const p=new Pool({connectionString:JSON.parse(fs.readFileSync('/owned/info.json','utf8')).databaseUrl,max:1});(async()=>{const c=await p.connect();try{await c.query('begin read only');await c.query(\"set local timezone='UTC'\");if((await c.query('show timezone')).rows[0].TimeZone!=='UTC')throw Error('UTC_UNAVAILABLE');await c.query('rollback');console.log('OWNED_BASELINE_UTC_VERIFIED');}finally{c.release();await p.end();}})().catch(e=>{console.error('OWNED_BASELINE_TIMEZONE_REFUSED',/^[A-Z0-9_]{1,80}$/.test(e.code||'')?e.code:'UTC_UNAVAILABLE');process.exitCode=1;});"
+        timezone_result = op.docker("exec", db, "node", "-e", timezone_probe, allow_failure=True)
+        require(timezone_result.returncode == 0 and timezone_result.stdout.decode().strip() == "OWNED_BASELINE_UTC_VERIFIED", "BASELINE_TIMEZONE_DATA_REQUIRED: the owned prior runtime must support UTC before its unchanged frozen witness")
+        say("genuine same-schema baseline PostgreSQL provides UTC before frozen verification")
         settings = {"DATABASE_URL": info["databaseUrl"], "BETTER_AUTH_URL": "http://localhost:3003", "BETTER_AUTH_SECRET": secrets.token_hex(32), "BETTER_AUTH_TRUSTED_ORIGINS": "http://127.0.0.1:3003,https://synthetic-prebuilt.trycloudflare.com", "SERRIAN_TERRAIN_ROOT": "/owned/terrain", "SERRIAN_ASSET_ROOT": "/owned/artwork", "SERRIAN_RASTER_ROOT": "/owned/raster"}
         original = "".join(k + "=" + v + "\n" for k, v in settings.items()).encode()
         env_file.write_bytes(original)
