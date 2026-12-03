@@ -302,8 +302,8 @@ def main():
             if file.name == "daemon.log":
                 continue
             for line in file.read_text(errors="replace").splitlines():
-                if line.startswith(("IMAGE_", "INSTALL_", "UPDATE_", "PRE", "COMMAND_", "CI_", "UNSAFE_")):
-                    print("OWNED_PREBUILT_DIAGNOSTIC " + line[:500], flush=True)
+                if line.startswith(("IMAGE_", "INSTALL_", "UPDATE_", "PRE", "COMMAND_", "CI_", "UNSAFE_", "WRITER_", "WRITERS_")):
+                    print("OWNED_PREBUILT_DIAGNOSTIC scenario=" + file.stem + " " + line[:1000], flush=True)
 
 
 if __name__ == "__main__":

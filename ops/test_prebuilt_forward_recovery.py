@@ -28,6 +28,12 @@ def receipt():
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_actual_next_preflight_fixture_refuses_non_owned_execution_before_network_or_docker(self):
+        import integration_writer_preflight as fixture
+        with patch.dict(fixture.os.environ, {}, clear=True), patch.object(fixture, "Registry") as registry, self.assertRaisesRegex(engine.Refused, "OWNED_HOSTED_CI_REQUIRED"):
+            fixture.main()
+        registry.assert_not_called()
+
     def test_only_exact_reviewed_no_candidate_refusal_is_accepted(self):
         plan, refused = receipt()
         updater.validate_recovery_receipt(plan, refused)
