@@ -24,6 +24,7 @@ from bootstrap_tls_fixture import require_fixture_listener_available
 from prebuilt_release import Registry, GitHub, IMAGE, legacy
 from install_serrian_prebuilt_update import download_verifier
 from a5_fixture_baseline import BASELINE
+from prebuilt_fixture_results import completed_deployment
 
 
 
@@ -236,7 +237,7 @@ def main():
         require(code == 0 and "Update complete" in text, "PREBUILT_UPDATE_FAILED")
         metrics["coldCandidateCompleteSeconds"] = elapsed
         results = [json.loads(p.read_text()) for p in package.glob("result-*.json")]
-        success = next(r for r in results if not r.get("unchanged") and not r.get("cancelled"))
+        success = completed_deployment(results, commit)
         require(not success["timings"]["imageAlreadyCached"] and success["timings"]["downloadSeconds"] > 0 and success["localBuild"] is False, "COLD_PULL_NOT_MEASURED")
         metrics["prebuiltTimings"] = success["timings"]
         current = op.inspect("serriantide")
