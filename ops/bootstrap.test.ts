@@ -5,6 +5,15 @@ import {readFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {migrationHashes} from "../scripts/environment/migration-hashes";
 import {bootstrapReleaseSupported} from "./bootstrap-release-schema";
+import {bootstrapLedgerLengthSupported} from "./bootstrap-probe.mjs";
+
+test("the actual old-image probe and reviewed release classifier agree for every journal prefix and the unknown successor",async()=>{
+ const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));
+ for(let length=0;length<=journal.entries.length+1;length++){
+  const entries=length<=journal.entries.length?journal.entries.slice(0,length):[...journal.entries,{tag:"unreviewed_successor"}];
+  assert.equal(bootstrapLedgerLengthSupported(length),bootstrapReleaseSupported({entries}),`Actual probe drift at ledger ${length}`);
+ }
+});
 
 test("bootstrap recovery recognizes the actual shared-erosion release and preserves explicit older and unknown-schema gates",async()=>{
  const current=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8")),journal={...current,entries:current.entries.slice(0,167)};assert.equal(journal.entries.length,167);assert.equal(journal.entries[166].tag,"0166_atlas_shared_erosion");assert(bootstrapReleaseSupported(journal));

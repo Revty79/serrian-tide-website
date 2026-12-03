@@ -361,6 +361,22 @@ def adapter(base, module, git, github, registry, confirm, emit, metrics, publica
                 # The immutable image/source stays pinned. A newer main checkout
                 # is preserved during recovery, never rewound or reset.
 
+        def recheck_guided_release(self, image_id, remaining_phases=0):
+            checks = github.verify(self.commit)
+            latest = next(value for value in checks if value["workflow"] == release.WORKFLOW)
+            require(registry.resolve(self.commit) == self.registry_digest, "GUIDED_RELEASE_CHANGED: the pinned published digest changed; retain the exact recovery point for review.")
+            signature = registry.verify(self.commit, self.registry_digest, latest)
+            require(registry.identity(self, self.registry_digest) == image_id, "GUIDED_IMAGE_CHANGED")
+            # No cached CI approval. Reserve the known remaining fresh checks
+            # before maintenance/SQL when GitHub supplies its live API budget.
+            remaining = getattr(github, "rate_remaining", None)
+            required = remaining_phases * (2 * len(release.WORKFLOWS) + 1) + 4
+            if remaining_phases and type(remaining) is int:
+                require(remaining >= required, "CI_VERIFICATION_BUDGET: GitHub's remaining request budget cannot cover the remaining mandatory checks. Wait for its reset or use an existing optional read-only credential, then retry the printed command. No verification gate is skipped.")
+            self.save("guided-release-check-" + uuid.uuid4().hex + ".json", {"checks": checks, "signature": signature, "digest": self.registry_digest})
+            self.last_guided_checks = checks
+            return checks
+
         def deploy_locked(self, host, approval):
             require(host["approval"] == approval, "HOST_CHANGED: read-only approval changed; no cutover.")
             current = legacy.deployed_commit(self, host)
@@ -555,6 +571,13 @@ def resume_guided(config, identity, github=None, registry=None, confirm=input, e
     digest = registry.resolve(commit)
     require(digest == record["digest"], "GUIDED_PINNED_DIGEST_CHANGED")
     registry.verify(commit, digest, publication)
+    newest_status = None
+    if status_only:
+        newest_status, _skipped = release.select_release(git, github)
+        if newest_status != commit:
+            newest_checks = github.verify(newest_status)
+            newest_publication = next(value for value in newest_checks if value["workflow"] == release.WORKFLOW)
+            registry.verify(newest_status, registry.resolve(newest_status), newest_publication)
     with legacy.selected_operator(git, commit, github) as (original, module), selected_guided(git, commit) as support:
         normal = adapter(type(original), module, git, github, registry, confirm, emit, {}, publication)
 
@@ -622,7 +645,18 @@ def resume_guided(config, identity, github=None, registry=None, confirm=input, e
 
         operator = GuidedResume(git.repo, commit)
         operator.registry_digest = digest
+        def outcome(value):
+            if not status_only:
+                value.update(mode="verified-prebuilt-guided", digest=digest, checks=getattr(operator, "last_guided_checks", checks), localBuild=False)
+            return value
         try:
+            cached = operator.docker("image", "inspect", release.IMAGE + "@" + digest, allow_failure=True).returncode == 0
+            if not cached and status_only:
+                return {"passed": False, "readOnly": True, "operation": identity, "selectedRelease": commit, "latestEligiblePublishedRelease": newest_status,
+                        "imageCached": False, "websiteChanged": False, "recoveryState": support.operation_status(directory, legacy),
+                        "blocker": "Pinned image is absent from the cache. Resume will explicitly download and reverify that same signed digest; status does not pull images.", "nextCommand": "serrian-update --resume-guided " + identity}
+            if not cached:
+                registry.pull(digest)
             require(registry.identity(operator, digest) == record["image"], "GUIDED_LOCAL_IMAGE_CHANGED")
             live = optional_container(operator, "serriantide")
             if live and live["Id"] != record["oldContainer"]:
@@ -641,20 +675,20 @@ def resume_guided(config, identity, github=None, registry=None, confirm=input, e
                     restart = policy["Name"] + ((":" + str(policy["MaximumRetryCount"])) if policy["Name"] == "on-failure" and policy["MaximumRetryCount"] else "")
                     require(restart == record["originalRestart"], "GUIDED_CURRENT_RESTART_POLICY_CHANGED")
                     operator.check(healthy, record["image"], source_hash)
-                    result = {"passed": True, "readOnly": True, "unchanged": True, "operation": identity, "commit": commit, "digest": digest, "websiteChanged": False, "oldRemainsStopped": True}
+                    result = {"passed": True, "readOnly": True, "unchanged": True, "operation": identity, "commit": commit, "digest": digest, "websiteChanged": False, "oldRemainsStopped": True, "latestEligiblePublishedRelease": newest_status, "recoveryState": support.operation_status(directory, legacy)}
                     if not status_only:
                         support.phase(directory, "complete", attempt=operator.run_id, result=result, alreadyRecovered=True)
                     emit("This exact signed guided release is already recovered and healthy. No application, database, storage or configuration change.")
-                    return result
+                    return outcome(result)
                 if status_only:
-                    return {"passed": False, "readOnly": True, "operation": identity, "commit": commit, "partialCandidate": live["Id"], "websiteChanged": False, "nextCommand": "serrian-update --resume-guided " + identity, "blocker": "Exact candidate requires explicit stopped-retention review before forward rehearsal."}
+                    return {"passed": False, "readOnly": True, "operation": identity, "commit": commit, "partialCandidate": live["Id"], "websiteChanged": False, "latestEligiblePublishedRelease": newest_status, "recoveryState": support.operation_status(directory, legacy), "nextCommand": "serrian-update --resume-guided " + identity, "blocker": "Exact candidate requires explicit stopped-retention review before forward rehearsal."}
                 operator.pending_candidate = live
-                return operator.deploy(None, module.FROZEN)
+                return outcome(operator.deploy(None, module.FROZEN))
             host = operator.host()
             if status_only:
                 plan = support.classify(git, commit, host["report"]["database"]["ledger"], legacy)
-                return {"passed": True, "readOnly": True, "operation": identity, "commit": commit, "digest": digest, "plan": plan, "websiteRunning": host["container"]["State"]["Running"], "nextCommand": "serrian-update --resume-guided " + identity}
-            return operator.deploy(host["approval"], module.FROZEN)
+                return {"passed": True, "readOnly": True, "operation": identity, "commit": commit, "digest": digest, "plan": plan, "websiteRunning": host["container"]["State"]["Running"], "latestEligiblePublishedRelease": newest_status, "recoveryState": support.operation_status(directory, legacy), "nextCommand": "serrian-update --resume-guided " + identity}
+            return outcome(operator.deploy(host["approval"], module.FROZEN))
         except module.Refused as error:
             raise Stopped(str(error) + "; supported retry: serrian-update --resume-guided " + identity) from None
 

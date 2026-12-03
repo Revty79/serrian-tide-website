@@ -93,6 +93,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 class GitHub:
     def __init__(self):
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        self.rate_remaining = None
 
     def get(self, relative):
         # Callers construct paths from fixed workflow names and numeric run IDs.
@@ -104,6 +105,9 @@ class GitHub:
         request = urllib.request.Request(f"https://api.github.com/repos/{REPOSITORY}/" + relative, headers=headers)
         try:
             with self.opener.open(request, timeout=30) as response:
+                remaining = (getattr(response, "headers", None) or {}).get("X-RateLimit-Remaining", "")
+                if isinstance(remaining, str) and remaining.isdecimal():
+                    self.rate_remaining = int(remaining)
                 raw = response.read(8 * 1024 * 1024 + 1)
                 require(len(raw) <= 8 * 1024 * 1024, "CI_RESPONSE: GitHub response exceeded the safe bound.")
                 return json.loads(raw)

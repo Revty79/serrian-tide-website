@@ -5,6 +5,8 @@ import {fileURLToPath} from "node:url";
 const ROOT_KEYS=["SERRIAN_TERRAIN_ROOT","SERRIAN_ASSET_ROOT","SERRIAN_RASTER_ROOT"];
 const TABLES=["world","world_terrain_tile","world_terrain_refinement_tile","world_terrain_transfer","world_terrain_transfer_tile","atlas_asset_version","world_raster_version","world_raster_asset"];
 function requireValue(value,code){if(!value)throw Error(code);}
+/** @param {number} length */
+export function bootstrapLedgerLengthSupported(length){return [162,163,164,165,166,167,168,173,174,175].includes(length);}
 export async function storageProbe(root){
  requireValue(path.isAbsolute(root)&&path.normalize(root)===root&&!root.includes(","),"BOOTSTRAP_STORAGE_PATH");
  const result={};
@@ -34,7 +36,7 @@ export async function databaseProbe(expected){
   const who=(await client.query("select current_database() name,current_user role,inet_server_port() port,current_setting('server_version_num')::int version,pg_database_size(current_database())::text bytes")).rows[0];
   requireValue(who.name===expected.name&&who.role===expected.role&&who.port===expected.port&&Math.floor(who.version/10000)===18,"BOOTSTRAP_DATABASE_IDENTITY");
   const rows=(await client.query("select hash,created_at::text from drizzle.__drizzle_migrations order by id")).rows;
-  requireValue([162,163,164,165,166,167,168,173,174].includes(expected.ledger.length)&&rows.length===expected.ledger.length,"BOOTSTRAP_MIGRATION_REQUIRED");
+  requireValue(bootstrapLedgerLengthSupported(expected.ledger.length)&&rows.length===expected.ledger.length,"BOOTSTRAP_MIGRATION_REQUIRED");
   for(const [i,row]of rows.entries())requireValue(row.created_at===expected.ledger[i].timestamp&&expected.ledger[i].hashes.includes(row.hash),"BOOTSTRAP_MIGRATION_HASH");
   const records={};
   for(const table of TABLES){records[table]=Number((await client.query(`select count(*)::text n from public."${table}"`)).rows[0].n);requireValue(records[table]===0,"BOOTSTRAP_EXISTING_ATLAS_DATA");}

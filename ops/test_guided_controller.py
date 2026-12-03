@@ -30,8 +30,13 @@ class GuidedControllerTests(unittest.TestCase):
         state = {"migrations": 173}
         operator.previous_application_compatible = lambda value: value["report"]["database"]["ledger"] == [173]
         plan = {"kind": "reviewed-prefix", "from": 173, "to": 175}
-        record = {"operation": operator.run_id, "initialAttempt": operator.run_id, "oldContainer": "old", "oldImage": "old-image", "originalHost": copy.deepcopy(host["report"]), "originalRestart": "unless-stopped", "commit": operator.commit}
+        record = {"operation": operator.run_id, "initialAttempt": operator.run_id, "oldContainer": "old", "oldImage": "old-image", "originalHost": copy.deepcopy(host["report"]), "originalRestart": "unless-stopped", "commit": operator.commit, "plan": plan}
         phases, calls = [], []
+        def release_check(_image, remaining_phases=0):
+            calls.append("release-check")
+            if fail_at == "activation-ci" and state["migrations"] == 175: raise policy.Stopped("CI_NOT_PASSED")
+            return []
+        operator.recheck_guided_release = release_check
         queue = iter(answers)
 
         class Observer:
@@ -144,6 +149,14 @@ class GuidedControllerTests(unittest.TestCase):
         self.assertEqual(state["migrations"], 173)
         self.assertFalse(any(event[0] in ("stop", "start", "update", "create") for event in operator.events))
         self.assertNotIn("apply", calls)
+
+    def test_changed_ci_after_schema_commit_prevents_activation_and_incompatible_restart(self):
+        result, operator, state, calls, _ = self.execute(fail_at="activation-ci")
+        self.assertIsInstance(result, policy.Stopped)
+        self.assertEqual(state["migrations"], 175)
+        self.assertFalse(operator.states["old"])
+        self.assertFalse(any(event[0] in ("create", "start") for event in operator.events))
+        self.assertEqual(calls[-1], "close")
 
 
 if __name__ == "__main__":

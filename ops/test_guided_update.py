@@ -1,6 +1,7 @@
 """Guided pre-stop policy. No daemon, live URL, SQL execution or owner paths."""
 import copy
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import guided_update as guided
 import serrian_update as policy
+import serrian_prebuilt_update as frontend
 
 
 class Sources:
@@ -27,6 +29,46 @@ class Sources:
 
 
 class GuidedPolicyTests(unittest.TestCase):
+    def test_api_budget_observation_is_read_only_and_missing_headers_do_not_cache_approval(self):
+        client=policy.GitHub()
+        response=io.BytesIO(b'{"workflow_runs":[]}');response.headers={"X-RateLimit-Remaining":"37"}
+        client.opener=SimpleNamespace(open=lambda *_a,**_k:response)
+        self.assertEqual(client.get('actions/workflows/validate.yml/runs?per_page=1'),{"workflow_runs":[]})
+        self.assertEqual(client.rate_remaining,37)
+        response=io.BytesIO(b'{"fresh":true}');response.headers=None
+        client.opener=SimpleNamespace(open=lambda *_a,**_k:response)
+        self.assertEqual(client.get('actions/workflows/validate.yml/runs?per_page=1'),{"fresh":True})
+        self.assertEqual(client.rate_remaining,37)
+
+    def test_critical_phase_rechecks_latest_signature_digest_and_remaining_verification_budget(self):
+        commit="a"*40;digest="sha256:"+"b"*64;image="sha256:"+"c"*64
+        latest={"workflow":frontend.release.WORKFLOW,"run":100,"attempt":2,"commit":commit}
+        github=SimpleNamespace(verify=lambda _:[latest],rate_remaining=5000)
+        calls=[]
+        registry=SimpleNamespace(resolve=lambda _:digest,verify=lambda *args:calls.append(args)or{"source":commit},identity=lambda *_:image)
+        class Base:
+            def __init__(self):self.commit,self.registry_digest=commit,digest;self.receipts=[]
+            def save(self,*args):self.receipts.append(args)
+        kind=frontend.adapter(Base,None,None,github,registry,None,None,{},{"workflow":frontend.release.WORKFLOW,"run":100,"attempt":1})
+        operator=kind();operator.recheck_guided_release(image,remaining_phases=2)
+        self.assertEqual(calls[-1],(commit,digest,latest))
+        github.rate_remaining=21
+        with self.assertRaisesRegex(frontend.Stopped,"CI_VERIFICATION_BUDGET"):operator.recheck_guided_release(image,remaining_phases=2)
+        github.rate_remaining=5000;registry.resolve=lambda _:"sha256:"+"d"*64
+        count=len(calls)
+        with self.assertRaisesRegex(frontend.Stopped,"GUIDED_RELEASE_CHANGED"):operator.recheck_guided_release(image)
+        self.assertEqual(len(calls),count)
+        registry.resolve=lambda _:digest
+        def unavailable(*_):raise frontend.Stopped("IMAGE_ATTESTATION_IDENTITY")
+        registry.verify=unavailable
+        with self.assertRaisesRegex(frontend.Stopped,"IMAGE_ATTESTATION_IDENTITY"):operator.recheck_guided_release(image)
+
+    def test_status_records_recovery_progress_without_reading_paired_private_data(self):
+        events=[{"phase":"planned"},{"phase":"paired-point-ready","binding":{"snapshotId":"owned-point"}},{"phase":"live-committed"}]
+        with patch.object(guided,"phases",return_value=events):
+            value=guided.operation_status(Path('.'),policy)
+        self.assertEqual(value,{"lastRecordedPhase":"live-committed","pairedPointAndRehearsalRecorded":True,"snapshotId":"owned-point","liveCommitReceipts":1,"activationComplete":False})
+
     def test_orphan_reservation_requires_exact_image_empty_command_and_no_private_configuration(self):
         record={"initialAttempt":"c"*32,"oldImage":"sha256:"+"a"*64,"image":"sha256:"+"b"*64}
         original={"Id":"d"*64,"Image":record["oldImage"],"State":{"Running":False,"Status":"created"},"Config":{"Env":["PATH=public"],"Cmd":None,"Entrypoint":["/bin/false"],"Labels":{"org.serriantide.deployment-run":record["initialAttempt"]}},"HostConfig":{"NetworkMode":"none","ReadonlyRootfs":True},"Mounts":[]}

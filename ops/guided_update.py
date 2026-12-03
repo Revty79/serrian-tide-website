@@ -87,9 +87,18 @@ def phases(directory, policy):
     result = []
     for file in sorted(Path(directory).glob("phase-*.json")):
         value = policy.private_json(file)
-        policy.require(value.get("version") == 1 and isinstance(value.get("phase"), str), "GUIDED_PHASE_RECEIPT")
+        policy.require(value.get("version") == 1 and isinstance(value.get("phase"), str) and re.fullmatch(r"[a-z][a-z-]{1,63}", value["phase"]), "GUIDED_PHASE_RECEIPT")
         result.append(value)
     return result
+
+
+def operation_status(directory, policy):
+    events = phases(directory, policy)
+    paired = next((event for event in reversed(events) if event["phase"] == "paired-point-ready"), None)
+    return {"lastRecordedPhase": events[-1]["phase"] if events else "unknown", "pairedPointAndRehearsalRecorded": paired is not None,
+            "snapshotId": paired.get("binding", {}).get("snapshotId") if paired else None,
+            "liveCommitReceipts": sum(event["phase"] == "live-committed" for event in events),
+            "activationComplete": any(event["phase"] == "complete" for event in events)}
 
 
 def active_operation(config, policy):
@@ -280,6 +289,8 @@ def run_guided(config, operator, module, git, github, registry, api, confirm, em
     command = "serrian-update --resume-guided " + record["operation"]
     emit("Private recovery operation: " + record["operation"] + ". Recovery points and keys remain outside Git at " + str(directory))
     emit("If interrupted, use: " + command)
+    emit("Actual protected database target: " + json.dumps({key: host["report"]["database"][key] for key in ("host", "port", "name", "role")}, separators=(",", ":")))
+    emit("Reviewed plan: " + str(record["plan"]["from"]) + " -> " + str(record["plan"]["to"]) + "; " + ", ".join(step["tag"] for step in record["plan"].get("steps", [])))
     events = phases(directory, policy)
     pending = classify(git, operator.commit, host["report"]["database"]["ledger"], policy)
     if status_only:
@@ -319,8 +330,7 @@ def run_guided(config, operator, module, git, github, registry, api, confirm, em
             same_host(record, fresh, policy)
             api.writer_diagnostic(operator, fresh, image, running=True, owned_observer=observer)
             module.resource_check(fresh["resources"]["memoryAvailable"], fresh["resources"]["diskFree"], build_mib=4096)
-            github.verify(operator.commit)
-            policy.require(registry.identity(operator, digest) == image, "GUIDED_IMAGE_CHANGED")
+            operator.recheck_guided_release(image, remaining_phases=2)
             operator.advance_guided_checkout()
             phase(directory, "maintenance-starting", attempt=operator.run_id, oldContainer=record["oldContainer"])
             operator.docker("update", "--restart=no", record["oldContainer"])
@@ -360,8 +370,7 @@ def run_guided(config, operator, module, git, github, registry, api, confirm, em
             phase(directory, "live-approval-declined", attempt=operator.run_id)
             emit("Live SQL was not requested. The maintenance state and recovery point are retained. Resume with: " + command)
             return {"passed": True, "cancelled": True, "maintenance": True, "operation": record["operation"], "nextCommand": command}
-        github.verify(operator.commit)
-        policy.require(registry.identity(operator, digest) == image, "GUIDED_IMAGE_CHANGED")
+        operator.recheck_guided_release(image, remaining_phases=1)
         operator.advance_guided_checkout()
         # Recheck protected target/configuration, free port and activation
         # resources after the owner considered the rehearsal, BEFORE live SQL.
@@ -392,6 +401,7 @@ def run_guided(config, operator, module, git, github, registry, api, confirm, em
         # ledger remains in this host so old-image rollback cannot look compatible.
         name, _, retries = record["originalRestart"].partition(":")
         approved["container"]["HostConfig"]["RestartPolicy"] = {"Name": name, "MaximumRetryCount": int(retries) if retries else 0}
+        operator.recheck_guided_release(image)
         phase(directory, "activation-starting", attempt=operator.run_id)
         deployed = module.Operator.cutover(operator, approved, image, source_hash)
         deployed.update(databaseMigrated=record.get("plan", {}).get("from", frozen["from"]) < frozen["to"], databaseMigratedThisAttempt=not result.get("alreadyApplied", False), guidedOperation=record["operation"], recoveryPoint=approval["binding"]["snapshotId"])
@@ -510,6 +520,8 @@ class SourceObserver:
             diagnostic = ""
             if code == "WRITERS_ACTIVE":
                 diagnostic = " " + json.dumps(safe_writer_clients(result.get("clients"), self.require), separators=(",", ":")) + ". Disconnect those database tools/jobs/DEV clients and retry; no session is killed."
+            if code == "SOURCE_DDL_AUTHORITY_REQUIRED":
+                diagnostic = ". Have the database administrator separately review this target role's required public-object creation and ledger/sequence privileges. No privileges were granted and no migration SQL was requested"
             # Raw stderr/SQL/configuration never reaches an operator terminal.
             self.require(False, "GUIDED_" + code + diagnostic + ": source operation refused; retain the private point and printed recovery command.")
         self.require("result" in result, "GUIDED_PROTOCOL_RESULT")
