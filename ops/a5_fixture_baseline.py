@@ -5,5 +5,5 @@ The updater, trusted-origin, and prebuilt tests share the image built from it.
 """
 
 # Source-built test baseline, not a qualified Production release selection.
-# Its 182-entry schema and owned fixture must match the candidate exactly.
-BASELINE = "6ac57416ea1df2fde414bdbca95a32bcb6966141"
+# Its 184-entry schema and owned fixture must match the candidate exactly.
+BASELINE = "d260e2a298e4520b1a551d8c70fa90b6f7c4b9d3"
