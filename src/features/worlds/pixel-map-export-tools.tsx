@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PIXEL_EXPORT_DETAIL_CELLS, PIXEL_EXPORT_DETAIL_SIDE, pixelExportSize, pixelMapExportOptions, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
+import { defaultPixelExportRendering, pixelExportDetailFits, pixelExportSize, pixelMapExportOptions, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
 import type { MapDocument } from "@/features/map-rendering/map-document";
 import { worldClientUrl, worldRequestActor } from "./world-editor-credentials";
 
@@ -16,8 +16,6 @@ const baseOptions = {
   grid: false, labels: true, title: true, scale: true, legend: false, background: "white",
   paper: "Letter", orientation: "landscape", marginsMm: 12, print: "fit", cellMm: 25.4,
 } satisfies Partial<PixelMapExportOptions>;
-const detailFits = (area: PixelExportBounds) => Math.max(area.width, area.height) <= PIXEL_EXPORT_DETAIL_SIDE
-  && area.width * area.height <= PIXEL_EXPORT_DETAIL_CELLS;
 
 export function PixelMapExportTools(props: Props) {
   const entire = { x: 0, y: 0, width: props.document.width, height: props.document.height };
@@ -25,7 +23,7 @@ export function PixelMapExportTools(props: Props) {
   const [options, setOptions] = useState<PixelMapExportOptions>({
     ...baseOptions, mapId: props.mapId, revision: props.revision, area: entire,
     audience: props.canReferee && props.mapProtected ? "referee" : "player",
-    rendering: detailFits(entire) ? "detail" : "overview",
+    rendering: defaultPixelExportRendering(props.document.family, entire),
   });
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -44,7 +42,7 @@ export function PixelMapExportTools(props: Props) {
       if (!area) throw Error(next === "selection" ? "Select map cells before exporting a selection." : "Wait for the map view to open.");
       setError("");
       setMode(next);
-      setOptions(previous => ({ ...previous, area, rendering: detailFits(area) ? "detail" : "overview" }));
+      setOptions(previous => ({ ...previous, area, rendering: defaultPixelExportRendering(props.document.family, area) }));
     } catch (failure) {
       setError((failure as Error).message);
     }
@@ -100,13 +98,13 @@ export function PixelMapExportTools(props: Props) {
         <option value="player">Player-safe</option><option value="referee">G.O.D. referee</option>
       </select></label>}
       <label>Map detail<select aria-label="Map detail" className="st-control" value={options.rendering} onChange={event => update("rendering", event.target.value as PixelMapExportOptions["rendering"])}>
-        <option value="detail" disabled={!detailFits(options.area)}>Detailed cells</option><option value="overview">Cartographic overview</option>
+        <option value="detail" disabled={!pixelExportDetailFits(options.area)}>Detailed cells</option><option value="overview">Cartographic overview</option>
       </select></label>
       {mode === "custom" && cellFields}
       {mode === "view" && <button type="button" className="st-button is-secondary" onClick={() => chooseArea("view")}>Capture canvas view again</button>}
     </fieldset>
     {mode === "view" && <p>Captured {options.area.width} by {options.area.height} cells starting at column {options.area.x}, row {options.area.y}.</p>}
-    {options.rendering === "overview" && <p>Overview combines sparse chunks into simplified terrain. Choose a smaller area for exact cells.</p>}
+    {options.rendering === "overview" && <p>Overview draws simplified terrain. {pixelExportDetailFits(options.area) ? "Choose Detailed cells to keep the tile textures." : "Choose a smaller area to export exact cells."}</p>}
     <details className="mt-2">
       <summary>Export settings</summary>
       <fieldset className="flex flex-wrap items-end gap-2" disabled={busy}>

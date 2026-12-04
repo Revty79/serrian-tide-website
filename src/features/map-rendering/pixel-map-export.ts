@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isGeographicOverview, type MapFamily } from "./map-family";
 
 const positive = z.number().int().min(1).max(32768);
 export const pixelExportBounds = z.object({
@@ -24,6 +25,14 @@ export const PIXEL_EXPORT_DETAIL_SIDE = 512;
 export const PIXEL_EXPORT_DETAIL_CELLS = 65_536;
 export const PIXEL_EXPORT_MAX_BYTES = 32 * 1024 * 1024;
 export const PIXEL_EXPORT_MAX_PAGES = 24;
+
+export function pixelExportDetailFits(area: PixelExportBounds) {
+  return Math.max(area.width, area.height) <= PIXEL_EXPORT_DETAIL_SIDE && area.width * area.height <= PIXEL_EXPORT_DETAIL_CELLS;
+}
+
+export function defaultPixelExportRendering(family: MapFamily, area: PixelExportBounds): PixelMapExportOptions["rendering"] {
+  return isGeographicOverview(family) || !pixelExportDetailFits(area) ? "overview" : "detail";
+}
 
 export function pixelExportViewBounds(
   map: { width: number; height: number; wrapEastWest?: boolean },

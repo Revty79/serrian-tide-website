@@ -75,7 +75,13 @@ async function main() {
         await showTool(owner,"fill");
         await clickCell(owner,22,22);
         const fillPreview=owner.getByRole("region",{name:"Review map edit",exact:true});
-        await fillPreview.getByRole("button",{name:"Apply fill",exact:true}).waitFor();
+        const applyFill=fillPreview.getByRole("button",{name:"Apply fill",exact:true});
+        await applyFill.waitFor();
+        assert.ok(await applyFill.evaluate(button=>{
+          const bounds=button.getBoundingClientRect();
+          const target=document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2);
+          return !!target&&button.contains(target);
+        }),"Apply fill is reachable without scrolling the canvas out from under its sticky toolbar");
         await owner.screenshot({path:`${evidence}/5b-fill-preview.png`});
         await fillPreview.getByRole("button",{name:"Cancel edit preview",exact:true}).click();
         await fillPreview.waitFor({state:"hidden"});

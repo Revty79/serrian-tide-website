@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { bundledArtworkById } from "@/features/map-rendering/bundled-artwork";
 import { mapReader, type MapChunk } from "@/features/map-rendering/map-document";
 import {
-  PIXEL_EXPORT_DETAIL_CELLS, PIXEL_EXPORT_DETAIL_SIDE, type PixelMapExportOptions,
+  pixelExportDetailFits, type PixelMapExportOptions,
 } from "@/features/map-rendering/pixel-map-export";
 import { readPixelArtworkObject } from "./artwork-library-service";
 import { readBuiltInPixelArtwork } from "./atlas-asset-storage";
@@ -29,7 +29,7 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
   if (area.x + area.width > map.document.width || area.y + area.height > map.document.height) {
     throw new WorldError("Keep the export area inside the saved map.", 400);
   }
-  if (options.rendering === "detail" && (Math.max(area.width, area.height) > PIXEL_EXPORT_DETAIL_SIDE || area.width * area.height > PIXEL_EXPORT_DETAIL_CELLS)) {
+  if (options.rendering === "detail" && !pixelExportDetailFits(area)) {
     throw new WorldError("Choose a smaller detail area, or select the overview for large maps.", 413);
   }
   if (options.grid && Math.max(area.width, area.height) > 512) throw new WorldError("Choose a smaller area for a cell grid, or turn off the grid for this overview.", 413);

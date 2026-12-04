@@ -12,6 +12,10 @@
 .commands { margin-top: .25rem; font-size: .85rem; }
 .commands label { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .commands input { max-width: 4rem; }
+.editReview { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: .4rem .2rem .15rem; padding: .55rem .65rem; border: 1px solid var(--st-secondary); border-radius: .5rem; }
+.editReview p { flex: 1 1 19rem; margin: 0; font-size: .9rem; }
+.editReview > div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.editReview button { min-height: 2.5rem; }
 .grid { display: grid; min-width: 0; gap: .75rem; grid-template-columns: 12rem minmax(0, 1fr); align-items: start; margin-top: .75rem; }
 .palette, .properties { padding: .8rem; max-height: max(320px, min(65dvh, 680px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .palette, .workspace[data-expanded] .palette { display: flex; flex-direction: column; overflow: hidden; }

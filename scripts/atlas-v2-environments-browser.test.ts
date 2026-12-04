@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { bundledArtwork, bundledArtworkDownload, bundledArtworkImage } from "../src/features/map-rendering/bundled-artwork";
 import type { MapDocument } from "../src/features/map-rendering/map-document";
 import { MAP_FAMILIES } from "../src/features/map-rendering/map-family";
-import type { PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
+import { defaultPixelExportRendering, type PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
@@ -596,8 +596,9 @@ async function main(){
           const sample=all.find(entry=>entry.document.family===family);
           assert.ok(sample,`A populated ${family} map is required for export proof`);
           const record=await maps.getPixelMap(user,worldId,sample.id,undefined,false,true);
-          const options:PixelMapExportOptions={mapId:sample.id,revision:record.revision,audience:"referee",format:"png",rendering:"detail",
-            area:{x:0,y:0,width:sample.document.width,height:sample.document.height},layers:[],longEdge:384,quality:90,grid:false,
+          const area={x:0,y:0,width:sample.document.width,height:sample.document.height};
+          const options:PixelMapExportOptions={mapId:sample.id,revision:record.revision,audience:"referee",format:"png",rendering:defaultPixelExportRendering(family,area),
+            area,layers:[],longEdge:384,quality:90,grid:false,
             title:true,labels:true,legend:false,scale:true,background:"white",paper:"A4",orientation:"landscape",marginsMm:12,print:"fit",cellMm:10};
           const address=`${base}/api/worlds/${worldId}/pixel-maps/export?options=`;
           async function download(format:"pdf"|"png") {
