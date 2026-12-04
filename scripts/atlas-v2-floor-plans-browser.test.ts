@@ -290,13 +290,16 @@ async function main() {
         results.push("Native furnished interior retains room, wall, door, furniture and independently authored area/object interaction properties after database save and browser reload.");
         results.push("Native three-level structure uses signed order, independent basement dimensions, navigable floors, an optional read-only alignment outline, and separate copies of the furnished layout.");
         results.push("The native entrance form persists exact coordinates and navigates to the corresponding cells in both directions.");
+        await page.getByRole("button",{name:"Release control",exact:true}).click();
+        await page.getByRole("button",{name:"Start editing",exact:true}).waitFor();
         await context.close();
         const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
+        const phone=await touch.newPage();
         try{
           const auth=await touch.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}});
           assert.equal(auth.status(),200);
-          const phone=await touch.newPage();
           await phone.goto(`${base}/worlds/${worldId}?tab=atlas&pixelMap=${overviewId}`);
+          await phone.getByText("You are editing",{exact:true}).waitFor();
           await ready(phone);
           await phone.getByRole("button",{name:"Full Screen",exact:true}).tap();
           assert.equal(await phone.getByLabel("Open map",{exact:true}).isVisible(),true);
@@ -307,7 +310,8 @@ async function main() {
           await phone.screenshot({path:`${evidence}/world-overview-touch-reorder.png`});
           await phone.getByRole("button",{name:"Move layer down",exact:true}).tap();
           await phone.getByText("Layer 2 of 2 from the top",{exact:true}).waitFor();
-        }finally{await touch.close();}
+        }catch(error){await phone.screenshot({path:`${evidence}/world-overview-touch-failure.png`});throw error;}
+        finally{await touch.close();}
         results.push("A separate touch-enabled phone browser used touch taps to open Artwork and layers and move the same saved layer up and down. Full Screen keeps map switching available.");
       } catch (error) {
         if(!page.isClosed())await page.screenshot({ path: `${evidence}/floor-plans-native-failure.png` });
