@@ -7,6 +7,14 @@ import type {Page} from "playwright-core";
 import {withAtlasV2Database} from "./atlas-v2-disposable-fixture";
 import {withAtlasV2Browser} from "./atlas-v2-owned-browser";
 
+async function browseForArtwork(page:Page,path:string){
+ const browse=page.getByRole("button",{name:"Browse files",exact:true});
+ const [chooser]=await Promise.all([page.waitForEvent("filechooser"),browse.click()]);
+ assert.equal(chooser.isMultiple(),false);
+ await chooser.setFiles(path);
+ await page.getByRole("status").filter({hasText:`Selected for validation: ${path.split("/").at(-1)}`}).waitFor();
+}
+
 async function main(){
  const groups:string[]=[];
  await withAtlasV2Database(async fixture=>{
@@ -25,7 +33,7 @@ async function main(){
     for(const [context,username] of [[admin,"artadmin"],[creator,"artcreator"]] as const){const response=await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}});assert.equal(response.status(),200,await response.text());}
     const page=await admin.newPage(),map=await creator.newPage();pages.push(page,map);for(const p of pages)p.on("pageerror",error=>errors.push(error.message));
     await page.goto(`${base}/admin/artwork`);await page.getByRole("heading",{name:"Official artwork & tilesets",exact:true}).waitFor();
-    await page.getByLabel("Artwork file",{exact:true}).setInputFiles("public/atlas-v2/starter/v2/sample-tree.png");
+    await browseForArtwork(page,"public/atlas-v2/starter/v2/sample-tree.png");
     await page.getByRole("heading",{name:"Required for image validation",exact:true}).waitFor();
     await page.getByRole("button",{name:"Validate and preview",exact:true}).click();
     await page.getByRole("alert").filter({hasText:"Enter License creator and License name"}).waitFor();
@@ -63,7 +71,7 @@ async function main(){
     await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();await map.getByLabel("Artwork",{exact:true}).selectOption(asset.id);await map.getByRole("button",{name:"Portable tree",exact:true}).waitFor();
     const retained=await creator.request.get(`${base}/api/worlds/${worldId}/pixel-artwork?id=${asset.id}&version=1&mapId=${saved.id}`);assert.equal(retained.status(),200);assert.equal(retained.headers()["content-type"],"image/png");
     // Configure an individual spritesheet in the native interface as well.
-    await page.getByLabel("Artwork file",{exact:true}).setInputFiles("public/atlas-v2/starter/v2/genres-128.png");await page.getByLabel("Collection name",{exact:true}).fill("Owned native cross-genre sheet");
+    await browseForArtwork(page,"public/atlas-v2/starter/v2/genres-128.png");await page.getByLabel("Collection name",{exact:true}).fill("Owned native cross-genre sheet");
     await page.getByLabel("Artwork kind",{exact:true}).selectOption("object-sheet");for(const[key,value]of Object.entries({width:128,height:128,columns:4,rows:4}))await page.getByLabel(`Slice ${key}`,{exact:true}).fill(String(value));
     if(!await page.getByLabel("License copyright",{exact:true}).isVisible())await page.getByText("Source and usage rights",{exact:true}).click();
     for(const [field,value] of Object.entries({creator:"Synthetic fixture artist",copyright:"Original project example sheet",name:"Owned spritesheet test permission",url:"https://example.invalid/artwork-license",source:"Original project genre examples used only in disposable verification",credits:"Original project artwork",terms:"Synthetic test approval covering display, modification, recipients and editable export."}))await page.getByLabel(`License ${field}`,{exact:true}).fill(value);
@@ -72,7 +80,7 @@ async function main(){
     const sheet=(await fixture.pool.query("select manifest from artwork_collection_version where manifest->'collection'->>'name'='Owned native cross-genre sheet'")).rows[0].manifest.assets[0];assert.deepEqual([sheet.slicing.columns,sheet.slicing.rows,sheet.slicing.width,sheet.frames.length],[4,4,128,16]);
     await page.screenshot({path:"artifacts/atlas-v2/pass-2e-native-sheet.png",fullPage:true});
     // Full portable spritesheet/package includes fantasy, modern and science fiction.
-    await page.getByLabel("Artwork file",{exact:true}).setInputFiles("public/atlas-v2/packages/serrian-starter-v2.zip");await page.getByRole("button",{name:"Validate and preview",exact:true}).click();await page.getByRole("button",{name:"Import collection",exact:true}).click();await page.getByRole("button",{name:"Review license and publish",exact:true}).waitFor();page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
+    await browseForArtwork(page,"public/atlas-v2/packages/serrian-starter-v2.zip");await page.getByRole("button",{name:"Validate and preview",exact:true}).click();await page.getByRole("button",{name:"Import collection",exact:true}).click();await page.getByRole("button",{name:"Review license and publish",exact:true}).waitFor();page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
     const [download]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("link",{name:"Export exact version",exact:true}).click()]);await download.saveAs("artifacts/atlas-v2/artwork-browser-export.zip");
     await map.getByText("Artwork library",{exact:true}).click();await map.getByRole("button",{name:"Refresh artwork",exact:true}).click();await map.getByLabel("Artwork collection",{exact:true}).selectOption("de7007ad-d2df-4ca4-8d5b-f5337978df92");await map.getByRole("button",{name:/^Modern and science-fiction objects .*v1$/}).click();
     await map.getByRole("button",{name:"object",exact:true}).click();
