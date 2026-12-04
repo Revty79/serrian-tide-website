@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
-import { world } from "./world-schema";
+import { world, worldTimeline, worldEra, worldEntry } from "./world-schema";
 import { user } from "./auth-schema";
 import { worldGeography } from "./world-atlas-schema";
 import { atlasAssetVersion } from "./world-asset-schema";
@@ -26,6 +26,28 @@ export const worldPixelMap = pgTable("world_pixel_map", {
   archivedAt: timestamp("archived_at"), createdAt: timestamp("created_at").notNull().default(sql`now()`), updatedAt: timestamp("updated_at").notNull().default(sql`now()`),
 }, t => [unique("world_pixel_map_id_world_uq").on(t.id, t.worldId), foreignKey({ name: "world_pixel_map_location_fk", columns: [t.geographyId, t.worldId], foreignColumns: [worldGeography.id, worldGeography.worldId] }).onDelete("restrict"), index("world_pixel_map_world_idx").on(t.worldId, t.archivedAt), index("world_pixel_map_geography_idx").on(t.geographyId),index("world_pixel_map_parent_idx").on(t.worldId,sql`(${t.document}->'parent'->>'mapId')`).where(sql`${t.archivedAt} IS NULL`),uniqueIndex("world_pixel_map_level_order_idx").on(t.worldId,sql`(${t.document}->'level'->>'rootId')`,sql`((${t.document}->'level'->>'order')::integer)`).where(sql`${t.archivedAt} IS NULL AND ${t.document} ? 'level'`)]);
 export const worldPixelMapVersion = pgTable("world_pixel_map_version", { mapId: text("map_id").notNull().references(() => worldPixelMap.id, { onDelete: "restrict" }), revision: integer("revision").notNull(), authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }), snapshot: jsonb("snapshot").notNull(), createdAt: timestamp("created_at").notNull().defaultNow() }, t => [primaryKey({ columns: [t.mapId, t.revision] })]);
+export const worldPixelAppearance = pgTable("world_pixel_appearance", {
+  mapId: text("map_id").primaryKey(), locationId: text("location_id").notNull(), worldId: text("world_id").notNull(),
+  timelineId: text("timeline_id").notNull(), eraId: text("era_id"), entryId: text("entry_id"),
+}, t => [
+  foreignKey({ name: "pixel_appearance_map_fk", columns: [t.mapId, t.worldId], foreignColumns: [worldPixelMap.id, worldPixelMap.worldId] }).onDelete("restrict"),
+  foreignKey({ name: "pixel_appearance_location_fk", columns: [t.locationId, t.worldId], foreignColumns: [worldPixelMap.id, worldPixelMap.worldId] }).onDelete("restrict"),
+  foreignKey({ name: "pixel_appearance_timeline_fk", columns: [t.timelineId, t.worldId], foreignColumns: [worldTimeline.id, worldTimeline.worldId] }).onDelete("restrict"),
+  foreignKey({ name: "pixel_appearance_era_fk", columns: [t.eraId, t.worldId], foreignColumns: [worldEra.id, worldEra.worldId] }).onDelete("restrict"),
+  foreignKey({ name: "pixel_appearance_entry_fk", columns: [t.entryId, t.worldId], foreignColumns: [worldEntry.id, worldEntry.worldId] }).onDelete("restrict"),
+  unique("pixel_appearance_identity_uq").on(t.mapId, t.locationId, t.worldId, t.timelineId),
+  index("pixel_appearance_location_idx").on(t.worldId, t.locationId, t.timelineId),
+  check("pixel_appearance_distinct_map", sql`${t.mapId} <> ${t.locationId}`),
+  check("pixel_appearance_one_history_record", sql`${t.eraId} IS NULL OR ${t.entryId} IS NULL`),
+]);
+/** The default is local to a World and timeline. Source imports never select it. */
+export const worldPixelAppearanceChoice = pgTable("world_pixel_appearance_choice", {
+  locationId: text("location_id").notNull(), worldId: text("world_id").notNull(),
+  timelineId: text("timeline_id").notNull(), mapId: text("map_id").notNull(),
+}, t => [
+  primaryKey({ columns: [t.locationId, t.worldId, t.timelineId] }),
+  foreignKey({ name: "pixel_appearance_choice_fk", columns: [t.mapId, t.locationId, t.worldId, t.timelineId], foreignColumns: [worldPixelAppearance.mapId, worldPixelAppearance.locationId, worldPixelAppearance.worldId, worldPixelAppearance.timelineId] }).onDelete("restrict"),
+]);
 export const worldPixelTransition = pgTable("world_pixel_transition", {
   id: text("id").primaryKey(),
   worldId: text("world_id").notNull().references(() => world.id, { onDelete: "restrict" }),

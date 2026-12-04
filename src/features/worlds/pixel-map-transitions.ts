@@ -10,6 +10,7 @@ import { worldContentHash } from "./world-continuity-codec";
 import { worldOrdinaryContent, type WorldTransaction } from "./world-access-service";
 import { worldReadAccess, worldWriteTransaction } from "./world-service";
 import { WorldError } from "./world-errors";
+import { ordinaryCanReadAppearance, pixelMapAppearanceLocation } from "./pixel-map-appearances";
 
 const TRANSITION_LIMIT = 256;
 const resultSchema = z.object({ id: z.uuid(), kind: z.literal("pixel-transition"), revision: z.number().int().positive() });
@@ -23,8 +24,10 @@ export async function getMapTransitions(userId: string, worldId: string, mapId: 
   z.number().int().min(0).max(100000).parse(offset);
   const ordinary = worldOrdinaryContent(worldId, forceOrdinary);
   if (!await mapTransitionsAvailable()) return { ready: false, records: [], hasMore: false };
-  const [map] = await db.select({ protected: worldPixelMap.protected }).from(worldPixelMap).where(and(eq(worldPixelMap.worldId, worldId),eq(worldPixelMap.id,mapId)));
-  if (!map || ordinary && map.protected) throw new WorldError("This map is unavailable.",404);
+  const [map] = await db.select({ protected: worldPixelMap.protected, archivedAt: worldPixelMap.archivedAt }).from(worldPixelMap).where(and(eq(worldPixelMap.worldId, worldId),eq(worldPixelMap.id,mapId)));
+  const appearance = await pixelMapAppearanceLocation(db, worldId, mapId);
+  if (!map || ordinary && (map.protected || appearance && (map.archivedAt || !await ordinaryCanReadAppearance(worldId, appearance)))) throw new WorldError("This map is unavailable.",404);
+  const locationId = appearance?.locationId ?? mapId;
   if (archived && ordinary) return { ready: true, records: [], hasMore: false };
   type Row = typeof worldPixelTransition.$inferSelect & { sourceName: string; targetName: string };
   const rows = (await db.execute<Row>(sql`
@@ -34,10 +37,10 @@ export async function getMapTransitions(userId: string, worldId: string, mapId: 
     from world_pixel_transition l
     join world_pixel_map s on s.id=l.source_map_id and s.world_id=l.world_id
     join world_pixel_map t on t.id=l.target_map_id and t.world_id=l.world_id
-    where l.world_id=${worldId} and (l.source_map_id=${mapId} or l.target_map_id=${mapId})
+    where l.world_id=${worldId} and (l.source_map_id=${locationId} or l.target_map_id=${locationId})
       and (l.archived_at is not null)=${archived}
       ${ordinary||!permission.canCreateWorld?sql`and not l.protected`:sql``}
-      ${ordinary?sql`and not s.protected and not t.protected and (l.source_map_id=${mapId} or l.reciprocal)`:sql``}
+      ${ordinary?sql`and not s.protected and not t.protected and (l.source_map_id=${locationId} or l.reciprocal)`:sql``}
     order by l.name,l.id limit ${TRANSITION_LIMIT+1} offset ${offset}
   `)).rows;
   const records: MapTransition[] = rows.slice(0,TRANSITION_LIMIT).map(row => ({
@@ -57,6 +60,7 @@ async function validateEndpoints(tx: WorldTransaction, worldId: string, id: stri
   for(const point of [source,destination]){
     const map=maps.find(row=>row.id===point.mapId);
     if(!map||map.archived||point.x>=map.document.width||point.y>=map.document.height)throw new WorldError("Both entrances must be inside active maps in this World.",409);
+    if (await pixelMapAppearanceLocation(tx, worldId, point.mapId)) throw new WorldError("Place entrances on the stable map location.", 409);
   }
   for(const mapId of mapIds){
     const used=(await tx.execute<{count:number}>(sql`select count(*)::int count from (select 1 from world_pixel_transition where world_id=${worldId} and archived_at is null and id<>${id} and (source_map_id=${mapId} or target_map_id=${mapId}) limit ${TRANSITION_LIMIT}) links`)).rows[0].count;

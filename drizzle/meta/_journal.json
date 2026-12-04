@@ -1289,6 +1289,13 @@
       "when": 1796327000000,
       "tag": "0183_celestial_map_families",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1796419214425,
+      "tag": "0184_pixel_map_appearances",
+      "breakpoints": true
     }
   ]
 }

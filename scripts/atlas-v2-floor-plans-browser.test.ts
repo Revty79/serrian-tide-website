@@ -52,7 +52,7 @@ async function main() {
     await assert.rejects(maps.changePixelMap(actor, worldId, save), /Floor plans require/);
     await fixture.migrateCurrent();
     const migrated = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
-    assert.equal(migrated.length, 184);
+    assert.equal(migrated.length, 185);
     assert.deepEqual(migrated.slice(0, 180), ledger);
     assert.deepEqual((await pool.query("select * from world_pixel_map_version where map_id=$1", [mapId])).rows, history);
     const invalid = structuredClone(room);
@@ -73,7 +73,7 @@ async function main() {
     await pool.query("insert into user_role(user_id,role) values($1,'god')", [actor]);
     assert.equal((await maps.getPixelMap(actor, worldId, mapId)).document.geography![0].floorPlan!.refereeNotes, "Private referee room witness");
     assert.deepEqual((await maps.getPixelMap(actor, worldId, mapId, 2)).document, room);
-    results.push("Additive 180-to-184 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
+    results.push("Additive 180-to-185 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const context = await browser.newContext({ viewport: { width: 1680, height: 1050 } });

@@ -8,6 +8,7 @@ import type {WorldConnection} from "./world-access-service";
 import {worldOrdinaryContent} from "./world-access-service";
 import {worldReadAccess} from "./world-service";
 import {WorldError} from "./world-errors";
+import {ordinaryCanReadAppearance, pixelMapAppearanceLocation, pixelMapAppearancesAvailable, stablePixelMap} from "./pixel-map-appearances";
 type Head={id:string;name:string;protected:boolean;archived:boolean;document:MapDocument};
 async function head(tx:WorldConnection,worldId:string,id:string){return(await tx.execute<Head>(sql`select id,name,protected,archived_at is not null archived,document from world_pixel_map where world_id=${worldId} and id=${id}`)).rows[0];}
 export async function pixelMapLevelsAvailable(){
@@ -43,6 +44,7 @@ export async function validateMapConnections(tx:WorldConnection,worldId:string,m
  let parent=document.parent;const seen=new Set([mapId]);
  for(let depth=0;parent;depth++){
   if(depth>=64||seen.has(parent.mapId))throw new WorldError("Connected maps must form an acyclic hierarchy of at most 64 parent levels.",409);
+  if (await pixelMapAppearanceLocation(tx, worldId, parent.mapId)) throw new WorldError("Choose the stable location as the parent of a connected map.", 409);
   const row=await head(tx,worldId,parent.mapId);
   if(!row||row.archived)throw new WorldError("Choose an active parent map from this World, or remove the parent link.",409);
   if(depth===0&&!anchorBounds(row.document,parent.anchor))throw new WorldError("The parent anchor is unavailable or outside its map. Relink before saving.",409);
@@ -66,17 +68,20 @@ export async function pixelMapConnections(userId:string,worldId:string,mapId:str
  await worldReadAccess(userId,worldId,false,"atlas");
  if(!Number.isInteger(offset)||offset<0||offset>100000)throw new WorldError("Choose a valid connected-map page.",400);
  const ordinary=worldOrdinaryContent(worldId,forceOrdinary),current=await head(db,worldId,mapId);
- if(!current||ordinary&&current.protected)throw new WorldError("This map is unavailable.",404);
- const ancestors:{id:string;name:string;bounds:NonNullable<ReturnType<typeof anchorBounds>>}[]=[],seen=new Set([mapId]);let child=current;
+ const appearance=await pixelMapAppearanceLocation(db,worldId,mapId),locationId=appearance?.locationId??mapId;
+ if(!current||ordinary&&(current.protected||appearance&&(current.archived||!await ordinaryCanReadAppearance(worldId,appearance))))throw new WorldError("This map is unavailable.",404);
+ const location=appearance?await head(db,worldId,locationId):current;
+ if (!location) throw new WorldError("This map location is unavailable.",404);
+ const ancestors:{id:string;name:string;bounds:NonNullable<ReturnType<typeof anchorBounds>>}[]=[],seen=new Set([locationId]);let child=location;
  for(let depth=0;child.document.parent;depth++){
   if(depth>=64||seen.has(child.document.parent.mapId))throw new WorldError("The saved map hierarchy is invalid. Retain its history for review.",409);
   const parent=await head(db,worldId,child.document.parent.mapId);if(!parent||ordinary&&parent.protected)break;
   const bounds=anchorBounds(parent.document,child.document.parent.anchor,ordinary);if(!bounds)break;
   ancestors.unshift({id:parent.id,name:parent.name,bounds});seen.add(parent.id);child=parent;
  }
- const records=(await db.execute<{id:string;name:string;parent:MapParent}>(sql`select id,name,document->'parent' parent from world_pixel_map where world_id=${worldId} and document->'parent'->>'mapId'=${mapId} and archived_at is null ${ordinary?sql`and not protected`:sql``} order by name,id limit 51 offset ${offset}`)).rows;
+ const records=(await db.execute<{id:string;name:string;parent:MapParent}>(sql`select id,name,document->'parent' parent from world_pixel_map m where world_id=${worldId} and document->'parent'->>'mapId'=${locationId} and archived_at is null ${await pixelMapAppearancesAvailable()?sql`and ${stablePixelMap()}`:sql``} ${ordinary?sql`and not protected`:sql``} order by name,id limit 51 offset ${offset}`)).rows;
  const children=records.slice(0,50).flatMap(row=>{const bounds=anchorBounds(mapDocument.parse(current.document),row.parent.anchor,ordinary);return bounds?[{id:row.id,name:row.name,bounds,anchor:row.parent.anchor}]:[];});
- const level=ordinary?(await projectMapParent(db,worldId,current.document,true)).level:current.document.level;
+ const level=ordinary?(await projectMapParent(db,worldId,location.document,true)).level:location.document.level;
  const levels=level?await mapLevels(db,worldId,level.rootId,ordinary):[];
  return{ancestors,children,levels,hasMore:records.length>50};
 }

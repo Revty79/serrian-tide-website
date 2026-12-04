@@ -10,10 +10,10 @@ import {worldRequestActor} from "./world-editor-credentials";
 
 /** Uses the same renderer and exact pinned historical windows. No historical
  * interaction can submit an editor command or alter the live map. */
-export function PixelMapHistoricalCanvas({worldId,mapId,actorId,suffix,preview}:{worldId:string;mapId:string;actorId:string;suffix:string;preview:{revision:number;document:MapDocument;bodies:Record<string,MapChunk>;overviews?:Record<string,MapChunkOverview>;windowed?:boolean}}){
+export function PixelMapHistoricalCanvas({worldId,mapId,actorId,suffix,preview,current=false}:{worldId:string;mapId:string;actorId:string;suffix:string;preview:{revision:number;document:MapDocument;bodies:Record<string,MapChunk>;overviews?:Record<string,MapChunkOverview>;windowed?:boolean};current?:boolean}){
  const [bodies,setBodies]=useState(preview.bodies),[error,setError]=useState("");
  const surface=useRef<MapSurface|null>(null),cache=useRef(new MapBodyCache()),loading=useRef(false);
- const reader=useMemo(()=>mapReader(preview.document,bodies,`history-${preview.revision}-${Object.keys(bodies).join(",")}`,(id,version)=>`/api/worlds/${worldId}/pixel-artwork?id=${id}&version=${version}&mapId=${mapId}&revision=${preview.revision}&${suffix}`,preview.overviews,!!preview.windowed),[preview,bodies,worldId,mapId,suffix]);
+ const reader=useMemo(()=>mapReader(preview.document,bodies,`history-${preview.revision}-${Object.keys(bodies).join(",")}`,(id,version)=>`/api/worlds/${worldId}/pixel-artwork?id=${id}&version=${version}&mapId=${mapId}${current?"":`&revision=${preview.revision}`}&${suffix}`,preview.overviews,!!preview.windowed),[preview,bodies,worldId,mapId,suffix,current]);
  useEffect(()=>{
   let active=true;const controller=new AbortController(),api=`/api/worlds/${worldId}/pixel-maps`;
   async function load(){

@@ -97,6 +97,12 @@
       "tag": "0183_celestial_map_families",
       "when": 1796327000000,
       "sha256": "8fd218e47bcf225170fb2f0b1852c757136ad85590d0affa010ed44147cc3a85"
+    },
+    {
+      "idx": 184,
+      "tag": "0184_pixel_map_appearances",
+      "when": 1796419214425,
+      "sha256": "36aaecf7a2dd3dca863a3ce655863b8541edad3283e607a754ee9ec27a873066"
     }
   ]
 }

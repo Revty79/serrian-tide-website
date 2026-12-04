@@ -1,0 +1,26 @@
+# Atlas V2 Major Pass 5
+
+The [major assignment](../architecture/atlas-v2-major-pass-5-assignment.md) and [artwork supplement](../architecture/atlas-v2-major-pass-5-artwork-supplement.md) are active on main. The owner has authorized the full assignment through 5F.
+
+## Major Pass 4 transition
+
+Source `153d57b795834a9160254b61edc0eef622797344` and the independent Linux amd64 image `sha256:bad0b74d685e7b698422ea71d415412fbbf91fbb40a4377beb1a05bfbab3f4f5` passed the required release checks. The installed signed updater completed the populated 173-to-184 recovery and activation journey. Independent OCI signature, manifest and configuration verification matched this source and the ordinary updater selected it at position zero. The earlier local delivery, exact hosted results, artwork inventory and technical evidence are retained under `artifacts/atlas-v2-major-pass-4/`. The owner’s independent artwork and physical-device reviews remain open.
+
+| Check | Pass 4 result |
+| --- | --- |
+| Normal validation | [Passed](https://github.com/Revty79/serrian-tide-website/actions/runs/47372860314/attempts/1) |
+| Environment disaster recovery | [Passed](https://github.com/Revty79/serrian-tide-website/actions/runs/47372860142/attempts/1) |
+| Ubuntu website and actual-image artwork and guided updater | [Both passed](https://github.com/Revty79/serrian-tide-website/actions/runs/47372860470/attempts/3) |
+| Signed release and installed updater | [Passed](https://github.com/Revty79/serrian-tide-website/actions/runs/47372860502/attempts/2) |
+
+## 5A Map appearances
+
+Map appearances attach to a stable location on a Worlds timeline. A creator can associate an existing era or dated History record, make a separate unlinked variation, and explicitly select the active appearance. Each appearance has its own immutable editing revisions and shares its unchanged sparse chunk bodies. The map switcher lists stable locations. The appearance chooser sits beside the save controls. Relationships and map-level World associations remain on the base location. An archived appearance keeps its revisions and can be reopened by an authorized author.
+
+Appearance content can enter an explicit source release and selective Campaign import. Location, timeline, era and record identities map to each independent Campaign. The active choice is local to a World and timeline. Ordinary views also check the stable location and any linked History record. Images retain the existing exact version and authorization checks.
+
+Migration `0184_pixel_map_appearances` extends the application source to ledger 185. The new tables and relationship guards leave earlier map and History rows intact. Shared DEV and Production are outside this change.
+
+The owned PostgreSQL 18 check preserved prior saved history and shared one unchanged chunk body across separately saved appearances. It verified an era, a dated record, a nonhistorical night variant, ordinary exclusion of a protected record link, the stable connection and entrance, explicit activation and archive fallback, exact retries, and remapped copies in two independent Campaigns. Editing one Campaign copy left the source and the other Campaign unchanged. The native browser used the new chooser to create and paint another dated appearance, compare two rendered saves, enter its connected building, return, reload, and reopen via the stable active location. It also checked rejection of a cross-origin write.
+
+The native comparison exposed a pointer obstruction when its canvas minimum height exceeded its container. The corrected comparison puts its close control before the canvases and respects their minimum size. Earlier fixture and native failures are retained in the owned work evidence. The comparison screenshot and validation receipt are under `artifacts/atlas-v2-major-pass-5/`. Exact hosted qualification follows the combined assignment.
