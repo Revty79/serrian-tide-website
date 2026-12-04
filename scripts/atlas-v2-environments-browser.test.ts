@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
-import type { Locator, Page } from "playwright-core";
+import type { Locator, Page, Request } from "playwright-core";
 import { bundledArtwork, bundledArtworkDownload, bundledArtworkImage } from "../src/features/map-rendering/bundled-artwork";
 import type { MapDocument } from "../src/features/map-rendering/map-document";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
@@ -156,21 +156,32 @@ async function main(){
           assert.equal(current.revision,revision);
           assert.ok(current.document.geography?.length||current.document.objects.length,"This fixture must contain actual authored artwork or geometry");
           await page.screenshot({path:`${evidence}/${name.toLowerCase().replaceAll(/[^a-z0-9]+/g,"-")}.png`});
-          const requestStart=await page.evaluate(()=>performance.now());
+          await page.evaluate(()=>performance.clearResourceTimings());
+          const loadedMapIds=new Set<string>();
+          const trackManifest=(request:Request)=>{
+            const url=new URL(request.url()),mapId=url.searchParams.get("id");
+            if(mapId&&url.pathname.endsWith("/pixel-maps")&&url.searchParams.get("manifest")==="1")loadedMapIds.add(mapId);
+          };
+          page.on("request",trackManifest);
           const started=performance.now();
           const manifest=page.waitForResponse(response=>{
             const url=new URL(response.url());
             return url.pathname.endsWith("/pixel-maps")&&url.searchParams.get("manifest")==="1"&&url.searchParams.get("id")===id;
           });
-          await button(page,"Reload saved map").click();
-          assert.equal((await manifest).status(),200);
-          await canvas(page,name).waitFor();
-          await ready(page);
-          const measured=await page.evaluate(start=>{
-            const fetches=(performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(entry=>entry.startTime>=start);
+          try{
+            await button(page,"Reload saved map").click();
+            const response=await manifest;
+            assert.equal(response.status(),200);
+            assert.equal(await response.finished(),null);
+            await canvas(page,name).waitFor();
+            await ready(page);
+          }finally{page.off("request",trackManifest);}
+          const transfers=await page.evaluate(()=>{
+            const fetches=performance.getEntriesByType("resource") as PerformanceResourceTiming[];
             const urls=fetches.map(entry=>new URL(entry.name));
-            return {sheets:[...new Set(urls.map(url=>url.pathname).filter(path=>path.includes("/environments/")))],mapPaths:[...new Set(urls.filter(url=>url.pathname.endsWith("/pixel-maps")&&url.searchParams.get("manifest")==="1").map(url=>url.searchParams.get("id")!))],bytes:fetches.reduce((total,entry)=>total+entry.transferSize,0)};
-          },requestStart);
+            return {sheets:[...new Set(urls.map(url=>url.pathname).filter(path=>path.includes("/environments/")))],bytes:fetches.reduce((total,entry)=>total+entry.transferSize,0)};
+          });
+          const measured={...transfers,mapPaths:[...loadedMapIds]};
           assert.deepEqual(measured.mapPaths,[id],"Reopening a floor or map loads its own manifest without loading every connection");
           assert.equal(await label(page,"Open map").inputValue(),id);
           assert.deepEqual((await maps.getPixelMap(user,worldId,id,undefined,false,true)).document,current.document);
