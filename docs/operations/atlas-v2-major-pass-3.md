@@ -4,7 +4,7 @@ Status: **implementation and local qualification recorded for independent review
 
 The complete [assignment](../architecture/atlas-v2-major-pass-3-assignment.md) and [workspace supplement](../architecture/atlas-v2-workspace-supplement.md) are retained verbatim. The accepted starting commit is `82cd119ba063b12199c5691d42619d52bbc78671`. A fresh remote fetch confirmed local/remote main equality. GitHub independently reports success for normal CI 47155029062, recovery 47155029224, Ubuntu 47155029295 and publisher 47155029147, all attempt 1 at that exact commit. This establishes the accepted starting state, not qualification of later changes.
 
-The owner identified the eight pre-existing dirty files as interrupted work and authorized incorporating suitable changes or removing unsuitable ones. Their original tracked diff and untracked window module were retained under ignored `artifacts/atlas-v2-major-pass-3/` before implementation. No owner service, database or private recovery point was changed.
+The owner identified the eight pre-existing dirty files as interrupted work and authorized incorporating suitable changes or removing unsuitable ones. Their original tracked diff and untracked window module were retained under ignored `artifacts/atlas-v2-major-pass-3/` before implementation. Initial implementation and migration rehearsals used owned fixtures. The separately authorized shared DEV artwork QA is recorded below.
 
 ## Ordered passes and open qualification register
 
@@ -27,7 +27,7 @@ The same browser-only Phaser editor now implements the family limits below, repe
 
 New immutable migration `0176_large_map_windows` appends ledger entry 177. It replaces the dimension guard with family-aware limits and adds a checksum-associated immutable overview/ordinary-visual index, including deterministic backfill of old chunks. It changes no existing map, history, CAS body, account, session, private file or historical migration/ledger row. Its reviewed SHA-256 is `1e796ac3e4b3fe20b03893aa52dc56fbb28ed986826e93ac5a9c2cec6aee1130`. The permanent advisory lock remains `(19372026, 175)`. The guided plan and exact bootstrap/current-ledger tests recognize the new source. Source publication does not update an installed command or authorize a live transition.
 
-### Native DEV capacity measurements
+### Owned development-runtime capacity measurements
 
 Each case uses the native website to create the map, repeat ocean artwork over its full logical extent, paint three separated terrain regions, zoom into a local area, author a connected path and object, save/reopen, pan with actual keyboard input for 120 animation frames, retain a new one-cell edit in IndexedDB, and save it with one changed body. These are sparse capacity fixtures, not completed geographic or artistic examples. Core building/underground capacity testing does not implement the excluded Major Pass 4 construction systems. Interior 1024 capacity is also verified through the actual PostgreSQL service.
 
@@ -180,6 +180,7 @@ The typecheck command now derives the exact original `tsconfig.json` root set an
 | 3E exact-schema predecessor | `484c64eadbabcdd9c2665b52a49355ce8d906ba6` |
 | 3F integrated construction and recovery | `ff1975eed8c99840b8460e5e03d3266eff113300` |
 | 3F fresh-checkout framework correction | `aa6ecb864af91fecdad657cb3945de7c5abdfc9c` |
+| 3F shared DEV uploader and stable construction revisions | `0d4ec49c9f1f5d778d23f1fe1918ee780ce4bfdf` |
 
 The closing release receipt supplies the final 3F full commit and every latest workflow/job result, immutable image/configuration digests, cryptographic provenance and position-zero updater selection. An earlier passing source or signed image is never substituted for a later refused candidate.
 
@@ -217,3 +218,13 @@ This shared DEV workflow covers the ledger-176 artwork and tactical editor. Ledg
 ### Stable construction revisions
 
 The completed native four-scale and three-genre journey also reopens the modern district, moves part of the depot arrangement and exports it through Atlas. In Admin it revises the published kit under its existing stable ID, explicitly updates one artwork version, reviews the new pin and imports/publishes collection version 4. A fresh map places the revised geometry using the new exact version. Earlier placed instances and a saved historical map retain the original artwork, arrangement and versions. The independent portable-host repeat imports this revised ZIP, verifies byte-identical re-export with no duplicate assets or invented history, and repeats the complete paired PG18 and private-storage restore at ledger 180. Local receipts are `3f-native-library-revision-first.log` and `3f-portable-revised-construction-restore.log`.
+
+The uploader correction's final local checks pass the complete 3,040-root TypeScript command, focused lint, owned two-account artwork upload/publication/history and the combined four-scale/three-genre native rerun with exact recovery. The corresponding receipts are `3f-uploader-complete-types.log`, `3f-uploader-owned-regression.log` and `3f-uploader-plus-construction.log`. GitHub's commit API and remote ref both confirmed `0d4ec49c` on main. Its four push workflows had yet to appear after seven minutes. Earlier `484c64ea` [Ubuntu website job](https://github.com/Revty79/serrian-tide-website/actions/runs/47227748493) passed, then its separate artwork/guided job stopped when the hosted runner could not reach the signed Ubuntu archive for its PG18 dependency after bounded retries. Those results do not qualify the new source.
+
+### Hosted retries and settlement workspace observation
+
+The [first exact uploader Ubuntu attempt](https://github.com/Revty79/serrian-tide-website/actions/runs/47239333334/attempts/1) stopped before the build when GitHub failed to serve the required historical signed-release job evidence. The [publisher](https://github.com/Revty79/serrian-tide-website/actions/runs/47239333323/attempts/1) correctly refused. Direct read-only requests reproduced HTTP 502 on the historical attempt job endpoints. The endpoints subsequently served the full exact historical job evidence again. The original verification policy is retained. Exact uploader [normal CI](https://github.com/Revty79/serrian-tide-website/actions/runs/47239333371) and [disaster recovery](https://github.com/Revty79/serrian-tide-website/actions/runs/47239333359) passed.
+
+The preceding `aa6ecb86` [actual-image artwork and guided job](https://github.com/Revty79/serrian-tide-website/actions/runs/47234855868/job/144729506577) passed guided-runtime, artwork, expanded workspace, partial device recovery and all six populated family-size measurements. The six browser pan samples ranged from 33.4 to 50.1 ms p95, with 82.4 MiB sampled JavaScript heap. Application container memory ranged from 192.6 to 225.4 MiB. The maximum 32768 × 16384 map saved one changed body in 51,872 JSON bytes. The job later refused when the settlement journey timed out looking for Exit Full Screen, after saving its populated map and taking its screenshot. That output establishes the missing control at that point. It does not identify the browser event that caused the change.
+
+The settlement journey now checks the workspace explicitly around native confirmation and screenshot actions. If the browser has already left full screen, the test uses the visible Full Screen control on the same map. It checks the same canvas identity, explicitly exits the workspace, and retains the original placement, calibration, performance, database, and reload assertions. The application workspace and the separate native gesture/fallback suite are unchanged. The updated exact commit requires its own complete hosted and signed publication results.
