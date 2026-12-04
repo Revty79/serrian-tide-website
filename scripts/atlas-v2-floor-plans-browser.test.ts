@@ -51,10 +51,21 @@ async function createMap(page: Page, name: string, family: string, background?: 
   return page.getByLabel("Open map", { exact: true }).inputValue();
 }
 
-async function saveMap(page: Page) {
+async function saveMap(page: Page, revision = 2) {
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await page.locator("strong[role=status]").filter({ hasText: /^Saved.*revision 2$/ }).waitFor();
+  await page.locator("strong[role=status]").filter({ hasText: new RegExp(`^Saved.*revision ${revision}$`) }).waitFor();
   await ready(page);
+}
+
+async function overviewTerrainColors(page: Page) {
+  const canvasImage = await page.getByRole("region", { name: "Map canvas: Lake and woodland", exact: true }).locator("canvas").screenshot();
+  const { data } = await sharp(canvasImage).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const colors = new Map([[0x778954, 0], [0x5e99a3, 0], [0x284a68, 0]]);
+  for (let i = 0; i < data.length; i += 4) {
+    const color = data[i] * 65536 + data[i + 1] * 256 + data[i + 2];
+    if (colors.has(color)) colors.set(color, colors.get(color)! + 1);
+  }
+  return colors;
 }
 
 async function main() {
@@ -82,7 +93,7 @@ async function main() {
     await assert.rejects(maps.changePixelMap(actor, worldId, save), /Floor plans require/);
     await fixture.migrateCurrent();
     const migrated = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
-    assert.equal(migrated.length, 181);
+    assert.equal(migrated.length, 182);
     assert.deepEqual(migrated.slice(0, 180), ledger);
     assert.deepEqual((await pool.query("select * from world_pixel_map_version where map_id=$1", [mapId])).rows, history);
     const invalid = structuredClone(room);
@@ -102,13 +113,14 @@ async function main() {
     await pool.query("insert into user_role(user_id,role) values($1,'god')", [actor]);
     assert.equal((await maps.getPixelMap(actor, worldId, mapId)).document.geography![0].floorPlan!.refereeNotes, "Private referee room witness");
     assert.deepEqual((await maps.getPixelMap(actor, worldId, mapId, 2)).document, room);
-    results.push("Additive 180-to-181 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
+    results.push("Additive 180-to-182 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const context = await browser.newContext({ viewport: { width: 1680, height: 1050 } });
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
+      page.on("console", message => { if (/two children with the same key/i.test(message.text())) errors.push(message.text()); });
       try {
         const login = await context.request.post(`${base}/api/auth/sign-in/username`, { headers: { Origin: base }, data: { username, password } });
         assert.equal(login.status(), 200);
@@ -121,7 +133,7 @@ async function main() {
         await page.getByRole("button", { name: "Add layer", exact: true }).click();
         const activeLayer = page.getByLabel("Active layer", { exact: true });
         assert.equal(await activeLayer.locator("option:checked").innerText(), "Layer 2");
-        await page.getByText("Layer options", { exact: true }).click();
+        await page.getByText("Rename or manage layer", { exact: true }).click();
         await page.getByLabel("Layer name", { exact: true }).fill("Lakes and woodland");
         await page.getByRole("button", { name: "Rename layer", exact: true }).click();
         await page.getByRole("button", { name: "Hide layer", exact: true }).click();
@@ -154,14 +166,7 @@ async function main() {
         await ready(page);
         await grid.uncheck();
         await ready(page);
-        const canvasImage = await page.getByRole("region", { name: "Map canvas: Lake and woodland", exact: true }).locator("canvas").screenshot();
-        const { data } = await sharp(canvasImage).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-        const colors = new Map([[0x778954, 0], [0x5e99a3, 0], [0x284a68, 0]]);
-        for (let i = 0; i < data.length; i += 4) {
-          const color = data[i] * 65536 + data[i + 1] * 256 + data[i + 2];
-          if (colors.has(color)) colors.set(color, colors.get(color)! + 1);
-        }
-        assert.ok([...colors.values()].every(count => count > 1000), "The actual overview must show continuous grass, shallow water and deep water fills.");
+        assert.ok([...(await overviewTerrainColors(page)).values()].every(count => count > 1000), "The actual overview must show continuous grass, shallow water and deep water fills.");
         const activeControl = await activeLayer.boundingBox();
         const paletteControl = await page.getByLabel("Find tiles", { exact: true }).boundingBox();
         assert.ok(activeControl && paletteControl && activeControl.y < paletteControl.y && activeControl.y < 450, "Layer controls stay above the independently scrolling palette.");
@@ -188,6 +193,25 @@ async function main() {
         await page.reload();
         await ready(page);
         assert.equal(await page.getByLabel("Grid", { exact: true }).isChecked(), false);
+        await activeLayer.selectOption({ label: "Lakes and woodland" });
+        await page.getByRole("button", { name: "Move layer down", exact: true }).click();
+        await page.getByText("Layer 2 of 2 from the top", { exact: true }).waitFor();
+        await ready(page);
+        assert.equal((await overviewTerrainColors(page)).get(0x284a68), 0);
+        assert.equal(await page.getByRole("button", { name: "Move layer down", exact: true }).isDisabled(), true);
+        await page.getByRole("button", { name: "Move layer up", exact: true }).click();
+        await page.getByText("Layer 1 of 2 from the top", { exact: true }).waitFor();
+        await ready(page);
+        assert.ok((await overviewTerrainColors(page)).get(0x284a68)! > 1000);
+        await page.getByRole("button", { name: "Move layer down", exact: true }).click();
+        await saveMap(page, 3);
+        await page.reload();
+        await ready(page);
+        assert.deepEqual(await activeLayer.locator("option").allTextContents(), ["Ground", "Lakes and woodland"]);
+        const ordered = (await pool.query("select document from world_pixel_map where id=$1", [overviewId])).rows[0].document as MapDocument;
+        assert.deepEqual(ordered.layers.map(layer => layer.name), ["Lakes and woodland", "Ground"]);
+        assert.deepEqual(ordered.geography, overview.geography);
+        assert.deepEqual(ordered.objects, overview.objects);
 
         const interiorId = await createMap(page, "Furnished reading room", "interior");
         await page.getByRole("button", { name: "Full Screen", exact: true }).click();
@@ -226,9 +250,51 @@ async function main() {
         assert.equal(await page.getByLabel("Open map", { exact: true }).inputValue(), interiorId);
         await page.getByLabel("Geographic feature", { exact: true }).selectOption(interior.geography![0].id);
         assert.equal(await page.getByLabel("Feature name", { exact: true }).inputValue(), "Reading room");
+
+        await page.getByRole("button", { name: "Set up levels", exact: true }).click();
+        await saveMap(page, 3);
+        await page.getByRole("list", { name: "Structure levels", exact: true }).getByText("0 · Furnished reading room", { exact: true }).waitFor();
+        await page.getByText("Add a level", { exact: true }).click();
+        await page.getByLabel("New level name", { exact: true }).fill("Basement archive");
+        await page.getByLabel("New level order", { exact: true }).fill("-1");
+        await page.getByLabel("New level width", { exact: true }).fill("40");
+        await page.getByLabel("New level height", { exact: true }).fill("32");
+        await page.getByRole("button", { name: "Create level", exact: true }).click();
+        await page.getByRole("region", { name: "Map canvas: Basement archive", exact: true }).waitFor();
+        await ready(page);
+        const basementId = await page.getByLabel("Open map", { exact: true }).inputValue();
+        assert.notEqual(basementId, interiorId);
+        const basement = (await pool.query("select document from world_pixel_map where id=$1", [basementId])).rows[0].document as MapDocument;
+        assert.deepEqual([basement.width, basement.height], [40, 32]);
+        assert.deepEqual(basement.level, { rootId: interiorId, order: -1, reference: { x: 0, y: 0 } });
+        assert.equal(basement.parent?.mapId, interiorId);
+        assert.deepEqual(basement.objects, []);
+        await page.getByRole("button", { name: "Open level Furnished reading room", exact: true }).click();
+        await page.getByRole("region", { name: "Map canvas: Furnished reading room", exact: true }).waitFor();
+        await ready(page);
+        await page.getByRole("button", { name: "Show outline of Basement archive", exact: true }).click();
+        await page.getByRole("button", { name: "Hide previous level outline", exact: true }).waitFor();
+        await page.locator("strong[role=status]").filter({ hasText: /^Saved.*revision 3$/ }).waitFor();
+        await page.screenshot({ path: `${evidence}/floors-basement-alignment.png`, fullPage: true });
+        await page.getByRole("button", { name: "Hide previous level outline", exact: true }).click();
+        await page.getByText("Add a level", { exact: true }).click();
+        await page.getByLabel("New level name", { exact: true }).fill("Upper reading room");
+        await page.getByLabel("New level order", { exact: true }).fill("1");
+        await page.getByLabel("Copy this level's layout and artwork", { exact: true }).check();
+        await page.getByRole("button", { name: "Create level", exact: true }).click();
+        await page.getByRole("region", { name: "Map canvas: Upper reading room", exact: true }).waitFor();
+        await ready(page);
+        const upperId = await page.getByLabel("Open map", { exact: true }).inputValue();
+        const upper = (await pool.query("select document from world_pixel_map where id=$1", [upperId])).rows[0].document as MapDocument;
+        assert.equal(upper.level?.order, 1);
+        assert.equal(upper.level?.rootId, interiorId);
+        assert.deepEqual(upper.geography, interior.geography);
+        assert.deepEqual(upper.objects, interior.objects);
+        assert.notEqual(upperId, basementId);
         assert.deepEqual(errors, []);
-        results.push("Native world overview opens grid-free, exposes layer creation, visibility and naming beside the map, defaults terrain to rounded corners, and places Pines over grass without replacing the ground tiles.");
+        results.push("Native world overview opens grid-free, exposes layer naming and ordering beside the map, and keeps vegetation over continuous ground. Actual pixels follow both up and down actions. The saved and reopened lower layer retains all original artwork.");
         results.push("Native furnished interior retains room, wall, door and furniture identities after database save and browser reload.");
+        results.push("Native three-level structure uses signed order, independent basement dimensions, navigable floors, an optional read-only alignment outline, and separate copies of the furnished layout.");
       } catch (error) {
         await page.screenshot({ path: `${evidence}/floor-plans-native-failure.png` });
         throw error;

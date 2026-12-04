@@ -21,7 +21,7 @@ export function anchorBounds(document:MapDocument,anchor:MapAnchor,ordinary=fals
   const f=document.geography?.find(f=>f.id===anchor.id);if(!f||ordinary&&(!f.visible||f.protected||!document.layers.some(l=>l.id===f.layer&&l.visible)))return null;
   bounds=featureBounds(f);
  }else{
-  const o=document.objects.find(o=>o.id===anchor.id);if(!o||ordinary&&!document.layers.some(l=>l.id===o.layer&&l.visible))return null;bounds=structureBounds(o);
+  const o=document.objects.find(o=>o.id===anchor.id);if(!o||ordinary&&(o.structure?.protected||!document.layers.some(l=>l.id===o.layer&&l.visible)))return null;bounds=structureBounds(o);
  }
  if(bounds.y0<0||bounds.y1>document.height||(!document.wrapEastWest&&(bounds.x0<0||bounds.x1>document.width))||bounds.x1-bounds.x0>document.width)return null;
  if((anchor.kind==="point"||anchor.kind==="area")&&(anchor.x>=document.width||anchor.y>=document.height))return null;

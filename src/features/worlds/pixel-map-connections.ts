@@ -3,12 +3,42 @@ import {sql} from "drizzle-orm";
 import {db} from "@/db";
 import {mapDocument,type MapDocument} from "@/features/map-rendering/map-document";
 import {anchorBounds,type MapParent} from "@/features/map-rendering/map-connections";
+import {MAP_LEVEL_LIMIT,type MapLevel} from "@/features/map-rendering/map-levels";
 import type {WorldConnection} from "./world-access-service";
 import {worldOrdinaryContent} from "./world-access-service";
 import {worldReadAccess} from "./world-service";
 import {WorldError} from "./world-errors";
 type Head={id:string;name:string;protected:boolean;archived:boolean;document:MapDocument};
 async function head(tx:WorldConnection,worldId:string,id:string){return(await tx.execute<Head>(sql`select id,name,protected,archived_at is not null archived,document from world_pixel_map where world_id=${worldId} and id=${id}`)).rows[0];}
+export async function pixelMapLevelsAvailable(){
+ return !!(await db.execute<{ready:boolean}>(sql`select to_regprocedure('public.world_pixel_level_guard()') is not null ready`)).rows[0].ready;
+}
+
+async function mapLevels(tx:WorldConnection,worldId:string,rootId:string,ordinary=false){
+ return (await tx.execute<{id:string;name:string;level:MapLevel}>(sql`
+  select id,name,document->'level' level from world_pixel_map where world_id=${worldId}
+   and archived_at is null and document ? 'level' and document->'level'->>'rootId'=${rootId}
+   ${ordinary?sql`and not protected`:sql``} order by (document->'level'->>'order')::integer limit ${MAP_LEVEL_LIMIT+1}
+ `)).rows;
+}
+
+export async function validateMapLevel(tx:WorldConnection,worldId:string,mapId:string,document:MapDocument,previous:MapDocument|undefined,archived:boolean){
+ const level=document.level;
+ if(!level&&!previous?.level)return;
+ if(previous?.level?.rootId===mapId&&level?.rootId!==mapId&&(await mapLevels(tx,worldId,mapId)).some(row=>row.id!==mapId)){
+  throw new WorldError("Remove the other levels before detaching this structure.",409);
+ }
+ if(!level||archived)return;
+ if(level.rootId!==mapId){
+  const root=await head(tx,worldId,level.rootId);
+  if(!root||root.archived||root.document.level?.rootId!==root.id||document.parent?.mapId!==root.id){
+   throw new WorldError("Choose an active structure from this World as the level's parent.",409);
+  }
+ }
+ const otherLevels=(await mapLevels(tx,worldId,level.rootId)).filter(entry=>entry.id!==mapId);
+ if(otherLevels.length>=MAP_LEVEL_LIMIT)throw new WorldError("The structure already has 128 active levels.",413);
+ if(otherLevels.some(entry=>entry.level.order===level.order))throw new WorldError("That floor order is already in use. Choose another number.",409);
+}
 export async function validateMapConnections(tx:WorldConnection,worldId:string,mapId:string,document:MapDocument,archived:boolean){
  let parent=document.parent;const seen=new Set([mapId]);
  for(let depth=0;parent;depth++){
@@ -27,7 +57,10 @@ export async function projectMapParent(tx:WorldConnection,worldId:string,documen
  if(!ordinary||!document.parent)return document;
  const parent=await head(tx,worldId,document.parent.mapId);
  if(parent&&(!ordinary||!parent.protected)&&anchorBounds(parent.document,document.parent.anchor,ordinary))return document;
- const result={...document};delete result.parent;return result;
+ const result={...document};
+ if(result.level?.rootId===result.parent?.mapId)delete result.level;
+ delete result.parent;
+ return result;
 }
 export async function pixelMapConnections(userId:string,worldId:string,mapId:string,offset=0,forceOrdinary=false){
  await worldReadAccess(userId,worldId,false,"atlas");
@@ -42,6 +75,8 @@ export async function pixelMapConnections(userId:string,worldId:string,mapId:str
   ancestors.unshift({id:parent.id,name:parent.name,bounds});seen.add(parent.id);child=parent;
  }
  const records=(await db.execute<{id:string;name:string;parent:MapParent}>(sql`select id,name,document->'parent' parent from world_pixel_map where world_id=${worldId} and document->'parent'->>'mapId'=${mapId} and archived_at is null ${ordinary?sql`and not protected`:sql``} order by name,id limit 51 offset ${offset}`)).rows;
- const children=records.slice(0,50).flatMap(row=>{const bounds=anchorBounds(mapDocument.parse(current.document),row.parent.anchor,ordinary);return bounds?[{id:row.id,name:row.name,bounds}]:[];});
- return{ancestors,children,hasMore:records.length>50};
+ const children=records.slice(0,50).flatMap(row=>{const bounds=anchorBounds(mapDocument.parse(current.document),row.parent.anchor,ordinary);return bounds?[{id:row.id,name:row.name,bounds,anchor:row.parent.anchor}]:[];});
+ const level=ordinary?(await projectMapParent(db,worldId,current.document,true)).level:current.document.level;
+ const levels=level?await mapLevels(db,worldId,level.rootId,ordinary):[];
+ return{ancestors,children,levels,hasMore:records.length>50};
 }

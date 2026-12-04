@@ -9,7 +9,7 @@ export async function advancedMapBrowser(page:Page,pool:pg.Pool,worldId:string,m
  async function clickCell(x:number,y:number,width=64,height=64){const p=await point(x,y,width,height);await page.mouse.click(p.x,p.y);}
  async function drag(x0:number,y0:number,x1:number,y1:number){const a=await point(x0,y0),b=await point(x1,y1);await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:5});await page.mouse.up();}
  async function saved(revision:number){await page.getByRole("status").filter({hasText:`Saved · revision ${revision}`}).waitFor();}
- await page.getByText("Layer options",{exact:true}).click();await page.getByLabel("Layer name",{exact:true}).fill("Details");await page.getByRole("button",{name:"Add layer",exact:true}).click();
+ await page.getByText("Rename or manage layer",{exact:true}).click();await page.getByLabel("Layer name",{exact:true}).fill("Details");await page.getByRole("button",{name:"Add layer",exact:true}).click();
  assert.equal(await page.getByRole("combobox",{name:"Active layer",exact:true}).locator("option").count(),2);
  await page.getByRole("button",{name:"Dirt",exact:true}).click();await page.getByRole("button",{name:"brush",exact:true}).click();await drag(12,12,18,18);
  await page.getByRole("button",{name:/^Undo \(/}).click();await page.getByRole("button",{name:/^Redo \(/}).click();

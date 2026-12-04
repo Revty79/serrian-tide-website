@@ -33,15 +33,20 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
         <button type="button" className={secondary} onClick={() => onChange("visibility")}>{active?.visible ? "Hide layer" : "Show layer"}</button>
         <button type="button" className={secondary} onClick={() => onChange("lock")}>{active?.locked ? "Unlock layer" : "Lock layer"}</button>
       </div>
+      {layers.length > 1 && <div role="group" aria-label="Layer order">
+        <p className="mb-1 text-sm" aria-live="polite">Layer {layers.length - index} of {layers.length} from the top</p>
+        <div className="flex flex-wrap gap-1">
+          <button type="button" className={secondary} aria-label="Move layer up" disabled={index === layers.length - 1} onClick={() => onChange("up")}>↑ Move up</button>
+          <button type="button" className={secondary} aria-label="Move layer down" disabled={index <= 0} onClick={() => onChange("down")}>↓ Move down</button>
+        </div>
+      </div>}
       <details>
-        <summary>Layer options</summary>
+        <summary>Rename or manage layer</summary>
         <div className="max-h-24 overflow-y-auto overscroll-contain">
         <label>Layer name<input className="st-control" maxLength={80} value={name} placeholder={active?.name} onChange={event => setName(event.target.value)}/></label>
         <div className="flex flex-wrap gap-1">
           <button type="button" className={secondary} disabled={!entered} onClick={() => { onChange("rename", entered); setName(""); }}>Rename layer</button>
           <button type="button" className={secondary} disabled={full} onClick={() => { onChange("duplicate", entered || `${active?.name.slice(0,75)} copy`); setName(""); }}>Duplicate layer</button>
-          <button type="button" className={secondary} disabled={index === layers.length - 1} onClick={() => onChange("up")}>Move layer up</button>
-          <button type="button" className={secondary} disabled={index <= 0} onClick={() => onChange("down")}>Move layer down</button>
           <button type="button" className={secondary} disabled={layers.length <= 1 || active?.locked} onClick={() => onChange("remove")}>Remove layer</button>
         </div>
         <p className="text-sm">Layers at the top draw over layers below.</p>

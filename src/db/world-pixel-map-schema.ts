@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { world } from "./world-schema";
 import { user } from "./auth-schema";
 import { worldGeography } from "./world-atlas-schema";
@@ -24,7 +24,7 @@ export const worldPixelMap = pgTable("world_pixel_map", {
   document: jsonb("document").$type<MapDocument>().notNull(), revision: integer("revision").notNull(), protected: boolean("protected").notNull(),
   creatorId: text("creator_id").notNull().references(() => user.id, { onDelete: "restrict" }), authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }),
   archivedAt: timestamp("archived_at"), createdAt: timestamp("created_at").notNull().default(sql`now()`), updatedAt: timestamp("updated_at").notNull().default(sql`now()`),
-}, t => [unique("world_pixel_map_id_world_uq").on(t.id, t.worldId), foreignKey({ name: "world_pixel_map_location_fk", columns: [t.geographyId, t.worldId], foreignColumns: [worldGeography.id, worldGeography.worldId] }).onDelete("restrict"), index("world_pixel_map_world_idx").on(t.worldId, t.archivedAt), index("world_pixel_map_geography_idx").on(t.geographyId),index("world_pixel_map_parent_idx").on(t.worldId,sql`(${t.document}->'parent'->>'mapId')`).where(sql`${t.archivedAt} IS NULL`)]);
+}, t => [unique("world_pixel_map_id_world_uq").on(t.id, t.worldId), foreignKey({ name: "world_pixel_map_location_fk", columns: [t.geographyId, t.worldId], foreignColumns: [worldGeography.id, worldGeography.worldId] }).onDelete("restrict"), index("world_pixel_map_world_idx").on(t.worldId, t.archivedAt), index("world_pixel_map_geography_idx").on(t.geographyId),index("world_pixel_map_parent_idx").on(t.worldId,sql`(${t.document}->'parent'->>'mapId')`).where(sql`${t.archivedAt} IS NULL`),uniqueIndex("world_pixel_map_level_order_idx").on(t.worldId,sql`(${t.document}->'level'->>'rootId')`,sql`((${t.document}->'level'->>'order')::integer)`).where(sql`${t.archivedAt} IS NULL AND ${t.document} ? 'level'`)]);
 export const worldPixelMapVersion = pgTable("world_pixel_map_version", { mapId: text("map_id").notNull().references(() => worldPixelMap.id, { onDelete: "restrict" }), revision: integer("revision").notNull(), authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }), snapshot: jsonb("snapshot").notNull(), createdAt: timestamp("created_at").notNull().defaultNow() }, t => [primaryKey({ columns: [t.mapId, t.revision] })]);
 export const worldPixelParentUse=pgTable("world_pixel_parent_use",{mapId:text("map_id").notNull(),revision:integer("revision").notNull(),worldId:text("world_id").notNull(),parentId:text("parent_id").notNull()},t=>[
  primaryKey({columns:[t.mapId,t.revision]}),check("world_pixel_parent_use_check",sql`${t.mapId}<>${t.parentId}`),index("world_pixel_parent_use_parent_idx").on(t.parentId,t.worldId),

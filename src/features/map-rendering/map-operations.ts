@@ -70,6 +70,8 @@ export function resizePlan(draft: MapDraft,width:number,height:number,anchor:Res
  if(draft.sketch)throw Error("Finish or cancel the retained outline before resizing its map.");
  assertMapDimensions(draft.document.family,width,height);
  const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-draft.document.width:Math.floor((width-draft.document.width)/2),dy=vertical==="north"?0:vertical==="south"?height-draft.document.height:Math.floor((height-draft.document.height)/2);
+ const reference=draft.document.level?.reference;
+ if(reference&&(reference.x+dx<0||reference.x+dx>=width||reference.y+dy<0||reference.y+dy>=height))throw Error("Move the level alignment point inside the proposed map before resizing.");
  if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,croppedTiles:0,croppedMetadata:0,croppedObjects:0,croppedGeography:0};
  if(Object.keys(draft.document.chunks).length*1024>MAX_EDIT_CELLS)throw Error("Moving or cropping this map exceeds the one-million-cell resize allowance. Northwest expansion preserves all sparse chunks without that scan.");
  let croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
@@ -81,7 +83,8 @@ export function resizePlan(draft: MapDraft,width:number,height:number,anchor:Res
 export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor,signal?:AbortSignal):Promise<MapDraft>{
  signal?.throwIfAborted();const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
  if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects&&!plan.croppedGeography)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
- const target:MapDraft={document:{...draft.document,width,height,chunks:{},...(draft.document.geography?{geography:draft.document.geography.map(f=>moveGeographicFeature(f,plan.dx,plan.dy)).filter(f=>featurePoints(f).every(p=>p.y>=0&&p.y<=height&&(draft.document.wrapEastWest||p.x>=0&&p.x<=width)))}:{}),objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>{if(!o.structure)return inside(o.x,o.y);const b=structureBounds(o);return b.y0>=0&&b.y1<=height&&(draft.document.wrapEastWest||b.x0>=0&&b.x1<=width);})},bodies:{}},mutation=mapMutation(target);
+ const level=draft.document.level;
+ const target:MapDraft={document:{...draft.document,width,height,chunks:{},...(level?{level:{...level,reference:{x:level.reference.x+plan.dx,y:level.reference.y+plan.dy}}}:{}),...(draft.document.geography?{geography:draft.document.geography.map(f=>moveGeographicFeature(f,plan.dx,plan.dy)).filter(f=>featurePoints(f).every(p=>p.y>=0&&p.y<=height&&(draft.document.wrapEastWest||p.x>=0&&p.x<=width)))}:{}),objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>{if(!o.structure)return inside(o.x,o.y);const b=structureBounds(o);return b.y0>=0&&b.y1<=height&&(draft.document.wrapEastWest||b.x0>=0&&b.x1<=width);})},bodies:{}},mutation=mapMutation(target);
  let visited=0;
  for(const[key,hash]of Object.entries(draft.document.chunks)){
   const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);
