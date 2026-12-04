@@ -81,10 +81,12 @@ async function main() {
     const beforePan=await position();
     await canvas.focus();await page.keyboard.down("Space");await page.mouse.move(c.x+c.width*.6,c.y+c.height*.5);await page.mouse.down();await page.mouse.move(c.x+c.width*.4,c.y+c.height*.5,{steps:5});await page.mouse.up();await page.keyboard.up("Space");await idle();
     assert.notEqual(await position(),beforePan);assert.equal(await undo(),"Undo (1)","Pan is independent from painting");
-    const palette=page.locator('[id^="atlas-palette-"]');
+     const palette=page.getByRole("region",{name:"Artwork palette",exact:true});
+     const layers=page.getByLabel("Active layer",{exact:true});
+     const layerPosition=await layers.boundingBox();assert.ok(layerPosition);
     await palette.evaluate(el=>{el.scrollTop=0;});const p=await palette.boundingBox();assert.ok(p);
     const panPosition=await position();await page.mouse.move(p.x+p.width/2,p.y+p.height-20);await page.mouse.wheel(0,600);await idle();
-    assert.ok(await palette.evaluate(el=>el.scrollTop)>0);assert.equal(await position(),panPosition);assert.equal(await page.evaluate(()=>window.scrollY),y);
+     assert.ok(await palette.evaluate(el=>el.scrollTop)>0);assert.deepEqual(await layers.boundingBox(),layerPosition);assert.equal(await position(),panPosition);assert.equal(await page.evaluate(()=>window.scrollY),y);
     await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-fallback.png"});
     results.push("refused native full screen uses top layer; wheel zoom, deliberate Space-pan and independent palette scroll do not paint or scroll the page");
     await page.setViewportSize({width:1280,height:820});await idle();const resizedCenter=await position();
