@@ -120,6 +120,7 @@ async function main(){
       page.setDefaultTimeout(20000);
       const errors:string[]=[];
       page.on("pageerror",error=>errors.push(error.message));
+      page.on("console",message=>{if(/two children with the same key/i.test(message.text()))errors.push(message.text());});
       const resourcePaths=new Set<string>();
       page.on("request",request=>{const path=new URL(request.url()).pathname;if(path.includes("/environments/"))resourcePaths.add(path);});
       try{
