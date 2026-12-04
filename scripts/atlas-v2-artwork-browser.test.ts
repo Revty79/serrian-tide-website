@@ -85,7 +85,20 @@ async function main(){
     await map.getByText("Artwork library",{exact:true}).click();await map.getByRole("button",{name:"Refresh artwork",exact:true}).click();await map.getByLabel("Artwork collection",{exact:true}).selectOption("de7007ad-d2df-4ca4-8d5b-f5337978df92");await map.getByRole("button",{name:/^Modern and science-fiction objects .*v1$/}).click();
     await map.getByRole("button",{name:"object",exact:true}).click();
     for(const[name,fraction]of [["Sedan",.35],["Spacecraft",.7]] as const){await map.getByRole("button",{name,exact:true}).click();await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();assert.ok(b);await canvas.click({position:{x:b.width*fraction,y:b.height*.65}});}
+    const {bundledArtwork}=await import("../src/features/map-rendering/bundled-artwork");
+    const {chooseTile,clickCell}=await import("./atlas-v2-native-map-actions");
+    const builtin=bundledArtwork.filter(pack=>pack.slug==="interiors"||pack.slug==="underground");
+    await map.getByText("Built-in starter artwork",{exact:true}).click();
+    for(const [index,pack] of builtin.entries()){
+      await map.getByRole("button",{name:`Use ${pack.name}`,exact:true}).click();
+      await chooseTile(map,pack.slug==="interiors"?"Stone brazier":"Barred gate");
+      await map.getByRole("button",{name:"object",exact:true}).click();
+      await clickCell(map,index===0?24:44,index===0?19:29);
+    }
     await map.getByRole("button",{name:"Save map",exact:true}).click();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 3$/}).waitFor();const genres=(await fixture.pool.query("select document->'objects' objects from world_pixel_map where id=$1",[saved.id])).rows[0].objects;assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===0&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===8&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));
+    assert.ok([asset.id,...builtin.map(pack=>pack.asset.id)].every(id=>genres.some((entry:{tile:{artwork:string}})=>entry.tile.artwork===id)));
+    await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 3$/}).waitFor();
+    for(const pack of builtin)await map.getByLabel("Artwork",{exact:true}).getByRole("option",{name:`${pack.name} · v1`,exact:true}).waitFor({state:"attached"});
     await map.screenshot({path:"artifacts/atlas-v2/pass-2e-native-cross-genre.png",fullPage:true});
     // Both-account import/publication/update/export checks are complete. Keep
     // the editor benchmark to one visible workspace; headless contexts can
@@ -95,6 +108,7 @@ async function main(){
     if(process.argv.includes("--scalability"))groups.push(await(await import("./atlas-v2-scalability-browser")).scalabilityMapBrowser(map,fixture.pool,saved.id));
     assert.deepEqual(errors,[]);
     groups.push("native Admin individual upload, genre/rights/footprint configuration, validated image preview, explicit import and independent publication","separate G.O.D. immediately discovers official publication without redeployment; custom Atlas object save/reopen preserves exact ID/version, 2 by 3 footprint, bottom anchor and 3 ft tactical cells","native retained-file update and archive preserve version-one map images; portable fantasy/modern/science-fiction spritesheet package imports and publishes through the same website");
+    groups.push("Native palette mixes two built-in starter collections, an authorized individual image and the official cross-genre sheet on the same saved and reopened tactical map.");
    }catch(error){for(const [n,page] of pages.entries()){if(page.isClosed())continue;await page.screenshot({path:`artifacts/atlas-v2/pass-2e-failure-${n}.png`,fullPage:true}).catch(()=>{});await writeFile(`artifacts/atlas-v2/pass-2e-failure-${n}.json`,JSON.stringify({url:page.url(),body:await page.locator("body").innerText(),errors},null,2));}throw error;}finally{await admin.close();await creator.close();}
   },{artworkWrites:true,softwareRendering:process.argv.includes("--software-renderer")});
  },173);

@@ -4,6 +4,7 @@ import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygon
 import type {MapDraft,MapAutotile} from "./map-edit";
 import type {MapPoint} from "./model";
 import {extendFloorPath,floorPlanName,floorRectangle,openingRectangle,supportsFloorPlans,type FloorPlanRole} from "./floor-plan";
+import {isCelestialFamily} from "./map-family";
 
 export type ConstructionTool="construct-route"|"move-junction"|"construct-terrain"|"construct-boundary"|"construct-label"|"construct-marker"|"select-feature"|"move-feature"|"move-vertex";
 export const constructionTools:readonly ConstructionTool[]=["construct-route","move-junction","construct-terrain","construct-boundary","construct-label","construct-marker","select-feature","move-feature","move-vertex"];
@@ -42,7 +43,8 @@ export function finishFeature(draft:MapDraft):{draft:MapDraft;id:string}{
  if(sketch.floorPlan&&!draft.document.layers.some(layer=>layer.id===sketch.layer&&layer.visible&&!layer.locked))throw Error("Show and unlock the retained path's layer before finishing it.");
  const hidden=!!sketch.hiddenFloorPlan;
  const id=crypto.randomUUID(),common={id,layer:sketch.layer,name:hidden?"Secret passage":sketch.floorPlan?floorPlanName(sketch.floorPlan):sketch.kind==="label"?"New label":"New "+sketch.kind,classification:hidden?"Secret passage":"",geographyId:null,visible:true,protected:hidden,minZoom:.00001,maxZoom:8,...(sketch.floorPlan?{floorPlan:{role:sketch.floorPlan}}:{})};
- const feature:MapGeographicFeature=sketch.kind==="route"?{...common,kind:"route",points:sketch.points,tile:sketch.tile,width:sketch.width??3,...(sketch.transition?{transition:sketch.transition}:{})}:sketch.kind==="terrain"?{...common,kind:"terrain",points:sketch.points,tile:sketch.tile,...(sketch.smooth?{smooth:true}:{})}:sketch.kind==="boundary"?{...common,kind:"boundary",points:sketch.points,closed:false,color:"#e9dfbd",width:2}:sketch.kind==="label"?{...common,kind:"label",point:sketch.points[0],size:20,color:"#f4e5bd"}:{...common,kind:"marker",point:sketch.points[0],size:24,tile:sketch.tile};
+ const sky=isCelestialFamily(draft.document.family);
+ const feature:MapGeographicFeature=sketch.kind==="route"?{...common,kind:"route",points:sketch.points,tile:sketch.tile,width:sketch.width??3,...(sketch.transition?{transition:sketch.transition}:{})}:sketch.kind==="terrain"?{...common,kind:"terrain",points:sketch.points,tile:sketch.tile,...(sketch.smooth?{smooth:true}:{})}:sketch.kind==="boundary"?{...common,kind:"boundary",points:sketch.points,closed:false,color:"#e9dfbd",width:2}:sketch.kind==="label"?{...common,kind:"label",point:sketch.points[0],size:20,color:"#f4e5bd"}:{...common,kind:"marker",point:sketch.points[0],size:sky?40:24,tile:sketch.tile,...(sky?{showName:true}:{})};
  const geography=feature.floorPlan?insertFloorFeature(draft.document,feature):[...(sketch.kind==="route"&&sketch.snapRoutes!==false?joinNetwork(draft.document,feature):draft.document.geography??[]),feature];
  const document=mapDocument.parse({...draft.document,constructionVersion:2,geography});const next={...draft,document};delete next.sketch;return{draft:next,id};
 }

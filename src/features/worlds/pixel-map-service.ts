@@ -2,7 +2,7 @@ import "server-only";
 import {matchesBundledArtwork} from "@/features/map-rendering/bundled-artwork";
 import {isCelestialFamily} from "@/features/map-rendering/map-family";
 import {mapTransitionsAvailable,validateMapTransitionExtent} from "./pixel-map-transitions";
-import {relocatePixelStructure} from "./pixel-map-relocation";
+import {relocatePixelStructure,validateMobilePositions} from "./pixel-map-relocation";
 import {pixelMapLevelsAvailable,projectMapParent,validateMapConnections,validateMapLevel} from "./pixel-map-connections";
 import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase,withoutFloorPlanNotes} from "./pixel-map-geography";
 import type { MapChunkOverview } from "@/features/map-rendering/map-overview";
@@ -264,6 +264,7 @@ export async function changePixelMap(userId: string, worldId: string, input: unk
       }
       else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); if(!permission.canCreateWorld&&(document!==withoutFloorPlanNotes(document)||current.document!==withoutFloorPlanNotes(current.document)))throw new WorldError("A G.O.D. must review restoration of these floor-plan notes.",403); await validateBodies(tx, userId, document, {}, current.document,current.id,document,worldId); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
       else { if (!!current.archivedAt === (c.action === "archive")) throw new WorldError("This map already has the requested archive state.", 409); values = { ...current, revision: current.revision + 1, authorId: userId, archivedAt: c.action === "archive" ? new Date() : null, updatedAt: new Date() }; }
+      if(c.action==="save"||c.action==="restore-version")validateMobilePositions(current!.document,values.document);
       await validateMapConnections(tx,worldId,values.id,values.document,!!values.archivedAt);
       await validateMapLevel(tx,worldId,values.id,values.document,c.action==="duplicate"?undefined:current?.document,!!values.archivedAt);
       await validateMapTransitionExtent(tx,worldId,values.id,values.document,c.action==="duplicate"?undefined:current?.document,!!values.archivedAt);

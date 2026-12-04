@@ -14,6 +14,15 @@ export type BundledArtworkPack = {
 };
 
 export const bundledArtwork: readonly BundledArtworkPack[] = bundledArtworkCatalog;
+const terrain = bundledArtwork.find(pack=>pack.slug==="terrain")!;
+const terrainOverviewColors = [
+  "#65595b", "#bf985d", "#a2a862", "#637d64", "#778954", "#4d694e", "#567947", "#d2d9dc",
+  "#284a68", "#5e99a3", "#b3ab87", "#a5c9d4", "#686c77", "#8c8272", "#737780", "#0b1120",
+] as const;
+
+export function bundledOverviewColor(id:string,version:number,frame:number) {
+  return id===terrain.asset.id&&version===terrain.asset.version&&frame!==15?terrainOverviewColors[frame]:undefined;
+}
 
 export function bundledArtworkById(id: string) {
   return bundledArtwork.find(pack => pack.asset.id === id);

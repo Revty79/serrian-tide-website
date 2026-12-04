@@ -215,6 +215,8 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-floor-plans-browser.test.ts
       - name: Atlas entrances, historical integrity and Campaign isolation
         run: node --conditions=react-server --import tsx scripts/atlas-v2-transitions-disposable.test.ts
+      - name: Actual-image built-in environments, connected maps and resource gates
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-environments-browser.test.ts
       - name: Connected-map concurrency, source updates and construction permissions
         run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-disposable.test.ts
       - name: Actual-image native hierarchy, kit/template management and navigation recovery

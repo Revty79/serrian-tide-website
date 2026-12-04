@@ -143,6 +143,13 @@ async function main(){
     assert.deepEqual(movedGangway.source,{mapId:destinationPort,name:"West Port",x:40,y:29});
     assert.deepEqual(movedGangway.destination,{...gangway.destination,name:"Windward deck"});
     assert.deepEqual((await pool.query("select revision,snapshot->>'source_map_id' map_id from world_pixel_transition_version where transition_id=$1 order by revision",[gangway.id])).rows,[{revision:1,map_id:originPort},{revision:2,map_id:destinationPort}]);
+    const bypass=structuredClone(afterMove.document);bypass.objects[0].x=50;
+    await assert.rejects(maps.changePixelMap(owner,worldId,{action:"save",requestId:randomUUID(),mapId:destinationPort,revision:2,name:"West Port",description:"",geographyId:null,protected:false,document:bypass,bodies:{}}),/Relocate mobile structure/);
+    const intraPort={...relocate,requestId:randomUUID(),mapId:destinationPort,revision:2,targetRevision:2,x:50,y:38};
+    assert.deepEqual(await maps.changePixelMap(owner,worldId,intraPort),{id:destinationPort,kind:"pixel-map",revision:3});
+    const samePortGangway=(await entrances.getMapTransitions(owner,worldId,deckId,false,false)).records[0];
+    assert.deepEqual(samePortGangway.source,{mapId:destinationPort,name:"West Port",x:50,y:37});
+    assert.equal((await maps.getPixelMap(owner,worldId,deckId)).revision,2);
     receipts.push("Cross-map ship relocation retains the exterior identity, exact artwork pin, two deck documents and gangway identity. The attached embarkation cell follows the ship. Prior revisions survive, exact replay is idempotent, and stale, cross-World and clipped moves refuse.");
   },181);
   await mkdir("artifacts/atlas-v2-major-pass-4",{recursive:true});

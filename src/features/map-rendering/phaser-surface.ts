@@ -1,8 +1,9 @@
 import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
-import {featureBounds,featurePoints,terrainOutline} from "./map-geography";
+import {featureBounds,terrainOutline} from "./map-geography";
 import { installMapInput } from "./map-input";
 import { starterOverviewColor } from "./starter-artwork";
+import { bundledOverviewColor } from "./bundled-artwork";
 import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
 
 export type SurfaceOptions = {
@@ -117,7 +118,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const stamp = (tile: MapTile) => {
       const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`; if (stamps.has(key)) return stamps.get(key)!;
       const art = artwork.get(tile.artwork); if (!art) return undefined;
-      const terrainColor=reader.cartographic&&tile.artwork==="starter"&&starterOverviewColor(art.definition.version,tile.frame);
+      const terrainColor=reader.cartographic&&(tile.artwork==="starter"?starterOverviewColor(art.definition.version,tile.frame):bundledOverviewColor(tile.artwork,art.definition.version,tile.frame));
       if(terrainColor)return terrainColor;
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = Math.max(1, Math.ceil(unit));
       const c = canvas.getContext("2d")!;
@@ -258,32 +259,45 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function renderGeography(){
     geographicLines.clear().setDepth(9000);decorationBytes=0;declutteredLabels=0;let allocatedLabelBytes=[...geographicDecorations.values()].reduce((n,item)=>n+(item instanceof Phaser.GameObjects.Text?item.width*item.height*4:0),0);const occupied:{x:number;y:number;width:number;height:number}[]=[],wanted=new Set<string>(),box=bounds(),zoom=camera().zoom;
+    function showName(key:string,name:string,position:MapPoint,size:number,color:string,alpha:number){
+      if(!name.trim())return;
+      const existing=geographicDecorations.get(key);
+      const prior=existing instanceof Phaser.GameObjects.Text?existing:undefined;
+      const signature=JSON.stringify([name,size,color]),estimate=name.length*(size+8)*(size*2+8)*4;
+      const oldBytes=prior?prior.width*prior.height*4:0;
+      if(occupied.length>=64||textureBytes+LIMIT.overviewEdge**2*4+Math.max(decorationBytes,allocatedLabelBytes-oldBytes)+estimate>LIMIT.textureBytes){declutteredLabels++;return;}
+      if(existing&&!prior){existing.destroy();geographicDecorations.delete(key);}
+      const text=prior??scene.add.text(0,0,"");
+      if(text.getData("signature")!==signature){text.setText(name).setStyle({fontFamily:"Georgia, serif",fontSize:`${size}px`,color,stroke:"#171b16",strokeThickness:3});text.setData("signature",signature);allocatedLabelBytes+=text.width*text.height*4-oldBytes;}
+      const rect={x:(position.x-camera().worldView.x)*zoom-text.width/2,y:(position.y-camera().worldView.y)*zoom-text.height/2,width:text.width,height:text.height};
+      if(occupied.some(r=>rect.x<r.x+r.width+6&&rect.x+rect.width+6>r.x&&rect.y<r.y+r.height+4&&rect.y+rect.height+4>r.y)){
+        if(!prior){allocatedLabelBytes-=text.width*text.height*4;text.destroy();}declutteredLabels++;return;
+      }
+      occupied.push(rect);decorationBytes+=Math.max(estimate,text.width*text.height*4);
+      text.setScale(1/zoom).setPosition(position.x,position.y).setOrigin(.5).setDepth(9002).setAlpha(alpha);
+      wanted.add(key);geographicDecorations.set(key,text);
+    }
     for(const feature of reader.geography??[]){
       const layer=reader.layers.find(l=>l.id===feature.layer);if(!feature.visible||!layer?.visible||zoom<feature.minZoom||zoom>feature.maxZoom)continue;
       if(feature.kind==="terrain"||feature.kind==="route")continue;
       for(const offset of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
         const b=featureBounds(feature),pad=100/(zoom*cell);if(b.x1+offset<box.x0-pad||b.x0+offset>box.x1+pad||b.y1<box.y0-pad||b.y0>box.y1+pad)continue;
-        const key=`${feature.id}:${offset}`,points=featurePoints(feature);
+        const key=`${feature.id}:${offset}`;
         if(feature.kind==="boundary"){
-          geographicLines.lineStyle(feature.width/zoom,parseInt(feature.color.slice(1),16),layer.opacity);geographicLines.beginPath();points.forEach((p,n)=>{if(n)geographicLines.lineTo((p.x+offset)*cell,p.y*cell);else geographicLines.moveTo((p.x+offset)*cell,p.y*cell);});if(feature.closed)geographicLines.closePath();geographicLines.strokePath();
+          geographicLines.lineStyle(feature.width/zoom,parseInt(feature.color.slice(1),16),layer.opacity);geographicLines.beginPath();terrainOutline(feature,reader.sky).forEach((p,n)=>{if(n)geographicLines.lineTo((p.x+offset)*cell,p.y*cell);else geographicLines.moveTo((p.x+offset)*cell,p.y*cell);});if(feature.closed)geographicLines.closePath();geographicLines.strokePath();
+          if(feature.showName)showName(`${key}:name`,feature.name,{x:((b.x0+b.x1)/2+offset)*cell,y:b.y0*cell-12/zoom},15,feature.color,layer.opacity);
         }else{
-          let item=geographicDecorations.get(key);
+          const point={x:(feature.point.x+offset)*cell,y:feature.point.y*cell};
           if(feature.kind==="label"){
-            if(item&&!(item instanceof Phaser.GameObjects.Text)){item.destroy();item=undefined;}
-            const signature=JSON.stringify([feature.name,feature.size,feature.color]),estimate=feature.name.length*(feature.size+8)*(feature.size*2+8)*4;
-            const oldBytes=item instanceof Phaser.GameObjects.Text?item.width*item.height*4:0;
-            if(occupied.length>=64||textureBytes+LIMIT.overviewEdge**2*4+Math.max(decorationBytes,allocatedLabelBytes-oldBytes)+estimate>LIMIT.textureBytes){declutteredLabels++;continue;}
-            const text=item as PhaserTypes.GameObjects.Text|undefined??scene.add.text(0,0,"");
-            if(text.getData("signature")!==signature){text.setText(feature.name).setStyle({fontFamily:"Georgia, serif",fontSize:`${feature.size}px`,color:feature.color,stroke:"#171b16",strokeThickness:3});text.setData("signature",signature);allocatedLabelBytes+=text.width*text.height*4-oldBytes;}
-            const rect={x:((feature.point.x+offset)*cell-camera().worldView.x)*zoom-text.width/2,y:(feature.point.y*cell-camera().worldView.y)*zoom-text.height/2,width:text.width,height:text.height};
-            if(occupied.some(r=>rect.x<r.x+r.width+6&&rect.x+rect.width+6>r.x&&rect.y<r.y+r.height+4&&rect.y+rect.height+4>r.y)){if(!item){allocatedLabelBytes-=text.width*text.height*4;text.destroy();}declutteredLabels++;continue;}
-            occupied.push(rect);decorationBytes+=Math.max(estimate,text.width*text.height*4);text.setScale(1/zoom);item=text;
+            showName(key,feature.name,point,feature.size,feature.color,layer.opacity);
           }else{
             const art=artwork.get(feature.tile.artwork);if(!art)continue;
+            let item=geographicDecorations.get(key);
             if(item&&!(item instanceof Phaser.GameObjects.Image)){item.destroy();item=undefined;}
-            const image=item as PhaserTypes.GameObjects.Image|undefined??scene.add.image(0,0,art.key,feature.tile.frame);image.setTexture(art.key,feature.tile.frame).setDisplaySize(feature.size/zoom,feature.size/zoom).setRotation((feature.tile.turn??0)*Math.PI/2).setFlip(!!feature.tile.mirrorX,!!feature.tile.mirrorY);item=image;
+            const image=item as PhaserTypes.GameObjects.Image|undefined??scene.add.image(0,0,art.key,feature.tile.frame);image.setTexture(art.key,feature.tile.frame).setDisplaySize(feature.size/zoom,feature.size/zoom).setRotation((feature.tile.turn??0)*Math.PI/2).setFlip(!!feature.tile.mirrorX,!!feature.tile.mirrorY);
+            wanted.add(key);image.setPosition(point.x,point.y).setOrigin(.5).setDepth(9001).setAlpha(layer.opacity);geographicDecorations.set(key,image);
+            if(feature.showName)showName(`${key}:name`,feature.name,{x:point.x,y:point.y+(feature.size/2+8)/zoom},15,"#e8e5f5",layer.opacity);
           }
-          wanted.add(key);item.setPosition((feature.point.x+offset)*cell,feature.point.y*cell).setOrigin(.5).setDepth(9001).setAlpha(layer.opacity);geographicDecorations.set(key,item);
         }
       }
     }
@@ -348,7 +362,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     create() {
       lines = this.add.graphics();
       highlights=this.add.graphics();geographicLines=this.add.graphics();placementLines=this.add.graphics();
-      camera().setBackgroundColor(reader.sky?"#0b1120":"#242921");
+      camera().setBackgroundColor(reader.sky?"#0b1120":reader.cartographic?"#172028":"#242921");
       void replace(initial).then(() => { if (closed) return; loaded = true; fit(); installInput(); resize.observe(parent); readyResolve(); }, readyReject);
     }
     update(_time: number, delta: number) {

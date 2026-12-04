@@ -16,9 +16,9 @@ export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
  return z.discriminatedUnion("kind",[
   z.object({...common,kind:z.literal("terrain"),points:z.array(point).min(3).max(128),smooth:z.boolean().optional(),tile,transition:transition.optional()}).strict(),
   z.object({...common,kind:z.literal("route"),points:z.array(point).min(2).max(256),tile,width:z.number().int().min(1).max(256),transition:transition.optional()}).strict(),
-  z.object({...common,kind:z.literal("boundary"),points:z.array(point).min(2).max(128),closed:z.boolean(),color,width:z.number().min(1).max(12)}).strict(),
+  z.object({...common,kind:z.literal("boundary"),points:z.array(point).min(2).max(128),closed:z.boolean(),showName:z.boolean().optional(),color,width:z.number().min(1).max(12)}).strict(),
   z.object({...common,kind:z.literal("label"),point,size:z.number().int().min(8).max(48),color}).strict(),
-  z.object({...common,kind:z.literal("marker"),point,tile,size:z.number().int().min(8).max(64)}).strict(),
+  z.object({...common,kind:z.literal("marker"),point,tile,size:z.number().int().min(8).max(64),showName:z.boolean().optional()}).strict(),
  ]).superRefine((feature,ctx)=>{
   if(feature.minZoom>feature.maxZoom)ctx.addIssue({code:"custom",message:"The label's zoom interval must be in order."});
   if(feature.kind==="label"&&!feature.name.trim())ctx.addIssue({code:"custom",message:"Enter some label text."});
@@ -33,8 +33,8 @@ export type GeographicBounds={x0:number;y0:number;x1:number;y1:number};
 export const featurePoints=(feature:MapGeographicFeature):readonly GeographicPoint[]=>"points"in feature?feature.points:[feature.point];
 const outlines=new WeakMap<MapGeographicFeature,readonly GeographicPoint[]>();
 /** Two bounded corner-cutting passes; saved control corners remain editable. */
-export function terrainOutline(feature:MapGeographicFeature):readonly GeographicPoint[]{
- if(feature.kind!=="terrain")return featurePoints(feature);if(!feature.smooth)return feature.points;
+export function terrainOutline(feature:MapGeographicFeature,roundClosedBoundary=false):readonly GeographicPoint[]{
+ if(!(feature.kind==="terrain"&&feature.smooth)&&!(feature.kind==="boundary"&&feature.closed&&roundClosedBoundary))return featurePoints(feature);
  const cached=outlines.get(feature);if(cached)return cached;let points=feature.points;
  for(let pass=0;pass<2;pass++){const next:GeographicPoint[]=[];for(let n=0;n<points.length;n++){const a=points[n],b=points[(n+1)%points.length];next.push({x:.75*a.x+.25*b.x,y:.75*a.y+.25*b.y},{x:.25*a.x+.75*b.x,y:.25*a.y+.75*b.y});}points=next;}
  outlines.set(feature,points);return points;
