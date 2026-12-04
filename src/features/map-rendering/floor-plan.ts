@@ -22,9 +22,15 @@ export const floorPlanDetails = z.object({
 }).strict();
 
 export const floorPlanStroke = floorPlanRole.extract(["room", "corridor", "wall"]);
-export type FloorPlanTool = `plan-${FloorPlanRole}`;
+export type FloorPlanTool = `plan-${FloorPlanRole}` | "plan-secret-door" | "plan-secret-passage";
+
+export function floorPlanToolIsHidden(tool: string) {
+  return tool === "plan-secret-door" || tool === "plan-secret-passage";
+}
 
 export function floorPlanRoleFor(tool: string): FloorPlanRole | undefined {
+  if (tool === "plan-secret-door") return "door";
+  if (tool === "plan-secret-passage") return "corridor";
   if (!tool.startsWith("plan-")) return;
   const parsed = floorPlanRole.safeParse(tool.slice(5));
   return parsed.success ? parsed.data : undefined;

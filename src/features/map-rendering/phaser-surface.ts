@@ -348,7 +348,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     create() {
       lines = this.add.graphics();
       highlights=this.add.graphics();geographicLines=this.add.graphics();placementLines=this.add.graphics();
-      camera().setBackgroundColor("#242921");
+      camera().setBackgroundColor(reader.sky?"#0b1120":"#242921");
       void replace(initial).then(() => { if (closed) return; loaded = true; fit(); installInput(); resize.observe(parent); readyResolve(); }, readyReject);
     }
     update(_time: number, delta: number) {

@@ -18,7 +18,11 @@ export function ordinaryMapGeography(document:MapDocument,hidden:ReadonlySet<str
  if(document.constructionSources){document={...document};delete document.constructionSources;}
  if(!document.geography)return document;
  const visible=new Set(document.layers.filter(l=>l.visible).map(l=>l.id));
- return withoutFloorPlanNotes({...document,geography:document.geography.filter(f=>f.visible&&!f.protected&&visible.has(f.layer)).map(f=>({...f,geographyId:f.geographyId&&hidden.has(f.geographyId)?null:f.geographyId}))});
+ return withoutFloorPlanNotes({...document,geography:document.geography.filter(f=>f.visible&&!f.protected&&visible.has(f.layer)).map(f=>{
+  const feature={...f,geographyId:f.geographyId&&hidden.has(f.geographyId)?null:f.geographyId};
+  delete feature.mechanics;
+  return feature;
+ })});
 }
 export const mapHasBase=(document:MapDocument,layer:string)=>!!document.layers.find(l=>l.id===layer)?.background||!!document.geography?.some(f=>f.layer===layer&&f.visible&&(f.kind==="terrain"||f.kind==="route"));
 export function ordinaryMapObject(object:MapObject,hidden:ReadonlySet<string>):MapObject{

@@ -27,6 +27,8 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "world_pixel_map", columnName: "author_id", constraintName: "world_pixel_map_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained pixel map authorship" },
   { tableName: "world_pixel_map_checkpoint", columnName: "creator_id", constraintName: "world_pixel_map_checkpoint_creator_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable pixel map checkpoints" },
   { tableName: "world_pixel_map_version", columnName: "author_id", constraintName: "world_pixel_map_version_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable pixel map version authorship" },
+  { tableName: "world_pixel_transition", columnName: "creator_id", constraintName: "world_pixel_transition_creator_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Map entrance creator attribution" },
+  { tableName: "world_pixel_transition", columnName: "author_id", constraintName: "world_pixel_transition_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained map entrance authorship" },
   { tableName: "world_continuity_operation", columnName: "actor_id", constraintName: "world_continuity_operation_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable Campaign World operation authorship" },
   { tableName: "world_continuity_preview", columnName: "actor_id", constraintName: "world_continuity_preview_actor_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained Campaign World review authorship" },
   { tableName: "world_source_release", columnName: "owner_id", constraintName: "world_source_release_owner_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable World source ownership and attribution" },
@@ -196,4 +198,4 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 176;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 178;

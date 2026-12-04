@@ -40,7 +40,8 @@ export function finishFeature(draft:MapDraft):{draft:MapDraft;id:string}{
  const sketch=draft.sketch;if(!sketch)throw Error("Click the map to start a feature.");
  if(sketch.floorPlan==="room")throw Error("Choose the opposite corner on the map to finish the room.");
  if(sketch.floorPlan&&!draft.document.layers.some(layer=>layer.id===sketch.layer&&layer.visible&&!layer.locked))throw Error("Show and unlock the retained path's layer before finishing it.");
- const id=crypto.randomUUID(),common={id,layer:sketch.layer,name:sketch.floorPlan?floorPlanName(sketch.floorPlan):sketch.kind==="label"?"New label":"New "+sketch.kind,classification:"",geographyId:null,visible:true,protected:false,minZoom:.00001,maxZoom:8,...(sketch.floorPlan?{floorPlan:{role:sketch.floorPlan}}:{})};
+ const hidden=!!sketch.hiddenFloorPlan;
+ const id=crypto.randomUUID(),common={id,layer:sketch.layer,name:hidden?"Secret passage":sketch.floorPlan?floorPlanName(sketch.floorPlan):sketch.kind==="label"?"New label":"New "+sketch.kind,classification:hidden?"Secret passage":"",geographyId:null,visible:true,protected:hidden,minZoom:.00001,maxZoom:8,...(sketch.floorPlan?{floorPlan:{role:sketch.floorPlan}}:{})};
  const feature:MapGeographicFeature=sketch.kind==="route"?{...common,kind:"route",points:sketch.points,tile:sketch.tile,width:sketch.width??3,...(sketch.transition?{transition:sketch.transition}:{})}:sketch.kind==="terrain"?{...common,kind:"terrain",points:sketch.points,tile:sketch.tile,...(sketch.smooth?{smooth:true}:{})}:sketch.kind==="boundary"?{...common,kind:"boundary",points:sketch.points,closed:false,color:"#e9dfbd",width:2}:sketch.kind==="label"?{...common,kind:"label",point:sketch.points[0],size:20,color:"#f4e5bd"}:{...common,kind:"marker",point:sketch.points[0],size:24,tile:sketch.tile};
  const geography=feature.floorPlan?insertFloorFeature(draft.document,feature):[...(sketch.kind==="route"&&sketch.snapRoutes!==false?joinNetwork(draft.document,feature):draft.document.geography??[]),feature];
  const document=mapDocument.parse({...draft.document,constructionVersion:2,geography});const next={...draft,document};delete next.sketch;return{draft:next,id};
@@ -56,21 +57,22 @@ function insertFloorFeature(document:MapDraft["document"],feature:MapGeographicF
  return features;
 }
 
-export function floorPlanPointer(draft:MapDraft,role:FloorPlanRole,layerId:string,start:MapPoint,end:MapPoint,tile:MapTileValue,width:number):{draft:MapDraft;id?:string;overlaps:number}{
+export function floorPlanPointer(draft:MapDraft,role:FloorPlanRole,layerId:string,start:MapPoint,end:MapPoint,tile:MapTileValue,width:number,hidden=false):{draft:MapDraft;id?:string;overlaps:number}{
  const {document,sketch}=draft;
  const layer=document.layers.find(layer=>layer.id===layerId);
  if(!supportsFloorPlans(document.family)||!layer?.visible||layer.locked)throw Error("Choose a visible, unlocked layer on a detailed map.");
- if(sketch&&(sketch.floorPlan!==role||sketch.layer!==layerId))throw Error("Finish or cancel the retained outline before starting another kind or layer.");
+ if(sketch&&(sketch.floorPlan!==role||sketch.layer!==layerId||!!sketch.hiddenFloorPlan!==hidden))throw Error("Finish or cancel the retained outline before starting another kind or layer.");
+ if(hidden&&role!=="door"&&role!=="corridor")throw Error("Choose a door or passage for a hidden connection.");
  if([start,end].some(({x,y})=>!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=document.width||y>=document.height))throw Error("Choose a floor-plan cell inside the map.");
  if(role==="wall"||role==="corridor"){
   const points=extendFloorPath(sketch?.points??[start],end);
   if(points.length>128)throw Error("Finish this path before adding more than 128 corners.");
-  return {draft:{...draft,sketch:{kind:"route",floorPlan:role,layer:layerId,points,tile:sketch?.tile??tile,width:role==="wall"?1:sketch?.width??width,snapRoutes:false}},overlaps:0};
+  return {draft:{...draft,sketch:{kind:"route",floorPlan:role,layer:layerId,points,tile:sketch?.tile??tile,width:role==="wall"?1:sketch?.width??width,snapRoutes:false,...(hidden?{hiddenFloorPlan:true}:{})}},overlaps:0};
  }
  const corner=sketch?.points[0]??start;
  if(role==="room"&&!sketch&&start.x===end.x&&start.y===end.y)return {draft:{...draft,sketch:{kind:"terrain",floorPlan:"room",layer:layerId,points:[corner],tile}},overlaps:0};
  const points=role==="opening"?openingRectangle(start,end):floorRectangle(role==="room"?corner:end,end);
- const feature:MapGeographicFeature={id:crypto.randomUUID(),layer:layerId,kind:"terrain",points,name:floorPlanName(role),classification:"",geographyId:null,visible:true,protected:false,minZoom:.00001,maxZoom:8,tile:sketch?.tile??tile,floorPlan:{role}};
+ const feature:MapGeographicFeature={id:crypto.randomUUID(),layer:layerId,kind:"terrain",points,name:hidden?"Secret door":floorPlanName(role),classification:hidden?"Secret door":"",geographyId:null,visible:true,protected:hidden,minZoom:.00001,maxZoom:8,tile:sketch?.tile??tile,floorPlan:{role}};
  const bounds=featureBounds(feature);
  const overlaps=(role==="room"?document.geography??[]:[]).filter(other=>{
   if(other.layer!==layerId||!other.visible||other.floorPlan?.role!=="room")return false;

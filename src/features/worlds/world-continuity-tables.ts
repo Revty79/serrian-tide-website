@@ -11,12 +11,12 @@ import * as links from "@/db/world-linking-schema";
 import * as commerce from "@/db/world-town-commerce-schema";
 import { worldSettlementProfile, worldSettlementHistory } from "@/db/world-town-schema";
 import { worldGeography, worldSettlementEntity, worldSettlementMembership } from "@/db/world-atlas-schema";
-import { worldPixelMap } from "@/db/world-pixel-map-schema";
+import { worldPixelMap, worldPixelTransition } from "@/db/world-pixel-map-schema";
 
 const excluded = new Set(["world_lore_change", "world_atlas_milestone_receipt", "world_creation_operation"]);
 /** Explicit schema module allowlist: never Campaign state, arbitrary tables,
  * old map geometry, authoring leases, rights ledgers or private asset libraries. */
-const candidates: unknown[] = Object.values({ ...core, ...history, ...calendar, ...chronology, ...lore, ...stories, ...links, ...commerce, worldSettlementProfile, worldSettlementHistory, worldGeography, worldSettlementEntity, worldSettlementMembership, worldPixelMap });
+const candidates: unknown[] = Object.values({ ...core, ...history, ...calendar, ...chronology, ...lore, ...stories, ...links, ...commerce, worldSettlementProfile, worldSettlementHistory, worldGeography, worldSettlementEntity, worldSettlementMembership, worldPixelMap, worldPixelTransition });
 const tables = candidates.filter((t): t is PgTable => is(t, PgTable) && !excluded.has(getTableName(t)));
 export const continuityTables = new Map(tables.map(table => {
   const config = getTableConfig(table);

@@ -8,54 +8,12 @@ import { emptyMap, type MapDocument } from "../src/features/map-rendering/map-do
 import { floorPlanPointer } from "../src/features/map-rendering/map-construction";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
+import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
 
 const evidence = "artifacts/atlas-v2-major-pass-4";
 const actor = "floor-plan-owner";
 const username = "floorplanfixture";
 const password = "Owned-Floor-Plan-Browser-Only!";
-
-async function ready(page: Page) {
-  await page.waitForFunction(() => document.querySelector('[aria-label^="Map canvas:"]')?.getAttribute("aria-busy") === "false");
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-}
-
-async function clickCell(page: Page, x: number, y: number) {
-  const canvas = page.getByRole("region", { name: /^Map canvas:/ }).locator("canvas");
-  await canvas.scrollIntoViewIfNeeded();
-  await ready(page);
-  const position = await canvas.evaluate((element, point) => {
-    const bounds = element.getBoundingClientRect();
-    const camera = JSON.parse(element.closest("[data-map-camera]")!.getAttribute("data-map-camera")!) as { x: number; y: number; zoom: number };
-    return { x: bounds.width / 2 + (point.x + .5 - camera.x) * 64 * camera.zoom, y: bounds.height / 2 + (point.y + .5 - camera.y) * 64 * camera.zoom };
-  }, { x, y });
-  await canvas.click({ position });
-  await ready(page);
-}
-
-async function chooseTile(page: Page, name: string) {
-  await page.getByLabel("Find tiles", { exact: true }).fill(name);
-  await page.getByRole("button", { name, exact: true }).click();
-}
-
-async function createMap(page: Page, name: string, family: string, background?: string) {
-  await page.getByText("Create a map", { exact: true }).click();
-  await page.getByLabel("New map name", { exact: true }).fill(name);
-  await page.getByLabel("Map family", { exact: true }).selectOption(family);
-  await page.getByLabel("Width in cells", { exact: true }).fill("64");
-  await page.getByLabel("Height in cells", { exact: true }).fill("48");
-  if (background) await page.getByLabel("Starting terrain", { exact: true }).selectOption(background);
-  await page.getByRole("button", { name: "Create map", exact: true }).click();
-  await page.getByRole("region", { name: `Map canvas: ${name}`, exact: true }).waitFor();
-  await page.locator("strong[role=status]").filter({ hasText: /^Saved.*revision 1$/ }).waitFor();
-  await ready(page);
-  return page.getByLabel("Open map", { exact: true }).inputValue();
-}
-
-async function saveMap(page: Page, revision = 2) {
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await page.locator("strong[role=status]").filter({ hasText: new RegExp(`^Saved.*revision ${revision}$`) }).waitFor();
-  await ready(page);
-}
 
 async function overviewTerrainColors(page: Page) {
   const canvasImage = await page.getByRole("region", { name: "Map canvas: Lake and woodland", exact: true }).locator("canvas").screenshot();
@@ -85,6 +43,7 @@ async function main() {
     await maps.changePixelMap(actor, worldId, create);
     const room = floorPlanPointer({ document: seedDocument, bodies: {} }, "room", layer, { x: 3, y: 4 }, { x: 12, y: 11 }, { artwork: "starter", frame: 15 }, 1).draft.document;
     room.geography![0].floorPlan!.refereeNotes = "Private referee room witness";
+    room.geography![0].mechanics = { passability:"blocked", hazard:"Private submerged floor" };
     const save = { ...create, action: "save", requestId: randomUUID(), revision: 1, document: room };
     const ledger = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
     const history = (await pool.query("select * from world_pixel_map_version where map_id=$1", [mapId])).rows;
@@ -93,7 +52,7 @@ async function main() {
     await assert.rejects(maps.changePixelMap(actor, worldId, save), /Floor plans require/);
     await fixture.migrateCurrent();
     const migrated = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
-    assert.equal(migrated.length, 182);
+    assert.equal(migrated.length, 184);
     assert.deepEqual(migrated.slice(0, 180), ledger);
     assert.deepEqual((await pool.query("select * from world_pixel_map_version where map_id=$1", [mapId])).rows, history);
     const invalid = structuredClone(room);
@@ -103,6 +62,7 @@ async function main() {
     assert.deepEqual(await maps.changePixelMap(actor, worldId, save), saved);
     assert.deepEqual((await maps.getPixelMap(actor, worldId, mapId)).document, room);
     assert.equal((await maps.getPixelMap(actor, worldId, mapId, undefined, true)).document.geography![0].floorPlan!.refereeNotes, undefined);
+    assert.equal((await maps.getPixelMap(actor, worldId, mapId, undefined, true)).document.geography![0].mechanics, undefined);
     await assert.rejects(maps.getPixelMap(actor, worldId, mapId, 2, true), /map is unavailable/);
     await pool.query("delete from user_role where user_id=$1 and role='god'", [actor]);
     const collaboratorView = (await maps.getPixelMap(actor, worldId, mapId)).document;
@@ -113,7 +73,7 @@ async function main() {
     await pool.query("insert into user_role(user_id,role) values($1,'god')", [actor]);
     assert.equal((await maps.getPixelMap(actor, worldId, mapId)).document.geography![0].floorPlan!.refereeNotes, "Private referee room witness");
     assert.deepEqual((await maps.getPixelMap(actor, worldId, mapId, 2)).document, room);
-    results.push("Additive 180-to-182 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
+    results.push("Additive 180-to-184 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const context = await browser.newContext({ viewport: { width: 1680, height: 1050 } });
@@ -224,6 +184,10 @@ async function main() {
         await clickCell(page, 38, 30);
         await page.getByLabel("Feature name", { exact: true }).fill("Reading room");
         await page.getByLabel("Floor-plan description", { exact: true }).fill("Reading and study room with a low partition.");
+        await page.getByText("Area properties", { exact: true }).click();
+        const areaProperties=page.locator('details[aria-label="Area properties"]');
+        await areaProperties.getByLabel("Passability", { exact: true }).selectOption("open");
+        await areaProperties.getByLabel("Movement restrictions", { exact: true }).fill("A low partition divides the reading tables.");
         await chooseTile(page, "Stone wall east–west");
         await page.getByRole("button", { name: "Draw wall", exact: true }).click();
         await clickCell(page, 18, 12);
@@ -237,11 +201,17 @@ async function main() {
         await clickCell(page, 27, 19);
         await chooseTile(page, "Chair");
         await clickCell(page, 27, 20);
+        await page.getByText("Object properties", { exact: true }).click();
+        const objectProperties=page.locator('details[aria-label="Object properties"]');
+        await objectProperties.getByRole("checkbox",{name:"Available for interaction",exact:true}).check();
+        await objectProperties.getByLabel("Interaction description", { exact: true }).fill("A chair can be moved beside the reading table.");
         await saveMap(page);
         const interior = (await pool.query("select document from world_pixel_map where id=$1", [interiorId])).rows[0].document as MapDocument;
         assert.deepEqual(interior.geography?.map(feature => feature.floorPlan?.role), ["room", "wall", "door"]);
         assert.equal(interior.geography?.[0].name, "Reading room");
+        assert.deepEqual(interior.geography?.[0].mechanics,{passability:"open",movementNotes:"A low partition divides the reading tables."});
         assert.equal(interior.objects.length, 2);
+        assert.deepEqual(interior.objects[1].mechanics,{interactive:true,interaction:"A chair can be moved beside the reading table."});
         assert.deepEqual(interior.chunks, {});
         await page.screenshot({ path: `${evidence}/furnished-floor-plan.png` });
         await page.getByRole("button", { name: "Exit Full Screen", exact: true }).click();
@@ -250,6 +220,8 @@ async function main() {
         assert.equal(await page.getByLabel("Open map", { exact: true }).inputValue(), interiorId);
         await page.getByLabel("Geographic feature", { exact: true }).selectOption(interior.geography![0].id);
         assert.equal(await page.getByLabel("Feature name", { exact: true }).inputValue(), "Reading room");
+        await page.getByText("Area properties", { exact: true }).click();
+        assert.equal(await areaProperties.getByLabel("Passability", { exact: true }).inputValue(), "open");
 
         await page.getByRole("button", { name: "Set up levels", exact: true }).click();
         await saveMap(page, 3);
@@ -291,10 +263,33 @@ async function main() {
         assert.deepEqual(upper.geography, interior.geography);
         assert.deepEqual(upper.objects, interior.objects);
         assert.notEqual(upperId, basementId);
+        await page.getByRole("button", { name: "Add entrance", exact: true }).click();
+        await page.getByLabel("Entrance name", { exact: true }).fill("Reading room stairs");
+        await page.getByLabel("Entrance type", { exact: true }).fill("Stairs");
+        await page.getByLabel("Start column", { exact: true }).fill("12");
+        await page.getByLabel("Start row", { exact: true }).fill("14");
+        await page.getByLabel("Destination map", { exact: true }).selectOption({ label: "Furnished reading room" });
+        await page.getByLabel("Destination column", { exact: true }).fill("14");
+        await page.getByLabel("Destination row", { exact: true }).fill("17");
+        await page.getByRole("button", { name: "Save entrance", exact: true }).click();
+        await page.getByRole("status").filter({ hasText: "Entrance saved." }).waitFor();
+        const nativeEntrance = (await pool.query("select source_map_id,target_map_id,source_x,source_y,target_x,target_y,reciprocal from world_pixel_transition where world_id=$1 and name=$2", [worldId, "Reading room stairs"])).rows[0];
+        assert.deepEqual(nativeEntrance, { source_map_id: upperId, target_map_id: interiorId, source_x: 12, source_y: 14, target_x: 14, target_y: 17, reciprocal: true });
+        await page.getByRole("button", { name: "Go to Furnished reading room", exact: true }).click();
+        const destination = page.getByRole("region", { name: "Map canvas: Furnished reading room", exact: true });
+        await destination.waitFor();
+        await ready(page);
+        const camera = JSON.parse((await destination.getAttribute("data-map-camera"))!);
+        assert.ok(Math.abs(camera.x - 14.5) < .001 && Math.abs(camera.y - 17.5) < .001);
+        await page.getByRole("button", { name: "Go to Upper reading room", exact: true }).click();
+        await page.getByRole("region", { name: "Map canvas: Upper reading room", exact: true }).waitFor();
+        await ready(page);
+        await page.screenshot({ path: `${evidence}/connected-entrance.png`, fullPage: true });
         assert.deepEqual(errors, []);
         results.push("Native world overview opens grid-free, exposes layer naming and ordering beside the map, and keeps vegetation over continuous ground. Actual pixels follow both up and down actions. The saved and reopened lower layer retains all original artwork.");
         results.push("Native furnished interior retains room, wall, door and furniture identities after database save and browser reload.");
         results.push("Native three-level structure uses signed order, independent basement dimensions, navigable floors, an optional read-only alignment outline, and separate copies of the furnished layout.");
+        results.push("The native entrance form persists exact coordinates and navigates to the corresponding cells in both directions.");
       } catch (error) {
         await page.screenshot({ path: `${evidence}/floor-plans-native-failure.png` });
         throw error;

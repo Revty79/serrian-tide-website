@@ -1,9 +1,11 @@
 import {supportsFloorPlans} from "./floor-plan";
 import {mapLevel,supportsMapLevels} from "./map-levels";
+import {bundledArtworkById,bundledArtworkImage,matchesBundledArtwork} from "./bundled-artwork";
 import { z } from "zod";
 import {mapParent,constructionPin} from "./map-connections";
 import {geographicFeatureSchema,MapTerrainIndex,featurePoints,featureBounds} from "./map-geography";
-import { assertMapDimensions, isGeographicOverview } from "./map-family";
+import {mapMechanics} from "./map-mechanics";
+import { assertMapDimensions, isCelestialFamily, isGeographicOverview, MAP_FAMILIES } from "./map-family";
 import {structureBounds} from "./map-structures";
 import type { MapChunkOverview } from "./map-overview";
 import type { MapOverviewSpan, MapRenderReader, MapTile } from "./model";
@@ -13,8 +15,7 @@ const integer = (max: number) => z.number().int().min(0).max(max);
 const identity = z.string().uuid();
 export const chunkHash = z.string().regex(/^[a-f0-9]{64}$/);
 export const mapTile = z.object({ artwork: z.string().regex(/^(starter|[a-f0-9-]{36})$/), frame: integer(4095), turn: integer(3).optional(), mirrorX: z.boolean().optional(), mirrorY: z.boolean().optional() }).strict();
-/** Descriptive, optional metadata. No movement costs or combat calculations. */
-export const mapMechanics = z.object({ classification: z.string().max(160).optional(), passability: z.enum(["unspecified", "open", "blocked"]).optional(), elevation: z.number().finite().min(-100000).max(100000).optional(), wall: z.boolean().optional(), door: z.enum(["unspecified", "open", "closed"]).optional(), cover: z.string().max(160).optional(), obstructsVisibility: z.boolean().optional(), interactive: z.boolean().optional(), connection: z.string().max(300).optional(), notes: z.string().max(2000).optional() }).strict();
+export {mapMechanics} from "./map-mechanics";
 export const mapChunk = z.object({ version: z.union([z.literal(1),z.literal(2)]), mask:z.array(z.tuple([integer(1023),z.number().int().min(1).max(1024)])).max(1024).optional(), runs: z.array(z.tuple([integer(1023), z.number().int().min(1).max(1024), mapTile])).max(1024), mechanics: z.record(z.string().regex(/^(0|[1-9][0-9]{0,3})$/), mapMechanics).default({}) }).strict().superRefine((chunk, ctx) => {
   let end = 0;
   for (const [start, count] of chunk.runs) { if (start < end || start + count > 1024) ctx.addIssue({ code: "custom", message: "Chunk runs must be ordered, disjoint and inside 32 by 32 cells." }); end = start + count; }
@@ -25,13 +26,15 @@ export const mapChunk = z.object({ version: z.union([z.literal(1),z.literal(2)])
 export const mapGeographicFeature=geographicFeatureSchema(mapTile);
 export const mapArtwork = z.object({ id: z.string().regex(/^(starter|[a-f0-9-]{36})$/), version: z.number().int().min(1), framePixels: z.union([z.literal(32), z.literal(64), z.literal(128)]), columns: z.number().int().min(1).max(64), rows: z.number().int().min(1).max(64) }).strict();
 export const mapLayer = z.object({ id: identity, name: z.string().trim().min(1).max(80), visible: z.boolean(), locked: z.boolean(), opacity: z.number().min(0).max(1), background: mapTile.nullable().optional() }).strict();
-export const mapStructure=z.object({name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a structure name."),classification:z.string().max(80),protected:z.boolean(),townId:identity.nullable(),placeId:identity.nullable(),shopId:identity.nullable(),geographyId:identity.nullable(),interior:z.object({id:identity,name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a planned interior name.")}).strict().nullable()}).strict();
+export const mapStructure=z.object({name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a structure name."),classification:z.string().max(80),description:z.string().max(2000).optional(),mobile:z.boolean().optional(),protected:z.boolean(),townId:identity.nullable(),placeId:identity.nullable(),shopId:identity.nullable(),geographyId:identity.nullable(),interior:z.object({id:identity,name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a planned interior name.")}).strict().nullable()}).strict();
 export const mapObject = z.object({ id: identity, layer: identity, tile: mapTile, x: z.number().finite().min(0).max(32768), y: z.number().finite().min(0).max(32768), width: z.number().int().min(1).max(128), height: z.number().int().min(1).max(128), anchorX: z.number().min(0).max(1), anchorY: z.number().min(0).max(1), turn: integer(3), mirrorX: z.boolean(), mirrorY: z.boolean(), mechanics: mapMechanics.default({}),placementVersion:z.literal(2).optional(),structure:mapStructure.optional() }).strict().superRefine((object,ctx)=>{if(object.structure&&object.placementVersion!==2)ctx.addIssue({code:"custom",message:"Structures require their exact placement geometry version."});if(object.placementVersion!==2&&(!Number.isInteger(object.x)||!Number.isInteger(object.y)))ctx.addIssue({code:"custom",message:"Original decorative objects retain integer cell positions."});});
-export const mapDocument = z.object({ version: z.literal(1),parent:mapParent.optional(),level:mapLevel.optional(),constructionSources:z.array(constructionPin).max(256).optional(),structuresVersion:z.literal(1).optional(),settlementType:z.string().max(80).optional(), constructionVersion:z.literal(2).optional(), geography:z.array(mapGeographicFeature).max(512).optional(), width: z.number().int().min(1).max(MAP_LIMITS.edge), height: z.number().int().min(1).max(MAP_LIMITS.edge), family: z.enum(["world", "continental", "regional", "settlement", "building", "interior", "underground", "mobile", "local", "tactical"]), calibration: z.object({ unit: z.enum(["ft", "m"]), x: z.number().positive().finite().max(1000000000), y: z.number().positive().finite().max(1000000000) }).strict().nullable(), wrapEastWest: z.boolean().optional(), artworkPixels: z.union([z.literal(32), z.literal(64), z.literal(128)]), layers: z.array(mapLayer).min(1).max(MAP_LIMITS.layers), objects: z.array(mapObject).max(MAP_LIMITS.objects), artwork: z.array(mapArtwork).min(1).max(MAP_LIMITS.artwork), chunks: z.record(z.string().regex(/^[a-f0-9-]{36}:(0|[1-9][0-9]{0,3}):(0|[1-9][0-9]{0,3})$/), chunkHash) }).strict().superRefine((doc, ctx) => {
+export const mapDocument = z.object({ version: z.literal(1),parent:mapParent.optional(),level:mapLevel.optional(),constructionSources:z.array(constructionPin).max(256).optional(),structuresVersion:z.literal(1).optional(),settlementType:z.string().max(80).optional(), constructionVersion:z.literal(2).optional(), geography:z.array(mapGeographicFeature).max(512).optional(), width: z.number().int().min(1).max(MAP_LIMITS.edge), height: z.number().int().min(1).max(MAP_LIMITS.edge), family: z.enum(MAP_FAMILIES), calibration: z.object({ unit: z.enum(["ft", "m", "au", "ly"]), x: z.number().positive().finite().max(1000000000), y: z.number().positive().finite().max(1000000000) }).strict().nullable(), wrapEastWest: z.boolean().optional(), artworkPixels: z.union([z.literal(32), z.literal(64), z.literal(128)]), layers: z.array(mapLayer).min(1).max(MAP_LIMITS.layers), objects: z.array(mapObject).max(MAP_LIMITS.objects), artwork: z.array(mapArtwork).min(1).max(MAP_LIMITS.artwork), chunks: z.record(z.string().regex(/^[a-f0-9-]{36}:(0|[1-9][0-9]{0,3}):(0|[1-9][0-9]{0,3})$/), chunkHash) }).strict().superRefine((doc, ctx) => {
   const issue = (message: string) => ctx.addIssue({ code: "custom", message });
   try { assertMapDimensions(doc.family, doc.width, doc.height); } catch (error) { issue((error as Error).message); }
   for (const layer of doc.layers) if (layer.background && !validTile(doc, layer.background)) issue("Background terrain requires its exact pinned artwork.");
   if (doc.wrapEastWest && doc.family !== "world") issue("East/west wrapping is available for world maps.");
+  if (doc.calibration && isCelestialFamily(doc.family) !== (doc.calibration.unit === "au" || doc.calibration.unit === "ly")) issue("Choose a physical unit suitable for this map family.");
+  if(doc.artwork.some(art=>bundledArtworkById(art.id)&&!matchesBundledArtwork(art)))issue("Keep the exact version and slicing of the built-in artwork.");
   if (doc.level && (!supportsMapLevels(doc.family) || doc.level.reference.x >= doc.width || doc.level.reference.y >= doc.height)) issue("Choose a level alignment point inside a detailed map.");
   if(doc.geography?.length&&doc.constructionVersion!==2)issue("Geographic construction requires its reviewed overlay format.");
   if(doc.geography){
@@ -98,8 +101,11 @@ export function mapReader(doc: MapDocument, bodies: Readonly<Record<string, MapC
     return body;
   }
   return {
-    width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, cartographic: isGeographicOverview(doc.family), revision,
-    artwork: doc.artwork.map(art => ({ ...art, url: art.id === "starter" ? `/atlas-v2/starter/v${art.version}/tiles-${art.framePixels}.png` : assetUrl(art.id, art.version) })),
+    width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, cartographic: isGeographicOverview(doc.family), sky: isCelestialFamily(doc.family), revision,
+    artwork: doc.artwork.map(art => {
+      const bundled=bundledArtworkById(art.id);
+      return {...art,url:bundled?bundledArtworkImage(bundled,art.framePixels):art.id==="starter"?`/atlas-v2/starter/v${art.version}/tiles-${art.framePixels}.png`:assetUrl(art.id,art.version)};
+    }),
     layers: doc.layers.map(layer=>({...layer,background:layer.background as MapTile|null|undefined})),
     geography:doc.geography,
     objects: doc.objects.map(obj => ({ ...obj, tile: obj.tile as MapTile, turn: obj.turn as 0 | 1 | 2 | 3 })),

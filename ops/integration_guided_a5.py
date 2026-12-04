@@ -2,6 +2,7 @@
 Only invoked inside the positively marked independent hosted Docker daemon.
 No fixture success result replaces source CI, SQL, image or cryptographic proof.
 """
+import hashlib
 import json
 import http.cookiejar
 import os
@@ -76,14 +77,14 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     require(code == 0 and not op.inspect(previous["Id"])["State"]["Running"] and ledger() == 173 and "Live SQL was not requested" in text, "GUIDED_SECOND_DECLINE_CHANGED_SQL")
     # Normal command discovers the active operation before LIVE_CONTAINER.
     code, text, _ = invoke(entry, arguments, "guided-commit-interrupted", "y")
-    require(code == 137 and ledger() == 182 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_COMMITTED_INTERRUPTION_NOT_REPRODUCED")
+    require(code == 137 and ledger() == 184 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_COMMITTED_INTERRUPTION_NOT_REPRODUCED")
     code, text, _ = invoke(entry, arguments, "guided-create-interrupted", "y")
-    require(code == 137 and ledger() == 182 and not op.inspect("serriantide")["State"]["Running"], "GUIDED_PARTIAL_CANDIDATE_NOT_REPRODUCED")
+    require(code == 137 and ledger() == 184 and not op.inspect("serriantide")["State"]["Running"], "GUIDED_PARTIAL_CANDIDATE_NOT_REPRODUCED")
     candidate_before = op.inspect("serriantide")["Id"]
     code, text, _ = invoke(entry, [*arguments, "--status"], "guided-partial-status")
     require(code == 0 and '"partialCandidate"' in text and op.inspect("serriantide")["Id"] == candidate_before and not op.inspect(candidate_before)["State"]["Running"], "GUIDED_PARTIAL_STATUS_CHANGED_WEBSITE")
     code, text, _ = invoke(entry, arguments, "guided-startup-failure", ["y", "y"])
-    require(code != 0 and "UNSAFE_ROLLBACK" in text and ledger() == 182 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_INCOMPATIBLE_OLD_RESTARTED")
+    require(code != 0 and "UNSAFE_ROLLBACK" in text and ledger() == 184 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_INCOMPATIBLE_OLD_RESTARTED")
     # Accepted post-migration data invalidates the old full equality point.
     # This deliberate OWNED fixture write must survive a newly approved
     # current-schema paired restore/rehearsal without any old SQL replay.
@@ -96,6 +97,15 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     require(env_file.read_bytes() == original_env and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_SOURCE_CONFIG_OR_OLD_CHANGED")
     require(json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"] == session, "GUIDED_ORIGINAL_SESSION_CHANGED")
     require(any(world["id"] == info["world"] for world in json.load(client.open("http://127.0.0.1:3003/api/worlds", timeout=20))["worlds"]), "GUIDED_ORIGINAL_WORLD_LOST")
+    db_code = "const{Client}=require('pg'),f=require('/owned/info.json');(async()=>{const c=new Client({connectionString:f.databaseUrl});await c.connect();console.log(JSON.stringify((await c.query('select asset_id,version,images from atlas_pixel_bundled_artwork order by asset_id,version')).rows));await c.end();})()"
+    shipped = json.loads(op.docker("exec", database, "node", "-e", db_code).stdout)
+    require(len(shipped) == 6 and all(row["version"] == 1 for row in shipped), "GUIDED_BUNDLED_STARTER_REGISTRY")
+    art_base = "http://127.0.0.1:3003/atlas-v2/environments"
+    art_index = json.load(client.open(art_base + "/inventory.json", timeout=20))
+    require({(pack["asset"]["id"], pack["version"]) for pack in art_index["collections"]} == {(row["asset_id"], row["version"]) for row in shipped}, "GUIDED_BUNDLED_STARTER_PINS")
+    for pack in art_index["collections"]:
+        sheet = client.open(f"{art_base}/{pack['slug']}/v{pack['version']}/tiles-64.png", timeout=20).read()
+        require(hashlib.sha256(sheet).hexdigest() == pack["output"]["64"]["sha256"], "GUIDED_BUNDLED_STARTER_SHEET")
     # The source worker verified full actual before/after equality to the signed
     # offline rehearsal, including all original rows, sessions and private files.
     private_root = Path.home() / ".local/share/serrian-update/guided"
@@ -113,4 +123,5 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     require(any(event["phase"] == "paired-point-ready" for event in events) and record["repo"] == str(Path(repo).resolve()), "GUIDED_PAIRED_POINT_LOST")
     code, text, _ = invoke(entry, arguments, "guided-repeat")
     require(code == 0 and "Already deployed and healthy" in text and op.inspect("serriantide")["Id"] == current["Id"], "GUIDED_REPEAT_CHANGED_WEBSITE")
-    print("PASS PREBUILT installed guided 173-to-182, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)
+    require(json.loads(op.docker("exec", database, "node", "-e", db_code).stdout) == shipped, "GUIDED_BUNDLED_STARTER_REPEAT")
+    print("PASS PREBUILT installed guided 173-to-184, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)

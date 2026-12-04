@@ -29,6 +29,7 @@ export interface MapRenderReader {
   readonly height: number;
   readonly wrapEastWest?: boolean;
   readonly cartographic?: boolean;
+  readonly sky?: boolean;
   readonly revision: string;
   readonly artwork: readonly MapArtwork[];
   readonly layers: readonly MapRenderLayer[];

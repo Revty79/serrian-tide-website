@@ -1,5 +1,7 @@
+import { MAP_FAMILIES } from "./map-family";
 import { z } from "zod";
 import {constructionDefinition} from "./map-construction-library";
+import {matchesBundledArtwork} from "./bundled-artwork";
 
 export const ARTWORK_LIMITS = Object.freeze({ packageBytes: 64 * 1024 * 1024, manifestBytes: 2 * 1024 * 1024, files: 129, assets: 64, imageBytes: 8 * 1024 * 1024, pixels: 16777216, frameCount: 4096, ownerBytes: 256 * 1024 * 1024,ownerMetadataBytes:64*1024*1024,ownerOperations:4096 });
 const label = z.string().trim().min(1).max(160).regex(/^[^\u0000-\u001f]*$/), note = z.string().max(12000).regex(/^[^\u0000]*$/), tags = z.array(label).max(64), version = z.number().int().min(1).max(1000000), hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -26,13 +28,13 @@ export const artworkPackageV1 = z.object({ format: z.literal("serrian-artwork-pa
   if (new Set(paths).size !== paths.length) c.addIssue({ code: "custom", message: "Every package image must have its own filename." });
   if (p.dependencies.some(d => !p.assets.some(a => a.id === d.assetId && a.version === d.version))) c.addIssue({ code: "custom", message: "Version 1 packages must contain their complete dependency closure." });
 });
-const packageAssetV2=packageAssetBase.extend({families:z.array(z.enum(["world","continental","regional","settlement","building","interior","underground","mobile","local","tactical"])).min(1).max(10),autotiles:z.array(z.object({id:label,neighbors:z.literal("cardinal-4"),frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional(),interiorFrame:z.number().int().min(0).max(4095).optional()}).strict()).max(64)}).superRefine(validateAsset);
+const packageAssetV2=packageAssetBase.extend({families:z.array(z.enum(MAP_FAMILIES)).min(1).max(MAP_FAMILIES.length),autotiles:z.array(z.object({id:label,neighbors:z.literal("cardinal-4"),frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional(),interiorFrame:z.number().int().min(0).max(4095).optional()}).strict()).max(64)}).superRefine(validateAsset);
 export const artworkPackageV2=z.object({format:z.literal("serrian-artwork-package"),version:z.literal(2),collection:artworkPackageV1.shape.collection,assets:z.array(packageAssetV2).max(64),dependencies:artworkPackageV1.shape.dependencies,constructions:z.array(constructionDefinition).min(1).max(32)}).strict().superRefine((p,c)=>{
  const issue=(message:string)=>c.addIssue({code:"custom",message});
  if(new Set(p.assets.map(a=>a.id)).size!==p.assets.length||new Set(p.constructions.map(d=>d.id)).size!==p.constructions.length)issue("Use distinct stable artwork and construction IDs within each version.");
  const paths=p.assets.flatMap(a=>[a.file.path,...a.render?[a.render.path]:[]]);if(new Set(paths).size!==paths.length)issue("Every image has its own exact filename.");
  if(p.dependencies.some(d=>!p.assets.some(a=>a.id===d.assetId&&a.version===d.version)))issue("Portable packages contain their complete artwork dependency closure.");
- for(const d of p.constructions)for(const art of d.document.artwork)if(art.id!=="starter"&&!p.assets.some(a=>a.id===art.id&&a.version===art.version&&a.slicing.framePixels===art.framePixels&&a.slicing.columns===art.columns&&a.slicing.rows===art.rows))issue("Every construction pins exact artwork included in this package.");
+ for(const d of p.constructions)for(const art of d.document.artwork)if(art.id!=="starter"&&!matchesBundledArtwork(art)&&!p.assets.some(a=>a.id===art.id&&a.version===art.version&&a.slicing.framePixels===art.framePixels&&a.slicing.columns===art.columns&&a.slicing.rows===art.rows))issue("Every construction pins built-in artwork or exact artwork included in this package.");
  for(const a of p.assets)if(a.autotiles.some(t=>t.interiorFrame!==undefined&&t.interiorFrame>=a.frames.length))issue("A transition interior must belong to its sheet.");
 });
 export const artworkPackage=z.union([artworkPackageV1,artworkPackageV2]);

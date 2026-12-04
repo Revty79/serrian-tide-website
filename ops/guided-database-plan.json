@@ -85,6 +85,18 @@
       "tag": "0181_map_levels",
       "when": 1796325000000,
       "sha256": "fba035799be846d0f64215ac50bfaccd79504317aab34921efe5362b54762cf0"
+    },
+    {
+      "idx": 182,
+      "tag": "0182_map_transitions",
+      "when": 1796326000000,
+      "sha256": "5ef3c24e4ff2d8451c2925331aea8fc742df52b94c8339dc9bc4e02275fb6928"
+    },
+    {
+      "idx": 183,
+      "tag": "0183_celestial_map_families",
+      "when": 1796327000000,
+      "sha256": "8fd218e47bcf225170fb2f0b1852c757136ad85590d0affa010ed44147cc3a85"
     }
   ]
 }

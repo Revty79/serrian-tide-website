@@ -1,0 +1,1914 @@
+{
+  "sourceHashes": {
+    "terrain": "752b79787c225c4d5b2da6c9ec7bd1585300f5c00e2ed416379ecd1538bc8601",
+    "settlement": "bd2e8bffdf52788f39bdb03470a20a02645f603e280adc35e97a757ecdb64ef5",
+    "interiors": "ad368cd87f70800c2dc90cd6a0948af64b5bdf438293fe02a7b3a1e84b698eab",
+    "underground": "e33c26558d0407e6f855cad1100924308ccbc8ffcf70bed6171c584724c68b99",
+    "mobile": "99c7f3cc86262c4dbc1619096c6c887a9886cd56c934d9bf5cc91991fd9a6dc0",
+    "celestial": "6b9d31ce48465ca06ccf464665bd1be7f4285766258659a4157090d253445523",
+    "fictional-planet": "da5c063b1ecef1043f53e09f5804560ab0effaa1fca7699124e280ca5bae52d7"
+  },
+  "collections": [
+    {
+      "slug": "terrain",
+      "id": "c021b448-3998-4e29-a2a7-7c2c0d408f2e",
+      "version": 1,
+      "name": "Terrain and waters",
+      "description": "Paint natural terrain, coastlines, underground floors and night skies.",
+      "asset": {
+        "id": "5abca9b0-d59b-4b3a-a4ac-ffc1a9cf7784",
+        "version": 1,
+        "kind": "tile-sheet",
+        "name": "Terrain and waters",
+        "genres": [
+          "fantasy",
+          "modern",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/terrain.png",
+          "sha256": "6ce30a18ced4da931c6c22e99e52b6d5a164036eb7cc5880bc80963384c57820",
+          "bytes": 197945
+        },
+        "width": 256,
+        "height": 256,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 4,
+          "rows": 4,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Volcanic basalt",
+            "category": "Terrain",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Desert dunes",
+            "category": "Terrain",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Agricultural fields",
+            "category": "Terrain",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "Marsh pools",
+            "category": "Water",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Deciduous forest",
+            "category": "Vegetation",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Evergreen forest",
+            "category": "Vegetation",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Tropical canopy",
+            "category": "Vegetation",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Snowy tundra",
+            "category": "Terrain",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Open ocean",
+            "category": "Water",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Coastal shallows",
+            "category": "Water",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Gravel shoreline",
+            "category": "Water",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Sea ice",
+            "category": "Water",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Slate cavern floor",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Weathered masonry",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Industrial floor",
+            "category": "Interiors",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 15,
+            "name": "Quiet star field",
+            "category": "Celestial",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "world",
+          "continental",
+          "regional",
+          "settlement",
+          "underground",
+          "interior",
+          "mobile",
+          "local",
+          "tactical",
+          "galaxy",
+          "star-system",
+          "sky-chart",
+          "constellation"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for terrain.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "ae34d3f00688308776ccfd9cda3c26e223bbbe7824affc8a17283ae866bf9852",
+          "bytes": 51552
+        },
+        "64": {
+          "sha256": "6ce30a18ced4da931c6c22e99e52b6d5a164036eb7cc5880bc80963384c57820",
+          "bytes": 197945
+        },
+        "128": {
+          "sha256": "80ac2f976c89c17a8851f6b36190cf2312f2ac5496843ba76b69bd4d5d642cae",
+          "bytes": 777127
+        }
+      }
+    },
+    {
+      "slug": "settlement",
+      "id": "6b5734a2-ba03-433a-ab27-45b276408a1b",
+      "version": 1,
+      "name": "Settlements and landmarks",
+      "description": "Place houses, shops, civic buildings and landmarks in three settings.",
+      "asset": {
+        "id": "df31e413-7f27-48a1-a794-9c7594ebb744",
+        "version": 1,
+        "kind": "object-sheet",
+        "name": "Settlements and landmarks",
+        "genres": [
+          "historical fantasy",
+          "modern",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/settlement.png",
+          "sha256": "d6193439861c5e36fdeeb0dfd2a25f7b38dedda126393cb8d9819bf783000e29",
+          "bytes": 133766
+        },
+        "width": 256,
+        "height": 256,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 4,
+          "rows": 4,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Timber tavern",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Stone civic hall",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Red-roof shop",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "Fortified tower",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Modern home",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Corner supermarket",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Office block",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Plaza fountain",
+            "category": "Decorations",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Frontier habitat",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Greenhouse dome",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Technology station",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Civic spire",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Stone bridge",
+            "category": "Infrastructure",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Rail crossing",
+            "category": "Infrastructure",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Mountain ridge marker",
+            "category": "Terrain",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 15,
+            "name": "Landmark obelisk",
+            "category": "Decorations",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "world",
+          "continental",
+          "regional",
+          "settlement",
+          "local",
+          "tactical"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for settlement.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "fa2e367dbb564574293e9dc3be364c69f1bf6ed6840775df20d5989159ef88a4",
+          "bytes": 34551
+        },
+        "64": {
+          "sha256": "d6193439861c5e36fdeeb0dfd2a25f7b38dedda126393cb8d9819bf783000e29",
+          "bytes": 133766
+        },
+        "128": {
+          "sha256": "1f418f243f443bc95eed88873c471768b0f3844aab71c629f4f0cd74ef935275",
+          "bytes": 515449
+        }
+      }
+    },
+    {
+      "slug": "interiors",
+      "id": "f9d00f63-1dae-4ab4-a6c6-25312ad18f3a",
+      "version": 1,
+      "name": "Rooms and furnishings",
+      "description": "Furnish homes, offices, labs, sickbays and transport cabins.",
+      "asset": {
+        "id": "32bea45d-5bae-4f35-a8f9-b0d21f78f2da",
+        "version": 1,
+        "kind": "object-sheet",
+        "name": "Rooms and furnishings",
+        "genres": [
+          "historical fantasy",
+          "modern",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/interiors.png",
+          "sha256": "a21898c1529fc5345f7783617e1bd6a9d378d9a5c15a580138130f99c3dc9b9d",
+          "bytes": 116011
+        },
+        "width": 256,
+        "height": 256,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 4,
+          "rows": 4,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Tavern counter",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Bookshelf",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Worktable",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "Stone brazier",
+            "category": "Decorations",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Office desk",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Office partition",
+            "category": "Interiors",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Diner booth",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Industrial shelves",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Laboratory bench",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Medical bed",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Bridge console",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Server rack",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Passenger seats",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Cargo locker",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Crew bunk",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 15,
+            "name": "Industrial drum",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "building",
+          "interior",
+          "settlement",
+          "underground",
+          "mobile",
+          "local",
+          "tactical"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for interiors.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "ad2fe690ec7985f0b28cfe4fd5034600f38a3ed46be00b6fc77db64b7c834e83",
+          "bytes": 30646
+        },
+        "64": {
+          "sha256": "a21898c1529fc5345f7783617e1bd6a9d378d9a5c15a580138130f99c3dc9b9d",
+          "bytes": 116011
+        },
+        "128": {
+          "sha256": "0d4d6965de489e0ec65ceb3c5c947ebbc83d243d677f789e0519ae3f2317194f",
+          "bytes": 434623
+        }
+      }
+    },
+    {
+      "slug": "underground",
+      "id": "59f9052d-93b3-4667-a536-0b1913dcda97",
+      "version": 1,
+      "name": "Caves, mines and utilities",
+      "description": "Build cave chambers, constructed dungeons, excavations and sewer access.",
+      "asset": {
+        "id": "55f6cb66-8d5e-475d-aeb7-a7435d0d56c7",
+        "version": 1,
+        "kind": "object-sheet",
+        "name": "Caves, mines and utilities",
+        "genres": [
+          "historical fantasy",
+          "modern",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/underground.png",
+          "sha256": "e40b5a1322986ff22c59b88347278faffba0e1aaf715e53b7311b9061e9849be",
+          "bytes": 102164
+        },
+        "width": 256,
+        "height": 256,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 4,
+          "rows": 4,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Barred gate",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Drainage grate",
+            "category": "Utilities",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Maintenance hatch",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "Iron ladder",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Stone support",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Cavern spires",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Loose rubble",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Chasm mouth",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Mine bracing",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Mine cart",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Ore pile",
+            "category": "Underground",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Water wheel",
+            "category": "Utilities",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Ruined column",
+            "category": "Structures",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Sarcophagus",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Underground crates",
+            "category": "Furniture",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 15,
+            "name": "Pipe junction",
+            "category": "Utilities",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "underground",
+          "interior",
+          "settlement",
+          "mobile",
+          "local",
+          "tactical"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for underground.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "0852f89e90cf5dab38d5929e10f58b12ce3ab6c873eaf700707a84ceb1652f59",
+          "bytes": 26670
+        },
+        "64": {
+          "sha256": "e40b5a1322986ff22c59b88347278faffba0e1aaf715e53b7311b9061e9849be",
+          "bytes": 102164
+        },
+        "128": {
+          "sha256": "221d0b9241510c07db6749a1514640abb23c4c43433bf3c572c0087f009b00f8",
+          "bytes": 392088
+        }
+      }
+    },
+    {
+      "slug": "mobile",
+      "id": "627e328b-2a41-4e5e-aee8-6ee222fbce97",
+      "version": 1,
+      "name": "Ships, spacecraft and vehicles",
+      "description": "Place mobile exteriors and furnish working decks, engines and hangars.",
+      "asset": {
+        "id": "a5780224-15d5-4327-a44c-ee1b13c2ba5c",
+        "version": 1,
+        "kind": "object-sheet",
+        "name": "Ships, spacecraft and vehicles",
+        "genres": [
+          "historical fantasy",
+          "modern",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/mobile.png",
+          "sha256": "a64fe100d00a7703692995e34be0a93d5e81b900499ce541c58e7475b61ffb32",
+          "bytes": 76897
+        },
+        "width": 320,
+        "height": 192,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 5,
+          "rows": 3,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Sailing ship",
+            "category": "Maritime",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              7
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Steamship",
+            "category": "Maritime",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              8
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Cargo vessel",
+            "category": "Maritime",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              8
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "Submarine",
+            "category": "Maritime",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              7
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Rail engine",
+            "category": "Vehicles",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              5
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Passenger aircraft",
+            "category": "Vehicles",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Cargo truck",
+            "category": "Vehicles",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Tracked crawler",
+            "category": "Vehicles",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Cargo spacecraft",
+            "category": "Spacecraft",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Station hub",
+            "category": "Spacecraft",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Airlock",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Hangar door",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Timber deck hatch",
+            "category": "Access",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Mast and sail",
+            "category": "Maritime",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Engine machinery",
+            "category": "Equipment",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "world",
+          "continental",
+          "regional",
+          "settlement",
+          "mobile",
+          "interior",
+          "local",
+          "tactical",
+          "star-system"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for mobile.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "fda520847c24ae6185dd5d0dad27f9ebc8bfa1ff3fe49f1acc619d1ded14b0ca",
+          "bytes": 20805
+        },
+        "64": {
+          "sha256": "a64fe100d00a7703692995e34be0a93d5e81b900499ce541c58e7475b61ffb32",
+          "bytes": 76897
+        },
+        "128": {
+          "sha256": "c5caef1af36bfeb5eaa1d9e41ca180ec8f48b2922bd989aef3c2e4c152a2e347",
+          "bytes": 287239
+        }
+      }
+    },
+    {
+      "slug": "celestial",
+      "id": "2e03ee16-948c-460a-ae06-c04fa702a736",
+      "version": 1,
+      "name": "Stars, planets and galaxies",
+      "description": "Construct fictional star systems and sky charts with illustrated celestial symbols.",
+      "asset": {
+        "id": "2f0ff803-6ef1-479d-aa1d-0c1d4ba67caf",
+        "version": 1,
+        "kind": "object-sheet",
+        "name": "Stars, planets and galaxies",
+        "genres": [
+          "fantasy",
+          "science fiction"
+        ],
+        "tags": [
+          "starter",
+          "original"
+        ],
+        "file": {
+          "path": "images/celestial.png",
+          "sha256": "d24221d6cdf7c82e87f7a4b551007416f67bba589845765fb4bc61f63947e58a",
+          "bytes": 90088
+        },
+        "width": 256,
+        "height": 256,
+        "slicing": {
+          "width": 64,
+          "height": 64,
+          "margin": 0,
+          "spacing": 0,
+          "columns": 4,
+          "rows": 4,
+          "framePixels": 64
+        },
+        "frames": [
+          {
+            "index": 0,
+            "name": "Golden sun",
+            "category": "Stars",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 1,
+            "name": "Blue star",
+            "category": "Stars",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 2,
+            "name": "Red star",
+            "category": "Stars",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 3,
+            "name": "White star",
+            "category": "Stars",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 4,
+            "name": "Rocky planet",
+            "category": "Planets",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              2,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 5,
+            "name": "Terrestrial planet",
+            "category": "Planets",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              4
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 6,
+            "name": "Gas giant",
+            "category": "Planets",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 7,
+            "name": "Ringed planet",
+            "category": "Planets",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              5
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 8,
+            "name": "Cratered moon",
+            "category": "Moons",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 9,
+            "name": "Asteroid field",
+            "category": "Small bodies",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 10,
+            "name": "Comet",
+            "category": "Small bodies",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              4,
+              2
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 11,
+            "name": "Nebula",
+            "category": "Deep sky",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 12,
+            "name": "Black hole",
+            "category": "Deep sky",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              5,
+              5
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 13,
+            "name": "Spiral galaxy",
+            "category": "Deep sky",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              6,
+              6
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 14,
+            "name": "Orbital station",
+            "category": "Spacecraft",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              3,
+              3
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "index": 15,
+            "name": "Celestial waypoint",
+            "category": "Markers",
+            "subcategory": "",
+            "tags": [],
+            "footprint": [
+              1,
+              1
+            ],
+            "anchor": [
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "families": [
+          "galaxy",
+          "star-system",
+          "constellation",
+          "sky-chart"
+        ],
+        "animations": [],
+        "autotiles": [],
+        "license": {
+          "creator": "Serrian Tide project (AI-assisted)",
+          "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+          "name": "Serrian Tide built-in starter artwork",
+          "url": "https://github.com/Revty79/serrian-tide-website",
+          "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for celestial.",
+          "cost": "no-cost",
+          "credits": "Serrian Tide project (using ImageGen)",
+          "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+          "display": true,
+          "modify": true,
+          "recipients": true,
+          "export": true
+        }
+      },
+      "output": {
+        "32": {
+          "sha256": "fc94b1d958913a299d8855874df73a1e82d2227f452f2a8da62c4a78585e5da4",
+          "bytes": 23924
+        },
+        "64": {
+          "sha256": "d24221d6cdf7c82e87f7a4b551007416f67bba589845765fb4bc61f63947e58a",
+          "bytes": 90088
+        },
+        "128": {
+          "sha256": "34667a4fa966384c2f1f5bdd41a18883714b9fd8922eaaf4d75384b8902443be",
+          "bytes": 341571
+        }
+      }
+    }
+  ]
+}
