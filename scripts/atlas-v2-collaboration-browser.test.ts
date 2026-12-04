@@ -60,6 +60,11 @@ async function main() {
         await showTool(owner,"object");
         await clickCell(owner,25,25);
         await chooseTile(owner,"Barrel");
+        const recentArtwork=owner.getByText("Recent artwork",{exact:true});
+        await recentArtwork.click();
+        await recentArtwork.locator("..").getByRole("button",{name:"Crate",exact:true}).click();
+        await owner.getByRole("button",{name:"Crate",exact:true,pressed:true}).waitFor();
+        await chooseTile(owner,"Barrel");
         await showTool(owner,"object");
         await clickCell(owner,31,25);
         await owner.getByText("Select and move objects",{exact:true}).click();
