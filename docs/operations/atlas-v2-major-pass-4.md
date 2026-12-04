@@ -23,6 +23,8 @@ The owned browser passed the three Admin chooser journeys with an individual PNG
 
 ## Floor-plan checkpoint
 
+Source `9beb9ebbe94bffc826ef45268af09f8f1de46d20` is the 4A implementation and the exact-schema predecessor used by the owned Ubuntu updater fixture.
+
 The interrupted 4A diff and its three untracked source files were copied to the ignored `artifacts/atlas-v2-major-pass-4/interrupted-4a/` directory before edits resumed. They use the existing Atlas editor, map history, artwork and geographic feature format. The implementation and all later phases remain subject to owned database, native browser and final exact-source release checks.
 
 The detailed-map editor now draws rectangular rooms, snapped walls and corridors, doors, windows, openings and stairs. Irregular layouts use the existing terrain and editing tools. The floor-plan panel provides path completion and cancellation next to the canvas. Room overlaps require review. Stable features carry names, World associations and descriptions. G.O.D.-only notes are filtered from ordinary reads, non-G.O.D. editor reads, and portable construction exports. The database test preserves those notes through a permitted public edit and preserves the original revision.
