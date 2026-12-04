@@ -217,6 +217,12 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-transitions-disposable.test.ts
       - name: Native Atlas map appearances and independent Campaigns
         run: node --conditions=react-server --import tsx scripts/atlas-v2-appearances-disposable.test.ts --browser
+      - name: Native Atlas image export and scale-correct print download
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-print-disposable.test.ts --browser
+      - name: Native Atlas first map, group editing and three-account collaboration
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-collaboration-browser.test.ts
+      - name: Native private artwork upload, map visibility, sharing and revocation
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-private-artwork-browser.test.ts
       - name: Actual-image built-in environments, connected maps and resource gates
         run: node --conditions=react-server --import tsx scripts/atlas-v2-environments-browser.test.ts
       - name: Connected-map concurrency, source updates and construction permissions

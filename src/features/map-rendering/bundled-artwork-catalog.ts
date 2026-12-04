@@ -1902,5 +1902,1325 @@ export const bundledArtworkCatalog = [
         "bytes": 341571
       }
     }
+  },
+  {
+    "slug": "railway",
+    "id": "fbbd3914-00b9-41c1-a6c3-7b442f6d7547",
+    "version": 1,
+    "name": "Railway cars and interiors",
+    "description": "Build a train from matching vehicles, couplings and interior furnishings.",
+    "asset": {
+      "id": "8998cf56-74db-4266-aebc-19ca25789ac0",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Railway cars and interiors",
+      "genres": [
+        "historical",
+        "modern"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/railway.png",
+        "sha256": "942e0d36062ce164abae11cd39b16c6241d2c4bdeed3b1995f2e5ee9ffa9153a",
+        "bytes": 68846
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Steam locomotive",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Passenger coach",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Freight boxcar",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Loaded flatcar",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Rail caboose",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Tank car",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Rail coupling",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Buffer stop",
+          "category": "Rail infrastructure",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Coach seats",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Luggage shelf",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Coach access door",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Strapped freight crates",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "Coach gangway",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "Brake cabinet",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "Coach floor panel",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Coach wall panel",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for railway.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "c16860e1ad1793837a2f376e3bce8fe20da0b31f99c92fe186c37bf7e8b7faf8",
+        "bytes": 19679
+      },
+      "64": {
+        "sha256": "942e0d36062ce164abae11cd39b16c6241d2c4bdeed3b1995f2e5ee9ffa9153a",
+        "bytes": 68846
+      },
+      "128": {
+        "sha256": "8abb5dcf97c7f0ad330296ee77cfd51a07c88472a443f36814a6baa50973f066",
+        "bytes": 254222
+      }
+    }
+  },
+  {
+    "slug": "rail-track",
+    "id": "03e05f4b-b990-4ae3-a149-1a0d2130a045",
+    "version": 1,
+    "name": "Railway track",
+    "description": "Paint compatible track ends, curves, turnouts and crossings with the terrain brush.",
+    "asset": {
+      "id": "91836573-6a4e-4913-ac5b-ac864631b20b",
+      "version": 1,
+      "kind": "tile-sheet",
+      "name": "Railway track",
+      "genres": [
+        "historical",
+        "modern"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/rail-track.png",
+        "sha256": "8c795116f55aeeed30fbdf7d926633eeef0e75a69b6cfa81487a7403ee3a67b3",
+        "bytes": 10298
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Isolated siding",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "North end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "East end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "North-east curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "South end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "North-south track",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "East-south curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "East turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "West end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "North-west curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "East-west track",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "North turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "South-west curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "West turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "South turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Four-way crossing",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "regional",
+        "settlement",
+        "building",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [
+        {
+          "id": "Ballasted railway",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original compatible rail bitmap frames generated from the recorded N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "9825e1cf90bec408336580b9e038dd4950944000c14c3f20115cce8a25d98f85",
+        "bytes": 2566
+      },
+      "64": {
+        "sha256": "8c795116f55aeeed30fbdf7d926633eeef0e75a69b6cfa81487a7403ee3a67b3",
+        "bytes": 10298
+      },
+      "128": {
+        "sha256": "072c7bd14cb7dbc87733cc1902286b065da0ec97a3c23da346303d8a07cfbdc4",
+        "bytes": 18541
+      }
+    }
+  },
+  {
+    "slug": "decks",
+    "id": "e84127ad-e7b9-4f7a-a8f5-1ed68d244ca8",
+    "version": 1,
+    "name": "Ship decks and station modules",
+    "description": "Build practical deck stations, cargo holds, docking access and space-habitat interiors.",
+    "asset": {
+      "id": "1cc3a4c7-08f5-43de-a9e9-9fab71b80eea",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Ship decks and station modules",
+      "genres": [
+        "historical",
+        "science fiction"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/decks.png",
+        "sha256": "7637789d90fd61440092c014f37abad6064bb13667a078d106a04195f7f166c4",
+        "bytes": 94059
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Rowing launch",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Steering helm",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Rope capstan",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Porthole wall",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Timber gangplank",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Deck provisions",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Maritime bulkhead door",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Cargo hatch",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Pressurized habitat",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Observation window",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Docking collar",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Pressurized corridor",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "Cargo tie-down panel",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "Coolant cabinet",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "Air duct junction",
+          "category": "Utilities",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Life-support pods",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical",
+        "star-system"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for decks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "c2f62910a8e9dffb4dc6dd92c038b447211cc17166a792b1549c423b9462362e",
+        "bytes": 26571
+      },
+      "64": {
+        "sha256": "7637789d90fd61440092c014f37abad6064bb13667a078d106a04195f7f166c4",
+        "bytes": 94059
+      },
+      "128": {
+        "sha256": "19cedbeae491d323962c2f44d310a674afcf44bda5b306d128f1cad5e7d38ea8",
+        "bytes": 349134
+      }
+    }
+  },
+  {
+    "slug": "utility-pipes",
+    "id": "57a7ede4-4f42-468b-ab24-1a8c6841d76e",
+    "version": 1,
+    "name": "Utility pipe networks",
+    "description": "Lay matching pipe ends, elbows, junctions and valves in sewers, mines, ships and service corridors.",
+    "asset": {
+      "id": "b807c39c-5a68-492a-ade0-c8097a27c1fc",
+      "version": 1,
+      "kind": "tile-sheet",
+      "name": "Utility pipe networks",
+      "genres": [
+        "historical",
+        "modern",
+        "science fiction"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/utility-pipes.png",
+        "sha256": "fb107ad5423ccfda43122cf04fbb72a3a289c0486259f14e4d229403efefbe50",
+        "bytes": 2597
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Utility cap",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "North pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "East pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "North-east elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "South pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "North-south utility pipe",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "East-south elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "East pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "West pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "North-west elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "East-west utility pipe",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "North pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "South-west elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "West pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "South pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Four-way pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [
+        {
+          "id": "Utility pipe network",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original utility network artwork created for Serrian Tide.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original bitmapped pipe and valve architecture computed from the N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "10a497e14c37179c8af89dfa781b87183c3f83f30ff2b560cda0861e23d56fe4",
+        "bytes": 879
+      },
+      "64": {
+        "sha256": "fb107ad5423ccfda43122cf04fbb72a3a289c0486259f14e4d229403efefbe50",
+        "bytes": 2597
+      },
+      "128": {
+        "sha256": "fdeed30c81449e6578aff0c59e36d7aef0693b6612d371c96457a99d7b397a6d",
+        "bytes": 5143
+      }
+    }
   }
 ] satisfies BundledArtworkPack[];

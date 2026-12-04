@@ -1,0 +1,6850 @@
+{
+  "version": 1,
+  "name": "Serrian Tide Atlas permanent artwork",
+  "scope": "Delivered built-in and retained Atlas V2 map artwork. Disposable fixtures are excluded.",
+  "workingPixels": 64,
+  "frameCount": 255,
+  "assets": [
+    {
+      "collectionId": "serrian-village-starter",
+      "collectionName": "Original retained Atlas starter",
+      "assetId": "starter",
+      "assetName": "Village and wilderness (original)",
+      "assetVersion": 1,
+      "packageAssetId": "13aa1377-5665-478b-98bc-c6c53c027965",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/starter/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "65a2349230769d8cab475321297ce1148d14f82d3a833ae791a13325ac06fd0a",
+      "portablePackage": null,
+      "classification": "tile-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "galaxy",
+        "star-system",
+        "constellation",
+        "sky-chart",
+        "world",
+        "continental",
+        "regional",
+        "settlement",
+        "underground",
+        "building",
+        "interior",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "fantasy",
+        "historical",
+        "general"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork; generation and technical packing provenance retained.",
+        "name": "Serrian Tide original starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original owner-requested image generation for the Atlas starter library; source sheets and provenance accompany the application.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide original starter artwork (AI-assisted generation)",
+        "terms": "Created for the owner-requested Serrian Tide Atlas library and its portable packages. This metadata is provenance intake, not an imported rights approval. Review intended display, modification, recipient and editable-export uses before official publication; no final commercial policy is established here.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/starter/v1/provenance.json",
+        "/atlas-v2/starter/v1/source-alpha-v2.png"
+      ],
+      "limitations": "The legacy sheet serves retained maps. A standalone legacy package is unavailable.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Grass",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 1,
+          "name": "Dirt",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 2,
+          "name": "Sand",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 3,
+          "name": "Stone",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 4,
+          "name": "Water",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 5,
+          "name": "Road east–west",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 6,
+          "name": "Road north–south",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 7,
+          "name": "Road junction",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 8,
+          "name": "Tree",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 9,
+          "name": "Shrub",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 10,
+          "name": "Boulder",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 11,
+          "name": "Well",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 12,
+          "name": "Cottage",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 13,
+          "name": "Palisade",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 14,
+          "name": "Gate",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 15,
+          "name": "Wood floor",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        }
+      ]
+    },
+    {
+      "collectionId": "de7007ad-d2df-4ca4-8d5b-f5337978df92",
+      "collectionName": "Serrian Tide original starter collection",
+      "assetId": "starter",
+      "assetName": "Village and wilderness",
+      "assetVersion": 2,
+      "packageAssetId": "13aa1377-5665-478b-98bc-c6c53c027965",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/starter/v2/tiles-64.png",
+      "imageWidth": 512,
+      "imageHeight": 512,
+      "sha256": "b0bb68746473ca62d3b486de208fb751fb4a85f1ba37b3439b2ea8beed332490",
+      "portablePackage": "/atlas-v2/packages/serrian-starter-v2.zip",
+      "classification": "tile-sheet",
+      "workingPixels": 64,
+      "columns": 8,
+      "rows": 8,
+      "families": [
+        "world",
+        "regional",
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "fantasy",
+        "historical",
+        "general"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork; generation and technical packing provenance retained.",
+        "name": "Serrian Tide original starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original owner-requested image generation for the Atlas starter library; source sheets and provenance accompany the application.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide original starter artwork (AI-assisted generation)",
+        "terms": "Created for the owner-requested Serrian Tide Atlas library and its portable packages. This metadata is provenance intake, not an imported rights approval. Review intended display, modification, recipient and editable-export uses before official publication; no final commercial policy is established here.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/starter/v2/provenance/generation.json",
+        "/atlas-v2/starter/v2/manifest.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [
+        {
+          "id": "Dirt paths",
+          "neighbors": "cardinal-4",
+          "frames": [
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            51,
+            58,
+            55,
+            60,
+            61,
+            62,
+            63
+          ],
+          "turns": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Grass",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 1,
+          "name": "Dirt",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "dirt"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 2,
+          "name": "Sand",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "sand"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 3,
+          "name": "Stone",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 4,
+          "name": "Water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 256,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 5,
+          "name": "Deep water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "deep water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 320,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 6,
+          "name": "Shallow water",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "shallow water"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 384,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 7,
+          "name": "Mud",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "mud"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 448,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 8,
+          "name": "Gravel",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "gravel"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 9,
+          "name": "Moss",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "moss"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 10,
+          "name": "Dry grass",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "dry grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 11,
+          "name": "Snow",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "snow"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 12,
+          "name": "Cave rock",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "cave rock"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 256,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 13,
+          "name": "Stone floor",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone floor"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 320,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 14,
+          "name": "Terracotta roof",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "terracotta roof"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 384,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 15,
+          "name": "Wood floor",
+          "category": "Ground",
+          "subcategory": "Original starter",
+          "tags": [
+            "wood floor"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 448,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 16,
+          "name": "Tree",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "tree"
+          ],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 17,
+          "name": "Pine",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "pine"
+          ],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 18,
+          "name": "Shrub",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "shrub"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 19,
+          "name": "Flowers",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "flowers"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 20,
+          "name": "Boulder",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "boulder"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 21,
+          "name": "Rock cluster",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "rock cluster"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 320,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 22,
+          "name": "Tall grass",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "tall grass"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 384,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 23,
+          "name": "Stacked logs",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "stacked logs"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 448,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 24,
+          "name": "Well",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "well"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 25,
+          "name": "Crate",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "crate"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 26,
+          "name": "Barrel",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "barrel"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 27,
+          "name": "Bench",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "bench"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 28,
+          "name": "Table",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "table"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 29,
+          "name": "Chair",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "chair"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 320,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 30,
+          "name": "Bed",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "bed"
+          ],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 384,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 31,
+          "name": "Torch",
+          "category": "Objects",
+          "subcategory": "Original starter",
+          "tags": [
+            "torch"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 448,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 32,
+          "name": "Cottage",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "cottage"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 33,
+          "name": "Large cottage",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "large cottage"
+          ],
+          "footprint": [
+            6,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 34,
+          "name": "Terracotta roof component",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "terracotta roof component"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 35,
+          "name": "Slate roof",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "slate roof"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 36,
+          "name": "Stone wall east–west",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone wall east–west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 37,
+          "name": "Stone wall north–south",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone wall north–south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 320,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 38,
+          "name": "Stone corner",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stone corner"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 384,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 39,
+          "name": "Timber wall east–west",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber wall east–west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 448,
+            "y": 256,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 40,
+          "name": "Timber wall north–south",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber wall north–south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 41,
+          "name": "Timber corner",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "timber corner"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 42,
+          "name": "Closed door",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "closed door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 43,
+          "name": "Open door",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "open door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 44,
+          "name": "Window",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "window"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 45,
+          "name": "Palisade gate",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "palisade gate"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 320,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 46,
+          "name": "Stairs down",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "stairs down"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 384,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 47,
+          "name": "Cave entrance",
+          "category": "Structures",
+          "subcategory": "Original starter",
+          "tags": [
+            "cave entrance"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 448,
+            "y": 320,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 48,
+          "name": "Road isolated",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road isolated"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 49,
+          "name": "Road north",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 50,
+          "name": "Road east",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 51,
+          "name": "Road north east",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 52,
+          "name": "Road south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 256,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 53,
+          "name": "Road north south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 320,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 54,
+          "name": "Road east south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 384,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 55,
+          "name": "Road north east south",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east south"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 448,
+            "y": 384,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 56,
+          "name": "Road west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 57,
+          "name": "Road north east south variant",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north east south variant"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 58,
+          "name": "Road east west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 59,
+          "name": "Road north south west variant",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south west variant"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 60,
+          "name": "Road south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 256,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 61,
+          "name": "Road north south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road north south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 320,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 62,
+          "name": "Road east south west",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road east south west"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 384,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 63,
+          "name": "Road crossroads",
+          "category": "Paths",
+          "subcategory": "Original starter",
+          "tags": [
+            "road crossroads"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 448,
+            "y": 448,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        }
+      ]
+    },
+    {
+      "collectionId": "de7007ad-d2df-4ca4-8d5b-f5337978df92",
+      "collectionName": "Serrian Tide original starter collection",
+      "assetId": "64ab47e4-72f3-4fae-b6a5-ea26368b65ac",
+      "assetName": "Modern and science-fiction objects",
+      "assetVersion": 1,
+      "packageAssetId": "64ab47e4-72f3-4fae-b6a5-ea26368b65ac",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/starter/v2/genres-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "230a53d9644e1b6d6a367af213dbe7036bd6debcab95cba849d1eebaf5174b5a",
+      "portablePackage": "/atlas-v2/packages/serrian-starter-v2.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "world",
+        "regional",
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "modern",
+        "military",
+        "science-fiction",
+        "cyberpunk",
+        "post-apocalyptic"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork; generation and technical packing provenance retained.",
+        "name": "Serrian Tide original starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original owner-requested image generation for the Atlas starter library; source sheets and provenance accompany the application.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide original starter artwork (AI-assisted generation)",
+        "terms": "Created for the owner-requested Serrian Tide Atlas library and its portable packages. This metadata is provenance intake, not an imported rights approval. Review intended display, modification, recipient and editable-export uses before official publication; no final commercial policy is established here.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/starter/v2/provenance/generation.json",
+        "/atlas-v2/starter/v2/sources/genre-examples.png"
+      ],
+      "limitations": "The genre sheet is included in the portable starter ZIP and can be explicitly imported.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Sedan",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "sedan"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 1,
+          "name": "Van",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "van"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 2,
+          "name": "Street barrier",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "street barrier"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 3,
+          "name": "Streetlamp",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "streetlamp"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Concrete barricade",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "concrete barricade"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 5,
+          "name": "Park bench",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "park bench"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Utility cabinet",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "utility cabinet"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 7,
+          "name": "Cargo container",
+          "category": "Modern",
+          "subcategory": "Original starter",
+          "tags": [
+            "cargo container"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Spacecraft",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "spacecraft"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Rover",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "rover"
+          ],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Metal wall",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "metal wall"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 11,
+          "name": "Bulkhead door",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "bulkhead door"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 12,
+          "name": "Console",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "console"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 13,
+          "name": "Energy unit",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "energy unit"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Cargo pod",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "cargo pod"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 15,
+          "name": "Antenna dish",
+          "category": "Science fiction",
+          "subcategory": "Original starter",
+          "tags": [
+            "antenna dish"
+          ],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "c021b448-3998-4e29-a2a7-7c2c0d408f2e",
+      "collectionName": "Terrain and waters",
+      "assetId": "5abca9b0-d59b-4b3a-a4ac-ffc1a9cf7784",
+      "assetName": "Terrain and waters",
+      "assetVersion": 1,
+      "packageAssetId": "5abca9b0-d59b-4b3a-a4ac-ffc1a9cf7784",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/terrain/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "6ce30a18ced4da931c6c22e99e52b6d5a164036eb7cc5880bc80963384c57820",
+      "portablePackage": "/atlas-v2/environments/terrain/v1/package.zip",
+      "classification": "tile-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "world",
+        "continental",
+        "regional",
+        "settlement",
+        "underground",
+        "interior",
+        "mobile",
+        "local",
+        "tactical",
+        "galaxy",
+        "star-system",
+        "sky-chart",
+        "constellation"
+      ],
+      "genres": [
+        "fantasy",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for terrain.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/terrain.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Volcanic basalt",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 1,
+          "name": "Desert dunes",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 2,
+          "name": "Agricultural fields",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 3,
+          "name": "Marsh pools",
+          "category": "Water",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 4,
+          "name": "Deciduous forest",
+          "category": "Vegetation",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 5,
+          "name": "Evergreen forest",
+          "category": "Vegetation",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 6,
+          "name": "Tropical canopy",
+          "category": "Vegetation",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 7,
+          "name": "Snowy tundra",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 8,
+          "name": "Open ocean",
+          "category": "Water",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 9,
+          "name": "Coastal shallows",
+          "category": "Water",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 10,
+          "name": "Gravel shoreline",
+          "category": "Water",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 11,
+          "name": "Sea ice",
+          "category": "Water",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 12,
+          "name": "Slate cavern floor",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 13,
+          "name": "Weathered masonry",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 14,
+          "name": "Industrial floor",
+          "category": "Interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 15,
+          "name": "Quiet star field",
+          "category": "Celestial",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        }
+      ]
+    },
+    {
+      "collectionId": "6b5734a2-ba03-433a-ab27-45b276408a1b",
+      "collectionName": "Settlements and landmarks",
+      "assetId": "df31e413-7f27-48a1-a794-9c7594ebb744",
+      "assetName": "Settlements and landmarks",
+      "assetVersion": 1,
+      "packageAssetId": "df31e413-7f27-48a1-a794-9c7594ebb744",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/settlement/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "d6193439861c5e36fdeeb0dfd2a25f7b38dedda126393cb8d9819bf783000e29",
+      "portablePackage": "/atlas-v2/environments/settlement/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "world",
+        "continental",
+        "regional",
+        "settlement",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical fantasy",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for settlement.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/settlement.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Timber tavern",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 1,
+          "name": "Stone civic hall",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 2,
+          "name": "Red-roof shop",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 3,
+          "name": "Fortified tower",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 4,
+          "name": "Modern home",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 5,
+          "name": "Corner supermarket",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 6,
+          "name": "Office block",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 7,
+          "name": "Plaza fountain",
+          "category": "Decorations",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Frontier habitat",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 9,
+          "name": "Greenhouse dome",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 10,
+          "name": "Technology station",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 11,
+          "name": "Civic spire",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 12,
+          "name": "Stone bridge",
+          "category": "Infrastructure",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 13,
+          "name": "Rail crossing",
+          "category": "Infrastructure",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Mountain ridge marker",
+          "category": "Terrain",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Terrain and backgrounds"
+        },
+        {
+          "index": 15,
+          "name": "Landmark obelisk",
+          "category": "Decorations",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "f9d00f63-1dae-4ab4-a6c6-25312ad18f3a",
+      "collectionName": "Rooms and furnishings",
+      "assetId": "32bea45d-5bae-4f35-a8f9-b0d21f78f2da",
+      "assetName": "Rooms and furnishings",
+      "assetVersion": 1,
+      "packageAssetId": "32bea45d-5bae-4f35-a8f9-b0d21f78f2da",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/interiors/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "a21898c1529fc5345f7783617e1bd6a9d378d9a5c15a580138130f99c3dc9b9d",
+      "portablePackage": "/atlas-v2/environments/interiors/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "building",
+        "interior",
+        "settlement",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical fantasy",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for interiors.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/interiors.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Tavern counter",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 1,
+          "name": "Bookshelf",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 2,
+          "name": "Worktable",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 3,
+          "name": "Stone brazier",
+          "category": "Decorations",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Office desk",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 5,
+          "name": "Office partition",
+          "category": "Interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Diner booth",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 7,
+          "name": "Industrial shelves",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 8,
+          "name": "Laboratory bench",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Medical bed",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 10,
+          "name": "Bridge console",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 11,
+          "name": "Server rack",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 12,
+          "name": "Passenger seats",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 13,
+          "name": "Cargo locker",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Crew bunk",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 15,
+          "name": "Industrial drum",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "59f9052d-93b3-4667-a536-0b1913dcda97",
+      "collectionName": "Caves, mines and utilities",
+      "assetId": "55f6cb66-8d5e-475d-aeb7-a7435d0d56c7",
+      "assetName": "Caves, mines and utilities",
+      "assetVersion": 1,
+      "packageAssetId": "55f6cb66-8d5e-475d-aeb7-a7435d0d56c7",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/underground/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "e40b5a1322986ff22c59b88347278faffba0e1aaf715e53b7311b9061e9849be",
+      "portablePackage": "/atlas-v2/environments/underground/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "underground",
+        "interior",
+        "settlement",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical fantasy",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for underground.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/underground.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Barred gate",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 1,
+          "name": "Drainage grate",
+          "category": "Utilities",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Utility passages and infrastructure"
+        },
+        {
+          "index": 2,
+          "name": "Maintenance hatch",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 3,
+          "name": "Iron ladder",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 4,
+          "name": "Stone support",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 5,
+          "name": "Cavern spires",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Loose rubble",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 7,
+          "name": "Chasm mouth",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Mine bracing",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 9,
+          "name": "Mine cart",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Ore pile",
+          "category": "Underground",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 11,
+          "name": "Water wheel",
+          "category": "Utilities",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Utility passages and infrastructure"
+        },
+        {
+          "index": 12,
+          "name": "Ruined column",
+          "category": "Structures",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Building exteriors and placement anchors"
+        },
+        {
+          "index": 13,
+          "name": "Sarcophagus",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 14,
+          "name": "Underground crates",
+          "category": "Furniture",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Room arrangements and portable construction kits"
+        },
+        {
+          "index": 15,
+          "name": "Pipe junction",
+          "category": "Utilities",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Utility passages and infrastructure"
+        }
+      ]
+    },
+    {
+      "collectionId": "627e328b-2a41-4e5e-aee8-6ee222fbce97",
+      "collectionName": "Ships, spacecraft and vehicles",
+      "assetId": "a5780224-15d5-4327-a44c-ee1b13c2ba5c",
+      "assetName": "Ships, spacecraft and vehicles",
+      "assetVersion": 1,
+      "packageAssetId": "a5780224-15d5-4327-a44c-ee1b13c2ba5c",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/mobile/v1/tiles-64.png",
+      "imageWidth": 320,
+      "imageHeight": 192,
+      "sha256": "a64fe100d00a7703692995e34be0a93d5e81b900499ce541c58e7475b61ffb32",
+      "portablePackage": "/atlas-v2/environments/mobile/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 5,
+      "rows": 3,
+      "families": [
+        "world",
+        "continental",
+        "regional",
+        "settlement",
+        "mobile",
+        "interior",
+        "local",
+        "tactical",
+        "star-system"
+      ],
+      "genres": [
+        "historical fantasy",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for mobile.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/mobile.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Sailing ship",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            7
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 1,
+          "name": "Steamship",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            8
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 2,
+          "name": "Cargo vessel",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            8
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 3,
+          "name": "Submarine",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            7
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Rail engine",
+          "category": "Vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 5,
+          "name": "Passenger aircraft",
+          "category": "Vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Cargo truck",
+          "category": "Vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 7,
+          "name": "Tracked crawler",
+          "category": "Vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Cargo spacecraft",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Station hub",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Airlock",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 11,
+          "name": "Hangar door",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 12,
+          "name": "Timber deck hatch",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 13,
+          "name": "Mast and sail",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Engine machinery",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 256,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "2e03ee16-948c-460a-ae06-c04fa702a736",
+      "collectionName": "Stars, planets and galaxies",
+      "assetId": "2f0ff803-6ef1-479d-aa1d-0c1d4ba67caf",
+      "assetName": "Stars, planets and galaxies",
+      "assetVersion": 1,
+      "packageAssetId": "2f0ff803-6ef1-479d-aa1d-0c1d4ba67caf",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/celestial/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "d24221d6cdf7c82e87f7a4b551007416f67bba589845765fb4bc61f63947e58a",
+      "portablePackage": "/atlas-v2/environments/celestial/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "galaxy",
+        "star-system",
+        "constellation",
+        "sky-chart"
+      ],
+      "genres": [
+        "fantasy",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original commissioned project artwork with retained ImageGen provenance.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for celestial.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/celestial.png",
+        "/atlas-v2/environments/sources/generation.json",
+        "/atlas-v2/environments/sources/fictional-planet.png"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Golden sun",
+          "category": "Stars",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 1,
+          "name": "Blue star",
+          "category": "Stars",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 2,
+          "name": "Red star",
+          "category": "Stars",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 3,
+          "name": "White star",
+          "category": "Stars",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Rocky planet",
+          "category": "Planets",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 5,
+          "name": "Terrestrial planet",
+          "category": "Planets",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Gas giant",
+          "category": "Planets",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 7,
+          "name": "Ringed planet",
+          "category": "Planets",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Cratered moon",
+          "category": "Moons",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Asteroid field",
+          "category": "Small bodies",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Comet",
+          "category": "Small bodies",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            4,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 11,
+          "name": "Nebula",
+          "category": "Deep sky",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 12,
+          "name": "Black hole",
+          "category": "Deep sky",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            5,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 13,
+          "name": "Spiral galaxy",
+          "category": "Deep sky",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            6,
+            6
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Orbital station",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 15,
+          "name": "Celestial waypoint",
+          "category": "Markers",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "fbbd3914-00b9-41c1-a6c3-7b442f6d7547",
+      "collectionName": "Railway cars and interiors",
+      "assetId": "8998cf56-74db-4266-aebc-19ca25789ac0",
+      "assetName": "Railway cars and interiors",
+      "assetVersion": 1,
+      "packageAssetId": "8998cf56-74db-4266-aebc-19ca25789ac0",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/railway/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "942e0d36062ce164abae11cd39b16c6241d2c4bdeed3b1995f2e5ee9ffa9153a",
+      "portablePackage": "/atlas-v2/environments/railway/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical",
+        "modern"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for railway.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/railway.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Steam locomotive",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 1,
+          "name": "Passenger coach",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 2,
+          "name": "Freight boxcar",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 3,
+          "name": "Loaded flatcar",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 4,
+          "name": "Rail caboose",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 5,
+          "name": "Tank car",
+          "category": "Rail vehicles",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Matching train consist"
+        },
+        {
+          "index": 6,
+          "name": "Rail coupling",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Couplings or door/entrance markers"
+        },
+        {
+          "index": 7,
+          "name": "Buffer stop",
+          "category": "Rail infrastructure",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Coach seats",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Luggage shelf",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Coach access door",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Couplings or door/entrance markers"
+        },
+        {
+          "index": 11,
+          "name": "Strapped freight crates",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 12,
+          "name": "Coach gangway",
+          "category": "Rail connections",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Couplings or door/entrance markers"
+        },
+        {
+          "index": 13,
+          "name": "Brake cabinet",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Coach floor panel",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 15,
+          "name": "Coach wall panel",
+          "category": "Rail interiors",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "03e05f4b-b990-4ae3-a149-1a0d2130a045",
+      "collectionName": "Railway track",
+      "assetId": "91836573-6a4e-4913-ac5b-ac864631b20b",
+      "assetName": "Railway track",
+      "assetVersion": 1,
+      "packageAssetId": "91836573-6a4e-4913-ac5b-ac864631b20b",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/rail-track/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "8c795116f55aeeed30fbdf7d926633eeef0e75a69b6cfa81487a7403ee3a67b3",
+      "portablePackage": "/atlas-v2/environments/rail-track/v1/package.zip",
+      "classification": "tile-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "regional",
+        "settlement",
+        "building",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical",
+        "modern"
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original compatible rail bitmap frames generated from the recorded N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "scripts/atlas-v2-rail-track-art.ts",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [
+        {
+          "id": "Ballasted railway",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Isolated siding",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 1,
+          "name": "North end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 2,
+          "name": "East end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 3,
+          "name": "North-east curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 4,
+          "name": "South end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 5,
+          "name": "North-south track",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 6,
+          "name": "East-south curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 7,
+          "name": "East turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 8,
+          "name": "West end",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 9,
+          "name": "North-west curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 10,
+          "name": "East-west track",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 11,
+          "name": "North turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 12,
+          "name": "South-west curve",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 13,
+          "name": "West turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 14,
+          "name": "South turnout",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        },
+        {
+          "index": 15,
+          "name": "Four-way crossing",
+          "category": "Railway track",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Cardinal painted rail networks"
+        }
+      ]
+    },
+    {
+      "collectionId": "e84127ad-e7b9-4f7a-a8f5-1ed68d244ca8",
+      "collectionName": "Ship decks and station modules",
+      "assetId": "1cc3a4c7-08f5-43de-a9e9-9fab71b80eea",
+      "assetName": "Ship decks and station modules",
+      "assetVersion": 1,
+      "packageAssetId": "1cc3a4c7-08f5-43de-a9e9-9fab71b80eea",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/decks/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "7637789d90fd61440092c014f37abad6064bb13667a078d106a04195f7f166c4",
+      "portablePackage": "/atlas-v2/environments/decks/v1/package.zip",
+      "classification": "object-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical",
+        "star-system"
+      ],
+      "genres": [
+        "historical",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for decks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/decks.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Rowing launch",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 1,
+          "name": "Steering helm",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 2,
+          "name": "Rope capstan",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 3,
+          "name": "Porthole wall",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Timber gangplank",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 5,
+          "name": "Deck provisions",
+          "category": "Maritime",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Maritime bulkhead door",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 7,
+          "name": "Cargo hatch",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 8,
+          "name": "Pressurized habitat",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            5
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Observation window",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Docking collar",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            3,
+            3
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 11,
+          "name": "Pressurized corridor",
+          "category": "Access",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            4
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Entrance markers for separately connected maps"
+        },
+        {
+          "index": 12,
+          "name": "Cargo tie-down panel",
+          "category": "Spacecraft",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 13,
+          "name": "Coolant cabinet",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Air duct junction",
+          "category": "Utilities",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Utility passages and infrastructure"
+        },
+        {
+          "index": 15,
+          "name": "Life-support pods",
+          "category": "Equipment",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "57a7ede4-4f42-468b-ab24-1a8c6841d76e",
+      "collectionName": "Utility pipe networks",
+      "assetId": "b807c39c-5a68-492a-ade0-c8097a27c1fc",
+      "assetName": "Utility pipe networks",
+      "assetVersion": 1,
+      "packageAssetId": "b807c39c-5a68-492a-ade0-c8097a27c1fc",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/utility-pipes/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "fb107ad5423ccfda43122cf04fbb72a3a289c0486259f14e4d229403efefbe50",
+      "portablePackage": "/atlas-v2/environments/utility-pipes/v1/package.zip",
+      "classification": "tile-sheet",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "settlement",
+        "building",
+        "interior",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical",
+        "modern",
+        "science fiction"
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original utility network artwork created for Serrian Tide.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original bitmapped pipe and valve architecture computed from the N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "scripts/atlas-v2-rail-track-art.ts",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [
+        {
+          "id": "Utility pipe network",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Utility cap",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 1,
+          "name": "North pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 2,
+          "name": "East pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 3,
+          "name": "North-east elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 4,
+          "name": "South pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 5,
+          "name": "North-south utility pipe",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 6,
+          "name": "East-south elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 7,
+          "name": "East pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 8,
+          "name": "West pipe end",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 9,
+          "name": "North-west elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 10,
+          "name": "East-west utility pipe",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 11,
+          "name": "North pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 12,
+          "name": "South-west elbow",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 13,
+          "name": "West pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 14,
+          "name": "South pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 15,
+          "name": "Four-way pipe junction",
+          "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        }
+      ]
+    }
+  ]
+}

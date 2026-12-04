@@ -1,6 +1,7 @@
 import { compressChunk, emptyMap, expandChunk, expandChunkMask, compressOverlayChunk, mapDocument, type MapChunk, type MapDocument, type MapTileValue } from "./map-document";
 import {MapTerrainIndex,type MapConstructionSketch} from "./map-geography";
 import type { MapPoint } from "./model";
+import { requireUnprotectedArea } from "./map-edit-protection";
 
 export type MapDraft = { document: MapDocument; bodies: Record<string, MapChunk>; baseChunks?: MapDocument["chunks"]; sketch?:MapConstructionSketch };
 export type PaintTool = "brush" | "erase" | "reset" | "fill" | "line" | "rectangle" | "outline";
@@ -43,9 +44,10 @@ export function mapMutation(draft: MapDraft) {
   }
   return row;
  }
- function editable(layer: string) {
+ function editable(layer: string, x: number, y: number) {
   const found=document.layers.find(l=>l.id===layer);
   if(!found||found.locked)throw Error("Choose an unlocked layer");
+  if (document.protectedAreas?.length) requireUnprotectedArea(document, layer, {x0:x,y0:y,x1:x+1,y1:y+1});
  }
  return {
   document,
@@ -59,17 +61,17 @@ export function mapMutation(draft: MapDraft) {
   set(layer:string,x:number,y:number,tile:MapTileValue|null,explicit=false) {
    if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return;
-   editable(layer);const row=chunk(layer,x,y),n=y%32*32+x%32,current=row.mask&&!row.mask[n]?terrain.tileAt(layer,x,y):row.cells[n];if(!sameTile(current,tile)||explicit&&row.mask&&!row.mask[n]){row.dirty=true;if(row.mask&&!explicit&&sameTile(terrain.tileAt(layer,x,y),tile)){row.mask[n]=0;row.cells[n]=null;}else{row.cells[n]=tile;if(row.mask)row.mask[n]=1;}}
+   editable(layer,x,y);const row=chunk(layer,x,y),n=y%32*32+x%32,current=row.mask&&!row.mask[n]?terrain.tileAt(layer,x,y):row.cells[n];if(!sameTile(current,tile)||explicit&&row.mask&&!row.mask[n]){row.dirty=true;if(row.mask&&!explicit&&sameTile(terrain.tileAt(layer,x,y),tile)){row.mask[n]=0;row.cells[n]=null;}else{row.cells[n]=tile;if(row.mask)row.mask[n]=1;}}
   },
   reset(layer:string,x:number,y:number){
    if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return;
-   editable(layer);const row=chunk(layer,x,y);if(!row.mask)throw Error("Reset to base terrain needs the reviewed construction format.");const n=y%32*32+x%32;if(row.mask[n]){row.mask[n]=0;row.cells[n]=null;row.dirty=true;}
+   editable(layer,x,y);const row=chunk(layer,x,y);if(!row.mask)throw Error("Reset to base terrain needs the reviewed construction format.");const n=y%32*32+x%32;if(row.mask[n]){row.mask[n]=0;row.cells[n]=null;row.dirty=true;}
   },
   metadata(layer:string,x:number,y:number,value:MapChunk["mechanics"][string]|null) {
    if(document.wrapEastWest)x=((x%document.width)+document.width)%document.width;
    if(x<0||y<0||x>=document.width||y>=document.height)return;
-   editable(layer);const row=chunk(layer,x,y),key=String(y%32*32+x%32);
+   editable(layer,x,y);const row=chunk(layer,x,y),key=String(y%32*32+x%32);
    if(canonicalMapJson(row.mechanics[key]??null)===canonicalMapJson(value))return;row.dirty=true;if(value)row.mechanics[key]=value;else delete row.mechanics[key];
   },
   async finish():Promise<MapDraft> {

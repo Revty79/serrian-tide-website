@@ -1,0 +1,197 @@
+import "server-only";
+import sharp from "sharp";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { objectDrawing } from "@/features/map-rendering/model";
+import type { MapTileValue } from "@/features/map-rendering/map-document";
+import { terrainOutline } from "@/features/map-rendering/map-geography";
+import { sameTile } from "@/features/map-rendering/map-edit";
+import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
+import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
+import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
+import type { preparePixelMapExport } from "./pixel-map-export-source";
+import { exportXml } from "./atlas-export-image";
+import { WorldError } from "./world-errors";
+
+type Source = Awaited<ReturnType<typeof preparePixelMapExport>>;
+type Dimensions = { width: number; height: number };
+const photo = (bytes: Buffer) => `data:image/png;base64,${bytes.toString("base64")}`;
+const svgOpen = (size: Dimensions, viewBox = `0 0 ${size.width} ${size.height}`) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size.width}" height="${size.height}" viewBox="${viewBox}">`;
+const rect = (x: number, y: number, width: number, height: number, fill: string, opacity = 1) =>
+  `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${fill}" opacity="${opacity}"/>`;
+
+function paint(source: Source, options: PixelMapExportOptions, area: PixelExportBounds, size: Dimensions) {
+  const { reader, assets } = source;
+  const defs = new Map<string, string>(), pins = new Map(reader.artwork.map((art, n) => [art.id, { ...art, name: `sheet${n}` }]));
+  const view = `${area.x} ${area.y} ${area.width} ${area.height}`;
+  const unit = Math.max(area.width / size.width, area.height / size.height);
+  const wrap = reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0];
+  const detail = options.rendering === "detail";
+  const background = options.background === "dark" ? "#1e2530" : options.background === "white" || options.format === "jpeg" || options.format === "pdf" ? "#ffffff" : "none";
+  const layers: string[] = [];
+  let drawCount = 0;
+  function tileStamp(tile: MapTileValue, x: number, y: number, width: number, height: number) {
+    const art = pins.get(tile.artwork), image = assets.get(tile.artwork);
+    if (!art || !image) throw new WorldError("A required exact artwork image was unavailable while rendering.", 409);
+    const sheet = art.name, frame = `${sheet}f${tile.frame}`, pixels = art.framePixels;
+    if (!defs.has(sheet)) defs.set(sheet, `<image id="${sheet}" width="${pixels * art.columns}" height="${pixels * art.rows}" xlink:href="${image}"/>`);
+    if (!defs.has(frame)) defs.set(frame, `<symbol id="${frame}" viewBox="${tile.frame % art.columns * pixels} ${Math.floor(tile.frame / art.columns) * pixels} ${pixels} ${pixels}" preserveAspectRatio="none"><use xlink:href="#${sheet}"/></symbol>`);
+    return `<use xlink:href="#${frame}" x="${x}" y="${y}" width="${width}" height="${height}" shape-rendering="crispEdges" image-rendering="optimizeSpeed"/>`;
+  }
+  function fill(tile: MapTileValue) {
+    const art = pins.get(tile.artwork);
+    if (!art) throw new WorldError("A required artwork pin is unavailable.", 409);
+    if (!detail && reader.cartographic) {
+      const color = art.id === "starter" ? starterOverviewColor(art.version, tile.frame) : bundledOverviewColor(art.id, art.version, tile.frame);
+      if (color) return color;
+    }
+    const key = `${art.name}p${tile.frame}t${tile.turn ?? 0}x${+!!tile.mirrorX}y${+!!tile.mirrorY}`;
+    if (!defs.has(key)) {
+      const stamp = tileStamp(tile, -.5, -.5, 1, 1);
+      defs.set(key, `<pattern id="${key}" width="1" height="1" patternUnits="userSpaceOnUse"><g transform="translate(.5 .5) rotate(${(tile.turn ?? 0) * 90}) scale(${tile.mirrorX ? -1 : 1} ${tile.mirrorY ? -1 : 1})">${stamp}</g></pattern>`);
+    }
+    return `url(#${key})`;
+  }
+  for (const [index, layer] of reader.layers.entries()) {
+    const tiles = [], base = [], cutouts = [], drawings = [];
+    const features = reader.geography?.filter(feature => feature.layer === layer.id) ?? [];
+    if (detail) {
+      for (let y = area.y; y < area.y + area.height; y++) {
+        let start = area.x, tile = reader.tileAt(layer.id, start, y);
+        for (let x = start + 1; x <= area.x + area.width; x++) {
+          const next = x < area.x + area.width ? reader.tileAt(layer.id, x, y) : null;
+          if (sameTile(tile, next) && x < area.x + area.width) continue;
+          if (tile) tiles.push(rect(start, y, x - start, 1, fill(tile)));
+          start = x;
+          tile = next;
+        }
+      }
+    } else {
+      if (layer.background) base.push(rect(area.x, area.y, area.width, area.height, fill(layer.background)));
+      for (const feature of features) if (feature.kind === "terrain" || feature.kind === "route") for (const offset of wrap) {
+        const points = terrainOutline(feature).map(point => `${point.x + offset},${point.y}`).join(" ");
+        if (feature.kind === "terrain") base.push(`<polygon points="${points}" fill="${fill(feature.tile)}" fill-rule="evenodd"/>`);
+        else base.push(`<polyline points="${points}" fill="none" stroke="${fill(feature.tile)}" stroke-width="${feature.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      }
+      for (const span of reader.overviewSpans?.(layer.id, { x0: area.x, y0: area.y, x1: area.x + area.width, y1: area.y + area.height }) ?? []) {
+        if (span.clear) cutouts.push(rect(span.x, span.y, span.width, span.height, "#000000", span.opacity));
+        if (span.tile) tiles.push(rect(span.x, span.y, span.width, span.height, fill(span.tile), span.opacity));
+      }
+    }
+    for (const object of reader.objects.filter(object => object.layer === layer.id)) for (const offset of wrap) {
+      const pose = objectDrawing(object), x = pose.x + offset;
+      if (x + pose.width < area.x || x - pose.width > area.x + area.width || pose.y + pose.height < area.y || pose.y - pose.height > area.y + area.height) continue;
+      drawings.push(`<g transform="translate(${x} ${pose.y}) rotate(${pose.turn * 90}) scale(${pose.mirrorX ? -1 : 1} ${pose.mirrorY ? -1 : 1})">${tileStamp(object.tile, -pose.width / 2, -pose.height / 2, pose.width, pose.height)}</g>`);
+    }
+    for (const feature of features) for (const offset of wrap) {
+      if (feature.kind === "boundary") {
+        const points = terrainOutline(feature, reader.sky).map(point => `${point.x + offset},${point.y}`).join(" ");
+        const tag = feature.closed ? "polygon" : "polyline";
+        drawings.push(`<${tag} points="${points}" fill="none" stroke="${feature.color}" stroke-width="${unit * feature.width}"/>`);
+      }
+      if (feature.kind === "marker") drawings.push(tileStamp(feature.tile, feature.point.x + offset - feature.size * unit / 2, feature.point.y - feature.size * unit / 2, feature.size * unit, feature.size * unit));
+      if (options.labels && (feature.kind === "label" || feature.kind === "marker" && feature.showName)) {
+        drawings.push(`<text x="${feature.point.x + offset}" y="${feature.point.y - 6 * unit}" font-family="sans-serif" font-size="${unit * (feature.kind === "label" ? feature.size : 14)}" text-anchor="middle" fill="${feature.kind === "label" ? feature.color : "#ffe3a1"}" stroke="#101722" stroke-width="${unit * .35}">${exportXml(feature.name)}</text>`);
+      }
+    }
+    const id = `cut${index}`;
+    if (cutouts.length) defs.set(id, `<mask id="${id}" maskUnits="userSpaceOnUse" x="${area.x}" y="${area.y}" width="${area.width}" height="${area.height}">${rect(area.x, area.y, area.width, area.height, "#ffffff")}${cutouts.join("")}</mask>`);
+    layers.push(`<g opacity="${layer.opacity}"><g${cutouts.length ? ` mask="url(#${id})"` : ""}>${base.join("")}</g>${tiles.join("")}${drawings.join("")}</g>`);
+    drawCount += tiles.length + base.length + cutouts.length + drawings.length;
+    if (drawCount > 120_000) throw new WorldError("This scene is too dense for the selected export. Use a smaller area or fewer layers.", 413);
+  }
+  let grid = "";
+  if (options.grid) {
+    for (let n = 0; n <= area.width; n++) grid += `M${area.x + n} ${area.y}V${area.y + area.height}`;
+    for (let n = 0; n <= area.height; n++) grid += `M${area.x} ${area.y + n}H${area.x + area.width}`;
+    grid = `<path d="${grid}" stroke="#687887" stroke-opacity=".74" stroke-width="${unit * .7}"/>`;
+  }
+  return `${svgOpen(size, view)}<defs>${[...defs.values()].join("")}</defs>${rect(area.x, area.y, area.width, area.height, background)}${layers.join("")}${grid}</svg>`;
+}
+
+function linesFor(source: Source, options: PixelMapExportOptions) {
+  const scale = source.document.calibration;
+  const range = options.area;
+  return [
+    ...(options.scale ? [scale ? `One logical cell represents ${scale.x} by ${scale.y} ${scale.unit}.` : "Illustrative map. No physical distance is assigned."] : []),
+    ...(options.legend ? [`Saved ${options.rendering} · ${range.width} by ${range.height} cells · ${options.grid ? "Grid shows each logical cell" : "Cell grid hidden"}`] : []),
+    ...source.credits,
+  ];
+}
+
+function textBlock(title: string, captions: string[], width: number, font = 13) {
+  const maxChars = Math.max(12, Math.floor((width - 24) / (font * .66)));
+  const wrap = (line: string, limit: number) => line.match(new RegExp(`.{1,${limit}}(?:\\s|$)|.{1,${limit}}`, "gu")) ?? [];
+  const lines = captions.flatMap(line => wrap(line, maxChars));
+  const heading = title ? wrap(title, Math.max(8, Math.floor(maxChars / 1.45))) : [];
+  const height = heading.length * font * 2.1 + lines.length * font * 1.4 + 16;
+  if (height > 1_500) throw new WorldError("The required attribution does not fit this export. Choose a wider output.", 413);
+  return {
+    height: Math.ceil(height),
+    svg: (offset: number) => {
+      const position = offset + 13;
+      return `${rect(0, offset, width, height, "#f5f2eb")}<text x="12" y="${position}" fill="#18222b" font-family="sans-serif" font-size="${font}">${heading.map((line, index) => `<tspan x="12" dy="${font * (index ? 1.55 : .76)}" font-size="${font * 1.45}" font-weight="bold">${exportXml(line.trim())}</tspan>`).join("")}${lines.map(line => `<tspan x="12" dy="${font * 1.4}">${exportXml(line.trim())}</tspan>`).join("")}</text>`;
+    },
+  };
+}
+
+async function toPng(svg: string) {
+  if (Buffer.byteLength(svg) > PIXEL_EXPORT_MAX_BYTES) throw new WorldError("The source scene exceeds the export allowance. Choose fewer layers or a smaller area.", 413);
+  return sharp(Buffer.from(svg), { limitInputPixels: 24_000_000 }).timeout({ seconds: 15 }).png().toBuffer();
+}
+
+async function raster(source: Source, options: PixelMapExportOptions, area = options.area) {
+  const size = pixelExportSize(area, options.longEdge);
+  return { size, bytes: await toPng(paint(source, options, area, size)) };
+}
+
+export async function renderPixelMapOutput(source: Source, options: PixelMapExportOptions) {
+  const lines = linesFor(source, options);
+  const title = options.title ? source.title : "";
+  if (options.format === "pdf") {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(source.title);
+    const marks = await pdf.embedFont(StandardFonts.Helvetica);
+    const dimensions = planPixelMapPrint({ ...options, print: "fit" },0,0);
+    const available = dimensions.width - 2 * dimensions.margin;
+    const heading = textBlock(title, [], Math.round(available * 2), 19);
+    const attribution = textBlock("", lines, Math.round(available * 2), 15);
+    const header = title ? Math.max(30,heading.height / 2 + 4) : 18;
+    const footer = lines.length ? Math.max(80,attribution.height / 2 + 22) : 24;
+    const print = planPixelMapPrint(options,header,footer);
+    const titleImage = title ? await pdf.embedPng(await toPng(`${svgOpen({ width: Math.round(available * 2), height: heading.height })}${heading.svg(0)}</svg>`)) : undefined;
+    const creditImage = lines.length ? await pdf.embedPng(await toPng(`${svgOpen({ width: Math.round(available * 2), height: attribution.height })}${attribution.svg(0)}</svg>`)) : undefined;
+    let totalBytes = 0;
+    for (const area of print.pages) {
+      const page = pdf.addPage([print.width, print.height]);
+      const { bytes } = await raster(source, options, area);
+      totalBytes += bytes.length;
+      if (totalBytes > PIXEL_EXPORT_MAX_BYTES) throw new WorldError("These exact print pages exceed 32 MiB. Choose a smaller map area or lower resolution.", 413);
+      const image = await pdf.embedPng(bytes);
+      const width = area.width * print.cell, height = area.height * print.cell;
+      const left = print.margin, bottom = print.height - print.margin - header - height;
+      page.drawImage(image, { x: left, y: bottom, width, height });
+      if (titleImage) page.drawImage(titleImage,
+        { x: left, y: print.height - print.margin - heading.height / 2, width: available, height: heading.height / 2 });
+      if (creditImage) page.drawImage(creditImage,
+        { x: left, y: print.margin + 17, width: available, height: attribution.height / 2 });
+      const folio = `Tile ${area.row}.${area.column} | Columns ${area.x + 1}-${area.x + area.width}, rows ${area.y + 1}-${area.y + area.height}${options.print === "tiled" ? ` | ${options.cellMm} mm per 3 ft cell | Print at 100%` : ""}`;
+      page.drawText(folio, { x: left, y: print.margin + 5, font: marks, size: 8 });
+      if (options.print === "tiled") for (const x of [left, left + width]) for (const y of [bottom, bottom + height]) {
+        page.drawLine({ start: { x: x - 3, y }, end: { x: x + 3, y }, thickness: .4 });
+        page.drawLine({ start: { x, y: y - 3 }, end: { x, y: y + 3 }, thickness: .4 });
+      }
+    }
+    return { bytes: Buffer.from(await pdf.save()), contentType: "application/pdf" };
+  }
+
+  const map = await raster(source, options);
+  const hasText = !!title || lines.length > 0;
+  const width = hasText ? Math.max(256, map.size.width) : map.size.width;
+  const block = textBlock(title, lines, width);
+  const size = { width, height: map.size.height + (hasText ? block.height : 0) };
+  const boxed = `${svgOpen(size)}<title>${exportXml(title || "Saved Atlas map")}</title><desc>Flattened raster map artwork with vector export captions.</desc><image x="${(width - map.size.width) / 2}" y="0" width="${map.size.width}" height="${map.size.height}" xlink:href="${photo(map.bytes)}"/>${hasText ? block.svg(map.size.height) : ""}</svg>`;
+  if (options.format === "svg") return { bytes: Buffer.from(boxed), contentType: "image/svg+xml" };
+  if (options.format === "png") return { bytes: hasText ? await toPng(boxed) : map.bytes, contentType: "image/png" };
+  return { bytes: await sharp(hasText ? await toPng(boxed) : map.bytes).flatten({ background: "#ffffff" }).jpeg({ quality: options.quality }).toBuffer(), contentType: "image/jpeg" };
+}

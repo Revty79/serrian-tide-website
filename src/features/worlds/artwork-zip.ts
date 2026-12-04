@@ -6,12 +6,12 @@ const fail = (reason: string): never => { throw Error(`Unsafe artwork ZIP: ${rea
 const safeName = (name: string) => name === "manifest.json" || /^images\/[a-zA-Z0-9_-]+\.(png|webp|jpg|jpeg)$/.test(name);
 /** No extraction, filesystem paths, network requests, executable members or ZIP64.
  * Local/central metadata, offsets, declared/actual sizes and CRC all must agree. */
-export function readArtworkZip(bytes: Buffer): Map<string, Buffer> {
+export function readArtworkZip(bytes: Buffer, {manifestOnly=false}: {manifestOnly?:boolean} = {}): Map<string, Buffer> {
   if (bytes.length < 22 || bytes.length > ARTWORK_LIMITS.packageBytes) fail("size outside the 64 MiB allowance");
   const end = bytes.length - 22;
   if (bytes.readUInt32LE(end) !== 0x06054b50 || bytes.readUInt16LE(end + 20) !== 0 || bytes.readUInt16LE(end + 4) || bytes.readUInt16LE(end + 6)) fail("only one ordinary archive with no trailer or comment is supported");
   const count = bytes.readUInt16LE(end + 10), centralSize = bytes.readUInt32LE(end + 12), centralStart = bytes.readUInt32LE(end + 16);
-  if (!count || count > ARTWORK_LIMITS.files || count !== bytes.readUInt16LE(end + 8) || centralStart + centralSize !== end) fail("invalid directory bounds");
+  if (!count || count > ARTWORK_LIMITS.files || manifestOnly&&count!==1 || count !== bytes.readUInt16LE(end + 8) || centralStart + centralSize !== end) fail("invalid directory bounds");
   const files = new Map<string, Buffer>(), ranges: [number, number][] = []; let at = centralStart, total = 0;
   const nameDecoder = new TextDecoder("utf-8", { fatal: true });
   for (let n = 0; n < count; n++) {
@@ -19,7 +19,7 @@ export function readArtworkZip(bytes: Buffer): Map<string, Buffer> {
     const flags = bytes.readUInt16LE(at + 8), method = bytes.readUInt16LE(at + 10), crc = bytes.readUInt32LE(at + 16), packed = bytes.readUInt32LE(at + 20), size = bytes.readUInt32LE(at + 24), nameLength = bytes.readUInt16LE(at + 28), extra = bytes.readUInt16LE(at + 30), comment = bytes.readUInt16LE(at + 32), offset = bytes.readUInt32LE(at + 42), mode = bytes.readUInt32LE(at + 38) >>> 16;
     if (at + 46 + nameLength + extra + comment > end || !nameLength || nameLength > 180 || flags & ~0x800 || ![0, 8].includes(method) || extra || comment || bytes.readUInt16LE(at + 34) || mode && (mode & 0xf000) !== 0x8000) fail("unsupported flags, links, directories or extended members");
     const name = nameDecoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)), cap = name === "manifest.json" ? ARTWORK_LIMITS.manifestBytes : ARTWORK_LIMITS.imageBytes;
-    if (!safeName(name) || files.has(name) || size < 1 || size > cap || packed < 1 || size > packed * 200 || (total += size) > ARTWORK_LIMITS.packageBytes) fail("member name, duplicate, size or compression budget");
+    if (!safeName(name) || manifestOnly&&name!=="manifest.json" || files.has(name) || size < 1 || size > cap || packed < 1 || size > packed * 200 || (total += size) > ARTWORK_LIMITS.packageBytes) fail("member name, duplicate, size or compression budget");
     if (offset + 30 > centralStart || bytes.readUInt32LE(offset) !== 0x04034b50 || bytes.readUInt16LE(offset + 6) !== flags || bytes.readUInt16LE(offset + 8) !== method || bytes.readUInt32LE(offset + 14) !== crc || bytes.readUInt32LE(offset + 18) !== packed || bytes.readUInt32LE(offset + 22) !== size || bytes.readUInt16LE(offset + 26) !== nameLength || bytes.readUInt16LE(offset + 28) !== 0) fail("local and central headers disagree");
     const begin = offset + 30 + nameLength, finish = begin + packed;
     if (finish > centralStart || !bytes.subarray(offset + 30, begin).equals(bytes.subarray(at + 46, at + 46 + nameLength)) || ranges.some(([a, b]) => offset < b && finish > a)) fail("overlapping or redirected member");

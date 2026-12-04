@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
 import { emptyMap, type MapDocument } from "../src/features/map-rendering/map-document";
@@ -137,7 +137,27 @@ async function main() {
     assert.deepEqual((await maps.getPixelMap(a.actor, a.worldId, a.appearanceId, beforeA.revision)).document, beforeA.document);
     assert.deepEqual(await maps.getPixelMap(b.actor, b.worldId, b.appearanceId), beforeB);
     assert.equal((await maps.getPixelMap(owner, worldId, expanded.mapId)).document.layers[0].background?.frame, 3);
-    await maps.changePixelMap(owner, worldId, { action: "archive", requestId: randomUUID(), mapId: expanded.mapId, revision: 2 });
+    await changeAppearance(owner,worldId,expanded.mapId,6);
+    const sourceUpdate=await as(owner,()=>releases.createSourceRelease(owner,{requestId:randomUUID(),worldId,timelineId,scope:"ordinary",published:true,confirm:true}));
+    const updates=await import("../src/features/worlds/world-continuity-update-service");
+    const collaboration=await import("../src/features/worlds/world-collaboration-service");
+    const proof={clientId:randomUUID(),token:randomBytes(32).toString("hex"),fence:0};
+    const asEditor=<T,>(work:()=>Promise<T>)=>withWorldRequestAuthority({
+      userId:a.actor,sessionId:`session-${a.actor}`,proof,review:false,operationId:randomUUID(),reads:new Map(),
+    },work);
+    const control=await asEditor(()=>collaboration.changeWorldCollaboration(a.actor,a.worldId,{action:"acquire-control",requestId:randomUUID(),proof}));
+    proof.fence=control.access.editor.fence!;
+    const decision={unitKey:`pixel-map:${expanded.mapId}`,decision:"import",replaceConflict:false,unlinkRelationships:false};
+    const rejected=await asEditor(()=>updates.previewSourceUpdates(a.actor,a.worldId,{releaseId:sourceUpdate.id,decisions:[decision]}));
+    assert.ok(rejected.issues.some(issue=>issue.includes("replacement")));
+    const allowed=await asEditor(()=>updates.previewSourceUpdates(a.actor,a.worldId,{releaseId:sourceUpdate.id,decisions:[{...decision,replaceConflict:true}]}));
+    assert.deepEqual(allowed.issues,[]);
+    const apply={requestId:randomUUID(),previewId:allowed.id,confirm:true};
+    assert.deepEqual(await asEditor(()=>updates.applySourceUpdates(a.actor,a.worldId,apply)),await asEditor(()=>updates.applySourceUpdates(a.actor,a.worldId,apply)));
+    assert.equal((await maps.getPixelMap(a.actor,a.worldId,a.appearanceId)).document.layers[0].background?.frame,6);
+    assert.deepEqual(await maps.getPixelMap(b.actor,b.worldId,b.appearanceId),beforeB);
+    assert.deepEqual((await maps.getPixelMap(a.actor,a.worldId,a.appearanceId,beforeA.revision)).document,beforeA.document);
+    await maps.changePixelMap(owner, worldId, { action: "archive", requestId: randomUUID(), mapId: expanded.mapId, revision: 3 });
     const archived = await appearances.listPixelMapAppearances(owner, worldId, locationId, timelineId);
     assert.equal(archived.activeId, locationId);
     assert.equal(archived.appearances.find(row => row.id === expanded.mapId)?.archived, true);
@@ -197,7 +217,7 @@ async function main() {
         throw error;
       } finally { await context.close(); }
     });
-    const result = { passed: true, unchangedChunkBodies: counts, originalAndCampaigns: copies.length + 1, historyPrivacy: true, retainedRelationships: true, nativeBrowser:process.argv.includes("--browser") };
+    const result = { passed: true, unchangedChunkBodies: counts, originalAndCampaigns: copies.length + 1, historyPrivacy: true, retainedRelationships: true, selectiveSourceUpdate: true, nativeBrowser:process.argv.includes("--browser") };
     await writeFile(`${evidence}/5a-appearances-database.json`, JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result, null, 2));
   }, 183);

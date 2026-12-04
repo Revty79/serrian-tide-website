@@ -4,7 +4,7 @@ import {isCelestialFamily} from "@/features/map-rendering/map-family";
 import {mapTransitionsAvailable,validateMapTransitionExtent} from "./pixel-map-transitions";
 import {relocatePixelStructure,validateMobilePositions} from "./pixel-map-relocation";
 import {pixelMapLevelsAvailable,projectMapParent,validateMapConnections,validateMapLevel} from "./pixel-map-connections";
-import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase,withoutFloorPlanNotes} from "./pixel-map-geography";
+import {ordinaryMapGeography,ordinaryMapObject,ordinaryExportObject,hiddenMapPlaces,mapHasBase,withoutFloorPlanNotes} from "./pixel-map-geography";
 import type { MapChunkOverview } from "@/features/map-rendering/map-overview";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -14,7 +14,7 @@ import { worldPixelMap } from "@/db/world-pixel-map-schema";
 import { worldGeography } from "@/db/world-atlas-schema";
 import { worldCreationOperation } from "@/db/world-town-commerce-schema";
 import {pixelMapCommand} from "@/features/map-rendering/map-commands";
-import { MAP_LIMITS, mapDocument, mapChunk, validTile, type MapDocument, type MapChunk } from "@/features/map-rendering/map-document";
+import { MAP_LIMITS, mapDocument, mapChunk, validTile, expandChunk, type MapDocument, type MapChunk } from "@/features/map-rendering/map-document";
 import { mapChunkWindow, windowChunkReferences, type MapChunkWindow } from "@/features/map-rendering/map-window";
 import { worldReadAccess, worldWriteTransaction } from "./world-service";
 import { worldOrdinaryContent,lockWorldForWrite, type WorldTransaction } from "./world-access-service";
@@ -112,9 +112,9 @@ async function mapOverviews(chunks:MapDocument["chunks"]){
  if(rows.length!==hashes.length)throw new WorldError("A pinned overview is unavailable. Preserve the map and recovery evidence.",409);
  return new Map(rows.map(row=>[row.hash,row]));
 }
-export async function getPixelMap(userId: string, worldId: string, mapId: string, revision?: number, forceOrdinary = false, manifestOnly = false) {
+export async function getPixelMap(userId: string, worldId: string, mapId: string, revision?: number, forceOrdinary = false, manifestOnly = false, forExport = false) {
  const {row,current,appearance,ordinary,canReadFloorNotes}=await readMapRevision(userId,worldId,mapId,revision,forceOrdinary);
- let document=mapDocument.parse(row.document);const hidden=ordinary?await hiddenMapPlaces(db,worldId):new Set<string>();if(ordinary)document=ordinaryMapGeography(document,hidden);else if(!canReadFloorNotes)document=withoutFloorPlanNotes(document);document=await projectMapParent(db,worldId,document,ordinary);const overviews:Record<string,MapChunkOverview>={};
+ let document=mapDocument.parse(row.document);const hidden=ordinary?await hiddenMapPlaces(db,worldId):new Set<string>();if(ordinary)document=ordinaryMapGeography(document,hidden,forExport);else if(!canReadFloorNotes)document=withoutFloorPlanNotes(document);document=await projectMapParent(db,worldId,document,ordinary);const overviews:Record<string,MapChunkOverview>={};
   const windowed=manifestOnly&&await pixelMapWindowsAvailable();
  let bodies:Record<string,MapChunk>={};
  const references=ordinary?visibleChunks(document,document.chunks):document.chunks;
@@ -128,7 +128,7 @@ export async function getPixelMap(userId: string, worldId: string, mapId: string
   }
   if(ordinary){
    const layers=document.layers.filter(l=>l.visible),ids=new Set(layers.map(l=>l.id));
-   const objects=document.objects.filter(o=>ids.has(o.layer)).map(o=>ordinaryMapObject(o,hidden));
+   const objects=document.objects.filter(o=>ids.has(o.layer)&&(!forExport||ordinaryExportObject(o,hidden))).map(o=>ordinaryMapObject(o,hidden));
    const used=new Set([...Object.values(overviews).flatMap(o=>o.artwork??[]),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork),...(document.geography??[]).flatMap(f=>"tile"in f?[f.tile.artwork]:[])]);
    document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safeChunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};
   }
@@ -137,7 +137,7 @@ export async function getPixelMap(userId: string, worldId: string, mapId: string
   if(ordinary){
    const layers=document.layers.filter(l=>l.visible),ids=new Set(layers.map(l=>l.id));
    const safe=ordinaryChunkBodies(references,bodies,document);
-   const objects=document.objects.filter(o=>ids.has(o.layer)).map(o=>ordinaryMapObject(o,hidden));
+   const objects=document.objects.filter(o=>ids.has(o.layer)&&(!forExport||ordinaryExportObject(o,hidden))).map(o=>ordinaryMapObject(o,hidden));
    const used=new Set([...Object.values(safe.bodies).flatMap(b=>b.runs.map(r=>r[2].artwork)),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork),...(document.geography??[]).flatMap(f=>"tile"in f?[f.tile.artwork]:[])]);
    document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safe.chunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};bodies=safe.bodies;
   }
@@ -161,6 +161,30 @@ export async function pixelMapArtworkPinned(userId:string,worldId:string,mapId:s
   if(worldContentHash(mapChunk.parse(row.body))!==row.hash)throw new WorldError("An immutable visible map chunk failed its checksum. Preserve recovery evidence.",409);
   return true;
 }
+async function requiresNewArtworkUse(tx: WorldTransaction, before: MapDocument, after: MapDocument, id: string) {
+  if (after.layers.some(layer=>layer.background?.artwork===id&&before.layers.find(old=>old.id===layer.id)?.background?.artwork!==id)) return true;
+  const objects = new Map(before.objects.map(object=>[object.id,object.tile.artwork]));
+  if (after.objects.some(object=>object.tile.artwork===id&&objects.get(object.id)!==id)) return true;
+  const geography = new Map(before.geography?.flatMap(feature=>"tile"in feature?[[feature.id,feature.tile.artwork] as const]:[]));
+  if (after.geography?.some(feature=>"tile"in feature&&feature.tile.artwork===id&&geography.get(feature.id)!==id)) return true;
+  const changed = Object.entries(after.chunks).filter(([key,hash])=>before.chunks[key]!==hash);
+  for (let offset=0;offset<changed.length;offset+=32) {
+    const group=changed.slice(offset,offset+32);
+    const newBodies=await readBodies(tx,Object.fromEntries(group));
+    const relevant=group.filter(([,hash])=>newBodies[hash].runs.some(([, , tile])=>tile.artwork===id));
+    const oldBodies=await readBodies(tx,Object.fromEntries(relevant.flatMap(([key])=>before.chunks[key]?[[key,before.chunks[key]]]:[])));
+    for (const [key,hash] of relevant) {
+      const original=oldBodies[before.chunks[key]];
+      if (!original) return true;
+      const oldCells=expandChunk(original);
+      for (const [start,count,tile] of newBodies[hash].runs) if (tile.artwork===id) {
+        for (let position=start;position<start+count;position++) if (oldCells[position]?.artwork!==id) return true;
+      }
+    }
+  }
+  return false;
+}
+
 async function validateBodies(tx: WorldTransaction, userId: string, document: MapDocument, bodies: Record<string, MapChunk>, previous?: MapDocument,retainedMapId?:string,trustedChunks?:MapDocument,worldId?:string) {
   if (Buffer.byteLength(JSON.stringify({ document, bodies })) > MAP_LIMITS.requestBytes) throw new WorldError("Save exceeds the 8 MiB request allowance. Your draft is retained.", 413);
   for(const pin of document.constructionSources??[]){
@@ -210,7 +234,10 @@ async function validateBodies(tx: WorldTransaction, userId: string, document: Ma
     if (!asset || asset.archived&&!retained || asset.frame_pixels !== art.framePixels || asset.columns !== art.columns || asset.rows !== art.rows) throw new WorldError("Artwork version or slicing manifest is unavailable.", 409);
     // Owned originals and independently reviewed imported rights use the same
     // existing source-rights authority. Viewing a library is never sufficient.
-    if (asset.owner_id !== userId && !retained && !await pixelArtworkEntitled(tx,userId,art.id,art.version)) throw new WorldError("Add artwork only from your authorized import library.", 403);
+    if (asset.owner_id !== userId) {
+      const needsUse = !retained || !trustedChunks && !!previous && await requiresNewArtworkUse(tx,previous,document,art.id);
+      if (needsUse && !await pixelArtworkEntitled(tx,userId,art.id,art.version)) throw new WorldError("Add new artwork placements only from your authorized import library. Existing placements and history are retained.", 403);
+    }
     await assertSourceUse(tx, await assetRightsId(tx, art.id, art.version), ["display", "editable-data"]);
   }
 }

@@ -1,12 +1,88 @@
 "use client";
-import type {ConstructionDefinition,ConstructionPin} from "@/features/map-rendering/map-construction-library";
-import {useEffect,useState} from "react";
-import type {ArtworkPackage,PackageAsset} from "@/features/map-rendering/artwork-package";
-import {artworkApi} from "./artwork-client";
-export function PixelArtworkLibrary({actorId,disabled,onAdd,onConstruction}:{actorId:string;disabled:boolean;onAdd:(asset:PackageAsset)=>void;onConstruction?:(definition:ConstructionDefinition,pin:ConstructionPin)=>void}){
- const [collections,setCollections]=useState<{id:string;manifest:ArtworkPackage;canUse:boolean}[]>([]),[collection,setCollection]=useState<ArtworkPackage>(),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[search,setSearch]=useState(""),[page,setPage]=useState(0),[error,setError]=useState("");
- async function refresh(){const r=await artworkApi<{collections:typeof collections;hasMore:boolean}>(actorId,`/api/artwork/collections?offset=${offset}`);setCollections(r.collections);setMore(r.hasMore);}
- useEffect(()=>{let active=true;void artworkApi<{collections:typeof collections;hasMore:boolean}>(actorId,`/api/artwork/collections?offset=${offset}`).then(r=>{if(active){setCollections(r.collections);setMore(r.hasMore);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[actorId,offset]);
- const assets=collection?.assets.filter(a=>`${a.name} ${a.genres.join(" ")} ${a.tags.join(" ")} ${a.frames.map(f=>`${f.category} ${f.subcategory}`).join(" ")}`.toLowerCase().includes(search.toLowerCase()))??[];
- return <details className="mt-3"><summary>Artwork library</summary><p className="text-sm">Add official artwork or an exact version shared for your use.</p><button className="st-button is-secondary" onClick={()=>{void refresh().catch(e=>setError(e.message));}}>Refresh artwork</button><label>Collection<select aria-label="Artwork collection" className="st-control" value={collection?.collection.id??""} onChange={e=>{const id=e.target.value;if(!id){setCollection(undefined);return;}void artworkApi<{manifest:ArtworkPackage}>(actorId,`/api/artwork/collections?id=${id}`).then(c=>{setCollection(c.manifest);setPage(0);}).catch(e=>setError(e.message));}}><option value="">Select a collection</option>{collections.map(c=><option key={c.id} value={c.id} disabled={!c.canUse}>{c.manifest.collection.name}{c.canUse?"":" · view only"}</option>)}</select></label><div className="flex gap-1"><button className="st-button is-secondary" disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-24))}>Previous</button><button className="st-button is-secondary" disabled={!more} onClick={()=>setOffset(v=>v+24)}>Next</button></div><label>Find artwork<input className="st-control" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>{assets.slice(page*12,(page+1)*12).map(a=><button className="st-button is-secondary my-1" key={a.id} disabled={disabled} onClick={()=>onAdd(a)}>{a.name} · v{a.version}</button>)}{collection?.version===2&&collection.constructions.map(d=><button className="st-button is-secondary my-1" key={d.id} disabled={disabled||!d.display||!d.modify} onClick={()=>onConstruction?.(d,{instanceId:crypto.randomUUID(),collectionId:collection.collection.id,collectionVersion:collection.collection.version,definitionId:d.id,definitionVersion:d.version,kind:d.kind})}>{d.kind==="kit"?"Place kit":"Create from template"}: {d.name} - v{d.version}</button>)}{assets.length>12&&<div><button className="st-button is-secondary" disabled={!page} onClick={()=>setPage(v=>v-1)}>Previous assets</button><button className="st-button is-secondary" disabled={(page+1)*12>=assets.length} onClick={()=>setPage(v=>v+1)}>Next assets</button></div>}<a className="st-button is-secondary" href="/artwork" target="_blank" rel="noopener">Manage my artwork</a>{error&&<p role="alert">{error}</p>}</details>;
+
+import { useEffect, useState } from "react";
+import type { ArtworkPackage, PackageAsset } from "@/features/map-rendering/artwork-package";
+import type { ConstructionDefinition, ConstructionPin } from "@/features/map-rendering/map-construction-library";
+import type { MapFamily } from "@/features/map-rendering/map-family";
+import { artworkApi } from "./artwork-client";
+
+type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean };
+export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstruction }: {
+  actorId:string; family:MapFamily; disabled:boolean; onAdd:(asset:PackageAsset)=>void;
+  onConstruction?:(definition:ConstructionDefinition,pin:ConstructionPin)=>void;
+}) {
+  const [collections,setCollections]=useState<Collection[]>([]);
+  const [selected,setSelected]=useState<Collection>();
+  const [offset,setOffset]=useState(0), [more,setMore]=useState(false), [refresh,setRefresh]=useState(0);
+  const [search,setSearch]=useState(""), [filter,setFilter]=useState(""), [genre,setGenre]=useState(""), [category,setCategory]=useState("");
+  const [allFamilies,setAllFamilies]=useState(true), [page,setPage]=useState(0), [error,setError]=useState("");
+  const [choice,setChoice]=useState("");
+  useEffect(()=>{
+    let active=true;
+    const timer=window.setTimeout(()=>{
+      void artworkApi<{collections:Collection[];hasMore:boolean}>(actorId,`/api/artwork/collections?offset=${offset}&q=${encodeURIComponent(search)}`)
+        .then(result=>{if(active){setCollections(result.collections);setMore(result.hasMore);}})
+        .catch(failure=>{if(active)setError(failure.message);});
+    },200);
+    return()=>{active=false;clearTimeout(timer);};
+  },[actorId,offset,refresh,search]);
+  useEffect(()=>{
+    if(!choice)return;
+    let active=true;
+    const [id,version]=choice.split(":");
+    void artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&version=${version}`)
+      .then(collection=>{if(active)setSelected(collection);})
+      .catch(failure=>{if(active)setError(failure.message);});
+    return()=>{active=false;};
+  },[actorId,choice,refresh]);
+  const collection=selected?.manifest;
+  const allAssets=collection?.assets??[];
+  const genres=[...new Set(allAssets.flatMap(asset=>asset.genres))].sort();
+  const categories=[...new Set(allAssets.flatMap(asset=>asset.frames.map(frame=>frame.category)))].sort();
+  const assets=allAssets.filter(asset=>(allFamilies||asset.families.includes(family))&&(!genre||asset.genres.includes(genre))
+    && (!category||asset.frames.some(frame=>frame.category===category))
+    && `${asset.name} ${asset.genres.join(" ")} ${asset.tags.join(" ")} ${asset.frames.map(frame=>`${frame.name} ${frame.category} ${frame.subcategory}`).join(" ")}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  return <details className="mt-3">
+    <summary>Artwork library</summary>
+    <p className="text-sm">Add exact artwork versions that you own or are allowed to use.</p>
+    <label>Find artwork collections<input className="st-control" maxLength={120} value={search} onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></label>
+    <label>Collection<select aria-label="Artwork collection" className="st-control" value={choice.split(":")[0]} onChange={event=>{
+      const entry=collections.find(item=>item.id===event.target.value);
+      setChoice(entry?`${entry.id}:${entry.manifest.collection.version}`:"");setSelected(undefined);setPage(0);setGenre("");setCategory("");setError("");
+    }}>
+      <option value="">Select a collection</option>
+      {selected&&!collections.some(item=>item.id===selected.id&&item.manifest.collection.version===collection?.collection.version)
+        &&<option value={selected.id}>{collection?.collection.name}</option>}
+      {collections.map(item=><option key={item.id} value={item.id}>{item.manifest.collection.name}{item.canUse?"":" · view only"}</option>)}
+    </select></label>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="st-button is-secondary" disabled={!offset} onClick={()=>setOffset(value=>Math.max(0,value-24))}>Previous collections</button>
+      <button type="button" className="st-button is-secondary" disabled={!more} onClick={()=>setOffset(value=>value+24)}>More collections</button>
+      <button type="button" className="st-button is-secondary" onClick={()=>{setError("");setRefresh(value=>value+1);}}>Refresh artwork</button>
+    </div>
+    {collection&&<>
+      {selected?.canExportSources&&<a className="st-button is-secondary" href={`/api/artwork/collections?id=${selected.id}&version=${collection.collection.version}&export=1`}>Download licensed source package</a>}
+      <label>Find artwork in this collection<input className="st-control" value={filter} onChange={event=>{setFilter(event.target.value);setPage(0);}}/></label>
+      <label>Collection artwork genre<select aria-label="Collection artwork genre" className="st-control" value={genre} onChange={event=>{setGenre(event.target.value);setPage(0);}}>
+        <option value="">All genres</option>{genres.map(value=><option key={value}>{value}</option>)}
+      </select></label>
+      <label>Collection artwork category<select aria-label="Collection artwork category" className="st-control" value={category} onChange={event=>{setCategory(event.target.value);setPage(0);}}>
+        <option value="">All categories</option>{categories.map(value=><option key={value}>{value}</option>)}
+      </select></label>
+      <label><input type="checkbox" checked={!allFamilies} onChange={event=>{setAllFamilies(!event.target.checked);setPage(0);}}/> Match this map family</label>
+      {assets.slice(page*12,(page+1)*12).map(asset=><button type="button" className="st-button is-secondary my-1" key={asset.id} disabled={disabled||!selected?.canUse} onClick={()=>onAdd(asset)}>{asset.name} · v{asset.version}</button>)}
+      {!assets.length&&collection.assets.length>0&&<p>No artwork matches these filters.</p>}
+      {collection.version===2&&collection.constructions.map(definition=><button type="button" className="st-button is-secondary my-1" key={definition.id}
+        disabled={disabled||!selected?.canUse||!definition.display||!definition.modify}
+        onClick={()=>onConstruction?.(definition,{instanceId:crypto.randomUUID(),collectionId:collection.collection.id,collectionVersion:collection.collection.version,definitionId:definition.id,definitionVersion:definition.version,kind:definition.kind})}>
+        {definition.kind==="kit"?"Place kit":"Create from template"}: {definition.name} - v{definition.version}
+      </button>)}
+      {assets.length>12&&<div>
+        <button type="button" className="st-button is-secondary" disabled={!page} onClick={()=>setPage(value=>value-1)}>Previous assets</button>
+        <button type="button" className="st-button is-secondary" disabled={(page+1)*12>=assets.length} onClick={()=>setPage(value=>value+1)}>More assets</button>
+      </div>}
+    </>}
+    <a className="st-button is-secondary" href="/artwork" target="_blank" rel="noopener">Manage my artwork</a>
+    {error&&<p role="alert">{error}</p>}
+  </details>;
 }

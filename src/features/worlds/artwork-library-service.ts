@@ -43,12 +43,22 @@ async function quota(tx: WorldConnection, userId: string, add = 0, creatingStage
 export async function collectionAccess(tx: WorldConnection, userId: string, collectionId: string, version?: number, use = false) {
   const [c] = await tx.select().from(artworkCollection).where(eq(artworkCollection.id, collectionId)); if (!c) unavailable();
   const administrator=c.official&&(await actor(tx,userId)).admin;
-  const v = version ?? (c.ownerId === userId || administrator ? c.headVersion : c.publishedVersion); if (!v) unavailable();
+  const latestGrant = version === undefined && c.ownerId !== userId && !administrator && !c.official
+    ? (await tx.execute<{ version: number }>(sql`
+        select version from artwork_grant where collection_id=${c.id} and recipient_id=${userId}
+        and access in ('view','use','use-and-export') order by (access<>'view') desc,version desc limit 1
+      `)).rows[0]?.version : undefined;
+  const v = version ?? (c.ownerId === userId || administrator ? c.headVersion : c.official ? c.publishedVersion : latestGrant);
+  if (!v) unavailable();
   const [grant] = await tx.select().from(artworkGrant).where(and(eq(artworkGrant.collectionId, c.id), eq(artworkGrant.version, v), eq(artworkGrant.recipientId, userId)));
   const official = c.official && !!(await tx.select().from(artworkPublication).where(and(eq(artworkPublication.collectionId,c.id),eq(artworkPublication.version,v)))).length;
-  if (c.ownerId !== userId && !official && !(administrator&&!use) && !(grant && (grant.access === "use" || !use && grant.access === "view"))) unavailable();
+  const grantedUse = grant?.access === "use" || grant?.access === "use-and-export";
+  if (c.ownerId !== userId && !official && !(administrator&&!use) && !grantedUse && (use || grant?.access !== "view")) unavailable();
   const [saved] = await tx.select().from(artworkCollectionVersion).where(and(eq(artworkCollectionVersion.collectionId, c.id), eq(artworkCollectionVersion.version, v))); if (!saved) unavailable();
-  return { collection: c, saved, canUse: c.ownerId === userId || official || grant?.access === "use" };
+  return {
+    collection: c, saved, canUse: c.ownerId === userId || official || grantedUse,
+    canExportSources: c.ownerId === userId || !c.archived && (official || grant?.access === "use-and-export"),
+  };
 }
 /** A retained World use is independent of later catalog discovery/archive.
  * Revoked licensing decisions still fail in assertSourceUse. */
@@ -58,17 +68,60 @@ export async function pixelArtworkEntitled(tx: WorldConnection, userId: string, 
   for (const r of rows) { try { const a = await collectionAccess(tx, userId, r.id, r.version, true); if (!a.collection.archived) return true;if(retainedWorldId&&(await tx.execute(sql`select 1 from world_pixel_asset_use u join world_pixel_map m on m.id=u.map_id where m.world_id=${retainedWorldId} and u.asset_id=${assetId} and u.asset_version=${version} limit 1`)).rows.length)return true; } catch (e) { if (!(e instanceof WorldError) || e.status !== 404) throw e; } }
   return false;
 }
-export async function listArtwork(userId: string, offset = 0, managed = false) {
-  z.number().int().min(0).max(100000).parse(offset); const currentActor=await actor(db, userId); if (!await artworkLibraryAvailable()) return { ready: false, collections: [], hasMore: false };
-  const rows = (await db.execute<{ id: string; version: number }>(sql`select c.id,case when c.owner_id=${userId} or c.official and ${managed&&currentActor.admin} then c.head_version else coalesce(c.published_version,g.version) end version from artwork_collection c left join lateral(select version from artwork_grant where collection_id=c.id and recipient_id=${userId} and access in ('view','use') order by version desc limit 1) g on true where ${managed ? sql`(c.owner_id=${userId} or c.official and ${currentActor.admin})` : sql`not c.archived and (c.owner_id=${userId} or c.official and c.published_version is not null or g.version is not null)`} order by c.created_at desc,c.id limit 25 offset ${offset}`)).rows;
-  const collections = await Promise.all(rows.slice(0, 24).map(async r => { const a = await collectionAccess(db, userId, r.id, r.version); return { ...a.collection, manifest: {...a.saved.manifest,assets:[],...(a.saved.manifest.version===2?{constructions:[]}: {})}, canUse: a.canUse }; }));
-  await actor(db, userId); return { ready: true, collections, hasMore: rows.length > 24 };
+export async function pixelArtworkSourceExportEntitled(tx: WorldConnection, userId: string, assetId: string, version: number) {
+  if (!await artworkLibraryAvailable(tx)) return false;
+  const rows = (await tx.execute<{ id: string; version: number }>(sql`
+    select collection_id id,collection_version version from artwork_collection_asset
+    where asset_id=${assetId} and asset_version=${version} limit 128
+  `)).rows;
+  for (const row of rows) {
+    try {
+      const access = await collectionAccess(tx,userId,row.id,row.version);
+      if (access.canExportSources && access.saved.manifest.assets.some(asset=>asset.id===assetId&&asset.version===version&&asset.license.export)) return true;
+    } catch (error) {
+      if (!(error instanceof WorldError) || error.status !== 404) throw error;
+    }
+  }
+  return false;
+}
+export async function listArtwork(userId: string, offset = 0, managed = false, search = "") {
+  z.number().int().min(0).max(100000).parse(offset);
+  const query = z.string().max(120).parse(search).trim().toLowerCase();
+  const currentActor = await actor(db,userId);
+  if (!await artworkLibraryAvailable()) return {ready:false,collections:[],hasMore:false};
+  const rows = (await db.execute<{id:string;version:number}>(sql`
+    with eligible as (
+      select c.id,c.created_at,
+        case when c.owner_id=${userId} or c.official and ${managed&&currentActor.admin} then c.head_version
+             when c.official then coalesce(c.published_version,g.version)
+             else g.version end version
+      from artwork_collection c
+      left join lateral (
+        select version from artwork_grant
+        where collection_id=c.id and recipient_id=${userId} and access in ('view','use','use-and-export')
+        order by (access<>'view') desc,version desc limit 1
+      ) g on true
+      where ${managed ? sql`(c.owner_id=${userId} or c.official and ${currentActor.admin})`
+        : sql`not c.archived and (c.owner_id=${userId} or c.official and c.published_version is not null or g.version is not null)`}
+    )
+    select e.id,e.version from eligible e
+    join artwork_collection_version v on v.collection_id=e.id and v.version=e.version
+    where ${query?sql`position(${query} in lower(concat_ws(' ',v.manifest->'collection'->>'name',v.manifest->'collection'->>'genres',v.manifest->>'assets')))>0`:sql`true`}
+    order by e.created_at desc,e.id limit 25 offset ${offset}
+  `)).rows;
+  const collections = await Promise.all(rows.slice(0,24).map(async row=>{
+    const a=await collectionAccess(db,userId,row.id,row.version);
+    return {...a.collection,manifest:{...a.saved.manifest,assets:[],...(a.saved.manifest.version===2?{constructions:[]}:{})},
+      canUse:a.canUse,canExportSources:a.canExportSources};
+  }));
+  await actor(db,userId);
+  return {ready:true,collections,hasMore:rows.length>24};
 }
 export async function readArtworkCollection(userId:string,id:string,version?:number,historyOffset=0){
  const current=await actor(db,userId);await ready(db);z.number().int().min(0).max(100000).parse(historyOffset);if(version!==undefined)z.number().int().positive().max(1000000).parse(version);
  const a=await collectionAccess(db,userId,z.uuid().parse(id),version),managed=a.collection.ownerId===userId||a.collection.official&&current.admin;
- const rows=(await db.execute<{version:number}>(sql`select v.version from artwork_collection_version v where v.collection_id=${id} and (${managed} or ${a.collection.official} and exists(select 1 from artwork_publication p where p.collection_id=v.collection_id and p.version=v.version) or exists(select 1 from artwork_grant g where g.collection_id=v.collection_id and g.version=v.version and g.recipient_id=${userId} and g.access in ('view','use'))) order by v.version desc limit 25 offset ${historyOffset}`)).rows;
- await actor(db,userId);return {...a.collection,manifest:a.saved.manifest,canUse:a.canUse,versions:rows.slice(0,24).map(r=>r.version),hasMoreVersions:rows.length>24};
+ const rows=(await db.execute<{version:number}>(sql`select v.version from artwork_collection_version v where v.collection_id=${id} and (${managed} or ${a.collection.official} and exists(select 1 from artwork_publication p where p.collection_id=v.collection_id and p.version=v.version) or exists(select 1 from artwork_grant g where g.collection_id=v.collection_id and g.version=v.version and g.recipient_id=${userId} and g.access in ('view','use','use-and-export'))) order by v.version desc limit 25 offset ${historyOffset}`)).rows;
+ await actor(db,userId);return {...a.collection,manifest:a.saved.manifest,canUse:a.canUse,canExportSources:a.canExportSources,versions:rows.slice(0,24).map(r=>r.version),hasMoreVersions:rows.length>24};
 }
 export async function artworkRecipient(userId:string,collectionId:string,version:number,username:string){const a=await actor(db,userId,true),access=await collectionAccess(db,userId,z.uuid().parse(collectionId),z.number().int().positive().parse(version));if(access.collection.ownerId!==userId&&!(access.collection.official&&a.admin))unavailable();const name=z.string().trim().min(1).max(64).parse(username),users=(await db.execute<{id:string;username:string}>(sql`select u.id,u.username from "user" u where lower(u.username)=lower(${name}) and exists(select 1 from user_role r where r.user_id=u.id and r.role in ('admin','god','player')) limit 2`)).rows;if(users.length!==1)throw new WorldError("Enter the exact username of an account eligible to use Worlds.",404);const recipient=users[0],[grant]=await db.select().from(artworkGrant).where(and(eq(artworkGrant.collectionId,collectionId),eq(artworkGrant.version,version),eq(artworkGrant.recipientId,recipient.id)));await actor(db,userId,true);return {...recipient,revision:grant?.revision??0,access:grant?.access??null};}
 
@@ -127,7 +180,7 @@ const libraryCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("discard"), requestId: z.uuid(), previewId: z.uuid() }).strict(),
   z.object({ action: z.literal("publish"), requestId: z.uuid(), collectionId: z.uuid(), revision: z.number().int().positive(), version: z.number().int().positive(), reviewedLicense: z.literal(true) }).strict(),
   z.object({ action: z.literal("archive"), requestId: z.uuid(), collectionId: z.uuid(), revision: z.number().int().positive(), archived: z.boolean() }).strict(),
-  z.object({ action: z.literal("grant"), requestId: z.uuid(), collectionId: z.uuid(), version: z.number().int().positive(), recipientId: z.string().min(1).max(255), revision: z.number().int().nonnegative(), access: z.enum(["view", "use", "revoked"]) }).strict(),
+  z.object({ action: z.literal("grant"), requestId: z.uuid(), collectionId: z.uuid(), version: z.number().int().positive(), recipientId: z.string().min(1).max(255), revision: z.number().int().nonnegative(), access: z.enum(["view", "use", "use-and-export", "revoked"]) }).strict(),
 ]);
 async function licenseReview(tx: WorldTransaction, userId: string, asset: PackageAsset, requestId: string) {
   const l = asset.license;
@@ -195,6 +248,9 @@ export async function changeArtwork(userId: string, input: unknown) {
       const [head] = await tx.select().from(artworkCollection).where(eq(artworkCollection.id, c.collectionId)).for("update"); if (!head || head.ownerId !== userId && !(head.official&&a.admin) || head.official && !a.admin) unavailable();
       if (c.action === "grant") {
         const { saved } = await collectionAccess(tx, userId, head.id, c.version, true);
+        if (c.access === "use-and-export" && !(await tx.execute<{ready:boolean}>(sql`select exists (select 1 from pg_constraint where conrelid='public.artwork_grant'::regclass and conname='artwork_grant_access' and position('use-and-export' in pg_get_constraintdef(oid))>0) ready`)).rows[0].ready) {
+          throw new WorldError("Source package sharing requires the reviewed Atlas database update.", 409);
+        }
         if(c.access!=="revoked"&&saved.manifest.version===2&&saved.manifest.constructions.some(d=>!d.recipients||!d.export))throw new WorldError("Review exact construction recipient/export rights before sharing.",409);
         if(c.access!=="revoked")for (const asset of saved.manifest.assets){const id=await assetRightsId(tx,asset.id,asset.version);if(!(await rightsSources(tx,[id]))[0]?.libraryLicense)throw new WorldError("Review exact-version recipient and export licensing before sharing artwork with another account.",409);await assertSourceUse(tx,id,["display","customer-access","editable-data"]);}
         const [grant] = await tx.select().from(artworkGrant).where(and(eq(artworkGrant.collectionId, head.id), eq(artworkGrant.version, c.version), eq(artworkGrant.recipientId, c.recipientId))).for("update");
@@ -219,10 +275,18 @@ export async function changeArtwork(userId: string, input: unknown) {
   });
 }
 export async function exportArtwork(userId: string, collectionId: string, version?: number) {
-  await actor(db, userId); await ready(db); const { saved } = await collectionAccess(db, userId, collectionId, version, true), files = new Map<string, Buffer>();
+  await actor(db, userId);
+  await ready(db);
+  const access = await collectionAccess(db, userId, collectionId, version);
+  if (!access.canExportSources) throw new WorldError("Source package export is unavailable for this account. The creator must grant export for this exact version.", 403);
+  const { saved } = access;
+  const files = new Map<string, Buffer>();
   if(saved.manifest.version===2&&saved.manifest.constructions.some(d=>!d.export))throw new WorldError("A construction definition does not permit portable export.",403);
   for (const asset of saved.manifest.assets) { if (!asset.license.export) throw new WorldError("This artwork license does not permit portable editable export.", 403); await assertSourceUse(db, await assetRightsId(db, asset.id, asset.version), ["display", "editable-data"]); const [v] = await db.select().from(atlasAssetVersion).where(and(eq(atlasAssetVersion.assetId, asset.id), eq(atlasAssetVersion.version, asset.version))); if (!v) unavailable(); for (const f of [asset.file, asset.render!]) { const object = v.objects.find(o => o.sha256 === f.sha256 && o.bytes === f.bytes); if (!object) unavailable(); files.set(f.path, await persistentArtworkStorage.read(object)); } }
-  files.set("manifest.json", Buffer.from(JSON.stringify(saved.manifest, null, 2) + "\n")); await actor(db, userId); await collectionAccess(db, userId, collectionId, saved.version, true); return writeArtworkZip(files);
+  files.set("manifest.json", Buffer.from(JSON.stringify(saved.manifest, null, 2) + "\n")); await actor(db, userId);
+  if (!(await collectionAccess(db, userId, collectionId, saved.version)).canExportSources) unavailable();
+  for (const asset of saved.manifest.assets) await assertSourceUse(db, await assetRightsId(db, asset.id, asset.version), ["display", "editable-data"]);
+  return writeArtworkZip(files);
 }
 export async function pendingArtwork(userId:string){await actor(db,userId,true);await ready(db);return (await db.select({id:artworkOperation.id,stage:artworkOperation.stage}).from(artworkOperation).where(and(eq(artworkOperation.actorId,userId),sql`${artworkOperation.result} is null`)).limit(32));}
 export async function artworkPreviewImage(userId:string,previewId:string,assetId:string){await actor(db,userId,true);const [p]=await db.select().from(artworkOperation).where(and(eq(artworkOperation.id,z.uuid().parse(previewId)),eq(artworkOperation.actorId,userId)));const a=p?.stage?.manifest.assets.find(a=>a.id===assetId),o=a?.render&&p?.stage?.files[a.render.path];if(!o)unavailable();const data=await persistentArtworkStorage.read(o);await actor(db,userId,true);return data;}

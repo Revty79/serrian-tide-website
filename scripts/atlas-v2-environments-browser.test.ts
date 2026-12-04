@@ -431,6 +431,9 @@ async function main(){
         await ready(page);
         const deckId=await label(page,"Open map").inputValue();
         await room(page,"Wood floor",[[20,14],[39,33]],"Main deck");
+        await useCollection(page,"decks");
+        await object(page,"Steering helm",[29,17]);
+        await object(page,"Rope capstan",[29,24]);
         await useCollection(page,"interiors");
         await object(page,"Crew bunk",[25,20]);
         const deck=await finish(deckId,deckName);
@@ -468,6 +471,9 @@ async function main(){
         await object(page,"Bridge console",[26,18]);
         await useCollection(page,"mobile");
         await object(page,"Airlock",[29,29]);
+        await useCollection(page,"decks");
+        await object(page,"Docking collar",[33,29]);
+        await object(page,"Life-support pods",[35,18]);
         await linkParent(page,system,[43,33],"Caldera orbital station");
         const station=await finish(stationId,"Caldera orbital station");
 
@@ -491,6 +497,32 @@ async function main(){
         const tactical=await finish(tacticalId,"Rail crossing tactical yard");
         assert.deepEqual(tactical.document.calibration,{unit:"ft",x:3,y:3});
         assert.equal(tactical.document.geography?.[0].mechanics?.hazard,"Exposed electrical trench.");
+
+        const consistId=await start("Briarport passenger and goods train","mobile");
+        await useCollection(page,"rail-track");
+        await chooseTile(page,"North-south track");
+        await pathway(page,"Draw route",[[32,10],[32,38]],"Station track");
+        await useCollection(page,"railway");
+        await object(page,"Steam locomotive",[32,16]);
+        await object(page,"Rail coupling",[32,19]);
+        await object(page,"Passenger coach",[32,22]);
+        await object(page,"Rail coupling",[32,25]);
+        await object(page,"Freight boxcar",[32,28]);
+        await linkParent(page,tactical,[27,21]);
+        const consist=await finish(consistId,"Briarport passenger and goods train");
+        assert.equal(consist.document.objects.length,5);
+        const carId=await start("Passenger coach interior","mobile");
+        await room(page,"Wood floor",[[28,14],[36,34]],"Passenger aisle");
+        await useCollection(page,"railway");
+        await object(page,"Coach seats",[30,19]);
+        await object(page,"Luggage shelf",[34,21]);
+        await object(page,"Coach access door",[32,15]);
+        await useCollection(page,"interiors");
+        await object(page,"Cargo locker",[34,28]);
+        await linkParent(page,consist,[32,22]);
+        await addEntrance(page,"Coach boarding door",consist,[32,15],[32,22]);
+        const carriage=await finish(carId,"Passenger coach interior");
+        assert.equal(carriage.document.objects.length,4);
 
         for(const [parent,child] of [[galaxy,system],[system,planet],[planet,continent],[continent,region],[region,village],[village,grounds],[grounds,tavern],[village,dungeon],[dungeon,cave],[modern,sewer],[harbor,deck],[deck,hold],[system,station],[colony,vehicle],[modern,tactical]]){
           assert.equal(child.document.parent?.mapId,parent.id);

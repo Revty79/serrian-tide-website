@@ -8,7 +8,7 @@ import type {ConstructionPin} from "./map-connections";
 export {constructionPin,type ConstructionPin} from "./map-connections";
 export const constructionDefinition=z.object({id:z.uuid(),version:z.number().int().min(1).max(1000000),kind:z.enum(["kit","template"]),name:z.string().trim().min(1).max(160),description:z.string().max(2000),genres:z.array(z.string().trim().min(1).max(80)).max(32),creator:z.string().trim().min(1).max(160),source:z.string().trim().min(1).max(2000),terms:z.string().trim().min(1).max(4000),display:z.boolean(),modify:z.boolean(),recipients:z.boolean(),export:z.boolean(),document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk)}).strict().superRefine((d,c)=>{
  const issue=(message:string)=>c.addIssue({code:"custom",message});
- if(d.document.parent||d.document.level||d.document.constructionSources?.length||d.document.geography?.some(f=>f.geographyId||f.protected||!f.visible||f.floorPlan?.refereeNotes!==undefined||f.mechanics!==undefined)||d.document.objects.some(o=>Object.keys(o.mechanics).length||o.structure&&(o.structure.geographyId||o.structure.townId||o.structure.placeId||o.structure.shopId||o.structure.protected))||Object.values(d.bodies).some(b=>Object.keys(b.mechanics).length))issue("Portable constructions contain artwork and public names, without World associations, private details, mechanics or other library pins.");
+ if(d.document.parent||d.document.level||d.document.protectedAreas?.length||d.document.constructionSources?.length||d.document.geography?.some(f=>f.geographyId||f.protected||!f.visible||f.floorPlan?.refereeNotes!==undefined||f.mechanics!==undefined)||d.document.objects.some(o=>Object.keys(o.mechanics).length||o.structure&&(o.structure.geographyId||o.structure.townId||o.structure.placeId||o.structure.shopId||o.structure.protected))||Object.values(d.bodies).some(b=>Object.keys(b.mechanics).length))issue("Portable constructions contain artwork and public names, without World associations, private details, mechanics or other library pins.");
  if(d.document.layers.some(l=>!l.visible)||Object.keys(d.document.chunks).length>128||d.document.objects.length>512||(d.document.geography?.length??0)>128)issue("A construction definition is limited to 128 chunks, 512 objects, 128 features and visible layers.");
  const wanted=new Set(Object.values(d.document.chunks));if(wanted.size!==Object.keys(d.bodies).length||[...wanted].some(h=>!d.bodies[h]))issue("Include exactly the construction's immutable chunk bodies.");
  if(d.kind==="kit"&&(Object.keys(d.document.chunks).length||d.document.layers.some(l=>l.background)))issue("Kits contain reusable object and geographic arrangements. Use a template for repeated backgrounds and painted chunks.");
@@ -18,7 +18,7 @@ export const constructionDefinition=z.object({id:z.uuid(),version:z.number().int
 export type ConstructionDefinition=z.infer<typeof constructionDefinition>;
 /** Explicit export removes scoped metadata; it never mutates the author draft. */
 export function portableConstruction(document:MapDocument,bodies:Record<string,MapChunk>,kind:"kit"|"template"){
- const result=structuredClone(document);delete result.parent;delete result.level;delete result.constructionSources;
+ const result=structuredClone(document);delete result.parent;delete result.level;delete result.constructionSources;delete result.protectedAreas;
  const layers=new Set(result.layers.filter(l=>l.visible).map(l=>l.id));result.layers=result.layers.filter(l=>layers.has(l.id)).map(l=>({...l,locked:false,...(kind==="kit"?{background:null}:{})}));if(!result.layers.length)throw Error("Show a layer before exporting construction artwork.");
  result.objects=result.objects.filter(o=>layers.has(o.layer)&&!o.structure?.protected).map(o=>{const n=duplicateStructure(o);if(n.structure)n.structure.name=o.structure!.name;n.mechanics={};return n;});
  if(result.geography)result.geography=result.geography.filter(f=>layers.has(f.layer)&&f.visible&&!f.protected).map(f=>{
@@ -40,6 +40,19 @@ export function portableConstruction(document:MapDocument,bodies:Record<string,M
 export const constructionTransfer=z.object({format:z.literal("serrian-construction-transfer"),version:z.literal(1),kind:z.enum(["kit","template"]),name:z.string().trim().min(1).max(160),document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk)}).strict().superRefine((v,c)=>{const raw={...v} as Record<string,unknown>;delete raw.format;const checked=constructionDefinition.safeParse({...raw,id:"00000000-0000-4000-8000-000000000000",description:"",genres:[],creator:"Review in manager",source:"Atlas arrangement",terms:"Pending explicit review",display:false,modify:false,recipients:false,export:false});if(!checked.success)c.addIssue({code:"custom",message:checked.error.issues.map(i=>i.message).join(" ")});});
 export function instantiateTemplate(definition:ConstructionDefinition,pin:ConstructionPin):MapDraft{
  const document=structuredClone(definition.document),ids=new Map(document.layers.map(l=>[l.id,crypto.randomUUID()]));document.layers=document.layers.map(l=>({...l,id:ids.get(l.id)!}));document.objects=document.objects.map(o=>({...duplicateStructure(o),...(o.structure?{structure:{...duplicateStructure(o).structure!,name:o.structure.name}}:{}),layer:ids.get(o.layer)!}));if(document.geography)document.geography=document.geography.map(f=>({...f,id:crypto.randomUUID(),layer:ids.get(f.layer)!}));document.chunks=Object.fromEntries(Object.entries(document.chunks).map(([key,h])=>{const[layer,x,y]=key.split(":");return[`${ids.get(layer)}:${x}:${y}`,h];}));document.constructionSources=[pin];return{document:mapDocument.parse(document),bodies:structuredClone(definition.bodies)};
+}
+export function rotateConstructionKit(definition: ConstructionDefinition): ConstructionDefinition {
+ if(definition.kind!=="kit")throw Error("Rotate object arrangements with the kit placement controls.");
+ const doc=definition.document;
+ const rotate=(point:MapPoint)=>({x:doc.height-point.y,y:point.x});
+ const document=mapDocument.parse({
+  ...doc,width:doc.height,height:doc.width,
+  objects:doc.objects.map(object=>({...object,...rotate(object),turn:(object.turn+1)%4})),
+  ...(doc.geography?{geography:doc.geography.map(feature=>({
+   ...feature,...("points"in feature?{points:feature.points.map(rotate)}:{point:rotate(feature.point)}),
+  }))}:{}),
+ });
+ return {...definition,document};
 }
 export function placeConstructionKit(draft:MapDraft,definition:ConstructionDefinition,pin:ConstructionPin,layer:string,point:MapPoint){
  if(definition.kind!=="kit"||draft.document.layers.find(l=>l.id===layer)?.locked)throw Error("Choose an unlocked layer and a construction kit.");
