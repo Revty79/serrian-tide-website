@@ -5,6 +5,19 @@ export const genreExampleNames=["Sedan","Van","Street barrier","Streetlamp","Con
 export const starterRoads={id:"Dirt paths",neighbors:"cardinal-4" as const,frames:Array.from({length:16},(_,n)=>n===9?51:n===11?55:48+n),turns:Array.from({length:16},(_,n)=>n===9||n===11?3:0)};
 /** Geographic path rendering metadata; the immutable v1 portable rule stays exact. */
 export const starterNetworkRoads={...starterRoads,interiorFrame:1};
+export function starterFrameIsObject(version:number,index:number){
+ return version===1?index>=8&&index<=14:version===2&&index>=16&&index<48;
+}
+
+// Colors used for the built-in terrain at cartographic scale. Detailed views
+// retain the pinned artwork. Sprite frames remain transparent in every view.
+const overviewGroundV1 = ["#778954", "#9c7756", "#c7ad77", "#857c6d", "#3c758e"];
+const overviewGroundV2 = ["#778954", "#9c7756", "#c7ad77", "#857c6d", "#3c758e", "#284a68", "#5e99a3", "#715b4e", "#908775", "#4d6b51", "#a3a17b", "#dce3db", "#62636a", "#aaa495", "#ab6a4e", "#a48362"];
+
+export function starterOverviewColor(version: number, index: number) {
+  return version === 1 ? overviewGroundV1[index] : version === 2 ? overviewGroundV2[index] : undefined;
+}
+
 export function starterFrame(version:number,index:number){
  const names=version===1?starterNamesV1:starterNamesV2,name=names[index]??`Tile ${index}`;
  const footprint:readonly[number,number]=/large cottage/i.test(name)?[6,5]:/cottage/i.test(name)?[4,4]:/tree|pine/i.test(name)?[2,2]:/bed/i.test(name)?[1,2]:[1,1];

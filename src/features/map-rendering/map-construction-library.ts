@@ -8,7 +8,7 @@ import type {ConstructionPin} from "./map-connections";
 export {constructionPin,type ConstructionPin} from "./map-connections";
 export const constructionDefinition=z.object({id:z.uuid(),version:z.number().int().min(1).max(1000000),kind:z.enum(["kit","template"]),name:z.string().trim().min(1).max(160),description:z.string().max(2000),genres:z.array(z.string().trim().min(1).max(80)).max(32),creator:z.string().trim().min(1).max(160),source:z.string().trim().min(1).max(2000),terms:z.string().trim().min(1).max(4000),display:z.boolean(),modify:z.boolean(),recipients:z.boolean(),export:z.boolean(),document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk)}).strict().superRefine((d,c)=>{
  const issue=(message:string)=>c.addIssue({code:"custom",message});
- if(d.document.parent||d.document.constructionSources?.length||d.document.geography?.some(f=>f.geographyId||f.protected||!f.visible)||d.document.objects.some(o=>Object.keys(o.mechanics).length||o.structure&&(o.structure.geographyId||o.structure.townId||o.structure.placeId||o.structure.shopId||o.structure.protected))||Object.values(d.bodies).some(b=>Object.keys(b.mechanics).length))issue("Portable constructions contain artwork and public names, without World associations, private details, mechanics or other library pins.");
+ if(d.document.parent||d.document.constructionSources?.length||d.document.geography?.some(f=>f.geographyId||f.protected||!f.visible||f.floorPlan?.refereeNotes!==undefined)||d.document.objects.some(o=>Object.keys(o.mechanics).length||o.structure&&(o.structure.geographyId||o.structure.townId||o.structure.placeId||o.structure.shopId||o.structure.protected))||Object.values(d.bodies).some(b=>Object.keys(b.mechanics).length))issue("Portable constructions contain artwork and public names, without World associations, private details, mechanics or other library pins.");
  if(d.document.layers.some(l=>!l.visible)||Object.keys(d.document.chunks).length>128||d.document.objects.length>512||(d.document.geography?.length??0)>128)issue("A construction definition is limited to 128 chunks, 512 objects, 128 features and visible layers.");
  const wanted=new Set(Object.values(d.document.chunks));if(wanted.size!==Object.keys(d.bodies).length||[...wanted].some(h=>!d.bodies[h]))issue("Include exactly the construction's immutable chunk bodies.");
  if(d.kind==="kit"&&(Object.keys(d.document.chunks).length||d.document.layers.some(l=>l.background)))issue("Kits contain reusable object and geographic arrangements. Use a template for repeated backgrounds and painted chunks.");
@@ -21,7 +21,11 @@ export function portableConstruction(document:MapDocument,bodies:Record<string,M
  const result=structuredClone(document);delete result.parent;delete result.constructionSources;
  const layers=new Set(result.layers.filter(l=>l.visible).map(l=>l.id));result.layers=result.layers.filter(l=>layers.has(l.id)).map(l=>({...l,locked:false,...(kind==="kit"?{background:null}:{})}));if(!result.layers.length)throw Error("Show a layer before exporting construction artwork.");
  result.objects=result.objects.filter(o=>layers.has(o.layer)&&!o.structure?.protected).map(o=>{const n=duplicateStructure(o);if(n.structure)n.structure.name=o.structure!.name;n.mechanics={};return n;});
- if(result.geography)result.geography=result.geography.filter(f=>layers.has(f.layer)&&f.visible&&!f.protected).map(f=>({...f,geographyId:null}));
+ if(result.geography)result.geography=result.geography.filter(f=>layers.has(f.layer)&&f.visible&&!f.protected).map(f=>{
+  const feature={...f,geographyId:null};
+  if(feature.floorPlan)delete feature.floorPlan.refereeNotes;
+  return feature;
+ });
  result.chunks=kind==="kit"?{}:Object.fromEntries(Object.entries(result.chunks).filter(([key])=>layers.has(key.split(":")[0])));
  if(kind==="kit"){
   const bounds=[...result.objects.map(o=>structurePlacement(result,o).bounds),...result.geography?.map(featureBounds)??[]];if(!bounds.length)throw Error("Add objects or geographic artwork before exporting a kit.");

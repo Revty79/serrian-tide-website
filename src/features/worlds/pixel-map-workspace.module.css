@@ -1,7 +1,11 @@
 .workspace { min-width: 0; }
 .workbench { position: relative; min-width: 0; }
 .toolbar { position: sticky; top: calc(var(--st-navigation-height, 0px) + .5rem); z-index: 30; padding: .65rem; background: var(--st-surface); }
+.toolbox { display: flex; align-items: flex-start; gap: .35rem; min-width: 0; }
+.workspaceActions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: .35rem; max-width: 100%; padding: .2rem 0; }
+.workspaceActions button { min-height: 2.5rem; padding: .4rem .65rem; }
 .toolstrip, .commands { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-x: auto; padding: .2rem; scrollbar-width: thin; }
+.toolsExpanded { flex-wrap: wrap; max-height: min(13rem, 26dvh); overflow-y: auto; overscroll-behavior: contain; }
 .toolstrip > *, .commands > * { flex: 0 0 auto; }
 .toolstrip button, .commands button { min-height: 2.5rem; padding: .4rem .65rem; white-space: nowrap; }
 .toolstrip button[aria-pressed="true"] { outline: 2px solid var(--st-secondary); outline-offset: -2px; }
@@ -10,6 +14,9 @@
 .commands input { max-width: 4rem; }
 .grid { display: grid; min-width: 0; gap: .75rem; grid-template-columns: 12rem minmax(0, 1fr); align-items: start; margin-top: .75rem; }
 .palette, .properties { padding: .8rem; max-height: max(320px, min(65dvh, 680px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.palette, .workspace[data-expanded] .palette { display: flex; flex-direction: column; overflow: hidden; }
+.layerControls { flex: 0 0 auto; }
+.paletteContent { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .palette label { display: block; }
 .properties { grid-column: 1 / -1; }
 .canvas { min-width: 0; overscroll-behavior: contain; }
@@ -33,6 +40,8 @@
 .workspace[data-expanded] .frame > div { min-height: 0; }
 .workspace[data-expanded] .canvas > p { flex: 0 0 auto; }
 @media (max-width: 900px) {
+  .toolbox { flex-wrap: wrap; }
+  .toolstrip { flex: 1 1 100%; }
   .workspace[data-expanded] .grid { grid-template-columns: minmax(0, 1fr); position: relative; }
   .workspace[data-expanded] .canvas { grid-column: 1; grid-row: 1; }
   .workspace[data-expanded] .palette, .workspace[data-expanded] .properties { position: absolute; z-index: 20; top: 0; bottom: 0; width: min(18rem, 85%); background: var(--st-surface); }
@@ -50,7 +59,7 @@
 @media (min-width: 700px) and (max-width: 1319px) { .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 699px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
-  .palette { max-height: 160px; }
+  .palette { max-height: 300px; }
   .palette details { margin-top: 0; }
   .frame { position: relative; height: 50dvh; min-height: 240px; }
   .properties { max-height: none; }

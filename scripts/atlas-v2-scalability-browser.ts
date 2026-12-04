@@ -15,7 +15,7 @@ export async function scalabilityMapBrowser(page:Page,pool:pg.Pool,mapId:string)
  async function logicalAtCenter(){const point=await centerPoint();await page.mouse.move(point.x,point.y);const status=page.getByText(/^Column \d+, row \d+ /);await status.waitFor();const match=/^Column (\d+), row (\d+) /.exec(await status.innerText());assert.ok(match);return {point,x:Number(match[1]),y:Number(match[2])};}
  try{for(const size of [256,1024]){
   const before=await read(),start=performance.now();
-  const width=page.getByLabel("Proposed width",{exact:true});if(!await width.isVisible()){const section=page.getByText("Selections, layers and map size",{exact:true});await section.click();await page.getByText("Resize map",{exact:true}).click();}
+  const width=page.getByLabel("Proposed width",{exact:true});if(!await width.isVisible()){const section=page.getByText("Map size and resize",{exact:true});await section.click();await page.getByText("Resize map",{exact:true}).click();}
   await width.fill(String(size));await page.getByLabel("Proposed height",{exact:true}).fill(String(size));await page.getByLabel("Resize anchor",{exact:true}).selectOption("north-west");
   page.once("dialog",dialog=>{assert.match(dialog.message(),/crop 0 artwork cells, 0 metadata cells and 0 objects/);void dialog.accept();});await page.getByRole("button",{name:"Review resize",exact:true}).click();await save(before.revision+1);
   const resized=await read();assert.equal(resized.document.width,size);assert.equal(resized.document.height,size);assert.deepEqual(resized.document.objects,before.document.objects);assert.deepEqual(resized.document.calibration,{unit:"ft",x:3,y:3});assert.deepEqual(resized.document.chunks,before.document.chunks);assert.equal(saves.at(-1)!.bodies,0);

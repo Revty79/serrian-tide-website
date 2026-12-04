@@ -1,13 +1,16 @@
 import {z} from "zod";
 import type {MapDocument,MapTileValue} from "./map-document";
+import {floorPlanDetails,floorPlanStroke} from "./floor-plan";
 
 const point=z.object({x:z.number().finite().min(-32768).max(65536),y:z.number().finite().min(0).max(32768)}).strict();
 const color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const transition=z.object({interiorFrame:z.number().int().min(0).max(4095).optional(),frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional()}).strict();
-export const mapConstructionSketch=z.object({kind:z.enum(["terrain","route","boundary","label","marker"]),layer:z.uuid(),points:z.array(point).min(1).max(128),width:z.number().int().min(1).max(256).optional(),snapRoutes:z.boolean().optional(),transition:transition.optional(),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict();
+export const mapConstructionSketch=z.object({kind:z.enum(["terrain","route","boundary","label","marker"]),floorPlan:floorPlanStroke.optional(),smooth:z.boolean().optional(),layer:z.uuid(),points:z.array(point).min(1).max(128),width:z.number().int().min(1).max(256).optional(),snapRoutes:z.boolean().optional(),transition:transition.optional(),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict().superRefine((sketch,ctx)=>{
+ if(sketch.floorPlan&&(sketch.kind!==(sketch.floorPlan==="room"?"terrain":"route")||sketch.floorPlan==="room"&&sketch.points.length!==1))ctx.addIssue({code:"custom",message:"A retained floor plan must have its original geometry."});
+});
 export type MapConstructionSketch=z.infer<typeof mapConstructionSketch>;
 export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
- const common={id:z.uuid(),layer:z.uuid(),name:z.string().max(160),classification:z.string().max(80),geographyId:z.uuid().nullable(),visible:z.boolean(),protected:z.boolean(),minZoom:z.number().finite().min(.00001).max(8),maxZoom:z.number().finite().min(.00001).max(8)};
+ const common={id:z.uuid(),layer:z.uuid(),name:z.string().max(160),classification:z.string().max(80),geographyId:z.uuid().nullable(),visible:z.boolean(),protected:z.boolean(),minZoom:z.number().finite().min(.00001).max(8),maxZoom:z.number().finite().min(.00001).max(8),floorPlan:floorPlanDetails.optional()};
  return z.discriminatedUnion("kind",[
   z.object({...common,kind:z.literal("terrain"),points:z.array(point).min(3).max(128),smooth:z.boolean().optional(),tile,transition:transition.optional()}).strict(),
   z.object({...common,kind:z.literal("route"),points:z.array(point).min(2).max(256),tile,width:z.number().int().min(1).max(256),transition:transition.optional()}).strict(),
@@ -19,6 +22,7 @@ export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
   if(feature.kind==="label"&&!feature.name.trim())ctx.addIssue({code:"custom",message:"Enter some label text."});
   if(feature.kind==="terrain"&&Math.abs(polygonArea(feature.points))<.000001)ctx.addIssue({code:"custom",message:"A terrain outline needs some area. Move a corner."});
   if(feature.kind==="route"&&!feature.points.some(p=>p.x!==feature.points[0].x||p.y!==feature.points[0].y))ctx.addIssue({code:"custom",message:"A path needs at least two distinct points."});
+  if(feature.floorPlan&&feature.kind!==(["wall","corridor"].includes(feature.floorPlan.role)?"route":"terrain"))ctx.addIssue({code:"custom",message:"Choose floor or path geometry appropriate for this structure."});
  });
 }
 export type MapGeographicFeature=z.infer<ReturnType<typeof geographicFeatureSchema>>;

@@ -25,7 +25,7 @@ export async function villageMapBrowser(page:Page,pool:pg.Pool,mapId:string){
  await tile("Water");await page.getByRole("button",{name:"rectangle",exact:true}).click();await measure("paintWaterRectangle",()=>drag(44,19,56,32));
  await tile("Road isolated");await page.getByLabel("Automatic terrain transitions",{exact:true}).check();
  for(const line of [[8,40,56,40],[30,12,30,56],[17,28,17,40],[44,40,44,53]]){await page.getByRole("button",{name:"line",exact:true}).click();await drag(...line as [number,number,number,number]);}
- await page.getByText("Selections, layers and map size",{exact:true}).click();await page.getByText("Manage layers",{exact:true}).click();await page.getByLabel("Layer name",{exact:true}).fill("Village structures and vegetation");await page.getByRole("button",{name:"add layer",exact:true}).click();
+ await page.getByText("Layer options",{exact:true}).click();await page.getByLabel("Layer name",{exact:true}).fill("Village structures and vegetation");await page.getByRole("button",{name:"Add layer",exact:true}).click();
  for(const [name,positions] of [["Cottage",[[13,24],[22,24],[13,34],[22,34],[35,34],[35,46],[49,47]]],["Well",[[34,40]]],["Tree",[[8,19],[21,17],[38,21],[56,39],[8,50],[20,51],[51,54]]],["Shrub",[[12,28],[26,29],[35,25]]],["Boulder",[[39,17],[59,30]]],["Bench",[[34,42]]]] as const){
   await tile(name);await page.getByRole("button",{name:"object",exact:true}).click();for(const[x,y]of positions)await click(x,y);
  }

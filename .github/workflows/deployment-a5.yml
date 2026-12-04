@@ -211,6 +211,8 @@ jobs:
         run: node --conditions=react-server --import tsx scripts/atlas-v2-structures-disposable.test.ts
       - name: Actual-image native settlement placement and construction
         run: node --conditions=react-server --import tsx scripts/atlas-v2-structures-browser.test.ts
+      - name: Native Atlas floor plans and world layer controls
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-floor-plans-browser.test.ts
       - name: Connected-map concurrency, source updates and construction permissions
         run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-disposable.test.ts
       - name: Actual-image native hierarchy, kit/template management and navigation recovery

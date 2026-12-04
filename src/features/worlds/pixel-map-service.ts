@@ -1,6 +1,6 @@
 import "server-only";
 import {projectMapParent,validateMapConnections} from "./pixel-map-connections";
-import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase} from "./pixel-map-geography";
+import {ordinaryMapGeography,ordinaryMapObject,hiddenMapPlaces,mapHasBase,withoutFloorPlanNotes} from "./pixel-map-geography";
 import type { MapChunkOverview } from "@/features/map-rendering/map-overview";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -26,13 +26,16 @@ export async function pixelMapAvailable() { return !!(await db.execute<{ ready: 
 async function pixelMapWindowsAvailable() { return !!(await db.execute<{ready:boolean}>(sql`select to_regclass('public.world_pixel_chunk_overview') is not null ready`)).rows[0].ready; }
 async function pixelMapStructuresAvailable(){return !!(await db.execute<{ready:boolean}>(sql`select to_regclass('public.world_pixel_structure_use') is not null ready`)).rows[0].ready;}
 async function pixelMapConstructionAvailable(){return !!(await db.execute<{ready:boolean}>(sql`select to_regprocedure('public.world_pixel_construction_guard()') is not null ready`)).rows[0].ready;}
+async function pixelMapFloorPlansAvailable(){
+ return !!(await db.execute<{ready:boolean}>(sql`select to_regprocedure('public.world_pixel_floor_plan_guard()') is not null ready`)).rows[0].ready;
+}
 export async function listPixelMaps(userId: string, worldId: string, archived = false, offset = 0, forceOrdinary = false, search = "") {
   z.string().max(160).parse(search);
   await worldReadAccess(userId, worldId, false, "atlas"); z.number().int().min(0).max(100000).parse(offset);
   if (!await pixelMapAvailable()) return { ready: false, records: [], hasMore: false };
   const records = (await db.execute<{ id: string; name: string; description: string; revision: number; family: string; width: number; height: number; geographyId: string | null; protected: boolean }>(sql`select id,name,description,revision,document->>'family' family,(document->>'width')::int width,(document->>'height')::int height,geography_id "geographyId",protected from world_pixel_map where world_id=${worldId} and (archived_at is not null)=${archived} and position(lower(${search}) in lower(name))>0 ${worldOrdinaryContent(worldId,forceOrdinary) ? sql`and not protected` : sql``} order by name,id limit 51 offset ${offset}`)).rows;
   const hidden=worldOrdinaryContent(worldId,forceOrdinary)?await hiddenMapPlaces(db,worldId):new Set<string>();
-  return { ready: true, largeMaps:await pixelMapWindowsAvailable(),construction:await pixelMapConstructionAvailable(),structures:await pixelMapStructuresAvailable(),connections:!!(await db.execute(sql`select 1 from pg_class where oid=to_regclass('public.world_pixel_parent_use')`)).rows.length, records: records.slice(0, 50).map(r=>({...r,geographyId:r.geographyId&&hidden.has(r.geographyId)?null:r.geographyId})), hasMore: records.length > 50 };
+  return { ready: true, largeMaps:await pixelMapWindowsAvailable(),construction:await pixelMapConstructionAvailable(),structures:await pixelMapStructuresAvailable(),floorPlans:await pixelMapFloorPlansAvailable(),connections:!!(await db.execute(sql`select 1 from pg_class where oid=to_regclass('public.world_pixel_parent_use')`)).rows.length, records: records.slice(0, 50).map(r=>({...r,geographyId:r.geographyId&&hidden.has(r.geographyId)?null:r.geographyId})), hasMore: records.length > 50 };
 }
 async function readBodies(tx: Pick<WorldTransaction, "execute">, chunks: MapDocument["chunks"]) {
   const hashes = [...new Set(Object.values(chunks))];
@@ -42,7 +45,7 @@ async function readBodies(tx: Pick<WorldTransaction, "execute">, chunks: MapDocu
   return Object.fromEntries((await tx.execute<{ hash: string; body: MapChunk }>(sql`select hash,body from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows.map(row => { const body = mapChunk.parse(row.body); if (worldContentHash(body) !== row.hash) throw new WorldError("An immutable map chunk failed its checksum. Preserve recovery evidence.", 409); return [row.hash, body]; }));
 }
 async function readMapRevision(userId: string, worldId: string, mapId: string, revision: number | undefined, forceOrdinary: boolean, windowRead = false) {
-  await worldReadAccess(userId, worldId, false, "atlas"); id.parse(mapId);
+  const {permission}=await worldReadAccess(userId, worldId, false, "atlas"); id.parse(mapId);
   const ordinary = worldOrdinaryContent(worldId, forceOrdinary);
   const [current] = await db.select().from(worldPixelMap).where(and(eq(worldPixelMap.id, mapId), eq(worldPixelMap.worldId, worldId))); if (!current || ordinary && current.protected) unavailable();
   let row = current;
@@ -55,7 +58,7 @@ async function readMapRevision(userId: string, worldId: string, mapId: string, r
       row = { ...current, document: found.snapshot.document as MapDocument, revision, name: String(found.snapshot.name), description: String(found.snapshot.description), geographyId: found.snapshot.geography_id as string | null };
     }
   }
-  return { row, current, ordinary };
+  return { row, current, ordinary, canReadFloorNotes:permission.canCreateWorld };
 }
 
 function visibleChunks(document: MapDocument, chunks: MapDocument["chunks"]) {
@@ -95,8 +98,8 @@ async function mapOverviews(chunks:MapDocument["chunks"]){
  return new Map(rows.map(row=>[row.hash,row]));
 }
 export async function getPixelMap(userId: string, worldId: string, mapId: string, revision?: number, forceOrdinary = false, manifestOnly = false) {
- const {row,current,ordinary}=await readMapRevision(userId,worldId,mapId,revision,forceOrdinary);
- let document=mapDocument.parse(row.document);const hidden=ordinary?await hiddenMapPlaces(db,worldId):new Set<string>();if(ordinary)document=ordinaryMapGeography(document,hidden);document=await projectMapParent(db,worldId,document,ordinary);const overviews:Record<string,MapChunkOverview>={};
+ const {row,current,ordinary,canReadFloorNotes}=await readMapRevision(userId,worldId,mapId,revision,forceOrdinary);
+ let document=mapDocument.parse(row.document);const hidden=ordinary?await hiddenMapPlaces(db,worldId):new Set<string>();if(ordinary)document=ordinaryMapGeography(document,hidden);else if(!canReadFloorNotes)document=withoutFloorPlanNotes(document);document=await projectMapParent(db,worldId,document,ordinary);const overviews:Record<string,MapChunkOverview>={};
   const windowed=manifestOnly&&await pixelMapWindowsAvailable();
  let bodies:Record<string,MapChunk>={};
  const references=ordinary?visibleChunks(document,document.chunks):document.chunks;
@@ -200,13 +203,22 @@ async function validateBodies(tx: WorldTransaction, userId: string, document: Ma
     await assertSourceUse(tx, await assetRightsId(tx, art.id, art.version), ["display", "editable-data"]);
   }
 }
+function preserveFloorNotes(document:MapDocument,previous?:MapDocument){
+ if(document!==withoutFloorPlanNotes(document))throw new WorldError("G.O.D. permission is required to write floor-plan notes.",403);
+ const originals=previous?.geography?.filter(f=>f.floorPlan?.refereeNotes!==undefined)??[];
+ if(!originals.length)return document;
+ const notes=new Map(originals.map(f=>[f.id,f.floorPlan!.refereeNotes!]));
+ if(originals.some(f=>!document.geography?.some(current=>current.id===f.id&&current.floorPlan)))throw new WorldError("A G.O.D. must review removal of this floor-plan feature.",403);
+ return {...document,geography:document.geography!.map(feature=>feature.floorPlan&&notes.has(feature.id)?{...feature,floorPlan:{...feature.floorPlan,refereeNotes:notes.get(feature.id)!}}:feature)};
+}
 export async function changePixelMap(userId: string, worldId: string, input: unknown) {
   const c = pixelMapCommand.parse(input), inputHash = worldContentHash(c);
   if((c.action==="create"||c.action==="save")&&(c.document.structuresVersion||c.document.objects.some(o=>o.structure||o.placementVersion))&&!await pixelMapStructuresAvailable())throw new WorldError("Settlement structures require the reviewed Atlas database update through serrian-update. Your draft is retained.",409);
   if((c.action==="create"||c.action==="save")&&(c.document.constructionVersion||c.document.geography)&&!await pixelMapConstructionAvailable())throw new WorldError("Geographic construction requires the reviewed Atlas database update through serrian-update. Your draft is retained.",409);
   if((c.action==="create"||c.action==="save")&&(c.document.width>1024||c.document.height>1024||c.document.family==="continental"||c.document.wrapEastWest||c.document.layers.some(l=>l.background!==undefined))&&!await pixelMapWindowsAvailable())throw new WorldError("Large maps and repeated terrain require the reviewed Atlas database update through serrian-update. Your draft is retained.",409);
   if((c.action==="create"||c.action==="save")&&(c.document.parent||c.document.constructionSources?.length)&&!(await db.execute(sql`select 1 from pg_class where oid=to_regclass('public.world_pixel_parent_use')`)).rows.length)throw new WorldError("Connected maps require the reviewed Atlas database update. Your draft is retained.",409);
-  return worldWriteTransaction(userId, worldId, async tx => {
+  if((c.action==="create"||c.action==="save")&&c.document.geography?.some(f=>f.floorPlan)&&!await pixelMapFloorPlansAvailable())throw new WorldError("Floor plans require the reviewed Atlas database update through serrian-update. Your draft is retained.",409);
+  return worldWriteTransaction(userId, worldId, async (tx,{permission}) => {
     if (worldOrdinaryContent(worldId)) throw new WorldError("Full map editing requires protected-content editing access. This visual preview is read-only.", 403);
     const [retry] = await tx.select().from(worldCreationOperation).where(eq(worldCreationOperation.requestId, c.requestId));
     if (retry) { if (retry.worldId !== worldId || retry.authorId !== userId || retry.inputHash !== inputHash) throw new WorldError("This retained map request has different original details.", 409); return z.object({ id, kind: z.literal("pixel-map"), revision: rev, checkpointId: id.optional() }).parse(retry.result); }
@@ -226,16 +238,17 @@ export async function changePixelMap(userId: string, worldId: string, input: unk
           if(!source)throw new WorldError("The exact source map revision is unavailable in this World. Your draft is retained.",409);
           copySource=mapDocument.parse(source.document);
         }
-        await validateBodies(tx, userId, c.document, c.bodies, current?.document,current?.id,copySource,worldId);
+        const document=permission.canCreateWorld?c.document:preserveFloorNotes(c.document,current?.document);
+        await validateBodies(tx, userId, document, c.bodies, current?.document,current?.id,copySource,worldId);
         if (c.geographyId) { const [place] = await tx.select().from(worldGeography).where(and(eq(worldGeography.id, c.geographyId), eq(worldGeography.worldId, worldId))); if (!place || place.archivedAt) throw new WorldError("Choose an active location from this World.", 400); }
-        values = { id: c.mapId, worldId, name: c.name, description: c.description, geographyId: c.geographyId, protected: c.protected, document: c.document, creatorId: current?.creatorId ?? userId, authorId: userId, revision: (current?.revision ?? 0) + 1 };
+        values = { id: c.mapId, worldId, name: c.name, description: c.description, geographyId: c.geographyId, protected: c.protected, document, creatorId: current?.creatorId ?? userId, authorId: userId, revision: (current?.revision ?? 0) + 1 };
       } else if (c.action === "duplicate") {
         // Duplicating creates a new use. A retained historical map does not
         // grant fresh library authority after archive or grant revocation.
         await validateBodies(tx,userId,current.document,{},undefined,undefined,current.document,worldId);
-        values = { ...current, id: randomUUID(), name: c.name, creatorId: userId, authorId: userId, revision: 1, archivedAt: null, createdAt: new Date(), updatedAt: new Date() };
+        values = { ...current, document:permission.canCreateWorld?current.document:withoutFloorPlanNotes(current.document), id: randomUUID(), name: c.name, creatorId: userId, authorId: userId, revision: 1, archivedAt: null, createdAt: new Date(), updatedAt: new Date() };
       }
-      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); await validateBodies(tx, userId, document, {}, current.document,current.id,document,worldId); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
+      else if (c.action === "restore-version") { const prior = (await tx.execute<{ snapshot: Record<string, unknown> }>(sql`select snapshot from world_pixel_map_version where map_id=${current.id} and revision=${c.sourceRevision}`)).rows[0]; if (!prior) unavailable(); const document = mapDocument.parse(prior.snapshot.document); if(!permission.canCreateWorld&&(document!==withoutFloorPlanNotes(document)||current.document!==withoutFloorPlanNotes(current.document)))throw new WorldError("A G.O.D. must review restoration of these floor-plan notes.",403); await validateBodies(tx, userId, document, {}, current.document,current.id,document,worldId); const geographyId=prior.snapshot.geography_id===null?null:id.parse(prior.snapshot.geography_id);if(geographyId){const [location]=await tx.select().from(worldGeography).where(and(eq(worldGeography.id,geographyId),eq(worldGeography.worldId,worldId)));if(!location||location.archivedAt)throw new WorldError("Restore the checkpoint's original World location before restoring this map association.",409);}values = { ...current, name: String(prior.snapshot.name), description: String(prior.snapshot.description),geographyId,protected:z.boolean().parse(prior.snapshot.protected), document, revision: current.revision + 1, authorId: userId, updatedAt: new Date() }; }
       else { if (!!current.archivedAt === (c.action === "archive")) throw new WorldError("This map already has the requested archive state.", 409); values = { ...current, revision: current.revision + 1, authorId: userId, archivedAt: c.action === "archive" ? new Date() : null, updatedAt: new Date() }; }
       await validateMapConnections(tx,worldId,values.id,values.document,!!values.archivedAt);
       if (c.action === "create" || c.action === "duplicate") await tx.insert(worldPixelMap).values(values);

@@ -2,6 +2,7 @@ import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
 import {featureBounds,featurePoints,terrainOutline} from "./map-geography";
 import { installMapInput } from "./map-input";
+import { starterOverviewColor } from "./starter-artwork";
 import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
 
 export type SurfaceOptions = {
@@ -56,6 +57,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {const box=game.canvas.getBoundingClientRect();camera().preRender();const p=camera().getWorldPoint(event.clientX-box.left,event.clientY-box.top),x=p.x/cell;options.onPointer?.({ phase, point: point(event),precise:{x:reader.wrapEastWest?((x%reader.width)+reader.width)%reader.width:x,y:p.y/cell}, buttons: event.buttons, pointerType: event.pointerType });};
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
+  const overviewUnit = () => Math.min(reader.cartographic ? 16 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
   function fit() {
     camera().setZoom(Math.max(minZoom(), Math.min(4, Math.min(camera().width / (reader.width * cell), camera().height / (reader.height * cell)) * 0.94)));
@@ -97,10 +99,10 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
   }
   async function buildOverview(sequence: number, previous:MapRenderReader) {
-    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&JSON.stringify([previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
+    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&previous.cartographic===reader.cartographic&&JSON.stringify([previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
     const dirty=canPatch?[...new Set([...Object.keys(previous.overviewChunks!),...Object.keys(reader.overviewChunks!)])].filter(key=>{const a=previous.overviewChunks![key],b=reader.overviewChunks![key];return a!==b||previous.overviewBodies?.has(a)!==reader.overviewBodies?.has(b);}).map(key=>{const[,x,y]=key.split(":");return{x:Number(x)*32,y:Number(y)*32};}):null;
     if(dirty?.length===0)return;
-    const unit = Math.min(4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
+    const unit = overviewUnit();
     const width = Math.ceil(reader.width * unit), height = Math.ceil(reader.height * unit);
     const nextKey = `map-overview-${sequence}`;
     const texture = scene.textures.createCanvas(nextKey, width, height);
@@ -115,6 +117,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const stamp = (tile: MapTile) => {
       const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`; if (stamps.has(key)) return stamps.get(key)!;
       const art = artwork.get(tile.artwork); if (!art) return undefined;
+      const terrainColor=reader.cartographic&&tile.artwork==="starter"&&starterOverviewColor(art.definition.version,tile.frame);
+      if(terrainColor)return terrainColor;
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = Math.max(1, Math.ceil(unit));
       const c = canvas.getContext("2d")!;
       c.translate(canvas.width / 2, canvas.height / 2); c.rotate((tile.turn ?? 0) * Math.PI / 2); c.scale(tile.mirrorX ? -1 : 1, tile.mirrorY ? -1 : 1);
@@ -185,7 +189,11 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const size = LIMIT.chunkCells;
     const columns = Math.ceil(box.x1 / size) - Math.floor(box.x0 / size);
     const rows = Math.ceil(box.y1 / size) - Math.floor(box.y0 / size);
-    return reader.layers.filter(layer => layer.visible).length * artwork.size * columns * rows > LIMIT.retainedChunks;
+    if(reader.layers.filter(layer => layer.visible).length * artwork.size * columns * rows > LIMIT.retainedChunks)return true;
+    // Draw the continuous geometry at ordinary geographic viewing scales
+    // only when every saved paint body in this small view is available.
+    return !!reader.cartographic&&!showGrid&&camera().zoom*cell<=overviewUnit()*2
+      &&Object.values(reader.overviewChunks??{}).every(hash=>reader.overviewBodies?.has(hash));
   }
   function refreshDetail() {
     const box = bounds();
@@ -370,7 +378,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     overviewImage:()=>overviewTexture?(overviewUrl??=overviewTexture.canvas.toDataURL("image/png")):null,
     preview:(object,invalid=false)=>{if(closed)return;placement=object?{object,invalid}:null;renderPlacement();},
     replace, fit, center: point => camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell),
-    zoom, grid: visible => { showGrid = visible; renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
+    zoom, grid: visible => { showGrid = visible; cameraSignature="";renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {
       const gl = game.renderer?.type === Phaser.WEBGL ? (game.renderer as PhaserTypes.Renderer.WebGL.WebGLRenderer).gl : null;
       // Consumers can query immediately after fit or resize, before the next

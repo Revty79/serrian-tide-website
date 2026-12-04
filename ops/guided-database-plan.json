@@ -73,6 +73,12 @@
       "tag": "0179_connected_maps_and_construction",
       "when": 1796323000000,
       "sha256": "18d64f2b934d5f849be1e1ce380152303d71838b22c7b158e60f4e6505959bb7"
+    },
+    {
+      "idx": 180,
+      "tag": "0180_map_floor_plans",
+      "when": 1796324000000,
+      "sha256": "4ebe44643bc414426e5e165483b53344ac54a767d19fd58151454d9dafe4abbe"
     }
   ]
 }

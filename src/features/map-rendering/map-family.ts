@@ -12,6 +12,10 @@ export const MAP_FAMILY_BOUNDS = Object.freeze({
   tactical: { width: 1024, height: 1024 },
 });
 export type MapFamily = keyof typeof MAP_FAMILY_BOUNDS;
+export function isGeographicOverview(family: MapFamily | undefined) {
+  return family === "world" || family === "continental" || family === "regional";
+}
+
 export function assertMapDimensions(family: MapFamily, width: number, height: number) {
   const limit = MAP_FAMILY_BOUNDS[family];
   if (![width, height].every(n => Number.isInteger(n) && n > 0) || width > limit.width || height > limit.height) throw Error(`${family} maps support 1–${limit.width} columns and 1–${limit.height} rows.`);

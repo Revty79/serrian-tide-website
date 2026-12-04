@@ -1,7 +1,8 @@
+import {supportsFloorPlans} from "./floor-plan";
 import { z } from "zod";
 import {mapParent,constructionPin} from "./map-connections";
 import {geographicFeatureSchema,MapTerrainIndex,featurePoints,featureBounds} from "./map-geography";
-import { assertMapDimensions } from "./map-family";
+import { assertMapDimensions, isGeographicOverview } from "./map-family";
 import {structureBounds} from "./map-structures";
 import type { MapChunkOverview } from "./map-overview";
 import type { MapOverviewSpan, MapRenderReader, MapTile } from "./model";
@@ -32,6 +33,7 @@ export const mapDocument = z.object({ version: z.literal(1),parent:mapParent.opt
   if (doc.wrapEastWest && doc.family !== "world") issue("East/west wrapping is available for world maps.");
   if(doc.geography?.length&&doc.constructionVersion!==2)issue("Geographic construction requires its reviewed overlay format.");
   if(doc.geography){
+   if(doc.geography.some(feature=>feature.floorPlan)&&!supportsFloorPlans(doc.family))issue("Floor plans require a detailed environment map.");
    if(new Set(doc.geography.map(f=>f.id)).size!==doc.geography.length||doc.geography.reduce((n,f)=>n+featurePoints(f).length,0)>32768)issue("Geographic feature identities and vertex budgets must remain bounded.");
    for(const feature of doc.geography){
     if(!doc.layers.some(l=>l.id===feature.layer))issue("A geographic feature needs its original map layer.");
@@ -94,7 +96,7 @@ export function mapReader(doc: MapDocument, bodies: Readonly<Record<string, MapC
     return body;
   }
   return {
-    width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, revision,
+    width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, cartographic: isGeographicOverview(doc.family), revision,
     artwork: doc.artwork.map(art => ({ ...art, url: art.id === "starter" ? `/atlas-v2/starter/v${art.version}/tiles-${art.framePixels}.png` : assetUrl(art.id, art.version) })),
     layers: doc.layers.map(layer=>({...layer,background:layer.background as MapTile|null|undefined})),
     geography:doc.geography,

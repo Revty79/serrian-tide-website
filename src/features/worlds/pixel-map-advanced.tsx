@@ -1,11 +1,20 @@
 "use client";
-import {MAP_FAMILY_BOUNDS} from "@/features/map-rendering/map-family";
-import {useState} from "react";
-import {CardPanel} from "@/components/cards";
-import type {MapDraft} from "@/features/map-rendering/map-edit";
-import type {changeLayer,ResizeAnchor} from "@/features/map-rendering/map-operations";
-export function PixelMapAdvanced({draft,layer,disabled,onLayer,onResize}:{draft:MapDraft;layer:string;disabled:boolean;undoCount:number;redoCount:number;undoVersion:number;selectionCount:number;polygonCount:number;clipboard:boolean;additive:boolean;onAdditive:(value:boolean)=>void;onAction:(action:string)=>void;onLayer:(action:Parameters<typeof changeLayer>[2],name?:string)=>void;onResize:(width:number,height:number,anchor:ResizeAnchor)=>void}){
- const [name,setName]=useState("New layer"),[width,setWidth]=useState(draft.document.width),[height,setHeight]=useState(draft.document.height),[anchor,setAnchor]=useState<ResizeAnchor>("north-west");const current=draft.document.layers.find(l=>l.id===layer);
- return <CardPanel><fieldset disabled={disabled}> <details className="mt-4"><summary>Manage layers</summary><p>Active: {current?.name} · {current?.locked?"locked":"unlocked"} · {current?.visible?"visible":"hidden"}</p><label>Layer name<input className="st-control" value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label><div className="flex flex-wrap gap-2">{(["add","rename","duplicate","up","down","visibility","lock","remove"]as const).map(action=><button className="st-button is-secondary" key={action} disabled={(action==="add"||action==="duplicate")&&draft.document.layers.length>=8} onClick={()=>onLayer(action,name)}>{action} layer</button>)}</div><ol>{draft.document.layers.slice().reverse().map(l=><li key={l.id}>{l.name}{l.id===layer?" · active":""}{l.locked?" · locked":""}{l.visible?"":" · hidden"}</li>)}</ol></details>
+
+import { useState } from "react";
+import { CardPanel } from "@/components/cards";
+import { MAP_FAMILY_BOUNDS } from "@/features/map-rendering/map-family";
+import type { MapDraft } from "@/features/map-rendering/map-edit";
+import type { ResizeAnchor } from "@/features/map-rendering/map-operations";
+
+export function PixelMapAdvanced({ draft, disabled, onResize }: {
+  draft: MapDraft;
+  disabled: boolean;
+  onResize: (width: number, height: number, anchor: ResizeAnchor) => void;
+}) {
+  const [width, setWidth] = useState(draft.document.width);
+  const [height, setHeight] = useState(draft.document.height);
+  const [anchor, setAnchor] = useState<ResizeAnchor>("north-west");
+
+  return <CardPanel><fieldset disabled={disabled}>
  <details className="mt-4"><summary>Resize map</summary><p>Current: {draft.document.width}×{draft.document.height}. Review the exact crop and shift before confirming. Locked layers must be unlocked for a move/crop.</p><div className="flex flex-wrap items-end gap-3"><label>Proposed width<input className="st-control w-24" type="number" min={1} max={MAP_FAMILY_BOUNDS[draft.document.family].width} value={width} onChange={e=>setWidth(Number(e.target.value))}/></label><label>Proposed height<input className="st-control w-24" type="number" min={1} max={MAP_FAMILY_BOUNDS[draft.document.family].height} value={height} onChange={e=>setHeight(Number(e.target.value))}/></label><label>Resize anchor<select aria-label="Resize anchor" className="st-control" value={anchor} onChange={e=>setAnchor(e.target.value as ResizeAnchor)}>{["north","center","south"].flatMap(y=>["west","center","east"].map(x=><option key={`${y}-${x}`}>{`${y}-${x}`}</option>))}</select></label><button className="st-button" onClick={()=>onResize(width,height,anchor)}>Review resize</button></div></details></fieldset><p className="text-sm">Undo retains up to 100 actions within a 32 MiB encoded history budget. Saving creates a separate immutable database revision.</p></CardPanel>;
 }
