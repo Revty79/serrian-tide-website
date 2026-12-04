@@ -71,6 +71,16 @@ async function main() {
         await owner.getByRole("button",{name:"Cancel preview",exact:true}).click();
         await owner.getByRole("button",{name:"Preview object move",exact:true}).click();
         await owner.getByRole("button",{name:"Apply object move",exact:true}).click();
+        await chooseTile(owner,"Dirt");
+        await showTool(owner,"fill");
+        await clickCell(owner,22,22);
+        const fillPreview=owner.getByRole("region",{name:"Review map edit",exact:true});
+        await fillPreview.getByRole("button",{name:"Apply fill connected area",exact:true}).waitFor();
+        await owner.screenshot({path:`${evidence}/5b-fill-preview.png`});
+        await fillPreview.getByRole("button",{name:"Cancel edit preview",exact:true}).click();
+        await fillPreview.waitFor({state:"hidden"});
+        await clickCell(owner,22,22);
+        await fillPreview.getByRole("button",{name:"Apply fill connected area",exact:true}).click();
         await owner.getByLabel("Selected kit name",{exact:true}).fill("Yard fittings");
         const [kit]=await Promise.all([owner.waitForEvent("download"),owner.getByRole("button",{name:"Export selected objects as kit",exact:true}).click()]);
         await kit.saveAs(`${evidence}/5b-selected-yard-arrangement.json`);
@@ -80,13 +90,14 @@ async function main() {
         await owner.getByLabel("Protected area name",{exact:true}).fill("Yard arrangement");
         await owner.getByRole("button",{name:"Protect selected area",exact:true}).click();
         await showTool(owner,"brush");
-        await chooseTile(owner,"Dirt");
+        await chooseTile(owner,"Shallow water");
         await clickCell(owner,27,28);
         await owner.getByRole("alert").filter({hasText:"Yard arrangement"}).waitFor();
         await saveMap(owner,2);
         const saved=(await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document;
         assert.deepEqual(saved.objects.map((object:{x:number;y:number})=>[object.x,object.y]),[[27,28],[33,28]]);
         assert.equal(saved.protectedAreas[0].name,"Yard arrangement");
+        assert.ok(Object.keys(saved.chunks).length>0,"The previewed fill was saved after explicit application");
 
         async function accessPanel(){
           await owner.getByRole("button",{name:"Manage access",exact:true}).click();

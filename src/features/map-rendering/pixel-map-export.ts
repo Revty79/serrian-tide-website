@@ -25,6 +25,26 @@ export const PIXEL_EXPORT_DETAIL_CELLS = 65_536;
 export const PIXEL_EXPORT_MAX_BYTES = 32 * 1024 * 1024;
 export const PIXEL_EXPORT_MAX_PAGES = 24;
 
+export function pixelExportViewBounds(
+  map: { width: number; height: number; wrapEastWest?: boolean },
+  view: { x0: number; y0: number; x1: number; y1: number },
+): PixelExportBounds {
+  const x0 = Math.floor(view.x0), x1 = Math.ceil(view.x1);
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
+  const wraps = map.wrapEastWest && (x0 < 0 || x1 > map.width);
+  if (wraps && view.x1 - view.x0 < map.width) {
+    throw Error("This view crosses the east–west map seam. Pan away from the seam, export the entire map, or set separate cell bounds for each side.");
+  }
+  const x = wraps ? 0 : clamp(x0, map.width - 1);
+  const right = wraps ? map.width : clamp(x1, map.width);
+  const y = clamp(Math.floor(view.y0), map.height - 1);
+  const bottom = clamp(Math.ceil(view.y1), map.height);
+  if (right <= x || bottom <= y || view.x0 >= map.width || view.y0 >= map.height) {
+    throw Error("Pan the canvas to show map cells before capturing this view.");
+  }
+  return { x, y, width: right - x, height: bottom - y };
+}
+
 export function pixelExportSize(bounds: PixelExportBounds, longEdge: number) {
   const scale = longEdge / Math.max(bounds.width, bounds.height);
   return { width: Math.max(1, Math.round(bounds.width * scale)), height: Math.max(1, Math.round(bounds.height * scale)) };

@@ -97,6 +97,9 @@ async function main() {
       });
     }
     await changeAppearance(owner, worldId, expanded.mapId, 3);
+    await changeAppearance(owner, worldId, night.mapId, 5);
+    assert.equal((await maps.getPixelMap(owner, worldId, night.mapId)).document.layers[0].background?.frame, 5);
+    assert.deepEqual((await maps.getPixelMap(owner, worldId, night.mapId, 1)).document, base);
     assert.deepEqual((await maps.getPixelMap(owner, worldId, expanded.mapId, 1)).document, base);
     assert.equal((await maps.getPixelMap(owner, worldId, expanded.mapId)).document.layers[0].background?.frame, 3);
     assert.deepEqual((await maps.getPixelMap(owner, worldId, locationId)).document, base);
@@ -176,6 +179,12 @@ async function main() {
         await page.getByRole("region", { name: "Map canvas: Briarport", exact: true }).waitFor();
         await ready(page);
         await page.getByText("Map appearances", { exact: true }).click();
+        await page.getByLabel("Open appearance", { exact: true }).selectOption(night.mapId);
+        await page.getByRole("region", { name: "Map canvas: Briarport at night", exact: true }).waitFor();
+        await ready(page);
+        await page.screenshot({ path: `${evidence}/5a-saved-night-appearance.png` });
+        await page.getByLabel("Open appearance", { exact: true }).selectOption(locationId);
+        await page.getByRole("region", { name: "Map canvas: Briarport", exact: true }).waitFor();
         await page.getByText("Create an appearance", { exact: true }).click();
         await page.getByLabel("Appearance name", { exact: true }).fill("Briarport after the flood");
         await page.getByLabel("Appearance description", { exact: true }).fill("The docks have been rebuilt after the harbour expansion.");

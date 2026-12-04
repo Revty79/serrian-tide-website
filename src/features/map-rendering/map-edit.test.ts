@@ -35,3 +35,20 @@ test("fill respects enclosing walls, rectangles and bounds; locked layers reject
  const rectangle = await paintMap(filled, layer, "rectangle", [{ x: -4, y: -4 }, { x: 1, y: 1 }], tile); assert.equal(draftTile(rectangle, layer, 0, 0)?.frame, 1); assert.equal(draftTile(rectangle, layer, 2, 0), null);
  const locked = structuredClone(original); locked.document.layers[0].locked = true; await assert.rejects(paintMap(locked, layer, "brush", [{ x: 1, y: 1 }], tile), /unlocked/);
 });
+
+test("fill loads missing pinned chunks on demand and leaves the resident draft untouched", async () => {
+ const layer = randomUUID(), original: MapDraft = { document: emptyMap(layer, "world", 256, 96), bodies: {} };
+ const outline = await paintMap(original, layer, "outline", [{ x: 26, y: 19 }, { x: 70, y: 41 }], tile);
+ const full = await paintMap(outline, layer, "brush", [{ x: 180, y: 30 }], tile);
+ const resident = { ...full, bodies: {} };
+ const requested = new Set<string>();
+ const filled = await paintMap(resident, layer, "fill", [{ x: 30, y: 25 }], { artwork: "starter", frame: 4 }, 1, undefined, {
+  readFillChunk: async hash => { requested.add(hash); return full.bodies[hash]; },
+ });
+ assert.ok(requested.size > 1);
+ assert.ok(!requested.has(full.document.chunks[`${layer}:5:0`]));
+ assert.equal(draftTile(filled, layer, 68, 39)?.frame, 4);
+ assert.equal(draftTile(filled, layer, 69, 41)?.frame, 1);
+ assert.strictEqual(resident.document, full.document);
+ assert.deepEqual(resident.bodies, {});
+});

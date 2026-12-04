@@ -15,7 +15,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
     if (request.headers.get("X-World-Actor") !== userId) throw new WorldError("Open the export controls from this signed-in World.", 403);
     const input = new URL(request.url).searchParams.get("options");
     if (!input || input.length > 4_096) throw new WorldError("Open the Atlas export controls and choose a bounded export.", 400);
-    const options = pixelMapExportOptions.parse(JSON.parse(input));
+    let payload: unknown;
+    try { payload = JSON.parse(input); }
+    catch { throw new WorldError("The Atlas export settings are invalid. Reopen the export controls and try again.", 400); }
+    const options = pixelMapExportOptions.parse(payload);
     if (inProgress >= 2) throw new WorldError("Atlas is already preparing exports. Try again once one finishes.", 429);
     inProgress++;
     try {

@@ -2,14 +2,18 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
+import { PDFDocument } from "pdf-lib";
 import type { Locator, Page, Request } from "playwright-core";
+import sharp from "sharp";
 import { bundledArtwork, bundledArtworkDownload, bundledArtworkImage } from "../src/features/map-rendering/bundled-artwork";
 import type { MapDocument } from "../src/features/map-rendering/map-document";
+import { MAP_FAMILIES } from "../src/features/map-rendering/map-family";
+import type { PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
 
-const evidence = "artifacts/atlas-v2-major-pass-4";
+const evidence = "artifacts/atlas-v2-major-pass-5/environments";
 const user = "environment-owner";
 const username = "environmentfixture";
 const password = "Owned-Environment-Browser-Only!";
@@ -104,6 +108,7 @@ async function detailLevel(page:Page,name:string,order:number){
 async function main(){
   await mkdir(evidence,{recursive:true});
   await withAtlasV2Database(async fixture=>{
+    await fixture.migrateCurrent();
     const {pool}=fixture;
     await pool.query('insert into "user"(id,name,email,username,display_username,email_verified) values($1,$1,$2,$3,$3,true)',[user,`${user}@example.invalid`,username]);
     await pool.query("insert into user_role(user_id,role) values($1,'god'),($1,'player')",[user]);
@@ -126,6 +131,32 @@ async function main(){
       try{
         const login=await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}});
         assert.equal(login.status(),200);
+        const artwork=await context.newPage();
+        await artwork.goto(`${base}/artwork`);
+        const localImage=await sharp({create:{width:64,height:64,channels:4,background:"#8e673d"}}).png().toBuffer();
+        const [chooser]=await Promise.all([artwork.waitForEvent("filechooser"),button(artwork,"Browse files").click()]);
+        await chooser.setFiles({name:"windward-service-plate.png",mimeType:"image/png",buffer:localImage});
+        await artwork.getByRole("status").filter({hasText:"windward-service-plate.png"}).waitFor();
+        await label(artwork,"Collection name").fill("Windward fixture artwork");
+        await label(artwork,"Asset name").fill("Windward service plate");
+        await label(artwork,"Artwork kind").selectOption("tile-sheet");
+        await artwork.getByText("Source and usage rights",{exact:true}).click();
+        for(const [field,value]of Object.entries({creator:"Owned Windward fixture",copyright:"Original synthetic fixture",name:"Fixture permission",url:"https://example.invalid/fixture",source:"Original owned test raster",credits:"Owned Windward fixture",terms:"This owned qualification fixture permits placement and image or print export."})){
+          await label(artwork,`License ${field}`).fill(value);
+        }
+        await label(artwork,"Artwork acquisition").selectOption("no-cost");
+        for(const capability of ["display","modify","recipients","export"])await label(artwork,`License permits ${capability}`).check();
+        await artwork.getByLabel("I created all uploaded artwork",{exact:false}).check();
+        await button(artwork,"Validate and preview").click();
+        await button(artwork,"Import collection").click();
+        const reviewArtwork=button(artwork,"Review rights for sharing");
+        await reviewArtwork.waitFor();
+        artwork.once("dialog",dialog=>{void dialog.accept();});
+        await reviewArtwork.click();
+        await artwork.getByRole("status").filter({hasText:"Artwork rights reviewed"}).waitFor();
+        const custom=(await pool.query("select c.id,v.manifest from artwork_collection c join artwork_collection_version v on v.collection_id=c.id where c.owner_id=$1",[user])).rows[0];
+        await artwork.close();
+        await page.bringToFront();
         await page.goto(`${base}/worlds/${worldId}?tab=atlas`);
         await page.getByText("You are editing",{exact:true}).waitFor();
 
@@ -259,8 +290,15 @@ async function main(){
         await location.getByRole("button",{name:"Save World location",exact:true}).click();
         await page.waitForFunction(()=>!!(document.querySelector('select[aria-label="World location"]') as HTMLSelectElement)?.value);
         await linkParent(page,planet,[46,25]);
-        await finish(skyId,"Caldera night sky");
+        const sky=await finish(skyId,"Caldera night sky");
         assert.ok((await maps.getPixelMap(user,worldId,skyId,undefined,false,true)).geographyId);
+
+        const constellationId=await start("The Lantern constellation","constellation");
+        await marker(page,"Blue star",[22,18],"Lantern's point");
+        await marker(page,"Red star",[37,25],"Lantern's flame");
+        await pathway(page,"Draw boundary",[[22,18],[37,25]],"Lantern figure");
+        await linkParent(page,sky,[30,24]);
+        await finish(constellationId,"The Lantern constellation");
 
         const continentId=await start("Windward continent","continental","5");
         await useCollection(page,"terrain");
@@ -411,12 +449,19 @@ async function main(){
         await pathway(page,"Draw route",[[17,17],[32,17],[32,32],[45,32]],"Stormwater trunk");
         await pathway(page,"Draw route",[[44,17],[32,17],[23,26]],"Market branch");
         await pathway(page,"Draw route",[[32,32],[26,35],[18,35]],"Gate bypass");
+        await useCollection(page,"utility-pipes");
+        await chooseTile(page,"North-south utility pipe");
+        await label(page,"New path width").fill("1");
+        await pathway(page,"Draw route",[[19,18],[32,18],[32,30]],"Utility trunk");
+        await pathway(page,"Draw route",[[32,18],[43,18]],"Utility branch");
         await useCollection(page,"underground");
         await object(page,"Maintenance hatch",[17,17]);
         await object(page,"Barred gate",[26,35]);
         await object(page,"Pipe junction",[32,17]);
         await linkParent(page,modern,[27,20]);
         const sewer=await finish(sewerId,"Harbor stormwater tunnels");
+        const utility=sewer.document.geography?.find(feature=>feature.name==="Utility trunk");
+        assert.ok(utility?.kind==="route"&&utility.transition?.frames.length===16);
         await addEntrance(page,"Market access hatch",modern,[17,17],[26,20]);
 
         const harborId=await start("Windward harbor","regional","4");
@@ -481,8 +526,13 @@ async function main(){
         await useCollection(page,"mobile");
         await structure(page,"Tracked crawler",[30,21],"Survey crawler",true);
         await object(page,"Engine machinery",[40,23]);
+        await expand(page.getByText("Artwork library",{exact:true}));
+        await label(page,"Artwork collection").selectOption(custom.id);
+        await page.getByRole("button",{name:/^Windward service plate .*v1$/}).click();
+        await object(page,custom.manifest.assets[0].frames[0].name,[33,24]);
         await linkParent(page,colony,[32,23]);
         const vehicle=await finish(vehicleId,"Crawler service bay");
+        assert.ok(vehicle.document.objects.some(object=>object.tile.artwork===custom.manifest.assets[0].id));
 
         const tacticalId=await start("Rail crossing tactical yard","tactical");
         await useCollection(page,"terrain");
@@ -501,6 +551,7 @@ async function main(){
         const consistId=await start("Briarport passenger and goods train","mobile");
         await useCollection(page,"rail-track");
         await chooseTile(page,"North-south track");
+        await label(page,"New path width").fill("1");
         await pathway(page,"Draw route",[[32,10],[32,38]],"Station track");
         await useCollection(page,"railway");
         await object(page,"Steam locomotive",[32,16]);
@@ -511,6 +562,8 @@ async function main(){
         await linkParent(page,tactical,[27,21]);
         const consist=await finish(consistId,"Briarport passenger and goods train");
         assert.equal(consist.document.objects.length,5);
+        const track=consist.document.geography?.find(feature=>feature.name==="Station track");
+        assert.ok(track?.kind==="route"&&track.transition?.frames.length===16);
         const carId=await start("Passenger coach interior","mobile");
         await room(page,"Wood floor",[[28,14],[36,34]],"Passenger aisle");
         await useCollection(page,"railway");
@@ -538,7 +591,29 @@ async function main(){
         }
         assert.ok(all.length>=17);
         assert.deepEqual(errors,[]);
-        const measurement={worldId,passes:saves,serverMemory:await serverMemory(),screenshots:all.length};
+        const formats=[];
+        for (const family of MAP_FAMILIES) {
+          const sample=all.find(entry=>entry.document.family===family);
+          assert.ok(sample,`A populated ${family} map is required for export proof`);
+          const record=await maps.getPixelMap(user,worldId,sample.id,undefined,false,true);
+          const options:PixelMapExportOptions={mapId:sample.id,revision:record.revision,audience:"referee",format:"png",rendering:"detail",
+            area:{x:0,y:0,width:sample.document.width,height:sample.document.height},layers:[],longEdge:384,quality:90,grid:false,
+            title:true,labels:true,legend:false,scale:true,background:"white",paper:"A4",orientation:"landscape",marginsMm:12,print:"fit",cellMm:10};
+          const address=`${base}/api/worlds/${worldId}/pixel-maps/export?options=`;
+          async function download(format:"pdf"|"png") {
+            const response=await context.request.get(`${address}${encodeURIComponent(JSON.stringify({...options,format}))}`,{headers:{"X-World-Actor":user}});
+            assert.equal(response.status(),200,`${sample!.name} ${format} ${response.status()}${response.ok()?"":` ${await response.text()}`}`);
+            return response.body();
+          }
+          const png=await download("png"), pdf=await download("pdf");
+          assert.equal((await sharp(png).metadata()).format,"png");
+          assert.equal((await PDFDocument.load(pdf)).getPageCount(),1);
+          await writeFile(`${evidence}/export-${family}.png`,png);
+          await writeFile(`${evidence}/export-${family}.pdf`,pdf);
+          formats.push({family,name:sample.name,pngBytes:png.length,pdfBytes:pdf.length});
+        }
+        console.log(`PNG and one-page PDF verified across ${formats.length} populated map families`);
+        const measurement={worldId,passes:saves,formats,serverMemory:await serverMemory(),screenshots:all.length};
         await writeFile(`${evidence}/built-in-environments-browser.json`,JSON.stringify(measurement,null,2));
         console.log(JSON.stringify({environments:saves.length,serverMemory:measurement.serverMemory,samples:saves.map(({name,family,bytes,canvasMs,performance,requests})=>({name,family,bytes,canvasMs,performance,transferBytes:requests.bytes}))},null,2));
       }catch(error){
@@ -548,7 +623,7 @@ async function main(){
       }finally{
         await context.close();
       }
-    },{softwareRendering:true});
+    },{softwareRendering:true,artworkWrites:true});
   },183);
 }
 

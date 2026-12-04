@@ -1,13 +1,12 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { db } from "@/db";
-import { bundledArtworkById, bundledArtworkImage } from "@/features/map-rendering/bundled-artwork";
+import { bundledArtworkById } from "@/features/map-rendering/bundled-artwork";
 import { mapReader, type MapChunk } from "@/features/map-rendering/map-document";
 import {
   PIXEL_EXPORT_DETAIL_CELLS, PIXEL_EXPORT_DETAIL_SIDE, type PixelMapExportOptions,
 } from "@/features/map-rendering/pixel-map-export";
 import { readPixelArtworkObject } from "./artwork-library-service";
+import { readBuiltInPixelArtwork } from "./atlas-asset-storage";
 import { getPixelMap, getPixelMapWindow } from "./pixel-map-service";
 import { assetRightsId, mandatorySourceCredits, rightsProblems, rightsSources } from "./source-rights-store";
 import { worldReadAccess } from "./world-service";
@@ -42,7 +41,13 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     throw new WorldError("Choose available layers from this saved map.", 400);
   }
   const included = new Set(layers.map(layer => layer.id));
-  const references = Object.fromEntries(Object.entries(map.document.chunks).filter(([key]) => included.has(key.split(":")[0])));
+  const chunkEdge = 32;
+  const references = Object.fromEntries(Object.entries(map.document.chunks).filter(([key]) => {
+    const [layer, column, row] = key.split(":");
+    const x = Number(column) * chunkEdge, y = Number(row) * chunkEdge;
+    return included.has(layer) && x < area.x + area.width && x + chunkEdge > area.x
+      && y < area.y + area.height && y + chunkEdge > area.y;
+  }));
   const document = {
     ...map.document, layers: layers.map(layer => ({ ...layer, visible: true })), chunks: references,
     objects: map.document.objects.filter(object => included.has(object.layer)),
@@ -50,10 +55,14 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
   };
   const bodies: Record<string, MapChunk> = {};
   if (options.rendering === "detail") {
-    if (!map.windowed) Object.assign(bodies, map.bodies);
-    else {
-      const edge = 32, x0 = Math.floor(area.x / edge), y0 = Math.floor(area.y / edge);
-      const x1 = Math.floor((area.x + area.width - 1) / edge), y1 = Math.floor((area.y + area.height - 1) / edge);
+    if (!map.windowed) {
+      for (const hash of new Set(Object.values(references))) {
+        if (!map.bodies[hash]) throw new WorldError("A saved export chunk is unavailable. Reopen the map and retry.", 409);
+        bodies[hash] = map.bodies[hash];
+      }
+    } else {
+      const x0 = Math.floor(area.x / chunkEdge), y0 = Math.floor(area.y / chunkEdge);
+      const x1 = Math.floor((area.x + area.width - 1) / chunkEdge), y1 = Math.floor((area.y + area.height - 1) / chunkEdge);
       const across = x1 - x0 + 1, down = Math.max(1, Math.floor(16 / Math.min(across, 16)));
       for (let y = y0; y <= y1; y += down) for (let x = x0; x <= x1; x += 16) {
         const window = { x, y, across: Math.min(16, x1 - x + 1), down: Math.min(down, y1 - y + 1) };
@@ -97,10 +106,9 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     const pin = pins.get(id);
     if (!pin) throw new WorldError("A required map artwork pin is unavailable.", 409);
     const bundled = bundledArtworkById(id);
-    const url = id === "starter" ? `/atlas-v2/starter/v${pin.version}/tiles-${pin.framePixels}.png`
-      : bundled ? bundledArtworkImage(bundled, pin.framePixels) : undefined;
-    if (url) credits.push(bundled?.asset.license.credits ?? "Serrian Tide built-in starter artwork");
-    const bytes = url ? await readFile(path.join(process.cwd(), "public", url.slice(1))) : await readPixelArtworkObject(id, pin.version);
+    const builtIn = id === "starter" || !!bundled;
+    if (builtIn) credits.push(bundled?.asset.license.credits ?? "Serrian Tide built-in starter artwork");
+    const bytes = builtIn ? await readBuiltInPixelArtwork(pin) : await readPixelArtworkObject(id, pin.version);
     bytesRead += bytes.length;
     if (bytesRead > 16 * 1024 * 1024) throw new WorldError("The exact source artwork exceeds the export allowance. Export fewer layers or a smaller map area.", 413);
     assets.set(id, `data:image/png;base64,${bytes.toString("base64")}`);

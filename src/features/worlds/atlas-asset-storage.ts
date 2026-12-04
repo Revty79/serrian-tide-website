@@ -6,9 +6,26 @@ import sharp from "sharp";
 import {publishRasterFile} from "./raster-storage";
 import {ASSET_LIMITS,type AssetObject} from "./atlas-assets";
 import {WorldError} from "./world-service";
+import {bundledArtworkById,bundledArtworkImage,matchesBundledArtwork} from "@/features/map-rendering/bundled-artwork";
+import type {MapArtwork} from "@/features/map-rendering/model";
 
 export const assetStorageRoot=()=>{const root=path.resolve(/* turbopackIgnore: true */ process.env.SERRIAN_ASSET_ROOT?.trim()||"storage/atlas-assets"),publicRoot=path.resolve("public"),key=(p:string)=>process.platform==="win32"?p.toLowerCase():p;if(key(root)===key(publicRoot)||key(root).startsWith(key(publicRoot)+path.sep))throw new WorldError("Private artwork storage must be outside the public website folder.",503);return root;};
 export const assetDigest=(b:Uint8Array)=>createHash("sha256").update(b).digest("hex");
+
+export async function readBuiltInPixelArtwork(pin: Omit<MapArtwork,"url">) {
+ const bundled = bundledArtworkById(pin.id);
+ const starter = pin.id === "starter" && (pin.version === 1 || pin.version === 2);
+ if (!starter && (!bundled || !matchesBundledArtwork(pin))) {
+  throw new WorldError("The requested artwork is outside the built-in manifest.",409);
+ }
+ const url = bundled ? bundledArtworkImage(bundled,pin.framePixels) : `/atlas-v2/starter/v${pin.version}/tiles-${pin.framePixels}.png`;
+ const data = await readFile(path.join(process.cwd(),"public",url.slice(1)));
+ const output = bundled?.output[pin.framePixels];
+ if (output && (data.length !== output.bytes || assetDigest(data) !== output.sha256)) {
+  throw new WorldError("Built-in artwork failed its versioned integrity check.",503);
+ }
+ return data;
+}
 export function assetObjectPath(root:string,hash:string){if(!/^[a-f0-9]{64}$/.test(hash))throw Error("Invalid private artwork checksum.");return path.join(root,"objects",hash.slice(0,2),hash);}
 async function privateAnchor(root:string){const anchor=await realpath(root),publicRoot=await realpath(path.resolve("public")).catch(()=>path.resolve("public")),key=(p:string)=>process.platform==="win32"?p.toLowerCase():p;if(key(anchor)===key(publicRoot)||key(anchor).startsWith(key(publicRoot)+path.sep))throw new WorldError("Private artwork storage cannot point into the public website folder.",503);return anchor;}
 let decoding=false;

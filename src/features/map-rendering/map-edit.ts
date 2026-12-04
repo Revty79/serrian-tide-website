@@ -8,7 +8,11 @@ export type PaintTool = "brush" | "erase" | "reset" | "fill" | "line" | "rectang
 export type MapAutotile={interiorFrame?:number;frames:readonly number[];turns?:readonly number[]};
 export const MAX_EDIT_CELLS = 1024 * 1024;
 const MAX_AUTOTILE_CELLS = MAX_EDIT_CELLS + 8192;
-type PaintProgress = { signal?: AbortSignal; onProgress?: (visited: number) => void };
+type PaintProgress = {
+ signal?: AbortSignal;
+ onProgress?: (visited: number) => void;
+ readFillChunk?: (hash: string, point: MapPoint) => Promise<MapChunk>;
+};
 
 function editLimit(): never {
  throw Error("This edit covers too many cells at once. Use a smaller area. Your previous draft is intact.");
@@ -96,6 +100,22 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
  const inside = (p: MapPoint) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
  if (points.length > 32768 || points.some(p => !Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < -4096 || p.x > Math.max(4096, width + 4096) || p.y < -4096 || p.y > Math.max(4096, height + 4096))) throw Error("Stroke coordinates exceed the editor allowance");
  progress?.signal?.throwIfAborted();
+ const readFillChunk = tool === "fill" ? progress?.readFillChunk : undefined;
+ if (readFillChunk) draft = { ...draft, bodies: { ...draft.bodies } };
+ let additionalBytes = 0;
+ function missingBody(x: number, y: number) {
+  if (draft.document.wrapEastWest) x = ((x % width) + width) % width;
+  if (!readFillChunk || x < 0 || y < 0 || x >= width || y >= height) return;
+  const hash = draft.document.chunks[`${layer}:${Math.floor(x / 32)}:${Math.floor(y / 32)}`];
+  if (hash && !draft.bodies[hash]) return hash;
+ }
+ async function loadFillBody(hash: string, x: number, y: number) {
+  const body = await readFillChunk!(hash, { x, y });
+  progress?.signal?.throwIfAborted();
+  additionalBytes += new TextEncoder().encode(JSON.stringify(body)).byteLength;
+  if (additionalBytes > 32 * 1024 * 1024) throw Error("This fill needs too many saved chunks. Use a smaller area; the current draft is intact.");
+  draft.bodies[hash] = body;
+ }
  const sourceTerrain=new MapTerrainIndex(draft.document),sample=(x:number,y:number)=>draftTile(draft,layer,x,y,sourceTerrain);
  const mutation = mapMutation(draft), first = points[0], last = points.at(-1)!;
  const rule=transitions&&transitions.frames.length===16&&transitions.frames.includes(tile.frame)?transitions:undefined;
@@ -151,6 +171,8 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   }
  }
  else if (inside(first)) {
+  const firstHash = missingBody(first.x, first.y);
+  if (firstHash) await loadFillBody(firstHash, first.x, first.y);
   const target = sample(first.x,first.y); if (sameTile(target, tile)) return draft;
   const queue = [first.y * width + first.x], seen = new Set(queue);
   for (let read = 0; read < queue.length; read++) {
@@ -160,7 +182,10 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
     let xx = x + dx;const yy = y + dy;if(draft.document.wrapEastWest)xx=((xx%width)+width)%width;
     if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
     const next = yy * width + xx;
-    if (!seen.has(next) && sameTile(sample(xx,yy), target)) {
+    if (seen.has(next)) continue;
+    const hash = missingBody(xx, yy);
+    if (hash) await loadFillBody(hash, xx, yy);
+    if (sameTile(sample(xx,yy), target)) {
      if (queue.length === MAX_EDIT_CELLS) editLimit();
      seen.add(next); queue.push(next);
     }
@@ -173,9 +198,15 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   let count = 0;
   for (const n of affected) {
    const x = n % width, y = Math.floor(n / width);
+   const hash = missingBody(x, y);
+   if (hash) await loadFillBody(hash, x, y);
    if (path(mutation.get(layer, x, y))) {
     let mask = 0;
-    for (const [dx, dy, bit] of directions) if (path(mutation.get(layer, x + dx, y + dy))) mask |= bit;
+    for (const [dx, dy, bit] of directions) {
+     const hash = missingBody(x + dx, y + dy);
+     if (hash) await loadFillBody(hash, x + dx, y + dy);
+     if (path(mutation.get(layer, x + dx, y + dy))) mask |= bit;
+    }
     mutation.set(layer, x, y, { artwork: tile.artwork, frame: rule.frames[mask], turn: rule.turns?.[mask] ?? 0 });
    }
    if (++count % 8192 === 0) await yieldProgress();

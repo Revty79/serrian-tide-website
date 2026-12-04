@@ -7,7 +7,7 @@ import { hashPassword } from "better-auth/crypto";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { emptyMap, type MapDocument } from "../src/features/map-rendering/map-document";
-import { planPixelMapPrint, type PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
+import { pixelExportViewBounds, planPixelMapPrint, type PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 
@@ -44,6 +44,10 @@ async function main() {
   await mkdir(evidence, { recursive: true });
   await withAtlasV2Database(async fixture => {
     await fixture.migrateCurrent();
+    const wrap = { width: 600, height: 300, wrapEastWest: true };
+    assert.throws(()=>pixelExportViewBounds(wrap,{x0:572,y0:15,x1:622,y1:55}),/crosses the east–west map seam/);
+    assert.deepEqual(pixelExportViewBounds(wrap,{x0:-80,y0:15,x1:680,y1:55}),{x:0,y:15,width:600,height:40});
+    assert.deepEqual(pixelExportViewBounds(wrap,{x0:210,y0:11.2,x1:252.5,y1:55}),{x:210,y:11,width:43,height:44});
     const { pool } = fixture;
     await pool.query('insert into "user"(id,name,email,username) values($1,$1,$2,$3)', [owner, "fixture@example.invalid", username]);
     await pool.query("insert into user_role(user_id,role) values($1,'god'),($1,'player')", [owner]);

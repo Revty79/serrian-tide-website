@@ -39,11 +39,15 @@ export function PixelMapExportTools(props: Props) {
   }
 
   function chooseArea(next: AreaMode) {
-    const area = next === "view" ? props.viewArea() : next === "selection" ? props.selectionArea() : next === "entire" ? entire : options.area;
-    if (!area) { setError(next === "selection" ? "Select map cells before exporting a selection." : "Wait for the map view to open."); return; }
-    setError("");
-    setMode(next);
-    setOptions(previous => ({ ...previous, area, rendering: detailFits(area) ? "detail" : "overview" }));
+    try {
+      const area = next === "view" ? props.viewArea() : next === "selection" ? props.selectionArea() : next === "entire" ? entire : options.area;
+      if (!area) throw Error(next === "selection" ? "Select map cells before exporting a selection." : "Wait for the map view to open.");
+      setError("");
+      setMode(next);
+      setOptions(previous => ({ ...previous, area, rendering: detailFits(area) ? "detail" : "overview" }));
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
   }
 
   async function download() {
@@ -99,7 +103,9 @@ export function PixelMapExportTools(props: Props) {
         <option value="detail" disabled={!detailFits(options.area)}>Detailed cells</option><option value="overview">Cartographic overview</option>
       </select></label>
       {mode === "custom" && cellFields}
+      {mode === "view" && <button type="button" className="st-button is-secondary" onClick={() => chooseArea("view")}>Capture canvas view again</button>}
     </fieldset>
+    {mode === "view" && <p>Captured {options.area.width} by {options.area.height} cells starting at column {options.area.x}, row {options.area.y}.</p>}
     {options.rendering === "overview" && <p>Overview combines sparse chunks into simplified terrain. Choose a smaller area for exact cells.</p>}
     <details className="mt-2">
       <summary>Export settings</summary>
