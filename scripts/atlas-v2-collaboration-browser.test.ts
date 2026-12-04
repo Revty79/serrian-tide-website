@@ -64,6 +64,7 @@ async function main() {
         await recentArtwork.click();
         await recentArtwork.locator("..").getByRole("button",{name:"Crate",exact:true}).click();
         await owner.getByRole("button",{name:"Crate",exact:true,pressed:true}).waitFor();
+        await recentArtwork.click();
         await chooseTile(owner,"Barrel");
         await showTool(owner,"object");
         await clickCell(owner,31,25);
