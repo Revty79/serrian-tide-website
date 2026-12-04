@@ -302,7 +302,10 @@ async function main() {
           await phone.getByText("You are editing",{exact:true}).waitFor();
           await ready(phone);
           await phone.getByRole("button",{name:"Full Screen",exact:true}).tap();
-          assert.equal(await phone.getByLabel("Open map",{exact:true}).isVisible(),true);
+          assert.equal(await phone.getByLabel("Open map",{exact:true}).evaluate(node=>{
+            const bounds=node.getBoundingClientRect();
+            return node.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2));
+          }),true);
           await phone.getByRole("button",{name:"Artwork and layers",exact:true}).tap();
           await phone.getByLabel("Active layer",{exact:true}).selectOption({label:"Lakes and woodland"});
           await phone.getByRole("button",{name:"Move layer up",exact:true}).tap();
