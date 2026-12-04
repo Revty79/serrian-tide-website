@@ -41,6 +41,8 @@ The first native check incorrectly requested an ordinary historical revision, wh
 
 ## Connected floor and deck checkpoint
 
+Source `6ac57416ea1df2fde414bdbca95a32bcb6966141` contains the connected level and layer-order work and is the exact-schema predecessor for the corresponding owned Ubuntu updater fixture.
+
 Construction uses signed level order, a bounded alignment point, and independent map revisions. Active levels can be opened from the structure, including a lower basement with different dimensions. Previous-level outlines use the saved map manifest as a visual reference. From a selected structure, an author can create or open its linked interior. Group ordering and attachment reuse the existing hierarchy and same-World checks. The level root is remapped alongside the parent when materializing a Campaign continuity. The owned browser saved a furnished ground floor, created a separate basement, opened the ground floor, previewed the basement outline, and duplicated the furnished layout into a separate upper-level map. Explicit entrance transitions and the integrated continuity and style demonstrations remain in progress.
 
 Migration `0181_map_levels` takes the source to ledger 182. It adds an active-level ordering index and same-World group and extent guards. No existing map row is rewritten. The immutable SQL SHA-256 is `fba035799be846d0f64215ac50bfaccd79504317aab34921efe5362b54762cf0`.
