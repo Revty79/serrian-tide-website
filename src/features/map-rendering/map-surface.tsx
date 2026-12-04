@@ -29,7 +29,16 @@ export function MapCanvas({ reader, onReady, onPointer, onCamera, onError, label
     const initial = latest.current;
     void import("./phaser-surface").then(({ createMapSurface }) => {
       if (controller.signal.aborted || !element.current) return;
-      return createMapSurface(element.current, initial, { signal: controller.signal, onPointer: event => callbacks.current.onPointer?.(event), onCamera:camera=>callbacks.current.onCamera?.(camera), onError: error => callbacks.current.onError?.(error) });
+      return createMapSurface(element.current, initial, {
+        signal: controller.signal,
+        onPointer: event => callbacks.current.onPointer?.(event),
+        onCamera: camera => {
+          // The logical camera is independent of rounded screen pointer events.
+          if (element.current) element.current.dataset.mapCamera = JSON.stringify(camera);
+          callbacks.current.onCamera?.(camera);
+        },
+        onError: error => callbacks.current.onError?.(error),
+      });
     }).then(async created => {
       if (!created || controller.signal.aborted) { void created?.dispose(); return; }
       surface.current = created;
