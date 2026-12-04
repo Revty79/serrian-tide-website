@@ -451,7 +451,7 @@ async function main(){
         await pathway(page,"Draw route",[[32,32],[26,35],[18,35]],"Gate bypass");
         await useCollection(page,"utility-pipes");
         await chooseTile(page,"North-south utility pipe");
-        await label(page,"New path width").fill("1");
+        await label(page,"New path width in cells").fill("1");
         await pathway(page,"Draw route",[[19,18],[32,18],[32,30]],"Utility trunk");
         await pathway(page,"Draw route",[[32,18],[43,18]],"Utility branch");
         await useCollection(page,"underground");
@@ -551,7 +551,7 @@ async function main(){
         const consistId=await start("Briarport passenger and goods train","mobile");
         await useCollection(page,"rail-track");
         await chooseTile(page,"North-south track");
-        await label(page,"New path width").fill("1");
+        await label(page,"New path width in cells").fill("1");
         await pathway(page,"Draw route",[[32,10],[32,38]],"Station track");
         await useCollection(page,"railway");
         await object(page,"Steam locomotive",[32,16]);

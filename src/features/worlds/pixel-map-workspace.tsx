@@ -332,7 +332,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
      reviewProtectedConstruction(draft.document, result.draft.document);
      setError("");
      setBusy(true);
-     setEditPreview({ draft: result.draft, document: draft.document, action: "Place construction kit", help: `This placement overlaps ${result.overlaps} existing structure footprints. Review the arrangement on the canvas.` });
+     setEditPreview({ draft: result.draft, document: draft.document, action: "Kit placement", help: `This placement overlaps ${result.overlaps} existing structure footprints. Review the arrangement on the canvas.` });
     } else recordEdit(result.draft,"Place construction kit");
    } catch(e) {setError((e as Error).message);}
    return;
@@ -373,7 +373,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     if (tool === "fill") {
      if (canonicalMapJson(next.document.chunks) === canonicalMapJson(workingDraft.document.chunks)) return;
      awaitingReview = true;
-     setEditPreview({ draft: next, document: workingDraft.document, action: "Fill connected area", help: "Review the replacement on the canvas. Applying the fill adds one undo step to your draft." });
+     setEditPreview({ draft: next, document: workingDraft.document, action: "Fill", help: "Review the replacement on the canvas. Applying the fill adds one undo step to your draft." });
     } else recordEdit(next,tool+" stroke");
    }
   } catch (e) { setError((e as Error).message); } finally { operation.current=null;setProgress("");if (mounted.current && !awaitingReview) setBusy(false); }

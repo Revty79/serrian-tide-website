@@ -75,12 +75,12 @@ async function main() {
         await showTool(owner,"fill");
         await clickCell(owner,22,22);
         const fillPreview=owner.getByRole("region",{name:"Review map edit",exact:true});
-        await fillPreview.getByRole("button",{name:"Apply fill connected area",exact:true}).waitFor();
+        await fillPreview.getByRole("button",{name:"Apply fill",exact:true}).waitFor();
         await owner.screenshot({path:`${evidence}/5b-fill-preview.png`});
         await fillPreview.getByRole("button",{name:"Cancel edit preview",exact:true}).click();
         await fillPreview.waitFor({state:"hidden"});
         await clickCell(owner,22,22);
-        await fillPreview.getByRole("button",{name:"Apply fill connected area",exact:true}).click();
+        await fillPreview.getByRole("button",{name:"Apply fill",exact:true}).click();
         await owner.getByLabel("Selected kit name",{exact:true}).fill("Yard fittings");
         const [kit]=await Promise.all([owner.waitForEvent("download"),owner.getByRole("button",{name:"Export selected objects as kit",exact:true}).click()]);
         await kit.saveAs(`${evidence}/5b-selected-yard-arrangement.json`);

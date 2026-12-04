@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import sharp from "sharp";
+import type { PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { chooseTile, clickCell, createMap, saveMap } from "./atlas-v2-native-map-actions";
@@ -72,6 +73,13 @@ async function main(){
         await owner.getByText("You are editing",{exact:true}).waitFor();
         const ownerMap=await createMap(owner,"Artist’s first private artwork map","tactical");
         await owner.getByLabel("Protected map",{exact:true}).uncheck();
+        function imageUrl(scope:string,mapId:string,audience:PixelMapExportOptions["audience"]){
+          const options:PixelMapExportOptions={mapId,revision:2,audience,format:"png",rendering:"detail",area:{x:0,y:0,width:64,height:48},
+            layers:[],longEdge:256,quality:90,grid:false,labels:false,title:true,scale:false,legend:false,
+            background:"white",paper:"Letter",orientation:"landscape",marginsMm:12,print:"fit",cellMm:10};
+          return `${base}/api/worlds/${scope}/pixel-maps/export?options=${encodeURIComponent(JSON.stringify(options))}`;
+        }
+        const packageUrl=(scope:string,mapId:string)=>`${base}/api/worlds/${scope}/pixel-maps/portable?id=${mapId}&revision=2`;
         async function place(page:typeof owner){
           await page.getByText("Artwork library",{exact:true}).click();
           await page.getByLabel("Artwork collection",{exact:true}).selectOption(collection.id);
@@ -105,6 +113,9 @@ async function main(){
         await viewer.getByRole("region",{name:"Map canvas: Artist’s first private artwork map",exact:true}).waitFor();
         assert.equal((await visitorContext.request.get(`${base}/api/worlds/${ownerWorld}/pixel-artwork?id=${asset.id}&version=1&mapId=${ownerMap}&ordinary=1`)).status(),200);
         assert.equal((await visitorContext.request.get(`${collectionUrl}&export=1`)).status(),404);
+        const viewerHeaders={"X-World-Actor":actors[2]};
+        assert.equal((await visitorContext.request.get(imageUrl(ownerWorld,ownerMap,"player"),{headers:viewerHeaders})).status(),403);
+        assert.equal((await visitorContext.request.get(packageUrl(ownerWorld,ownerMap),{headers:viewerHeaders})).status(),403);
         assert.equal(await viewer.getByText("Export or print map",{exact:true}).count(),0);
         await viewer.close();
         await manager.getByText("Share an exact version",{exact:true}).click();
@@ -123,6 +134,11 @@ async function main(){
         await recipient.getByText("You are editing",{exact:true}).waitFor();
         const recipientMap=await createMap(recipient,"Recipient’s first licensed artwork map","tactical");
         await place(recipient);
+        const recipientHeaders={"X-World-Actor":actors[1]};
+        const previewImage=await recipientContext.request.get(imageUrl(recipientWorld,recipientMap,"referee"),{headers:recipientHeaders});
+        assert.equal(previewImage.status(),200,previewImage.ok()?undefined:await previewImage.text());
+        assert.equal((await sharp(await previewImage.body()).metadata()).format,"png");
+        assert.equal((await recipientContext.request.get(packageUrl(recipientWorld,recipientMap),{headers:recipientHeaders})).status(),403);
         assert.equal(await recipient.getByRole("link",{name:"Download licensed source package",exact:true}).count(),0);
         for(const [scope,map]of [[ownerWorld,ownerMap],[recipientWorld,recipientMap]]) {
           const row=(await fixture.pool.query("select document from world_pixel_map where id=$1 and world_id=$2",[map,scope])).rows[0];
@@ -130,10 +146,12 @@ async function main(){
         }
         await share("use-and-export");
         assert.equal((await recipientContext.request.get(`${collectionUrl}&export=1`)).status(),200);
+        assert.equal((await recipientContext.request.get(packageUrl(recipientWorld,recipientMap),{headers:recipientHeaders})).status(),200);
         assert.equal((await visitorContext.request.get(`${collectionUrl}&export=1`)).status(),404);
         await manager.screenshot({path:`${evidence}/5e-private-artwork-sharing.png`});
         await share("revoked");
         assert.equal((await recipientContext.request.get(collectionUrl)).status(),404);
+        assert.equal((await recipientContext.request.get(packageUrl(recipientWorld,recipientMap),{headers:recipientHeaders})).status(),403);
         const exact=`${base}/api/worlds/${recipientWorld}/pixel-artwork?id=${asset.id}&version=1&mapId=${recipientMap}`;
         const retained=await recipientContext.request.get(exact);
         assert.equal(retained.status(),200);assert.match(retained.headers()["cache-control"],/no-store/);

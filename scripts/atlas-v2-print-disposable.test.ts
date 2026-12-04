@@ -10,6 +10,7 @@ import { emptyMap, type MapDocument } from "../src/features/map-rendering/map-do
 import { pixelExportViewBounds, planPixelMapPrint, type PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
+import { ready } from "./atlas-v2-native-map-actions";
 
 const owner="map-export-owner", username="atlasexportfixture", password="Owned-Export-Browser-Only!";
 const evidence="artifacts/atlas-v2-major-pass-5";
@@ -149,7 +150,12 @@ async function main() {
         assert.equal(login.status(),200);
         await page.goto(`${base}/worlds/${worldId}?tab=atlas&pixelMap=${mapId}`);
         await page.getByRole("region",{name:"Map canvas: Archive room",exact:true}).waitFor();
+        await ready(page);
+        assert.equal((await context.request.get(`${base}/api/worlds/${worldId}/pixel-maps/export?options=%7B`,{headers:{"X-World-Actor":owner}})).status(),400);
         await page.getByText("Export or print map",{exact:true}).click();
+        await page.getByLabel("Export area",{exact:true}).selectOption("view");
+        await page.getByText(/^Captured \d+ by \d+ cells/).waitFor();
+        await page.getByLabel("Export area",{exact:true}).selectOption("entire");
         await page.getByLabel("Export format",{exact:true}).selectOption("pdf");
         await page.getByLabel("Paper size",{exact:true}).selectOption("A4");
         await page.getByLabel("Print layout",{exact:true}).selectOption("tiled");
