@@ -191,8 +191,6 @@ jobs:
         run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Native Admin individual, sheet, ZIP, historical-map and measured village workflow
         run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-browser.test.ts --village --scalability
-      - name: Independent portable host and full paired restoration with one source observer
-        run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-portable-disposable.test.ts --provided-observer
       - name: Renderer loading, unavailable-image refusal, StrictMode and cleanup
         run: node --import tsx scripts/atlas-v2-renderer-browser.ts --lifecycle-only
       - name: Native expanded workspace, gesture interruptions and both fallback modes
@@ -216,6 +214,10 @@ jobs:
       - name: Connected-map concurrency, source updates and construction permissions
         run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-disposable.test.ts
       - name: Actual-image native hierarchy, kit/template management and navigation recovery
-        run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-browser.test.ts
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-connections-browser.test.ts --genres
+      - name: Interrupted first-map creation, reload discovery and exact retained retry
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-creation-recovery-browser.test.ts
+      - name: Independent portable hosts and full artwork/construction paired restoration
+        run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-portable-disposable.test.ts --provided-observer --constructions
       # This job is mandatory in exact main release qualification. It uploads
       # no database, private image, source fixture, key or environment archive.

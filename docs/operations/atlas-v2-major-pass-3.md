@@ -1,6 +1,6 @@
 # Atlas V2 Major Pass 3 implementation and qualification
 
-Status: **in progress; not ready for deployment**. The owner authorized continuous 3A–3F implementation on 3 December 2026, including the mandatory workspace/input supplement. Major Pass 4, legacy Earth authoring and Production operations remain excluded.
+Status: **implementation and local qualification recorded for independent review**. Release readiness remains an exact-source property: all latest hosted jobs, signed installed-command acceptance, independent OCI verification and updater eligibility must pass. The closing delivery records their actual full SHA, outcomes and digest; this source register alone is not a deployment grant. The owner authorized continuous 3A–3F implementation on 3 December 2026, including the mandatory workspace/input supplement. Major Pass 4, legacy Earth authoring and Production operations remain excluded.
 
 The complete [assignment](../architecture/atlas-v2-major-pass-3-assignment.md) and [workspace supplement](../architecture/atlas-v2-workspace-supplement.md) are retained verbatim. The accepted starting commit is `82cd119ba063b12199c5691d42619d52bbc78671`. A fresh remote fetch confirmed local/remote main equality. GitHub independently reports success for normal CI 47155029062, recovery 47155029224, Ubuntu 47155029295 and publisher 47155029147, all attempt 1 at that exact commit. This establishes the accepted starting state, not qualification of later changes.
 
@@ -10,12 +10,12 @@ The owner identified the eight pre-existing dirty files as interrupted work and 
 
 | Pass | Implementation and required proof | State |
 | --- | --- | --- |
-| 3A | Input lifecycle; full-screen/fallback workspace; family limits; bounded window retrieval/cache; repeated terrain; immutable incremental storage; bounded operations; populated target-size browser measurements | Implemented locally; combined hosted qualification pending |
-| 3B | World/continent creation, calibration/wrap, geographic terrain construction and existing-record identities | Pending |
-| 3C | Regional footprints, editable connected waterways/transport, borders and zoom-aware labels | Pending |
-| 3D | Settlement workflows, stable structures, snapping/alignment/previews/overlap/property controls, World location/shop/town links and future interior references | Pending |
-| 3E | Cycle-safe connected maps/breadcrumb return anchors, independent Campaign copies/selective imports, pinned construction kits and editable templates | Pending |
-| 3F | Native geographic/fantasy/modern/science-fiction journeys; two-Campaign isolation; artwork/security/recovery/regressions; guided upgrades; exact-source hosted/signed-image/installed-command/OCI/updater qualification | Pending |
+| 3A | Input lifecycle; full-screen/fallback workspace; family limits; bounded window retrieval/cache; repeated terrain; immutable incremental storage; bounded operations; populated target-size browser measurements | Native and database proof recorded below |
+| 3B | World/continent creation, calibration/wrap, geographic terrain construction and existing-record identities | Implemented; owned native/database receipts below |
+| 3C | Regional footprints, editable connected waterways/transport, borders and zoom-aware labels | Implemented; owned native/database receipts below |
+| 3D | Settlement workflows, stable structures, snapping/alignment/previews/overlap/property controls, World location/shop/town links and future interior references | Implemented; owned native/database receipts below |
+| 3E | Cycle-safe connected maps/breadcrumb return anchors, independent Campaign copies/selective imports, pinned construction kits and editable templates | Implemented; owned native/database receipts below |
+| 3F | Native geographic/fantasy/modern/science-fiction journeys; two-Campaign isolation; artwork/security/recovery/regressions; guided upgrades; exact-source hosted/signed-image/installed-command/OCI/updater qualification | Combined proof and exact-release gates described below |
 
 The unchanged 100-ms sparse-pan p95 and 512-MiB sampled browser-heap gates remain mandatory. Empty logical maps do not qualify capacity. Browser, server, transfer/save/storage/overview/history/recovery measurements must identify actual workloads and their limits. Native screenshots and owner/artistic/physical-device acceptance are separate.
 
@@ -144,3 +144,51 @@ Focused contracts, full types and lint pass. Fresh migration and populated PG18 
 Immutable migration `0179_connected_maps_and_construction` appends ledger 180, indexed current parents, two immutable per-revision usage tables and explicit v2 library guards. It rewrites no prior SQL, ledger row, map, body or history. Full interior/dungeon/floor/vehicle construction remains Major Pass 4. Comprehensive three-genre production-image/rights/paired-restore/resource and final exact-source signed release qualification remain the continuing 3F assignment. No owner DEV/Production database, service restart or deployment occurred.
 
 3E is committed/pushed directly on main at `20b56a347203b8c0de64746dac3dd980b2d60bf1`. The same-schema updater tests now build that real 180-entry predecessor with unchanged exact journal/fixture blob checks. This test source is not a qualified Production release. The final native receipt is `3e-native-final-acknowledgement.log`; the earlier working-state screenshot remains separate.
+
+
+## 3F integrated construction, restoration and recovery
+
+The same native journey extends the connected fictional World with a fantasy settlement containing a pond, street, vegetation, named cottages and a placed reusable block; a modern district with imported containers, utility infrastructure, streetlights, vehicles and intersecting roads; and a science-fiction colony with imported habitats, power, communications and static infrastructure artwork. These are disposable authoring fixtures. A pictured spacecraft is a static decorative object, not a vehicle-construction or gameplay system. Two genre kits are exported from Atlas, configured and published as successive exact library versions in Admin, then placed together on a new independently calibrated map. Every old instance/artwork pin remains exact. Maps explicitly save and reopen, retain geographic links, and export their actual portable package.
+
+The first complete local genre sample passed at 18.2-ms pan p95 and 102,525,915 sampled JavaScript heap bytes on desktop Chrome, with one active editor and the completed Admin page closed. The unchanged 100-ms/512-MiB gates remain mandatory in the actual-image job. Private screenshots are `3f-native-fantasy.png`, `3f-native-modern.png`, `3f-native-colony.png` and `3f-native-reusable-district.png`. These demonstrate authoring and technical behavior; owner/artistic/physical-device acceptance is separate.
+
+The established independent portable-host test now imports both native version-two construction ZIPs in addition to its original individual-artwork snapshot. It reviews rights in the independent host, proves exact-byte export and idempotence, creates linked maps from every kit/template with fresh local IDs and exact construction/artwork pins, and successfully performs the complete signed paired PostgreSQL/all-private-root backup and isolated PG18 restoration. Current links, immutable parent/construction usage, map/library/license histories, authentication, complete schema/table/sequence/large-object witnesses and all private files remain exact. One provided observer retains the permanent `(19372026,175)` advisory lease; another contender refuses. The original assertions remain intact and the extended restoration runs after the native packages exist.
+
+A newly discovered recovery gap is corrected: an interrupted first creation can now be found after reload even if no map was ever committed. A bounded metadata-only device catalog filters exact account/World/continuity scope and opens only the selected checksum-verified packet. Recovery retains any current unfinished work first, fences superseded selections, preserves the original base/request and exposes a retry for an uncreated map. Native fault injection proves the original creation never reached PostgreSQL, reload discovery succeeds, exact retry creates one map at revision one, and acknowledgement clears only the corresponding original/recovered copies. Existing 200-entry/64-MiB, corruption, tab, scope, unknown-body and acknowledgement-race checks remain. A pending creation must be retried or explicitly released before unrelated navigation. The separate native committed-but-lost save/navigation/recovery/retry case passes: it retains the exact original request across maps and advances revision 2 to 3 once; recovered retry adds no revision.
+
+All 3,290 feature tests across 433 files pass under the original invocation after competing local jobs finish. The earlier loaded run timed out two unchanged 30-second auth subprocess checks; it remains a failed receipt, not a product/security pass. Focused map contracts, native metadata discovery, full types and lint are also required at the final source. All existing original/two-Campaign, private-image licensing, selective conflict/history, CSRF/authentication, retired-engine, gameplay-preservation and guided recovery gates remain mandatory.
+
+### Hosted compiler refusal and bounded correction
+
+3E follow-up `484c64eadbabcdd9c2665b52a49355ce8d906ba6` [normal CI](https://github.com/Revty79/serrian-tide-website/actions/runs/47227748595) exhausted Node's existing 4-GiB heap during TypeScript checking. [Publisher](https://github.com/Revty79/serrian-tide-website/actions/runs/47227748557) correctly refused. A named-contract trial did not reduce the approximately 4.03-GiB combined compiler footprint and was fully reverted. No runtime format, validator or heap/performance limit was changed to accept that attempt.
+
+The typecheck command now derives the exact original `tsconfig.json` root set and checks application, feature-test and operator/tooling graphs in separate fresh compiler processes. Its coverage assertion requires all 3,038 original roots, and all 22 shared declaration inputs remain in every context. Original compiler options are inherited; nothing is skipped or cast to suppress checking. With an explicit unchanged 4096-MiB heap, reported memory is 3,210,543 KiB for application, 2,369,494 KiB for feature tests and 3,148,170 KiB for tooling, versus 4,220,828 KiB for the original combined program. All three contexts pass. Exact Linux/source qualification remains mandatory after this correction.
+
+### Commit register
+
+| Work | Full commit |
+| --- | --- |
+| 3A implementation | `fe7889534421b8e54fc1271ff19cb067ede11cfe` |
+| 3A metadata/bootstrap correction | `fb2a94e97d2474369eba4c5a5bcbb9e3187c2e79` |
+| 3A restore/baseline correction | `00b13c457fc39a1ffa37e4d02276fbf9789cc0be` |
+| 3B implementation | `018a45a005182cfc0285c709358e5aa0f174109d` |
+| 3B exact-schema predecessor | `d25cda78f18aa07462582a8d71b7d9a66dd17ced` |
+| 3C implementation | `7c5057847d911a3217426f3fa0549ff16e798b3d` |
+| 3D implementation | `5403a4e4cd43e7dfa937e257e685e39467b975e2` |
+| 3D exact-schema predecessor | `80f250394cee2b11f72fbff65df1b34b8e530d2c` |
+| 3E implementation | `20b56a347203b8c0de64746dac3dd980b2d60bf1` |
+| 3E exact-schema predecessor | `484c64eadbabcdd9c2665b52a49355ce8d906ba6` |
+
+The closing release receipt supplies the final 3F full commit and every latest workflow/job result, immutable image/configuration digests, cryptographic provenance and position-zero updater selection. An earlier passing source or signed image is never substituted for a later refused candidate.
+
+### Review, activation and retained boundaries
+
+Owner review should follow the native workflow: create an original fictional World; open Atlas; create/calibrate a World map; draw/name land and link an existing World definition; create independently scaled continent/region maps and choose a parent feature/object/footprint; create a settlement, place/name/align buildings and optionally associate real Town/place/Shop records; save/reopen; export a kit/template; configure its provenance in the artwork manager, explicitly import/review/publish, refresh the library and place/create it; then test breadcrumbs, return location, dirty recovery, history and two independent Campaign imports. Parent feature/object choices avoid manually entering geographic coordinates. Full screen remains optional and tools remain attached to the same canvas.
+
+The source requires ledger 180. The last owner-authorized DEV checkpoint remains ledger 176; this assignment performed no shared transition or restart. Production's last separately reported checkpoint remains 173, not a fresh live observation. Owner activation must use the exact qualified installed updater and current actual-target/paired-restore/live approvals. Installing tooling does not deploy the website or migrate data; after the reviewed installation, normal owner operation remains `serrian-update`. The closing report contains one concrete qualified tools-only installation block and the separate activation command. Development has not executed either on the homeserver.
+
+Independent implementation choices retain flat wrapping rather than spherical simulation, sparse implicit terrain beside exact paint masks, a single optional parent rather than fixed mandatory levels, whole-map source-update units, explicit overlapping placement review, compact object/geographic kits on the active layer, complete bounded templates, the existing package/image storage rather than a new library service, and original small starter examples rather than a mass official World/art library. Limits are explicit and atomic refusals preserve previous work; they are not silent truncation. Animation metadata remains static artwork behavior, and device drafts are not server backups.
+
+Major Pass 4 interior/floor/dungeon/underground/vehicle construction, legacy Earth/U.S. authoring, combat/gameplay and final commercial policy remain excluded. No owner artistic or physical-device acceptance is inferred from automated checks. Source publication, migration readiness, installed tooling, actual target compatibility and actual deployment are separate states. Stop after exact 3F qualification for independent review; do not begin the next pass.
+
+The final local combined native repeat passes all four-scale/three-genre and exact navigation-retry assertions at 18.2-ms p95 and 117,769,317 sampled heap bytes. The unchanged full workspace/phone/fallback/scroll/cleanup regression and advanced layers/selection/resize/checkpoint/lost-acknowledgement regression also pass against the current recovery code. Receipts are `3f-native-combined-acknowledged.log`, `3f-native-workspace-current.log`, `3f-native-editor-history-current.log`, `3f-native-creation-final.log`, `3f-device-world-discovery.log`, `3f-portable-construction-restore.log`, `3f-unit-no-competing-jobs.log` and `3f-types-covered-contexts.log`.

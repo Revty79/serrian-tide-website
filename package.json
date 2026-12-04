@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/typecheck.mjs",
     "environment": "node --conditions=react-server --import tsx scripts/environment.ts",
     "validate:environment": "node --conditions=react-server --import tsx --test scripts/environment.test.ts",
     "validate:deployment": "node scripts/run-deployment-tests.mjs",
