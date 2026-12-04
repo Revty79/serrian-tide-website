@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFile,writeFile} from "node:fs/promises";
 import type {Pool} from "pg";
 import type {Page} from "playwright-core";
+import type {DeviceMapDraft} from "../src/features/map-rendering/map-draft-storage";
 import type {MapDocument} from "../src/features/map-rendering/map-document";
 /** Continues the actual connected-map journey; every authoring change uses UI. */
 export async function genreConstructionBrowser(p:Page,manager:Page,pool:Pool,base:string,worldId:string,regionId:string){
@@ -79,9 +80,71 @@ export async function genreConstructionBrowser(p:Page,manager:Page,pool:Pool,bas
  await manager.bringToFront();const[portable]=await Promise.all([manager.waitForEvent("download"),manager.getByRole("link",{name:"Export exact version",exact:true}).click()]);await portable.saveAs("artifacts/atlas-v2-major-pass-3/3f-native-genres.zip");await manager.close();await p.bringToFront();await fit();await p.getByRole("button",{name:"Open connected map",exact:true}).click();await p.locator("canvas").focus();await p.keyboard.down("ArrowRight");const sample=await p.evaluate(async()=>{const intervals:number[]=[];let prior=performance.now();for(let n=0;n<120;n++)await new Promise<void>(r=>requestAnimationFrame(now=>{intervals.push(now-prior);prior=now;r();}));intervals.sort((a,b)=>a-b);return{p95:intervals[Math.floor(intervals.length*.95)],sampledHeap:(performance as Performance&{memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??null};});await p.keyboard.up("ArrowRight");assert.ok(sample.p95<=100);if(sample.sampledHeap!==null)assert.ok(sample.sampledHeap<=512*1024*1024);await fit();await p.screenshot({path:"artifacts/atlas-v2-major-pass-3/3f-native-reusable-district.png"});await writeFile("artifacts/atlas-v2-major-pass-3/3f-native-genres-results.json",JSON.stringify({passed:true,worldId,maps:{modern,colony,reusable},exports,sample},null,2));await p.reload();await ready();assert.deepEqual((await read(reusable)).document,placed);
  // Commit a real save but deliberately lose its acknowledgement, navigate,
  // recover the original base/request, and prove the exact retry adds no revision.
- const beforeLoss=await read(reusable),bodies:unknown[]=[];let lose=true;
- const handler=async(route:import("playwright-core").Route)=>{const request=route.request();if(request.method()!=="POST"){await route.continue();return;}const body=request.postDataJSON();if(body.action!=="save"){await route.continue();return;}bodies.push(body);if(lose){lose=false;await route.fetch();await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Owned fixture: committed acknowledgement deliberately lost"})});}else await route.continue();};
+ const beforeLoss=await read(reusable),bodies:string[]=[];
+ let actor:string|undefined,committedStatus:number|undefined;
+ const handler=async(route:import("playwright-core").Route)=>{
+  const request=route.request();
+  if(request.method()!=="POST"||request.postDataJSON().action!=="save"){await route.continue();return;}
+  bodies.push(request.postData()!);
+  if(bodies.length!==1){await route.continue();return;}
+  actor=await request.headerValue("X-World-Actor")??undefined;
+  committedStatus=(await route.fetch()).status();
+  await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Owned fixture: committed acknowledgement deliberately lost"})});
+ };
  await p.route(`**/api/worlds/${worldId}/pixel-maps`,handler);await p.getByLabel("Name",{exact:true}).fill("Recovered infrastructure district");await p.getByRole("button",{name:"Save changes",exact:true}).click();await p.getByRole("button",{name:"Retry original save",exact:true}).waitFor();await p.getByRole("alert").filter({hasText:"Owned fixture: committed acknowledgement deliberately lost"}).waitFor();assert.equal((await read(reusable)).revision,beforeLoss.revision+1);
- await p.getByRole("navigation",{name:"Map breadcrumbs",exact:true}).getByRole("button",{name:"Port Vey region",exact:true}).click();await p.getByRole("region",{name:"Map canvas: Port Vey region",exact:true}).waitFor();await ready();await p.getByRole("button",{name:"Return to Recovered infrastructure district",exact:true}).click();await p.getByRole("region",{name:"Map canvas: Recovered infrastructure district",exact:true}).waitFor();await ready();await p.getByRole("button",{name:/^Recover draft /}).first().click();await p.getByRole("status").filter({hasText:"Recovered at original database revision"}).waitFor();await p.getByRole("button",{name:"Retry original save",exact:true}).click();await p.locator('strong[role="status"]').filter({hasText:new RegExp(`^Saved.*revision ${beforeLoss.revision+1}$`)}).waitFor();assert.equal((await read(reusable)).revision,beforeLoss.revision+1);assert.deepEqual(bodies[1],bodies[0]);assert.equal(bodies.length,2);await p.unroute(`**/api/worlds/${worldId}/pixel-maps`,handler);await writeFile("artifacts/atlas-v2-major-pass-3/3f-navigation-exact-retry.json",JSON.stringify({passed:true,originalRevision:beforeLoss.revision,acknowledgedRevision:beforeLoss.revision+1,requestsExact:true}));
+ await p.getByRole("navigation",{name:"Map breadcrumbs",exact:true}).getByRole("button",{name:"Port Vey region",exact:true}).click();
+ await p.getByRole("region",{name:"Map canvas: Port Vey region",exact:true}).waitFor();await ready();
+ await p.getByRole("button",{name:"Return to Recovered infrastructure district",exact:true}).click();
+ await p.getByRole("region",{name:"Map canvas: Recovered infrastructure district",exact:true}).waitFor();await ready();
+ const original=JSON.parse(bodies[0]);
+ const retained=await p.evaluate(({worldId,reusable,requestId})=>new Promise<DeviceMapDraft[]>((resolve,reject)=>{
+  const open=indexedDB.open("serrian-atlas-pixel-drafts-v1",1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const database=open.result;
+   const read=database.transaction("drafts","readonly").objectStore("drafts").getAll();
+   read.onerror=()=>{database.close();reject(read.error);};
+   read.onsuccess=()=>{database.close();resolve((read.result as DeviceMapDraft[]).filter(value=>value.scope.worldId===worldId&&value.scope.mapId===reusable&&value.request?.requestId===requestId));};
+  };
+ }),{worldId,reusable,requestId:original.requestId});
+ assert.equal(retained.length,1);
+ const [packet]=retained;
+ assert.equal(packet.baseRevision,beforeLoss.revision);
+ assert.equal(packet.scope.contextId,"original");
+ assert.ok(actor);
+ assert.equal(packet.scope.actorId,actor);
+ assert.equal(committedStatus,200);
+ assert.deepEqual(packet.request,original);
+ await p.getByRole("button",{name:`Recover draft ${packet.id.slice(0,8)}`,exact:true}).click();
+ const retry=p.getByRole("button",{name:"Retry original save",exact:true});
+ try{
+  await retry.waitFor();
+  // Let the ordinary device autosave finish before observing the notice.
+  // A user must still see which immutable revision was recovered.
+  await p.waitForFunction(({key,savedAt})=>new Promise<boolean>((resolve,reject)=>{
+   const open=indexedDB.open("serrian-atlas-pixel-drafts-v1",1);
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const database=open.result;
+    const read=database.transaction("drafts","readonly").objectStore("drafts").get(key);
+    read.onerror=()=>{database.close();reject(read.error);};
+    read.onsuccess=()=>{database.close();resolve((read.result?.savedAt??0)>savedAt);};
+   };
+  }),{key:packet.key,savedAt:packet.savedAt},{polling:100});
+  await ready();
+  await p.getByRole("status").filter({hasText:`Recovered at original database revision ${beforeLoss.revision}.`}).waitFor();
+ }catch(error){
+  const recovery=p.locator("details").filter({has:p.getByText("Device recovery",{exact:true})});
+  const messages=await recovery.locator('[role="status"], [role="alert"]').allTextContents();
+  const open=await recovery.evaluate(element=>element.hasAttribute("open"));
+  throw new Error(`Original save recovery at revision ${packet.baseRevision}, panel open ${open}. ${messages.join(" | ")}`,{cause:error});
+ }
+ await retry.click();
+ await p.locator('strong[role="status"]').filter({hasText:new RegExp(`^Saved.*revision ${beforeLoss.revision+1}$`)}).waitFor();
+ assert.equal((await read(reusable)).revision,beforeLoss.revision+1);
+ assert.equal(bodies.length,2);
+ assert.equal(bodies[1],bodies[0]);
+ await p.unroute(`**/api/worlds/${worldId}/pixel-maps`,handler);
+ await writeFile("artifacts/atlas-v2-major-pass-3/3f-navigation-exact-retry.json",JSON.stringify({passed:true,originalRevision:beforeLoss.revision,acknowledgedRevision:beforeLoss.revision+1,requestsExact:true}));
  return "native fantasy terrain/water/streets/vegetation/reusable buildings, modern district and science-fiction colony use imported published artwork, independent named infrastructure, connected roads/intersections, regional links, configured footprints, newly published reusable cross-genre kits, native stable-ID arrangement/artwork update and new-version placement while historical instances stay exact, portable export and unchanged single-editor resource gates; a committed/lost acknowledgement survives navigation and exact recovered retry without an extra revision";
 }
