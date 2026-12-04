@@ -23,6 +23,12 @@
 .frame { position: relative; height: min(65dvh, 680px); min-height: 320px; }
 .workspace[data-expanded] { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: .65rem; z-index: 1000; background: var(--st-page); color: var(--st-text); border: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; overscroll-behavior: none; }
 .workspace[data-expanded]::backdrop { background: var(--st-page); }
+/* Expanded Atlas has an opaque workspace backdrop. Its panels do not need
+   to resample that backdrop while the canvas is moving. */
+.workspace[data-expanded] .saveHeader,
+.workspace[data-expanded] .toolbar,
+.workspace[data-expanded] .palette,
+.workspace[data-expanded] .properties { backdrop-filter: none; }
 .workspace[data-expanded] > * { margin-block: 0; flex: 0 0 auto; }
 .workspace[data-expanded] > .introduction { display: none; }
 .workspace[data-expanded] > .saveHeader { max-height: 18dvh; overflow-y: auto; overscroll-behavior: contain; padding: .5rem; }

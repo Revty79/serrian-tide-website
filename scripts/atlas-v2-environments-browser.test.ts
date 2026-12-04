@@ -201,6 +201,7 @@ async function main(){
                 return {panP95:frames[Math.floor(frames.length*.95)],usedHeap:details?.usedJSHeapSize??null};
               });
             }finally{await page.keyboard.up("ArrowRight");}
+            console.log(`${name} pan p95 ${sample.panP95.toFixed(1)} ms, sampled heap ${sample.usedHeap??"unavailable"}`);
             assert.ok(sample.panP95<=100,`${name} pan p95 ${sample.panP95} ms exceeds 100 ms`);
             if(sample.usedHeap!==null)assert.ok(sample.usedHeap<=512*1024*1024,`${name} exceeds 512 MiB of browser heap`);
           }

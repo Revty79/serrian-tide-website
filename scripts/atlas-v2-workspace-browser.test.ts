@@ -83,6 +83,7 @@ async function main() {
     assert.notEqual(await position(),beforePan);assert.equal(await undo(),"Undo (1)","Pan is independent from painting");
      const palette=page.getByRole("region",{name:"Artwork palette",exact:true});
      const layers=page.getByLabel("Active layer",{exact:true});
+     assert.equal(await palette.evaluate(el=>getComputedStyle(el.closest('section')!).backdropFilter),"none");
      const layerPosition=await layers.boundingBox();assert.ok(layerPosition);
     await palette.evaluate(el=>{el.scrollTop=0;});const p=await palette.boundingBox();assert.ok(p);
     const panPosition=await position();await page.mouse.move(p.x+p.width/2,p.y+p.height-20);await page.mouse.wheel(0,600);await idle();
