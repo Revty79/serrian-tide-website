@@ -10,7 +10,24 @@ import { WorldError } from "./world-errors";
  * identities and entitlements stay in PostgreSQL. A future object-store adapter
  * must preserve these exact read/put integrity and paired-recovery contracts. */
 export interface ArtworkStorage { put(objects: { type: AssetObject["type"]; data: Buffer }[]): Promise<AssetObject[]>; read(object: AssetObject): Promise<Buffer> }
-export const persistentArtworkStorage: ArtworkStorage = { put: stageAssetObjects, read: readAssetObject };
+export const persistentArtworkStorage: ArtworkStorage = {
+ async put(objects) {
+  try { return await stageAssetObjects(objects); }
+  catch (error) {
+   if(error instanceof WorldError)throw error;
+   console.error("Private artwork write failed",{code:(error as NodeJS.ErrnoException)?.code??"integrity"});
+   throw new WorldError("Private artwork storage could not save the preview. Keep the original file. Ask an administrator to check storage access, free space and integrity before retrying.",503);
+  }
+ },
+ async read(object) {
+  try { return await readAssetObject(object); }
+  catch (error) {
+   if(error instanceof WorldError)throw error;
+   console.error("Private artwork read failed",{code:(error as NodeJS.ErrnoException)?.code??"integrity"});
+   throw new WorldError("The private image could not be read. Keep the original file and ask an administrator to verify the paired artwork storage.",503);
+  }
+ },
+};
 
 function pngAnimated(bytes:Buffer){
   if(bytes.length<20||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return true;

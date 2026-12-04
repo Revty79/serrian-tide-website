@@ -26,6 +26,11 @@ async function main(){
     const page=await admin.newPage(),map=await creator.newPage();pages.push(page,map);for(const p of pages)p.on("pageerror",error=>errors.push(error.message));
     await page.goto(`${base}/admin/artwork`);await page.getByRole("heading",{name:"Official artwork & tilesets",exact:true}).waitFor();
     await page.getByLabel("Artwork file",{exact:true}).setInputFiles("public/atlas-v2/starter/v2/sample-tree.png");
+    await page.getByRole("heading",{name:"Required for image validation",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Validate and preview",exact:true}).click();
+    await page.getByRole("alert").filter({hasText:"Enter License creator and License name"}).waitFor();
+    assert.equal(await page.getByLabel("License creator",{exact:true}).evaluate(field=>field===document.activeElement),true);
+    assert.equal((await fixture.pool.query("select count(*)::int n from artwork_operation")).rows[0].n,0);
     await page.getByLabel("Collection name",{exact:true}).fill("Owned native tree");await page.getByLabel("Asset name",{exact:true}).fill("Owned native tree");
     await page.getByLabel("Collection genres",{exact:true}).fill("fantasy, modern, science-fiction");await page.getByLabel("Asset genres",{exact:true}).fill("fantasy, science-fiction");
     await page.getByLabel("Artwork kind",{exact:true}).selectOption("object-sheet");
@@ -60,7 +65,7 @@ async function main(){
     // Configure an individual spritesheet in the native interface as well.
     await page.getByLabel("Artwork file",{exact:true}).setInputFiles("public/atlas-v2/starter/v2/genres-128.png");await page.getByLabel("Collection name",{exact:true}).fill("Owned native cross-genre sheet");
     await page.getByLabel("Artwork kind",{exact:true}).selectOption("object-sheet");for(const[key,value]of Object.entries({width:128,height:128,columns:4,rows:4}))await page.getByLabel(`Slice ${key}`,{exact:true}).fill(String(value));
-    if(!await page.getByLabel("License creator",{exact:true}).isVisible())await page.getByText("Source and usage rights",{exact:true}).click();
+    if(!await page.getByLabel("License copyright",{exact:true}).isVisible())await page.getByText("Source and usage rights",{exact:true}).click();
     for(const [field,value] of Object.entries({creator:"Synthetic fixture artist",copyright:"Original project example sheet",name:"Owned spritesheet test permission",url:"https://example.invalid/artwork-license",source:"Original project genre examples used only in disposable verification",credits:"Original project artwork",terms:"Synthetic test approval covering display, modification, recipients and editable export."}))await page.getByLabel(`License ${field}`,{exact:true}).fill(value);
     await page.getByLabel("Artwork acquisition",{exact:true}).selectOption("no-cost");for(const capability of ["display","modify","recipients","export"])await page.getByLabel(`License permits ${capability}`,{exact:true}).check();
     await page.getByRole("button",{name:"Validate and preview",exact:true}).click();await page.getByRole("button",{name:"Import collection",exact:true}).click();await page.getByRole("button",{name:"Review license and publish",exact:true}).waitFor();page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
