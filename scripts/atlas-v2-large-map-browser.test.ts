@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
-import type { Page } from "playwright-core";
+import type { Page, Request } from "playwright-core";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 
@@ -17,10 +17,17 @@ async function main(){
   await fixture.pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at)values('large-browser-credential','local:credential',$1,'credential',$1,$2,now())",[actor,await hashPassword(password)]);
   const {createWorld}=await import("../src/features/worlds/world-service"),worldId=await createWorld(actor,{name:"Owned large browser World"});
   await withAtlasV2Browser(fixture.root,fixture.databaseUrl,async(browser,base,serverMemory)=>{
-   const context=await browser.newContext({viewport:{width:1680,height:1100}}),page=await context.newPage(),errors:string[]=[],transfers:{url:string;bytes:number}[]=[],pending:Promise<unknown>[]=[],saves:{bytes:number;bodies:number}[]=[];
+   const context=await browser.newContext({viewport:{width:1680,height:1100}}),page=await context.newPage(),errors:string[]=[],transfers:{url:string;bytes:number;navigation:number}[]=[],pending:Promise<unknown>[]=[],saves:{bytes:number;bodies:number}[]=[];
+   const requestNavigations=new WeakMap<Request,number>();
+   const windowRequests:{url:string;navigation:number}[]=[];
+   let navigation=0;
    page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>void d.accept());
-   page.on("response",response=>{if(response.url().includes("/pixel-maps?"))pending.push(response.body().then(bytes=>transfers.push({url:response.url(),bytes:bytes.length})));});
-   page.on("request",request=>{if(request.method()==="POST"&&request.url().endsWith("/pixel-maps")){const bytes=request.postDataBuffer();assert.ok(bytes);const packet=JSON.parse(bytes.toString());if(packet.action==="save")saves.push({bytes:bytes.length,bodies:Object.keys(packet.bodies).length});}});
+   page.on("response",response=>{if(response.url().includes("/pixel-maps?"))pending.push(response.body().then(bytes=>transfers.push({url:response.url(),bytes:bytes.length,navigation:requestNavigations.get(response.request())??-1})));});
+   page.on("request",request=>{
+    requestNavigations.set(request,navigation);
+    if(request.url().includes("/pixel-maps?")&&new URL(request.url()).searchParams.get("window")==="1")windowRequests.push({url:request.url(),navigation});
+    if(request.method()==="POST"&&request.url().endsWith("/pixel-maps")){const bytes=request.postDataBuffer();assert.ok(bytes);const packet=JSON.parse(bytes.toString());if(packet.action==="save")saves.push({bytes:bytes.length,bodies:Object.keys(packet.bodies).length});}
+   });
    try{
     assert.equal((await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}})).status(),200);
     await page.goto(`${base}/worlds/${worldId}?tab=atlas`);await page.getByText("You are editing",{exact:true}).waitFor();
@@ -67,9 +74,14 @@ async function main(){
      assert.deepEqual(retained.document,(await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document,"The retained device edit matches the actual saved document");
      await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);await page.screenshot({path:`artifacts/atlas-v2-major-pass-3/large-${family}-overview.png`});
      await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await ready(page);
-     await Promise.all(pending);const before=transfers.length,start=performance.now();await page.reload();await ready(page);await Promise.all(pending);const reopenMs=Math.round(performance.now()-start);
+     await Promise.all(pending);
+     // Attribute each body transfer to its request, including responses that
+     // arrive late. Observe a complete additional viewport hydration interval.
+     navigation++;const start=performance.now();await page.reload();await ready(page);const reopenMs=Math.round(performance.now()-start);
+     await page.waitForTimeout(300);await Promise.all(pending);
      const reopened=(await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document;assert.equal(reopened.objects.length,1);assert.equal(await canvas.count(),1);
-     const loaded=transfers.slice(before),manifest=loaded.filter(t=>t.url.includes("manifest=1")),windows=loaded.filter(t=>t.url.includes("window=1"));assert.equal(manifest.length,1);assert.equal(windows.length,0,"Overview opening needs only the bounded manifest/summaries");
+     const loaded=transfers.filter(t=>t.navigation===navigation),manifest=loaded.filter(t=>t.url.includes("manifest=1")),windows=windowRequests.filter(t=>t.navigation===navigation);
+     assert.equal(manifest.length,1);assert.equal(windows.length,0,family+" overview opening must use only the bounded manifest/summaries. Started windows: "+JSON.stringify(windows));
      const storage=(await fixture.pool.query("select pg_column_size(document)::int document_bytes,(select sum(pg_column_size(snapshot))::text from world_pixel_map_version where map_id=$1) history_bytes,(select count(*)::int from world_pixel_map_version where map_id=$1) revisions,(select sum(pg_column_size(body))::text from world_pixel_chunk where hash=any($2::text[])) unique_stored_body_bytes from world_pixel_map where id=$1",[mapId,[...new Set(Object.values(reopened.chunks))]])).rows[0];
      const fixtureStorage=(await fixture.pool.query("select pg_total_relation_size('world_pixel_map')::text maps,pg_total_relation_size('world_pixel_chunk')::text chunks,pg_total_relation_size('world_pixel_map_version')::text history")).rows[0];
      measurements.push({family,width,height,...sample,reopenMs,createThroughFirstRenderMs,overviewEditThroughRenderMs:overviewEdits,deviceRecovery,serverMemory:await serverMemory(),manifestBytes:manifest[0].bytes,navigationBytes:transfers.slice(transferOffset).filter(t=>t.url.includes("window=1")).reduce((n,t)=>n+t.bytes,0),lastSave:saves.at(-1),chunkReferences:Object.keys(reopened.chunks).length,objects:reopened.objects.length,storedMapBytes:storage,wholeFixtureRelationBytes:fixtureStorage});

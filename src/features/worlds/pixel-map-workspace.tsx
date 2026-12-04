@@ -100,8 +100,11 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  useEffect(()=>{
   let active=true;
   async function load(){
-   if(!active||loadingWindows.current||busy||!draft?.baseChunks||!surface.current||surface.current.stats().overview)return;
-   const stats=surface.current.stats(),canvas=surface.current.canvas(),halfX=canvas.clientWidth/(128*stats.camera.zoom),halfY=canvas.clientHeight/(128*stats.camera.zoom);
+   const current=surface.current;
+   if(!active||loadingWindows.current||busy||!draft?.baseChunks||!current)return;
+   const stats=current.stats();
+   if(stats.overview)return;
+   const canvas=current.canvas(),halfX=canvas.clientWidth/(128*stats.camera.zoom),halfY=canvas.clientHeight/(128*stats.camera.zoom);
    const area={x0:stats.camera.x-halfX,y0:stats.camera.y-halfY,x1:stats.camera.x+halfX,y1:stats.camera.y+halfY};
    if(!missingAreaWindows(draft.document,draft.bodies,area).length)return;
    loadingWindows.current=true;setAreaLoading(true);

@@ -180,14 +180,19 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     if(reader.wrapEastWest)wrappedOverviews=[-1,1].map(offset=>scene.add.image(offset*reader.width*cell,0,nextKey).setOrigin(0).setDisplaySize(reader.width*cell,reader.height*cell).setDepth(-1000));
     cameraSignature = "";
   }
+  function needsOverview(box: ReturnType<typeof bounds>) {
+    if ((box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells) return true;
+    const size = LIMIT.chunkCells;
+    const columns = Math.ceil(box.x1 / size) - Math.floor(box.x0 / size);
+    const rows = Math.ceil(box.y1 / size) - Math.floor(box.y0 / size);
+    return reader.layers.filter(layer => layer.visible).length * artwork.size * columns * rows > LIMIT.retainedChunks;
+  }
   function refreshDetail() {
     const box = bounds();
-    overviewMode = (box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells;
+    overviewMode = needsOverview(box);
     overview?.setVisible(overviewMode);for(const copy of wrappedOverviews)copy.setVisible(overviewMode);
     if (overviewMode) { clearChunks(); clearSprites(); return; }
     const wanted = new Set<string>(), size = LIMIT.chunkCells;
-    const groups = reader.layers.filter(layer => layer.visible).length * artwork.size * (Math.ceil(box.x1 / size) - Math.floor(box.x0 / size)) * (Math.ceil(box.y1 / size) - Math.floor(box.y0 / size));
-    if (groups > LIMIT.retainedChunks) { clearChunks(); clearSprites(); overviewMode = true; overview?.setVisible(true);for(const copy of wrappedOverviews)copy.setVisible(true); return; }
     for (const [index, layer] of reader.layers.entries()) {
       if (!layer.visible) continue;
       const depth = index * 2;
@@ -368,7 +373,10 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     zoom, grid: visible => { showGrid = visible; renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {
       const gl = game.renderer?.type === Phaser.WEBGL ? (game.renderer as PhaserTypes.Renderer.WebGL.WebGLRenderer).gl : null;
-      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview: overviewMode, camera: cameraState(), frames, lastFrameMs };
+      // Consumers can query immediately after fit or resize, before the next
+      // rendered frame updates overviewMode. Never request detail in that gap.
+      const overview = overviewMode || needsOverview(bounds());
+      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, camera: cameraState(), frames, lastFrameMs };
     },
   };
 }

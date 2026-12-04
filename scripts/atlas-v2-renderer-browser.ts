@@ -70,6 +70,10 @@ try {
   const denseFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));
   const denseStats = await page.evaluate(() => window.atlasRendererTest.stats());
   assert(denseStats.activeChunks <= 48); assert.equal(denseStats.overview, false);
+  assert.equal(await page.evaluate(() => {
+    window.atlasRendererTest.fit();
+    return window.atlasRendererTest.stats().overview;
+  }), true, "A fitted overview suppresses detail immediately, before the next animation frame");
   result.denseEightLayers = { load: denseLoad, frames: denseFrames, stats: denseStats };
   await page.evaluate(() => window.atlasRendererTest.dispose());
   await page.evaluate(() => window.atlasRendererTest.mount(64, 64));
