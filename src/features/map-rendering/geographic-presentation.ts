@@ -83,6 +83,20 @@ export function illustratedAreaEdge(kind: TerrainIllustration | undefined, class
     : kind === "ice" && /\bland ice\b/i.test(classification) ? illustratedIceEdge : undefined;
 }
 
+export function planWaterSurface(tile:Pick<MapTile,"artwork"|"frame">,version?:number):TerrainIllustration|undefined{
+  if(tile.artwork!=="starter"||version!==2)return;
+  if(tile.frame===4||tile.frame===5)return "lake";
+  if(tile.frame===6)return "shallows";
+}
+
+export const planWaterRepeat={width:16,height:12};
+
+export function planRouteSurface(tile: Pick<MapTile, "artwork">) {
+  if (bundledArtworkById(tile.artwork)?.slug === "utility-pipes") {
+    return { outline: "#244448", center: "#75a4a0", minimumPixels: 1.8 };
+  }
+}
+
 export function illustratedRoute(tile: Pick<MapTile, "artwork" | "frame">, version: number, classification: string) {
   const kind = terrainIllustrationFor(tile, version);
   if (kind === "lake" || kind === "shallows" || kind === "ocean" || /\b(?:river|canal|stream|waterway)\b/i.test(classification)) {

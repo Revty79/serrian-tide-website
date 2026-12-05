@@ -40,6 +40,10 @@ export interface MapRenderReader {
   readonly geography?:readonly MapGeographicFeature[];
   readonly terrainOutlinePoints?: readonly MapPoint[];
   readonly hideOutlineHandles?: boolean;
+  readonly planOverview?: boolean;
+  planConnectedCells?(layer: string, area: {x0:number;y0:number;x1:number;y1:number}, networks?:boolean): Iterable<{x:number;y:number;tile:MapTile}>;
+  planPortalTile?(layer:string,x:number,y:number): MapTile | undefined;
+  planUnderlayAt?(layer:string,x:number,y:number): MapTile | undefined;
   /** Exact rectangles made from the saved chunk runs, in logical cells. */
   readonly overviewChunks?: Readonly<Record<string,string>>;
   readonly overviewBodies?: ReadonlySet<string>;
@@ -56,6 +60,7 @@ export type MapSurfaceStats = Readonly<{
   activeChunks: number; activeTiles: number; activeObjects: number;
   declutteredLabels?:number;
   textures: number; estimatedTextureBytes: number; overview: boolean;
+  needsDetailBodies: boolean;
   camera: MapCamera; frames: number; lastFrameMs: number;
 }>;
 export interface MapSurface {
@@ -73,3 +78,4 @@ export interface MapSurface {
   dispose(): Promise<void>;
 }
 export const MAP_RENDER_LIMITS = Object.freeze({ mapEdge: 32768, layers: 8, objects: 4096, chunkCells: 32, retainedChunks: 48, detailCells: 24000, overviewEdge: 1024, textureBytes: 64 * 1024 * 1024 });
+export const PLAN_DETAIL_PIXELS = 8;

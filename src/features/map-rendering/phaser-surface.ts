@@ -1,9 +1,10 @@
 import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
 import {featureBounds,terrainOutline,type GeographicBounds} from "./map-geography";
+import {floorPlanWallArtwork} from "./floor-plan-walls";
 import { drawMapOverview } from "./draw-map-overview";
 import { installMapInput } from "./map-input";
-import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface } from "./model";
+import { MAP_RENDER_LIMITS as LIMIT, PLAN_DETAIL_PIXELS, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface } from "./model";
 
 export type SurfaceOptions = {
   signal?: AbortSignal;
@@ -13,7 +14,7 @@ export type SurfaceOptions = {
   onCamera?: (camera: MapCamera) => void;
   onError?: (error: Error) => void;
 };
-type Chunk = { map: PhaserTypes.Tilemaps.Tilemap; layer: PhaserTypes.Tilemaps.TilemapLayer; used: number };
+type Chunk = { map: PhaserTypes.Tilemaps.Tilemap; layer: PhaserTypes.Tilemaps.TilemapLayer; underlay?:PhaserTypes.Tilemaps.TilemapLayer; used: number };
 type LoadedArt = { definition: MapArtwork; key: string; image: HTMLImageElement };
 const abortError = () => new DOMException("Map surface initialization cancelled", "AbortError");
 const VIEW_TEXTURE_KEY = "map-overview-view";
@@ -58,7 +59,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const ready = new Promise<void>((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
   const camera = () => scene.cameras.main;
   const cameraState = (): MapCamera => ({ x: (camera().scrollX + camera().width / 2) / cell, y: (camera().scrollY + camera().height / 2) / cell, zoom: camera().zoom });
-  const clearChunks = () => { for (const chunk of chunks.values()) { chunk.layer.destroy(); chunk.map.destroy(); } chunks.clear(); activeTiles = 0; };
+  const removeChunk=(chunk:Chunk)=>{chunk.underlay?.destroy();chunk.layer.destroy();chunk.map.destroy();};
+  const clearChunks = () => { for (const chunk of chunks.values()) removeChunk(chunk); chunks.clear(); activeTiles = 0; };
   const clearSprites = () => { for (const sprite of sprites.values()) sprite.destroy(); sprites.clear(); };
   const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {
     const box = game.canvas.getBoundingClientRect();
@@ -70,7 +72,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   };
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
-  const overviewUnit = () => Math.min(reader.cartographic ? 16 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
+  const overviewUnit = () => Math.min(reader.cartographic ? 16 : reader.planOverview ? 8 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
   function clipWrappedView() {
     const cam = camera();
@@ -140,7 +142,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     } finally {
       if (!closed && (!completed || sequence !== generation)) scene.textures.remove(nextKey);
     }
-    if (reader.cartographic) texture.setFilter(reader.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+    if (reader.cartographic||reader.planOverview) texture.setFilter(reader.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     texture.refresh(); overview?.destroy();for(const copy of wrappedOverviews)copy.destroy();wrappedOverviews=[]; if (overviewKey) scene.textures.remove(overviewKey);
     overviewKey = nextKey; overviewTexture = texture;overviewUrl=null;
     overview = scene.add.image(0, 0, nextKey).setOrigin(0).setDisplaySize(reader.width * cell, reader.height * cell).setDepth(-1000);
@@ -162,7 +164,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function refreshOverviewView() {
     const box = bounds(), zoom = camera().zoom;
-    const eligible = overviewMode && !!reader.cartographic && !!overviewTexture && !!reader.overviewSpans
+    const eligible = overviewMode && (!!reader.cartographic||!!reader.planOverview) && !!overviewTexture && !!reader.overviewSpans
       && zoom * cell > overviewUnit() * 1.1 && box.x1 > box.x0 && box.y1 > box.y0;
     if (eligible && overviewView?.zoom === zoom && covers(overviewView.area, box)) {
       showOverviewView();
@@ -198,10 +200,11 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const fits = () => textureBytes + decorationBytes + LIMIT.overviewEdge ** 2 * 4 + bytes <= LIMIT.textureBytes;
     if (!fits()) return;
     const context = canvas.getContext("2d");
-    if (!context || !await drawMapOverview(context, source, artwork, { area, unit }, isCurrent) || !isCurrent() || !fits()) return;
+    const planDetail = source.planOverview && unit >= PLAN_DETAIL_PIXELS;
+    if (!context || !await drawMapOverview(context, source, artwork, { area, unit, planDetail }, isCurrent) || !isCurrent() || !fits()) return;
     const texture = scene.textures.addCanvas(VIEW_TEXTURE_KEY, canvas);
     if (!texture) return;
-    texture.setFilter(source.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+    texture.setFilter(source.geographicPresentation === "illustrated"||source.planOverview&&zoom*cell>=11 ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     const image = scene.add.image(area.x0 * cell, area.y0 * cell, VIEW_TEXTURE_KEY).setOrigin(0)
       .setDisplaySize(canvas.width / unit * cell, canvas.height / unit * cell).setDepth(-1000);
     overviewView = { image, area, zoom, bytes };
@@ -209,6 +212,12 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function needsOverview(box: ReturnType<typeof bounds>) {
     if ((box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells) return true;
+    if (reader.planOverview && reader.overviewSpans) {
+      if (reader.width * reader.height <= LIMIT.detailCells || camera().zoom * cell < 11) return true;
+      // Apply a translucent layer's opacity after its overlapping surfaces and
+      // objects have been composited together.
+      if (reader.layers.some(layer => layer.visible && layer.opacity > 0 && layer.opacity < 1)) return true;
+    }
     const size = LIMIT.chunkCells;
     const columns = Math.ceil(box.x1 / size) - Math.floor(box.x0 / size);
     const rows = Math.ceil(box.y1 / size) - Math.floor(box.y0 / size);
@@ -232,27 +241,39 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         for (const art of artwork.values()) {
           const key = `${layer.id}:${cx}:${cy}:${art.key}`;
           wanted.add(key); const existing = chunks.get(key);
-          if (existing) { existing.used = frames; existing.layer.setVisible(true).setDepth(depth).setAlpha(layer.opacity); continue; }
+          if (existing) { existing.used = frames; existing.layer.setVisible(true).setDepth(depth).setAlpha(layer.opacity);existing.underlay?.setVisible(true).setDepth(depth-.25).setAlpha(layer.opacity);continue; }
           const map = scene.make.tilemap({ tileWidth: art.definition.framePixels, tileHeight: art.definition.framePixels, width: size, height: size });
           const tileset = map.addTilesetImage(art.key, art.key, art.definition.framePixels, art.definition.framePixels, 0, 0);
           if (!tileset) { map.destroy(); throw Error("Unable to initialize map tileset"); }
           const tileLayer = map.createBlankLayer(key, tileset, cx * size * cell, cy * size * cell, size, size)!;
           tileLayer.setScale(cell / art.definition.framePixels).setDepth(depth).setAlpha(layer.opacity).setCullPadding(1, 1);
+          let underlay:Chunk["underlay"];
           for (let y = 0; y < size && cy * size + y < reader.height; y++) for (let x = 0; x < size && (reader.wrapEastWest || cx * size + x < reader.width); x++) {
-            const tile = reader.tileAt(layer.id, cx * size + x, cy * size + y);
+            const column=cx*size+x,row=cy*size+y;
+            const beneath=reader.planOverview&&reader.planUnderlayAt?.(layer.id,column,row);
+            if(beneath&&beneath.artwork===art.definition.id){
+              if(!underlay){
+                underlay=map.createBlankLayer(`${key}:floor`,tileset,cx*size*cell,cy*size*cell,size,size)!;
+                underlay.setScale(cell/art.definition.framePixels).setDepth(depth-.25).setAlpha(layer.opacity).setCullPadding(1,1);
+              }
+              const floor=underlay.putTileAt(beneath.frame,x,y,false);
+              if(floor){floor.rotation=(beneath.turn??0)*Math.PI/2;floor.flipX=!!beneath.mirrorX;floor.flipY=!!beneath.mirrorY;}
+            }
+            const tile = reader.tileAt(layer.id, column, row);
             if (!tile || tile.artwork !== art.definition.id) continue;
             const placed = tileLayer.putTileAt(tile.frame, x, y, false);
             if (placed) { placed.rotation = (tile.turn ?? 0) * Math.PI / 2; placed.flipX = tile.mirrorX ?? false; placed.flipY = tile.mirrorY ?? false; }
           }
-          chunks.set(key, { map, layer: tileLayer, used: frames });
+          chunks.set(key, { map, layer: tileLayer, underlay, used: frames });
         }
       }
     }
-    for (const [key, chunk] of chunks) if (!wanted.has(key)) chunk.layer.setVisible(false);
+    for (const [key, chunk] of chunks) if (!wanted.has(key)){chunk.layer.setVisible(false);chunk.underlay?.setVisible(false);}
     const unused = [...chunks.entries()].filter(([key]) => !wanted.has(key)).sort((a, b) => a[1].used - b[1].used);
-    while (chunks.size > LIMIT.retainedChunks && unused.length) { const [key, chunk] = unused.shift()!; chunk.layer.destroy(); chunk.map.destroy(); chunks.delete(key); }
+    let tileLayers=chunks.size+[...chunks.values()].filter(chunk=>chunk.underlay).length;
+    while (tileLayers > LIMIT.retainedChunks && unused.length) { const [key, chunk] = unused.shift()!; tileLayers-=chunk.underlay?2:1;removeChunk(chunk);chunks.delete(key); }
     // Visible detail is bounded as well as retained off-camera chunks.
-    if (wanted.size > LIMIT.retainedChunks) { clearChunks(); clearSprites(); overviewMode = true; overview?.setVisible(true);for(const copy of wrappedOverviews)copy.setVisible(true); return; }
+    if (tileLayers > LIMIT.retainedChunks) { clearChunks(); clearSprites(); overviewMode = true; overview?.setVisible(true);for(const copy of wrappedOverviews)copy.setVisible(true); return; }
     activeTiles = wanted.size * size ** 2;
     const visibleObjects = new Set<string>();
     for (const original of reader.objects) for(const offset of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
@@ -270,8 +291,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     for (const [id, sprite] of sprites) if (!visibleObjects.has(id)) { sprite.destroy(); sprites.delete(id); }
   }
   function renderGrid() {
-    lines.clear(); if (!showGrid || overviewMode || camera().zoom * cell < 10) return;
-    const b = bounds(); lines.lineStyle(1 / camera().zoom, 0xe9dfbd, 0.32).setDepth(10000);
+    lines.clear(); if (!showGrid || overviewMode&&!reader.planOverview || camera().zoom * cell < 10) return;
+    const b = bounds();if((b.x1-b.x0)*(b.y1-b.y0)>LIMIT.detailCells)return;
+    lines.lineStyle(1 / camera().zoom, 0xe9dfbd, 0.32).setDepth(10000);
     for (let x = b.x0; x <= b.x1; x++) lines.lineBetween(x * cell, b.y0 * cell, x * cell, b.y1 * cell);
     for (let y = b.y0; y <= b.y1; y++) lines.lineBetween(b.x0 * cell, y * cell, b.x1 * cell, y * cell);
   }
@@ -358,7 +380,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   async function replace(next: MapRenderReader): Promise<void> {
     if (closed) return Promise.resolve();
-    if (![next.width, next.height].every(n => Number.isInteger(n) && n > 0 && n <= LIMIT.mapEdge) || next.layers.length < 1 || next.layers.length > LIMIT.layers || new Set(next.layers.map(layer => layer.id)).size !== next.layers.length || next.layers.some(layer => !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) || next.artwork.length > 16 || new Set(next.artwork.map(art => art.id)).size !== next.artwork.length || next.objects.length > LIMIT.objects) throw Error("Map exceeds the renderer resource bounds");
+    if (![next.width, next.height].every(n => Number.isInteger(n) && n > 0 && n <= LIMIT.mapEdge) || next.layers.length < 1 || next.layers.length > LIMIT.layers || new Set(next.layers.map(layer => layer.id)).size !== next.layers.length || next.layers.some(layer => !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) || next.artwork.filter(art=>art.id!==floorPlanWallArtwork.id).length > 16 || new Set(next.artwork.map(art => art.id)).size !== next.artwork.length || next.objects.length > LIMIT.objects) throw Error("Map exceeds the renderer resource bounds");
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
@@ -410,7 +432,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     create() {
       lines = this.add.graphics();
       highlights=this.add.graphics();geographicLines=this.add.graphics();placementLines=this.add.graphics();
-      camera().setBackgroundColor(reader.sky?"#0b1120":reader.cartographic?"#172028":"#242921");
+      camera().setBackgroundColor(reader.sky?"#0b1120":reader.cartographic||reader.planOverview?"#172028":"#242921");
       void replace(initial).then(() => { if (closed) return; loaded = true; fit(); installInput(); resize.observe(parent); readyResolve(); }, readyReject);
     }
     update(_time: number, delta: number) {
@@ -444,10 +466,13 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     zoom, grid: visible => { showGrid = visible; cameraSignature="";renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {
       const gl = game.renderer?.type === Phaser.WEBGL ? (game.renderer as PhaserTypes.Renderer.WebGL.WebGLRenderer).gl : null;
-      // Consumers can query immediately after fit or resize, before the next
-      // rendered frame updates overviewMode. Never request detail in that gap.
-      const overview = overviewMode || needsOverview(bounds());
-      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewView?.bytes ?? 0) + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, camera: cameraState(), frames, lastFrameMs };
+      const box = bounds();
+      const overview = overviewMode || needsOverview(box);
+      // Close floor plans can still use the compositor for wall, floor, and
+      // object ordering. Their painted cells need exact bodies at this scale.
+      const needsDetailBodies = !overview || !!reader.planOverview && camera().zoom * cell >= PLAN_DETAIL_PIXELS
+        && (box.x1 - box.x0) * (box.y1 - box.y0) <= LIMIT.detailCells;
+      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewView?.bytes ?? 0) + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, needsDetailBodies, camera: cameraState(), frames, lastFrameMs };
     },
   };
 }

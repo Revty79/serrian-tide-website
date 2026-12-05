@@ -1,6 +1,6 @@
 import {joinNetwork,snapNetworkPoint,moveNetworkJunction} from "./map-network";
 import {mapDocument,type MapTileValue} from "./map-document";
-import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygonArea,polygonContains,segmentDistance,type MapConstructionSketch,type MapGeographicFeature} from "./map-geography";
+import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygonArea,polygonContains,segmentDistance,MapTerrainIndex,type MapConstructionSketch,type MapGeographicFeature} from "./map-geography";
 import type {MapDraft,MapAutotile} from "./map-edit";
 import type {MapPoint} from "./model";
 import {extendFloorPath,floorPlanName,floorRectangle,openingRectangle,supportsFloorPlans,type FloorPlanRole} from "./floor-plan";
@@ -103,6 +103,33 @@ function insertFloorFeature(document:MapDraft["document"],feature:MapGeographicF
  return features;
 }
 
+export function floorBelowWalls(draft:MapDraft,wall:MapGeographicFeature,tile:MapTileValue):{draft:MapDraft;id:string}{
+ if(wall.kind!=="route"||wall.floorPlan?.role!=="wall")throw Error("Select the walls around the floor first.");
+ const layer=draft.document.layers.find(layer=>layer.id===wall.layer);
+ if(!layer?.visible||layer.locked)throw Error("Show and unlock the wall's layer first.");
+ const first=wall.points[0],last=wall.points.at(-1)!;
+ if(first.x!==last.x||first.y!==last.y||wall.points.length<4)throw Error("This wall needs a closed outline. Join the last corner to the first before filling the floor.");
+ const id=crypto.randomUUID();
+ const floor:MapGeographicFeature={id,layer:wall.layer,kind:"terrain",name:"Floor inside walls",classification:"",geographyId:null,
+  visible:wall.visible,protected:wall.protected,minZoom:wall.minZoom,maxZoom:wall.maxZoom,
+  points:wall.points.slice(0,-1).map(({x,y})=>({x:x+.5,y:y+.5})),tile,floorPlan:{role:"room"}};
+ const geography=[...draft.document.geography??[]];
+ const firstFloor=geography.findIndex(feature=>feature.layer===wall.layer&&feature.floorPlan);
+ if(firstFloor<0||!geography.some(feature=>feature.id===wall.id))throw Error("The selected wall is no longer on this map.");
+ geography.splice(firstFloor,0,floor);
+ return {id,draft:{...draft,document:mapDocument.parse({...draft.document,geography})}};
+}
+
+function floorPortalPosition(document:MapDraft["document"],layer:string,point:MapPoint):MapPoint{
+ if(!document.geography?.some(f=>f.visible&&f.layer===layer&&f.floorPlan?.role==="wall"))return point;
+ const terrain=new MapTerrainIndex(document);
+ const wall=(x:number,y:number)=>terrain.featureAtCell(layer,x,y)?.floorPlan?.role==="wall";
+ if(wall(point.x,point.y))return point;
+ const adjacent=[{x:point.x,y:point.y-1},{x:point.x+1,y:point.y},{x:point.x,y:point.y+1},{x:point.x-1,y:point.y}];
+ const supported=adjacent.filter(({x,y})=>wall(x,y)&&(wall(x-1,y)&&wall(x+1,y)||wall(x,y-1)&&wall(x,y+1)));
+ return supported.length===1?supported[0]:point;
+}
+
 export function floorPlanPointer(draft:MapDraft,role:FloorPlanRole,layerId:string,start:MapPoint,end:MapPoint,tile:MapTileValue,width:number,hidden=false):{draft:MapDraft;id?:string;overlaps:number}{
  const {document,sketch}=draft;
  const layer=document.layers.find(layer=>layer.id===layerId);
@@ -117,7 +144,8 @@ export function floorPlanPointer(draft:MapDraft,role:FloorPlanRole,layerId:strin
  }
  const corner=sketch?.points[0]??start;
  if(role==="room"&&!sketch&&start.x===end.x&&start.y===end.y)return {draft:{...draft,sketch:{kind:"terrain",floorPlan:"room",layer:layerId,points:[corner],tile}},overlaps:0};
- const points=role==="opening"?openingRectangle(start,end):floorRectangle(role==="room"?corner:end,end);
+ const portal=(role==="door"||role==="window")?floorPortalPosition(document,layerId,end):end;
+ const points=role==="opening"?openingRectangle(start,end):floorRectangle(role==="room"?corner:portal,portal);
  const feature:MapGeographicFeature={id:crypto.randomUUID(),layer:layerId,kind:"terrain",points,name:hidden?"Secret door":floorPlanName(role),classification:hidden?"Secret door":"",geographyId:null,visible:true,protected:hidden,minZoom:.00001,maxZoom:8,tile:sketch?.tile??tile,floorPlan:{role}};
  const bounds=featureBounds(feature);
  const overlaps=(role==="room"?document.geography??[]:[]).filter(other=>{

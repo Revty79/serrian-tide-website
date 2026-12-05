@@ -15,7 +15,7 @@ export function PixelFloorPlanTools({ tool, onTool, disabled, canHide, sketch, o
 }) {
   return <details open className="mt-4">
     <summary>Floor plan</summary>
-    <p className="text-sm">Choose a material in Artwork. Drag a room or click two opposite corners. Draw connected wall and corridor segments, then finish the path. Drag along a wall to place a wide opening.</p>
+    <p className="text-sm">Choose a floor in Artwork, then drag a room or click two opposite corners. Draw the perimeter with a stone or timber wall piece. The wall joins at corners and junctions on this layer. Doors and windows placed beside one straight wall snap into it. Drag along a wall for a wide opening.</p>
     <div role="toolbar" aria-label="Floor-plan tools" className="flex flex-wrap gap-2">
       {(Object.entries(FLOOR_PLAN_TOOLS) as [FloorPlanRole, string][]).map(([role, label]) => {
         const value = `plan-${role}` as const;

@@ -61,7 +61,7 @@ function tree(items:IndexedFeature[]):Node|undefined{
 function candidates(node:Node|undefined,bounds:GeographicBounds,result:IndexedFeature[]){if(!node||!intersects(node.bounds,bounds))return;if(node.items){for(const item of node.items)if(intersects(item.bounds,bounds))result.push(item);}else{candidates(node.left,bounds,result);candidates(node.right,bounds,result);}}
 export function segmentDistance(point:GeographicPoint,a:GeographicPoint,b:GeographicPoint){const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0;return Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy);}
 export function routeCovers(point:GeographicPoint,a:GeographicPoint,b:GeographicPoint,radius:number){const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0,x=point.x-a.x-t*dx,y=point.y-a.y-t*dy,d=x*x+y*y,r=radius*radius;return d<r-.000000001||Math.abs(d-r)<=.000000001&&(y>0||y===0&&x>=0);}
-type TerrainChunk={tiles:(MapTileValue|null)[];features:(MapGeographicFeature|undefined)[]};
+type TerrainChunk={tiles:(MapTileValue|null)[];features:(MapGeographicFeature|undefined)[];underlays:Map<number,MapTileValue>};
 
 /** A spatial tree and two 48-chunk caches. Neither construction nor painting
  * enumerates a world's empty grid. Scanline fills cost only visible chunks. */
@@ -85,7 +85,7 @@ export class MapTerrainIndex{
  private normalize(x:number){return this.document.wrapEastWest?((x%this.document.width)+this.document.width)%this.document.width:x;}
  private rawChunk(layer:string,cx:number,cy:number):TerrainChunk{
   const key=`${layer}:${cx}:${cy}`,cached=this.raw.get(key);if(cached){this.raw.delete(key);this.raw.set(key,cached);return cached;}
-  const background=this.document.layers.find(l=>l.id===layer)?.background??null,tiles:(MapTileValue|null)[]=Array(1024).fill(background),features:(MapGeographicFeature|undefined)[]=Array(1024);
+  const background=this.document.layers.find(l=>l.id===layer)?.background??null,tiles:(MapTileValue|null)[]=Array(1024).fill(background),features:(MapGeographicFeature|undefined)[]=Array(1024),underlays=new Map<number,MapTileValue>();
   const x0=cx*32,y0=cy*32,items:IndexedFeature[]=[];candidates(this.roots.get(layer),{x0,y0,x1:x0+32,y1:y0+32},items);items.sort((a,b)=>a.order-b.order);
   let previous:MapGeographicFeature|undefined,covered=new Uint8Array(1024),remaining=1024;
   for(const{feature,offset,segment,bounds}of items){
@@ -94,16 +94,41 @@ export class MapTerrainIndex{
     const y=y0+row+.5,crossings:number[]=[];
     const points=terrainOutline(feature);for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a.y>y)!==(b.y>y))crossings.push(offset+a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));}
     crossings.sort((a,b)=>a-b);
-    for(let i=0;i+1<crossings.length;i+=2){const first=Math.max(0,Math.ceil(crossings[i]-.5)-x0),end=Math.min(32,this.document.width-x0,Math.ceil(crossings[i+1]-.5)-x0);if(end>first){tiles.fill(feature.tile,row*32+first,row*32+end);features.fill(feature,row*32+first,row*32+end);}}
+    for(let i=0;i+1<crossings.length;i+=2){
+     const first=Math.max(0,Math.ceil(crossings[i]-.5)-x0),end=Math.min(32,this.document.width-x0,Math.ceil(crossings[i+1]-.5)-x0);
+     if(end<=first)continue;
+     const role=feature.floorPlan?.role;
+     const insert=role==="door"||role==="window"||role==="opening"||role==="stairs";
+     if(insert||underlays.size)for(let n=row*32+first;n<row*32+end;n++){
+      if(insert){const tile=tiles[n];if(!underlays.has(n)&&tile&&features[n]?.floorPlan?.role!=="wall")underlays.set(n,tile);}
+      else if(underlays.size)underlays.delete(n);
+     }
+     tiles.fill(feature.tile,row*32+first,row*32+end);features.fill(feature,row*32+first,row*32+end);
+    }
    }
    else if(feature.kind==="route"&&remaining)for(let row=Math.max(0,Math.floor(bounds.y0-y0));row<Math.min(32,this.document.height-y0,Math.ceil(bounds.y1-y0)+1);row++)for(let col=Math.max(0,Math.floor(bounds.x0-x0));col<Math.min(32,this.document.width-x0,Math.ceil(bounds.x1-x0)+1);col++){
     const index=row*32+col;if(covered[index])continue;const point={x:x0+col-offset,y:y0+row};
-    if(routeCovers(point,feature.points[segment!-1],feature.points[segment!],feature.width/2)){tiles[index]=feature.tile;features[index]=feature;covered[index]=1;remaining--;}
+    if(routeCovers(point,feature.points[segment!-1],feature.points[segment!],feature.width/2)){
+     const under=tiles[index];
+     if(feature.floorPlan?.role==="wall"&&under&&features[index]?.floorPlan?.role!=="wall")underlays.set(index,under);
+     else if(feature.floorPlan?.role!=="wall")underlays.delete(index);
+     tiles[index]=feature.tile;features[index]=feature;covered[index]=1;remaining--;
+    }
    }
   }
-  const value={tiles,features};this.raw.set(key,value);if(this.raw.size>48)this.raw.delete(this.raw.keys().next().value!);return value;
+  const value={tiles,features,underlays};this.raw.set(key,value);if(this.raw.size>48)this.raw.delete(this.raw.keys().next().value!);return value;
  }
  private original(layer:string,x:number,y:number){x=this.normalize(x);if(x<0||y<0||x>=this.document.width||y>=this.document.height)return null;return this.rawChunk(layer,Math.floor(x/32),Math.floor(y/32)).tiles[(y%32)*32+x%32];}
+ featureAtCell(layer:string,x:number,y:number){
+  x=this.normalize(x);
+  if(x<0||y<0||x>=this.document.width||y>=this.document.height)return;
+  return this.rawChunk(layer,Math.floor(x/32),Math.floor(y/32)).features[(y%32)*32+x%32];
+ }
+ underlayAtCell(layer:string,x:number,y:number){
+  x=this.normalize(x);
+  if(x<0||y<0||x>=this.document.width||y>=this.document.height)return;
+  return this.rawChunk(layer,Math.floor(x/32),Math.floor(y/32)).underlays.get((y%32)*32+x%32);
+ }
  tileAt(layer:string,x:number,y:number):MapTileValue|null{
   x=this.normalize(x);if(x<0||y<0||x>=this.document.width||y>=this.document.height)return null;
   const cx=Math.floor(x/32),cy=Math.floor(y/32),key=`${layer}:${cx}:${cy}`;let result=this.displayed.get(key);

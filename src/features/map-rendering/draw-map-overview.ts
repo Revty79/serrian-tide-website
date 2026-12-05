@@ -1,12 +1,13 @@
 import { bundledOverviewColor } from "./bundled-artwork";
-import { illustratedAreaEdge, illustratedRoute, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
+import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
+import { illustratedAreaEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
 import { featureBounds, terrainOutline, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
 import { starterOverviewColor } from "./starter-artwork";
 
 type OverviewArtwork = { definition: MapArtwork; image: HTMLImageElement };
-type Projection = { area: GeographicBounds; unit: number; dirty?: readonly { x: number; y: number }[] };
+type Projection = { area: GeographicBounds; unit: number; planDetail?:boolean; dirty?: readonly { x: number; y: number }[] };
 
 /** Both map views composite the same ordered layers. Each wrapped section
  * reads the canonical map and projects it into that section of the canvas. */
@@ -14,7 +15,7 @@ export async function drawMapOverview(
   target: CanvasRenderingContext2D,
   reader: MapRenderReader,
   artwork: ReadonlyMap<string, OverviewArtwork>,
-  { area, unit, dirty }: Projection,
+  { area, unit, dirty, planDetail }: Projection,
   isCurrent: () => boolean,
 ) {
   const { width, height } = target.canvas;
@@ -23,6 +24,7 @@ export async function drawMapOverview(
   layerCanvas.height = height;
   const ctx = layerCanvas.getContext("2d")!;
   const illustrated = reader.geographicPresentation === "illustrated";
+  const planSummary=reader.planOverview&&!planDetail;
   const wrapWidth = reader.wrapEastWest ? reader.width : undefined;
   const offsets = reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0];
   const sections = offsets.map(offset => ({
@@ -39,22 +41,24 @@ export async function drawMapOverview(
     target.clearRect(0, 0, width, height);
   }
   const stamps = new Map<string, CanvasPattern | string>();
-  function terrainStamp(kind: TerrainIllustration) {
-    const key = `terrain:${kind}`;
+  const joinsWalls=artwork.has(floorPlanWallArtwork.id);
+  const starterVersion=artwork.get("starter")?.definition.version;
+  function terrainStamp(kind: TerrainIllustration,plan=false) {
+    const key = `terrain:${kind}:${plan}`;
     if (stamps.has(key)) return stamps.get(key);
     const texture = illustratedTerrainTexture(kind);
     const canvas = document.createElement("canvas");
     canvas.width = texture.width;
     canvas.height = texture.height;
     canvas.getContext("2d")!.putImageData(new ImageData(texture.pixels, texture.width, texture.height), 0, 0);
-    const repeat = textureRepeat(unit, texture, wrapWidth);
+    const repeat = plan?planWaterRepeat:textureRepeat(unit, texture, wrapWidth);
     const pattern = ctx.createPattern(canvas, "repeat")!;
     pattern.setTransform(new DOMMatrix().scale(repeat.width / texture.width, repeat.height / texture.height));
     stamps.set(key, pattern);
     return pattern;
   }
-  function stamp(tile: MapTile, kind?: TerrainIllustration) {
-    const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`;
+  function stamp(tile: MapTile, kind?: TerrainIllustration, summarize=false) {
+    const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}:${summarize}`;
     const art = artwork.get(tile.artwork);
     if (!art) return;
     if (illustrated) {
@@ -62,10 +66,10 @@ export async function drawMapOverview(
       if (material) return terrainStamp(material);
     }
     if (stamps.has(key)) return stamps.get(key);
-    const color = !illustrated && reader.cartographic && (tile.artwork === "starter"
+    const color = !illustrated && (reader.cartographic||summarize) && (tile.artwork === "starter"
       ? starterOverviewColor(art.definition.version, tile.frame)
       : bundledOverviewColor(tile.artwork, art.definition.version, tile.frame));
-    if (color) {
+    if (color&&!summarize) {
       stamps.set(key, color);
       return color;
     }
@@ -79,6 +83,20 @@ export async function drawMapOverview(
     const pixels = art.definition.framePixels;
     c.drawImage(art.image, tile.frame % art.definition.columns * pixels, Math.floor(tile.frame / art.definition.columns) * pixels,
       pixels, pixels, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+    if(summarize){
+      let muted=color||undefined;
+      if(!muted){
+        const sample=document.createElement("canvas");sample.width=sample.height=1;
+        const average=sample.getContext("2d")!;
+        average.drawImage(canvas,0,0,1,1);
+        const [r,g,b,alpha]=average.getImageData(0,0,1,1).data;
+        if(alpha>220)muted=`rgb(${r},${g},${b})`;
+      }
+      if(muted){
+        c.resetTransform();c.globalCompositeOperation="source-atop";c.globalAlpha=.58;
+        c.fillStyle=muted;c.fillRect(0,0,canvas.width,canvas.height);
+      }
+    }
     const pattern = ctx.createPattern(canvas, "repeat")!;
     const repeat = illustrated ? textureRepeat(unit, canvas, wrapWidth) : { width: 1, height: 1 };
     pattern.setTransform(new DOMMatrix().scale(repeat.width / canvas.width, repeat.height / canvas.height));
@@ -107,22 +125,28 @@ export async function drawMapOverview(
       ctx.rect(left, 0, right - left, Math.round((bounds.y1 - area.y0) * unit));
       ctx.clip();
       ctx.setTransform(unit, 0, 0, unit, (offset - area.x0) * unit, -area.y0 * unit);
-      const background = layer.background && stamp(layer.background);
+      const background = layer.background && stamp(layer.background,undefined,!!planSummary);
       if (background) {
         ctx.fillStyle = background;
         ctx.fillRect(bounds.x0 - 1 / unit, bounds.y0, bounds.x1 - bounds.x0 + 2 / unit, bounds.y1 - bounds.y0 + 1 / unit);
       }
       for (const feature of reader.geography ?? []) {
         if (!feature.visible || feature.layer !== layer.id || (feature.kind !== "terrain" && feature.kind !== "route")) continue;
+        if(joinsWalls&&feature.kind==="route"&&feature.floorPlan?.role==="wall"&&stockWallMaterial(feature.tile,starterVersion))continue;
+        if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition)continue;
         const box = featureBounds(feature), margin = illustrated ? 5 / unit : 1;
         if (box.y1 + margin < bounds.y0 || box.y0 - margin > bounds.y1) continue;
         const version = artwork.get(feature.tile.artwork)?.definition.version;
         const kind = illustrated && feature.kind === "terrain" && version !== undefined
           ? terrainIllustrationFor(feature.tile as MapTile, version, feature) : undefined;
-        const pattern = stamp(feature.tile as MapTile, kind);
+        const planWater=reader.planOverview&&feature.kind==="terrain"&&!feature.floorPlan&&planWaterSurface(feature.tile,version);
+        const portal=feature.kind==="terrain"&&(feature.floorPlan?.role==="window"||feature.floorPlan?.role==="door");
+        const portalTile=portal&&reader.planPortalTile?.(layer.id,Math.floor(box.x0),Math.floor(box.y0));
+        const pattern = planWater?terrainStamp(planWater,true):stamp(portalTile||feature.tile as MapTile,kind,!!planSummary&&!portal&&(!feature.floorPlan||feature.floorPlan.role==="room"||feature.floorPlan.role==="corridor"));
         if (!pattern) continue;
         const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
-        const route = illustrated && feature.kind === "route" && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification);
+        const route = feature.kind === "route" && (illustrated && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification)
+          || planSummary&&planRouteSurface(feature.tile));
         const points = terrainOutline(feature);
         for (const shift of offsets) {
           if (box.x1 + shift + margin < bounds.x0 || box.x0 + shift - margin > bounds.x1) continue;
@@ -157,6 +181,11 @@ export async function drawMapOverview(
           }
         }
         if (performance.now() > deadline) { await nextFrame(); if (!isCurrent()) return false; }
+      }
+      for(const {x,y,tile} of reader.planConnectedCells?.(layer.id,bounds,planDetail)??[]){
+        const pattern=stamp(tile);
+        if(pattern){ctx.fillStyle=pattern;ctx.fillRect(x,y,1,1);}
+        if(performance.now()>deadline){await nextFrame();if(!isCurrent())return false;}
       }
       if (reader.overviewSpans) {
         for (const { x, y, width, height, tile, clear, opacity } of reader.overviewSpans(layer.id, bounds)) {

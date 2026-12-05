@@ -7,6 +7,7 @@ import {geographicFeatureSchema,MapTerrainIndex,featurePoints,featureBounds} fro
 import {mapMechanics} from "./map-mechanics";
 import { assertMapDimensions, hasGeographicTerrain, isCelestialFamily, isGeographicOverview, MAP_FAMILIES } from "./map-family";
 import { geographicPresentations } from "./geographic-presentation";
+import { createFloorPlanRendering } from "./floor-plan-rendering";
 import {structureBounds} from "./map-structures";
 import { MAP_EDIT_AREA_LIMIT, mapEditArea } from "./map-edit-protection";
 import type { MapChunkOverview } from "./map-overview";
@@ -118,17 +119,30 @@ export function mapReader(doc: MapDocument, bodies: Readonly<Record<string, MapC
     if (!body && !partial) throw Error("A pinned map chunk is unavailable");
     return body;
   }
+  function cellOverride(layer:string,x:number,y:number){
+    const hash=doc.chunks[`${layer}:${Math.floor(x/32)}:${Math.floor(y/32)}`];
+    if(!hash)return;
+    let cells=cache.get(hash);
+    if(cells)cache.delete(hash);
+    else{const body=bodyFor(hash);if(!body)return;cells={cells:expandChunk(body),mask:expandChunkMask(body)};}
+    cache.set(hash,cells);
+    if(cache.size>48)cache.delete(cache.keys().next().value!);
+    const n=(y%32)*32+x%32;
+    if(cells.mask[n])return {tile:cells.cells[n] as MapTile|null};
+  }
+  const {artwork:planArtwork,joinedWallAt,...plan}=createFloorPlanRendering(doc,terrain,(layer,x,y)=>!!cellOverride(layer,x,y));
   return {
     width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, cartographic: isGeographicOverview(doc.family), sky: isCelestialFamily(doc.family), revision,
     geographicPresentation: hasGeographicTerrain(doc.family) ? doc.geographicView?.presentation : undefined,
     hideGeographicBoundaries: hasGeographicTerrain(doc.family) && doc.geographicView?.hideBoundaries,
-    artwork: doc.artwork.map(art => {
+    layers: doc.layers.map(layer => ({ ...layer, background: layer.background as MapTile | null | undefined })),
+    geography: doc.geography,
+    objects: doc.objects.map(object => ({ ...object, tile: object.tile as MapTile, turn: object.turn as 0 | 1 | 2 | 3 })),
+    ...plan,
+    artwork: [...doc.artwork.map(art => {
       const bundled=bundledArtworkById(art.id);
       return {...art,url:bundled?bundledArtworkImage(bundled,art.framePixels):art.id==="starter"?`/atlas-v2/starter/v${art.version}/tiles-${art.framePixels}.png`:assetUrl(art.id,art.version)};
-    }),
-    layers: doc.layers.map(layer=>({...layer,background:layer.background as MapTile|null|undefined})),
-    geography:doc.geography,
-    objects: doc.objects.map(obj => ({ ...obj, tile: obj.tile as MapTile, turn: obj.turn as 0 | 1 | 2 | 3 })),
+    }),...(planArtwork?[planArtwork]:[])],
     overviewChunks:doc.chunks,overviewBodies:new Set(Object.keys(bodies)),
     *overviewSpans(layer,area) {
       for (const [key, hash] of Object.entries(doc.chunks)) {
@@ -146,14 +160,9 @@ export function mapReader(doc: MapDocument, bodies: Readonly<Record<string, MapC
     tileAt(layer, x, y) {
       if(doc.wrapEastWest)x=((x%doc.width)+doc.width)%doc.width;
       if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) return null;
-      const hash = doc.chunks[`${layer}:${Math.floor(x / 32)}:${Math.floor(y / 32)}`];
-      if (!hash) return terrain.tileAt(layer,x,y) as MapTile|null;
-      let cells = cache.get(hash);
-      if (cells) cache.delete(hash);
-      else { const body=bodyFor(hash); if (!body) return terrain.tileAt(layer,x,y) as MapTile|null; cells = {cells:expandChunk(body),mask:expandChunkMask(body)}; }
-      cache.set(hash, cells);
-      if (cache.size > 48) cache.delete(cache.keys().next().value!);
-      const n=(y%32)*32+x%32;return (cells.mask[n]?cells.cells[n]:terrain.tileAt(layer,x,y)) as MapTile|null;
+      const override=cellOverride(layer,x,y);
+      if(override)return override.tile;
+      return joinedWallAt(layer,x,y)??plan.planPortalTile(layer,x,y)??terrain.tileAt(layer,x,y) as MapTile|null;
     },
   };
 }
