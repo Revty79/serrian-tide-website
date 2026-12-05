@@ -20,7 +20,13 @@ from integration_forward_recovery_a5 import HISTORICAL, guarded
 
 def verify_bundled_registry(shipped, inventory):
     collections = inventory["collections"]
-    require(len(shipped) == len(collections) == 11 and all(pack["version"] == 1 for pack in collections), "GUIDED_BUNDLED_STARTER_REGISTRY")
+    required_packs = {
+        "terrain", "settlement", "interiors", "household", "underground", "mobile",
+        "celestial", "railway", "rail-track", "decks", "utility-pipes", "fences",
+    }
+    require(len(shipped) == len(collections) == len(required_packs)
+            and {pack["slug"] for pack in collections} == required_packs
+            and all(pack["version"] == 1 for pack in collections), "GUIDED_BUNDLED_STARTER_REGISTRY")
     expected = []
     for pack in collections:
         asset = pack["asset"]
@@ -126,7 +132,8 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
                 sheet = response.read(metadata["bytes"] + 1)
             require(len(sheet) == metadata["bytes"] and hashlib.sha256(sheet).hexdigest() == metadata["sha256"],
                     f"GUIDED_BUNDLED_STARTER_SHEET {pack['slug']} {pixels}px")
-    print("PASS PREBUILT all eleven built-in environment artwork versions and thirty-three served sprite sheets match the exact source", flush=True)
+    sheet_count = sum(len(pack["output"]) for pack in source_index["collections"])
+    print(f"PASS PREBUILT all {len(shipped)} built-in environment artwork versions and {sheet_count} served sprite sheets match the exact source", flush=True)
     # The source worker verified full actual before/after equality to the signed
     # offline rehearsal, including all original rows, sessions and private files.
     private_root = Path.home() / ".local/share/serrian-update/guided"

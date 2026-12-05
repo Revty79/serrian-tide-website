@@ -1,6 +1,6 @@
 import { bundledOverviewColor } from "./bundled-artwork";
 import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
-import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, routeSurfaceWidth, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, railUsesConnectedTiles, routeSurfaceStrokes, stockRailSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
 import { featureBounds, terrainOutline, wideRoadSurface, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
@@ -166,10 +166,11 @@ export async function drawMapOverview(
       for (const feature of reader.geography ?? []) {
         if (!feature.visible || feature.layer !== layer.id || (feature.kind !== "terrain" && feature.kind !== "route")) continue;
         if(joinsWalls&&feature.kind==="route"&&feature.floorPlan?.role==="wall"&&stockWallMaterial(feature.tile,starterVersion))continue;
-        if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition)continue;
         const box = featureBounds(feature), margin = illustrated ? 5 / unit : 1;
         if (box.y1 + margin < bounds.y0 || box.y0 - margin > bounds.y1) continue;
         const version = artwork.get(feature.tile.artwork)?.definition.version;
+        const rail=feature.kind==="route"&&feature.transition&&stockRailSurface(feature.tile,version);
+        if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition&&(rail?railUsesConnectedTiles(feature):reader.planOverview))continue;
         const kind = illustrated && feature.kind === "terrain" && version !== undefined
           ? terrainIllustrationFor(feature.tile as MapTile, version, feature) : undefined;
         const planWater=reader.planOverview&&feature.kind==="terrain"&&!feature.floorPlan&&planWaterSurface(feature.tile,version);
@@ -180,7 +181,7 @@ export async function drawMapOverview(
         if (!pattern) continue;
         const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
         const biome = illustrated && illustratedBiomeEdge(kind);
-        const route = feature.kind === "route" && (illustrated && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification)
+        const route = feature.kind === "route" && (rail || illustrated && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification)
           || planSummary&&planRouteSurface(feature.tile));
         const points = terrainOutline(feature);
         for (const shift of offsets) {
@@ -207,15 +208,17 @@ export async function drawMapOverview(
               ctx.fill(path,"evenodd");
             }
           } else {
-            const width = routeSurfaceWidth(feature.width,unit,route);
             if (route) {
-              ctx.strokeStyle = route.outline;
-              ctx.lineWidth = width + 1.15 / unit;
+              for(const {color,width} of routeSurfaceStrokes(feature.width,unit,route)){
+                ctx.strokeStyle=color;
+                ctx.lineWidth=width;
+                ctx.stroke(path);
+              }
+            } else {
+              ctx.strokeStyle=pattern;
+              ctx.lineWidth=feature.width;
               ctx.stroke(path);
             }
-            ctx.strokeStyle = route ? route.center : pattern;
-            ctx.lineWidth = width;
-            ctx.stroke(path);
           }
         }
         if (performance.now() > deadline) { await nextFrame(); if (!isCurrent()) return false; }

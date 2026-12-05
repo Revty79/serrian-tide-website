@@ -173,6 +173,24 @@ async function main() {
         action: "create", parentRevision: primary.revision,
         draft: { parentId: timelineId, divergenceYear: 120, name: "Harbour planning timeline", description: "", explanation: "Keep the port plan separate from the primary history." },
       });
+      const datingSystemId=await worlds.changeChronology(owner,worldId,{action:"save",draft:{
+        name:"Harbour reckoning",origin:"Counted from the first quay.",epochYear:30,numbering:"no-year-zero",beforeLabel:"BQ",afterLabel:"AQ",
+      }});
+      const accountId=await worlds.changeHistory(owner,worldId,{
+        action:"save",entity:"entry",timelineId:alternate,draft:{
+          title:"Guide's memory of the flood",account:"A disputed report of the first reopened quay.",time:{version:1,scale:"world-year",kind:"approximate",year:145},
+          accuracy:"disputed",narrative:"recorded",datingSystemId,datingSystemRevision:1,
+        },
+      });
+      const placeId=randomUUID();
+      await pool.query("insert into world_geography(id,world_id,name,kind,context) values($1,$2,'Saved harbour location','location','settlement')",[placeId,worldId]);
+      const history=await import("../src/features/worlds/history-index-service");
+      const sourceAccount=await history.historyEntry(owner,worldId,alternate,accountId);
+      assert.equal(sourceAccount.sourceDating?.revision,1);
+      const witnessName="Quay in the guide's account";
+      const witness=await maps.changePixelMapAppearance(owner,worldId,{
+        ...command(witnessName,{entryId:accountId}),timelineId:alternate,
+      });
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       const page = await context.newPage();
       const errors: string[] = [];
@@ -236,6 +254,44 @@ async function main() {
         await openAppearance.selectOption(locationId);
         await page.getByRole("region", { name: "Map canvas: Briarport", exact: true }).waitFor();
         await page.getByText("Create an appearance", { exact: true }).waitFor();
+
+        await page.goto(`${baseUrl}/worlds/${worldId}?tab=history&timeline=${alternate}&entry=${accountId}`);
+        const account=page.getByRole("dialog",{name:"Guide's memory of the flood",exact:true});
+        await account.waitFor();
+        await account.getByText("Link a World entity or place",{exact:true}).click();
+        await account.getByLabel("Related entity",{exact:true}).selectOption(`geography:${placeId}`);
+        await account.getByLabel("Event relationship",{exact:true}).fill("Place described by the guide");
+        const link=page.waitForResponse(response=>response.request().method()==="POST"&&new URL(response.url()).pathname.endsWith("/milestones"));
+        await account.getByRole("button",{name:"Link existing event",exact:true}).click();
+        const linked=await link;
+        assert.equal(linked.status(),200,await linked.text());
+        await account.getByText(/Place described by the guide/).waitFor();
+        const linkedAccount=await history.historyEntry(owner,worldId,alternate,accountId);
+        assert.equal(linkedAccount.revision,sourceAccount.revision+1);
+        assert.deepEqual(linkedAccount.sourceDating,sourceAccount.sourceDating);
+        assert.deepEqual(linkedAccount.time,sourceAccount.time);
+        assert.equal(linkedAccount.accuracy,"disputed");
+        assert.equal((await history.searchHistory(owner,worldId,timelineId,{q:linkedAccount.title})).entries.length,0);
+        const discovery=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/atlas-discovery"));
+        await account.getByText("Find in Atlas",{exact:true}).click();
+        const discovered=await discovery;
+        assert.ok(discovered.ok(),`Historical map discovery returned HTTP ${discovered.status()}`);
+        const witnessLink=account.getByRole("link",{name:`Open ${witnessName} in Atlas`,exact:true});
+        await witnessLink.waitFor();
+        const target=new URL((await witnessLink.getAttribute("href"))!,page.url());
+        assert.equal(target.searchParams.get("pixelMap"),witness.id);
+        assert.equal(target.searchParams.get("pixelMapExact"),"1");
+        assert.equal(target.searchParams.get("atlasTimeline"),alternate);
+        const earlierReader=await context.request.get(`${baseUrl}/api/worlds/${worldId}/atlas-discovery?${new URLSearchParams({
+          timeline:alternate,subject:JSON.stringify({kind:"history",id:accountId,versionId:sourceAccount.historyContext?.versionId}),
+        })}`);
+        assert.ok(earlierReader.ok(),await earlierReader.text());
+        assert.deepEqual((await earlierReader.json()).pixelMaps,[]);
+        const ordinary=await context.request.get(`${baseUrl}/api/worlds/${worldId}/atlas-discovery?${new URLSearchParams({
+          timeline:alternate,knowledge:"ordinary",subject:JSON.stringify({kind:"history",id:accountId}),
+        })}`);
+        assert.ok(ordinary.ok(),await ordinary.text());
+        assert.deepEqual((await ordinary.json()).pixelMaps,[]);
         assert.deepEqual(errors, []);
         const forgery = await context.request.post(`${baseUrl}/api/worlds/${worldId}/pixel-maps?appearances=1`, { data: activate, headers: { Origin: "https://unrelated.invalid" } });
         assert.equal(forgery.status(), 403);

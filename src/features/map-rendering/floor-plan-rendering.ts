@@ -2,6 +2,7 @@ import type { MapDocument } from "./map-document";
 import { floorPlanPortalTile, floorPlanWallArtwork, floorPlanWallTile, stockWallMaterial, wallDirections } from "./floor-plan-walls";
 import type { GeographicBounds, MapTerrainIndex } from "./map-geography";
 import { MAP_RENDER_LIMITS, type MapTile } from "./model";
+import { railUsesConnectedTiles, stockRailSurface } from "./geographic-presentation";
 
 /** Resolves authored floor layers into the same visual structure for the canvas and exports.
  * Paint masks and the permission-filtered document have already been applied by the reader. */
@@ -10,7 +11,10 @@ export function createFloorPlanRendering(doc:MapDocument,terrain:MapTerrainIndex
   const visibleLayers=new Set(doc.layers.filter(layer=>layer.visible).map(layer=>layer.id));
   const floorFeatures=(doc.geography??[]).filter(f=>f.floorPlan&&f.visible&&visibleLayers.has(f.layer));
   const walls=floorFeatures.flatMap(f=>f.kind==="route"&&f.floorPlan?.role==="wall"&&stockWallMaterial(f.tile,starterVersion)?[f]:[]);
-  const networks=floorFeatures.length?(doc.geography??[]).flatMap(f=>f.kind==="route"&&f.visible&&f.width===1&&f.transition&&visibleLayers.has(f.layer)?[f]:[]):[];
+  const artworkVersions=new Map(doc.artwork.map(art=>[art.id,art.version]));
+  const routes=(doc.geography??[]).flatMap(f=>f.kind==="route"&&f.visible&&f.transition&&visibleLayers.has(f.layer)?[f]:[]);
+  const railRoutes=new Set(routes.filter(f=>stockRailSurface(f.tile,artworkVersions.get(f.tile.artwork))));
+  const networks=new Set(routes.filter(f=>railRoutes.has(f)?railUsesConnectedTiles(f):f.width===1&&floorFeatures.length>0));
   const wallLayers=new Set(walls.map(f=>f.layer));
   const derivedBytes=floorPlanWallArtwork.columns*floorPlanWallArtwork.rows*floorPlanWallArtwork.framePixels**2*4;
   const joinWalls=walls.length>0&&doc.artwork.reduce((sum,art)=>sum+art.columns*art.rows*art.framePixels**2*4,derivedBytes+MAP_RENDER_LIMITS.overviewEdge**2*4)<=MAP_RENDER_LIMITS.textureBytes;
@@ -49,6 +53,7 @@ export function createFloorPlanRendering(doc:MapDocument,terrain:MapTerrainIndex
   }
   return {
     planOverview:floorFeatures.length>0,
+    networkOverview:railRoutes.size>0,
     artwork:joinWalls?floorPlanWallArtwork:undefined,
     joinedWallAt,
     planPortalTile:portalTile,
@@ -74,7 +79,7 @@ export function createFloorPlanRendering(doc:MapDocument,terrain:MapTerrainIndex
           if(visited.has(key))continue;
           visited.add(key);
           const winning=planFeature(layer,x,y);
-          const routeTile=showNetworks&&winning?.kind==="route"&&winning.width===1&&winning.transition?terrain.tileAt(layer,x,y) as MapTile|null:undefined;
+          const routeTile=showNetworks&&winning?.kind==="route"&&networks.has(winning)?terrain.tileAt(layer,x,y) as MapTile|null:undefined;
           const tile=joinedWallAt(layer,x,y)??routeTile;
           if(tile)yield {x,y,tile};
         }

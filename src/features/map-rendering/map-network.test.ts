@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
-import {emptyMap,mapDocument} from "./map-document";
+import {emptyMap,mapDocument,mapReader} from "./map-document";
 import {featurePointer,featureWithArtwork,finishFeature,featureAt,editFeature} from "./map-construction";
 import {curveNetworkPath} from "./map-network";
 import {draftTile,type MapDraft} from "./map-edit";
 import {starterNetworkRoads as starterRoads} from "./starter-artwork";
+import {bundledArtwork,bundledArtworkPin} from "./bundled-artwork";
+import {routeSurfaceStrokes,stockRailSurface} from "./geographic-presentation";
 function base(){const document=emptyMap(randomUUID(),"regional",8192,8192);document.constructionVersion=2;document.layers[0].background={artwork:"starter",frame:0};return{document,bodies:{}} satisfies MapDraft;}
 function path(draft:MapDraft,points:{x:number;y:number}[],options:{width?:number;frame?:number;snap?:boolean;layer?:string}={}){let next=draft;for(const point of points)next=featurePointer(next,"construct-route",options.layer??next.document.layers[0].id,[point],{artwork:"starter",frame:options.frame??48},undefined,2,{routeWidth:options.width??1,snapRoutes:options.snap??true,transition:options.frame?undefined:starterRoads}).draft;return finishFeature(next);}
 test("snapped branch inserts a shared junction and real artwork transitions cross chunk boundaries",()=>{
@@ -44,4 +46,30 @@ test("wide starter paths use dirt from one edge to the other over any background
  const sameStyle=editFeature(gravel,street.id,feature=>featureWithArtwork(feature,{artwork:"starter",frame:49},starterRoads));
  assert.deepEqual([30,31,32,33].map(y=>draftTile(sameStyle,layer,32,y)?.frame),[11,8,8,11]);
  const invalid=structuredClone(road.draft.document),feature=invalid.geography![0];if(feature.kind!=="route")throw Error();feature.transition!.interiorFrame=4095;assert.throws(()=>mapDocument.parse(invalid),/pinned artwork frame/);
+});
+
+test("stock railway stays visible at overview scale and uses exact straight track up close",()=>{
+ const pack=bundledArtwork.find(entry=>entry.slug==="rail-track");
+ assert.ok(pack);
+ const pin=bundledArtworkPin(pack),layer=randomUUID(),document=emptyMap(layer,"local");
+ document.artwork.push(pin);
+ document.layers[0].background={artwork:"starter",frame:0};
+ const transition=pack.asset.autotiles[0];
+ const rail={artwork:pin.id,frame:0};
+ const draw=(draft:MapDraft,points:{x:number;y:number}[])=>finishFeature(points.reduce((stage,point)=>
+  featurePointer(stage,"construct-route",layer,[point],rail,undefined,.5,{routeWidth:1,transition}).draft,draft)).draft;
+ const trunk=draw({document,bodies:{}},[{x:4,y:20},{x:34,y:20}]);
+ const mixed=draw(trunk,[{x:14,y:10},{x:28,y:17}]);
+ const reader=mapReader(mixed.document,mixed.bodies,"track",()=>"");
+ const surface=stockRailSurface(rail,pin.version);
+ assert.ok(surface);
+ const [bed,rails,gap]=routeSurfaceStrokes(1,2,surface);
+ assert.ok(bed.width>rails.width&&rails.width>gap.width&&rails.width*2>=2.4);
+ assert.notEqual(rails.color,bed.color);
+ assert.equal(stockRailSurface(rail,pin.version+1),undefined);
+ assert.equal(reader.planOverview,false);
+ assert.equal(reader.networkOverview,true);
+ const cells=[...reader.planConnectedCells!(layer,{x0:0,y0:0,x1:64,y1:64},true)];
+ assert.deepEqual(cells.find(cell=>cell.x===32&&cell.y===20)?.tile,{artwork:pin.id,frame:10,turn:0});
+ assert.equal(cells.some(cell=>cell.y<20),false);
 });

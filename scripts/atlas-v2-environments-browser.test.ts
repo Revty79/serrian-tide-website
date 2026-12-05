@@ -671,7 +671,7 @@ async function main(){
 
         const consistId=await start("Briarport passenger and goods train","mobile");
         await useCollection(page,"rail-track");
-        await chooseTile(page,"North-south track");
+        await chooseTile(page,"Isolated siding");
         await label(page,"New path width in cells").fill("1");
         await pathway(page,"Draw route",[[32,10],[32,38]],"Station track");
         await useCollection(page,"railway");
@@ -685,6 +685,23 @@ async function main(){
         assert.equal(consist.document.objects.length,5);
         const track=consist.document.geography?.find(feature=>feature.name==="Station track");
         assert.ok(track?.kind==="route"&&track.transition?.frames.length===16);
+        await label(page,"Grid").uncheck();
+        await button(page,"Fit map").click();
+        await ready(page);
+        const railCanvas=canvas(page,consist.name).locator("canvas");
+        const camera=JSON.parse((await canvas(page,consist.name).getAttribute("data-map-camera"))!);
+        const {data:railPixels,info:railImage}=await sharp(await railCanvas.screenshot()).removeAlpha().raw().toBuffer({resolveWithObject:true});
+        const unit=64*camera.zoom;
+        const column=Math.round(railImage.width/2+(32.5-camera.x)*unit);
+        const top=Math.round(railImage.height/2+(32-camera.y)*unit);
+        const bottom=Math.round(railImage.height/2+(37-camera.y)*unit);
+        let visibleRows=0;
+        for(let y=top;y<bottom;y++){
+          const at=(x:number)=>((y*railImage.width+x)*railImage.channels);
+          if(Math.abs(railPixels[at(column)]-railPixels[at(column+Math.ceil(unit))])>12)visibleRows++;
+        }
+        assert.ok(visibleRows>(bottom-top)*.8,"The fitted train map shows continuous track beyond the final car, even when its saved route uses the isolated frame.");
+        await railCanvas.screenshot({path:`${evidence}/briarport-rail-continuity-fit.png`});
         const carId=await start("Passenger coach interior","mobile");
         await room(page,"Wood floor",[[28,14],[36,34]],"Passenger aisle");
         await useCollection(page,"railway");

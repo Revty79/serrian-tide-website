@@ -102,7 +102,7 @@ export function planWaterSurface(tile:Pick<MapTile,"artwork"|"frame">,version?:n
 
 export const planWaterRepeat={width:16,height:12};
 
-type RouteSurface = { outline: string; center: string; minimumPixels: number; widthScale?: number };
+type RouteSurface = { outline: string; center: string; minimumPixels: number; widthScale?: number; railGap?: number };
 
 export function planRouteSurface(tile: Pick<MapTile, "artwork">): RouteSurface | undefined {
   if (bundledArtworkById(tile.artwork)?.slug === "utility-pipes") {
@@ -113,6 +113,28 @@ export function planRouteSurface(tile: Pick<MapTile, "artwork">): RouteSurface |
 
 export function routeSurfaceWidth(width: number, pixelsPerCell: number, surface?: RouteSurface | false) {
   return surface ? Math.max(width * (surface.widthScale ?? 1), surface.minimumPixels / pixelsPerCell) : width;
+}
+
+const railSurface:RouteSurface={outline:"#594e43",center:"#c0b7a4",minimumPixels:2.4,widthScale:26/64,railGap:.55};
+
+export function stockRailSurface(tile:Pick<MapTile,"artwork">,version?:number){
+  const pack=bundledArtworkById(tile.artwork);
+  return pack?.slug==="rail-track"&&pack.version===version?railSurface:undefined;
+}
+
+export function railUsesConnectedTiles(route:{width:number;points:readonly {x:number;y:number}[]}){
+  return route.width===1&&route.points.slice(1).every((end,index)=>{
+    const start=route.points[index];
+    return start.x===end.x||start.y===end.y;
+  });
+}
+
+export function routeSurfaceStrokes(width:number,pixelsPerCell:number,surface:RouteSurface){
+  const weight=routeSurfaceWidth(width,pixelsPerCell,surface);
+  const strokes=[{color:surface.outline,width:weight+1.15/pixelsPerCell},{color:surface.center,width:weight}];
+  // At overview scale two steel edges surround the space between the rails.
+  if(surface.railGap)strokes.push({color:surface.outline,width:weight*surface.railGap});
+  return strokes;
 }
 
 export function illustratedRoute(tile: Pick<MapTile, "artwork" | "frame">, version: number, classification: string): RouteSurface | undefined {

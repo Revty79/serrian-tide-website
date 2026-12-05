@@ -41,6 +41,7 @@ export interface MapRenderReader {
   readonly terrainOutlinePoints?: readonly MapPoint[];
   readonly hideOutlineHandles?: boolean;
   readonly planOverview?: boolean;
+  readonly networkOverview?: boolean;
   planConnectedCells?(layer: string, area: {x0:number;y0:number;x1:number;y1:number}, networks?:boolean): Iterable<{x:number;y:number;tile:MapTile}>;
   planPortalTile?(layer:string,x:number,y:number): MapTile | undefined;
   planUnderlayAt?(layer:string,x:number,y:number): MapTile | undefined;

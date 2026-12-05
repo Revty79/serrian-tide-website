@@ -87,6 +87,35 @@ async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, acc
   }));
 }
 
+async function pixelHistoryMaps(tx:HistoryTx,context:WorldAtlasContext,entry:EntryRecord){
+  const {worldId,timelineId,year}=context;
+  const versionId=entry.historyContext?.versionId;
+  const coveredUntil=entry.historyContext?.coveredUntil;
+  if(!versionId||entry.archived||associationAtYear(entry.time,year)==="outside"||context.review||
+    (year!==undefined&&coveredUntil!=null&&year>coveredUntil)||
+    worldOrdinaryContent(worldId,context.ordinary)||!worldScopeAllowed(worldId,"atlas")||!worldScopeAllowed(worldId,"appearances"))return [];
+  const [capabilities]=(await tx.execute<{available:boolean}>(
+    sql`select to_regclass('public.world_pixel_appearance') is not null available`,
+  )).rows;
+  if(!capabilities?.available)return [];
+  // An appearance links a timeline's event identity. A retained earlier
+  // account does not imply that its author had already linked this map.
+  const rows=(await tx.execute<{id:string;name:string}>(sql`
+    select map.id,map.name from world_pixel_appearance appearance
+    join world_pixel_map map on map.id=appearance.map_id and map.world_id=appearance.world_id
+    join world_pixel_map location on location.id=appearance.location_id and location.world_id=appearance.world_id
+    join world_history_head head on head.world_id=appearance.world_id and head.timeline_id=appearance.timeline_id and head.entity_id=appearance.entry_id
+    where appearance.world_id=${worldId} and appearance.timeline_id=${timelineId} and appearance.entry_id=${entry.id}
+      and head.version_id=${versionId} and head.mode in ('authored','inherited','partial','interpretation')
+      and map.archived_at is null and location.archived_at is null
+    order by map.name,map.id limit 65
+  `)).rows;
+  return bounded(rows,64,"historical map selection").map(map=>({
+    id:map.id,name:map.name,relationship:"Saved appearance linked to this historical account",
+    href:worldContextUrl(context,{tab:"atlas",pixelMap:map.id,pixelMapExact:"1"}),
+  }));
+}
+
 async function mapReading(tx: HistoryTx, userId: string, context: WorldAtlasContext, permissions: Permissions, target: NativeMapTarget, name: string, scope?: NativeHistoryScope): Promise<NativeMapReading> {
   requireWorldNativeFamily(context.worldId,target.kind);
   if(context.year!==undefined&&(!worldScopeAllowed(context.worldId,"history")||!worldScopeAllowed(context.worldId,"appearances")))return {coverage:"unknown",name};
@@ -202,6 +231,7 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
   if(subjectScope)await worldReadAccess(userId,worldId,!!options.review,subjectScope);
   if(subject.kind==="map")requireWorldNativeFamily(worldId,subject.target.kind);
   let sourceName = "World context", accounts: PlaceAccount[] = [];
+  let historySource:EntryRecord|undefined;
   const records: WorldsRecordLink[] = [], directMaps: { id: string; name: string; account: PlaceAccount }[] = [];
   if (subject.kind === "lore") {
     const record = await getPeople(userId, worldId, context.timelineId, subject.id, context.review, context.ordinary, subject.versionId);
@@ -214,6 +244,7 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
     }
   } else if (subject.kind === "history") {
     const entry = await historyEntry(userId, worldId, context.timelineId, subject.id, context.review, context.ordinary, subject.versionId);
+    historySource=entry;
     sourceName = entry.title;
     const links = await milestoneLinks(userId, worldId, context.timelineId, subject.id, context.review, context.ordinary,subject.versionId);
     const coverage = entry.historyContext?.coveredUntil !== null && entry.historyContext?.coveredUntil !== undefined && context.year !== undefined && context.year > entry.historyContext.coveredUntil ? "unknown" : associationAtYear(entry.time, context.year);
@@ -313,7 +344,9 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
       const reading = await mapReading(tx, userId, context, permissions, { kind: "terrain", id: map.id }, native.name);
       maps.push(representation(context, { kind: "terrain", id: map.id }, reading, map.account));
     }
-    const pixelMaps = timeline.primary && !timeline.archivedAt ? await pixelGeographyMaps(tx, context, accounts) : [];
+    const eventMaps = historySource&&!timeline.archivedAt ? await pixelHistoryMaps(tx,context,historySource) : [];
+    const currentMaps = timeline.primary && !timeline.archivedAt ? await pixelGeographyMaps(tx, context, accounts) : [];
+    const pixelMaps = [...eventMaps,...currentMaps];
     return { worldId, timelineId: context.timelineId, year: context.year, sourceName, records: [...new Map(records.map(record => [`${record.kind}:${record.id}:${record.associationId ?? ""}:${record.versionId ?? ""}`, record])).values()], maps: [...new Map(maps.map(map => [map.id, map])).values()], pixelMaps,
       explanation: context.ordinary ? "Atlas positions are unavailable in ordinary-knowledge views. Only authorized World relationships are shown." : subject.kind === "calendar" || subject.kind === "chronology" ? "This timekeeping record has no physical position. Saved society relationships provide contextual navigation." : subject.kind === "campaign" ? "A Campaign association supplies World, timeline and year context, not a geographic position." : !maps.length && !pixelMaps.length && !records.length ? "No geographic relationship or map representation is established here. Saved records remain available; no location has been inferred." : context.year === undefined ? "Current reference. These saved relationships do not assert historical coverage." : `Year ${context.year}. Unknown relationship or map coverage remains unknown; every link opens a separate view to preserve unfinished work.`,
     };

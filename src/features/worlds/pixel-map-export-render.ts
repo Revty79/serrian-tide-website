@@ -8,7 +8,7 @@ import { sameTile } from "@/features/map-rendering/map-edit";
 import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
 import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
-import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, routeSurfaceWidth, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, railUsesConnectedTiles, routeSurfaceStrokes, stockRailSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
 import { illustratedTerrainTexture } from "@/features/map-rendering/illustrated-terrain-v1";
 import { floorPlanWallArtwork, floorPlanWallPixels, stockWallMaterial } from "@/features/map-rendering/floor-plan-walls";
 import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
@@ -37,7 +37,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
   const wrap = reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0];
   const detail = options.rendering === "detail";
   const illustrated = !detail && reader.geographicPresentation === "illustrated";
-  const planDetail = !!reader.planOverview && (detail || unit <= 1 / PLAN_DETAIL_PIXELS);
+  const planDetail = (reader.planOverview || reader.networkOverview) && (detail || unit <= 1 / PLAN_DETAIL_PIXELS);
   const wrapWidth = reader.wrapEastWest ? reader.width : undefined;
   const terrainDefs = new Map<string, Promise<string>>();
   const background = options.background === "dark" ? "#1e2530" : options.background === "white" || options.format === "jpeg" || options.format === "pdf" ? "#ffffff" : "none";
@@ -84,7 +84,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
     const features = reader.geography?.filter(feature => feature.layer === layer.id) ?? [];
     // Floor plans use the same wall centers and continuous floor outlines at
     // both scales. A detail export still loads and paints the exact cell bodies.
-    if (detail && !reader.planOverview) {
+    if (detail && !reader.planOverview && !reader.networkOverview) {
       for (let y = area.y; y < area.y + area.height; y++) {
         let start = area.x, tile = reader.tileAt(layer.id, start, y);
         for (let x = start + 1; x <= area.x + area.width; x++) {
@@ -99,10 +99,11 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
       if (layer.background) base.push(rect(area.x, area.y, area.width, area.height, fill(layer.background)));
       for (const feature of features) if (feature.kind === "terrain" || feature.kind === "route") for (const offset of wrap) {
         if(joinedWalls&&feature.kind==="route"&&feature.floorPlan?.role==="wall"&&stockWallMaterial(feature.tile,pins.get("starter")?.version))continue;
-        if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition)continue;
         const center = feature.kind === "route" ? .5 : 0;
         const points = terrainOutline(feature).map(point => `${point.x + offset + center},${point.y + center}`).join(" ");
         const version = pins.get(feature.tile.artwork)?.version;
+        const rail=feature.kind==="route"&&feature.transition&&stockRailSurface(feature.tile,version);
+        if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition&&(rail?railUsesConnectedTiles(feature):reader.planOverview))continue;
         if (feature.kind === "terrain") {
           const kind = illustrated && version !== undefined ? terrainIllustrationFor(feature.tile, version, feature) : undefined;
           const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
@@ -125,12 +126,11 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
             drawCount+=biome.length+1;
           }
         } else {
-          const route = illustrated && version !== undefined && illustratedRoute(feature.tile, version, feature.classification)
+          const route = rail || illustrated && version !== undefined && illustratedRoute(feature.tile, version, feature.classification)
             || reader.planOverview && !planDetail && planRouteSurface(feature.tile);
-          const width = routeSurfaceWidth(feature.width,1/unit,route);
           const path = (color: string, weight: number) => `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
-          if (route) base.push(path(route.outline, width + 1.15 * unit));
-          base.push(path(route ? route.center : fill(wideRoadSurface(feature,version)??feature.tile), width));
+          if (route) for(const {color,width} of routeSurfaceStrokes(feature.width,1/unit,route))base.push(path(color,width));
+          else base.push(path(fill(wideRoadSurface(feature,version)??feature.tile),feature.width));
         }
       }
       for(const {x,y,tile} of reader.planConnectedCells?.(layer.id,{x0:area.x,y0:area.y,x1:area.x+area.width,y1:area.y+area.height},planDetail)??[])base.push(rect(x,y,1,1,fill(tile)));

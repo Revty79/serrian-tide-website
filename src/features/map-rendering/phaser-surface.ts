@@ -72,7 +72,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   };
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
-  const overviewUnit = () => Math.min(reader.cartographic ? 16 : reader.planOverview ? 8 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
+  const composedDetail = (source=reader) => source.planOverview || source.networkOverview;
+  const overviewUnit = () => Math.min(reader.cartographic ? 16 : composedDetail() ? 8 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
   function clipWrappedView() {
     const cam = camera();
@@ -142,7 +143,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     } finally {
       if (!closed && (!completed || sequence !== generation)) scene.textures.remove(nextKey);
     }
-    if (reader.cartographic||reader.planOverview) texture.setFilter(reader.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+    if (reader.cartographic||composedDetail()) texture.setFilter(reader.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     texture.refresh(); overview?.destroy();for(const copy of wrappedOverviews)copy.destroy();wrappedOverviews=[]; if (overviewKey) scene.textures.remove(overviewKey);
     overviewKey = nextKey; overviewTexture = texture;overviewUrl=null;
     overview = scene.add.image(0, 0, nextKey).setOrigin(0).setDisplaySize(reader.width * cell, reader.height * cell).setDepth(-1000);
@@ -164,7 +165,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function refreshOverviewView() {
     const box = bounds(), zoom = camera().zoom;
-    const eligible = overviewMode && (!!reader.cartographic||!!reader.planOverview) && !!overviewTexture && !!reader.overviewSpans
+    const eligible = overviewMode && (reader.cartographic||composedDetail()) && !!overviewTexture && !!reader.overviewSpans
       && zoom * cell > overviewUnit() * 1.1 && box.x1 > box.x0 && box.y1 > box.y0;
     if (eligible && overviewView?.zoom === zoom && covers(overviewView.area, box)) {
       showOverviewView();
@@ -200,11 +201,11 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const fits = () => textureBytes + decorationBytes + LIMIT.overviewEdge ** 2 * 4 + bytes <= LIMIT.textureBytes;
     if (!fits()) return;
     const context = canvas.getContext("2d");
-    const planDetail = source.planOverview && unit >= PLAN_DETAIL_PIXELS;
+    const planDetail = composedDetail(source) && unit >= PLAN_DETAIL_PIXELS;
     if (!context || !await drawMapOverview(context, source, artwork, { area, unit, planDetail }, isCurrent) || !isCurrent() || !fits()) return;
     const texture = scene.textures.addCanvas(VIEW_TEXTURE_KEY, canvas);
     if (!texture) return;
-    texture.setFilter(source.geographicPresentation === "illustrated"||source.planOverview&&zoom*cell>=11 ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+    texture.setFilter(source.geographicPresentation === "illustrated"||composedDetail()&&zoom*cell>=11 ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     const image = scene.add.image(area.x0 * cell, area.y0 * cell, VIEW_TEXTURE_KEY).setOrigin(0)
       .setDisplaySize(canvas.width / unit * cell, canvas.height / unit * cell).setDepth(-1000);
     overviewView = { image, area, zoom, bytes };
@@ -212,7 +213,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function needsOverview(box: ReturnType<typeof bounds>) {
     if ((box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells) return true;
-    if (reader.planOverview && reader.overviewSpans) {
+    if (composedDetail() && reader.overviewSpans) {
       if (reader.width * reader.height <= LIMIT.detailCells || camera().zoom * cell < 11) return true;
       // Apply a translucent layer's opacity after its overlapping surfaces and
       // objects have been composited together.
@@ -291,7 +292,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     for (const [id, sprite] of sprites) if (!visibleObjects.has(id)) { sprite.destroy(); sprites.delete(id); }
   }
   function renderGrid() {
-    lines.clear(); if (!showGrid || overviewMode&&!reader.planOverview || camera().zoom * cell < 10) return;
+    lines.clear(); if (!showGrid || overviewMode&&!composedDetail() || camera().zoom * cell < 10) return;
     const b = bounds();if((b.x1-b.x0)*(b.y1-b.y0)>LIMIT.detailCells)return;
     lines.lineStyle(1 / camera().zoom, 0xe9dfbd, 0.32).setDepth(10000);
     for (let x = b.x0; x <= b.x1; x++) lines.lineBetween(x * cell, b.y0 * cell, x * cell, b.y1 * cell);
@@ -468,9 +469,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       const gl = game.renderer?.type === Phaser.WEBGL ? (game.renderer as PhaserTypes.Renderer.WebGL.WebGLRenderer).gl : null;
       const box = bounds();
       const overview = overviewMode || needsOverview(box);
-      // Close floor plans can still use the compositor for wall, floor, and
-      // object ordering. Their painted cells need exact bodies at this scale.
-      const needsDetailBodies = !overview || !!reader.planOverview && camera().zoom * cell >= PLAN_DETAIL_PIXELS
+      // Close composited plans and networks need their exact paint overrides.
+      const needsDetailBodies = !overview || !!composedDetail() && camera().zoom * cell >= PLAN_DETAIL_PIXELS
         && (box.x1 - box.x0) * (box.y1 - box.y0) <= LIMIT.detailCells;
       return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewView?.bytes ?? 0) + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, needsDetailBodies, camera: cameraState(), frames, lastFrameMs };
     },
