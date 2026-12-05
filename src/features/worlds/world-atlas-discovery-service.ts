@@ -34,6 +34,7 @@ import {worldBuildingFloor,worldBuildingInterior,worldBuildingInteriorSource} fr
 import {worldUndergroundLevel,worldUndergroundSite} from "@/db/world-underground-schema";
 import type { EntryRecord } from "./history";
 import { worldContextUrl, type WorldAtlasContext } from "./world-atlas-context";
+import { stablePixelMap } from "./pixel-map-appearances";
 import { associationAtYear, associationPeriodAtYear, worldAtlasDiscoverySchema, type AssociationCoverage, type AtlasRepresentation, type WorldAtlasDiscovery, type WorldsRecordLink } from "./world-atlas-discovery";
 
 const usable = ["authored", "inherited", "interpretation"] as const;
@@ -45,6 +46,33 @@ const bounded = <T,>(rows: T[], limit: number, label: string) => {
 type PlaceAccount = { id: string; relationship: string; coverage: AssociationCoverage; branchId?: string; shopId?: string; source?:import("./world-atlas-discovery").WorldAtlasSource };
 type NativeMapReading = { context?: NativeContentContext; coverage: AssociationCoverage; name: string };
 type Permissions = { ownerId: string; archived: boolean; review: boolean; ordinary: boolean };
+
+async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, accounts: PlaceAccount[]) {
+  const ids = [...new Set(accounts.filter(account => !account.branchId).map(account => account.id))];
+  if (!ids.length || context.year !== undefined || context.review ||
+      worldOrdinaryContent(context.worldId, context.ordinary) || !worldScopeAllowed(context.worldId, "atlas")) return [];
+  const capabilities = (await tx.execute<{ maps: boolean; appearances: boolean }>(
+    sql`select to_regclass('public.world_pixel_map') is not null maps,
+       to_regclass('public.world_pixel_appearance') is not null appearances`
+  )).rows[0];
+  if (!capabilities?.maps) return [];
+  const requested = sql`any(${sql.param(ids)}::text[])`;
+  const candidates = (await tx.execute<{ id: string; name: string; linkedMap: boolean }>(sql`
+    select m.id,m.name,coalesce(m.geography_id=${requested},false) "linkedMap"
+    from world_pixel_map m
+    where m.world_id=${context.worldId} and m.archived_at is null
+      ${capabilities.appearances ? sql`and ${stablePixelMap()}` : sql``}
+      and (m.geography_id=${requested} or exists (
+        select 1 from jsonb_array_elements(coalesce(m.document->'geography','[]'::jsonb)) feature
+        where feature->>'geographyId'=${requested}
+      ))
+    order by m.name,m.id limit 65`
+  )).rows;
+  return bounded(candidates,64,"Atlas map selection").map(map => ({
+    id: map.id, name: map.name, relationship: map.linkedMap ? "Saved map for this place" : "Saved map feature linked to this place",
+    href: worldContextUrl(context, { tab: "atlas", pixelMap: map.id, pixelMapExact: "1" })
+  }));
+}
 
 async function mapReading(tx: HistoryTx, userId: string, context: WorldAtlasContext, permissions: Permissions, target: NativeMapTarget, name: string, scope?: NativeHistoryScope): Promise<NativeMapReading> {
   requireWorldNativeFamily(context.worldId,target.kind);
@@ -157,7 +185,7 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
   const context: WorldAtlasContext = { worldId, timelineId: parsed.timelineId, year: parsed.year, review: !!options.review, ordinary: !!options.ordinary };
   const permissions = { ownerId: access.ownerId, archived: !!access.archivedAt, review: context.review, ordinary: context.ordinary };
   const subject = parsed.subject;
-  const subjectScope=subject.kind==="map"?undefined:["town","place","shop"].includes(subject.kind)?"settlements":subject.kind==="calendar"||subject.kind==="chronology"?"timekeeping":subject.kind==="campaign"?"campaigns":subject.kind==="history"?"history":undefined;
+  const subjectScope=subject.kind==="region"?"atlas":subject.kind==="map"?undefined:["town","place","shop"].includes(subject.kind)?"settlements":subject.kind==="calendar"||subject.kind==="chronology"?"timekeeping":subject.kind==="campaign"?"campaigns":subject.kind==="history"?"history":undefined;
   if(subjectScope)await worldReadAccess(userId,worldId,!!options.review,subjectScope);
   if(subject.kind==="map")requireWorldNativeFamily(worldId,subject.target.kind);
   let sourceName = "World context", accounts: PlaceAccount[] = [];
@@ -211,7 +239,7 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
     journeySource={...pin,name,relationship,coverage,href:worldContextUrl(context,{tab,[pin.kind==="lore"?"entity":"entry"]:pin.id,[pin.kind==="lore"?"loreVersion":"historyVersion"]:pin.versionId})};
   }
   return db.transaction(async tx => {
-    await selectedTimeline(tx, worldId, context.timelineId);
+    const timeline = await selectedTimeline(tx, worldId, context.timelineId);
     if (subject.kind === "map") {
       if (context.ordinary) throw missing();
       const found = await relatedToMap(tx, userId, context, permissions, subject.target, subject.scope, subject.objectId);
@@ -220,6 +248,12 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
         if(!journeyPlaces.some(id=>found.placeIds.includes(id))&&!journeyRealmMaps.includes(subject.target.id)&&!found.records.some(record=>subject.source?.territory&&record.kind===subject.source.kind&&record.id===subject.source.id&&record.versionId===subject.source.versionId&&record.territoryId===subject.source.territory.id&&record.associationId===subject.source.territory.relationshipId&&record.associationVersionId===subject.source.territory.mapVersionId))throw new WorldError("This exact World source does not establish a relationship with the selected map. Its original source remains retained.",409);
         records.push({...journeySource,coverage:found.coverage==="unknown"?"unknown":journeySource.coverage});
       }
+    } else if (subject.kind === "region") {
+      const [place] = await tx.select().from(worldGeography).where(and(eq(worldGeography.id, subject.id), eq(worldGeography.worldId, worldId),
+        isNull(worldGeography.archivedAt), worldOrdinaryContent(worldId, context.ordinary) ? ordinaryPlace() : undefined));
+      if (!place || !["place","region","local area"].includes(place.context)) throw missing();
+      sourceName = place.name;
+      accounts = [{ id: place.id, relationship: "Saved region", coverage: context.year === undefined ? "current-reference" : "unknown" }];
     } else if (["town", "place", "shop"].includes(subject.kind) && "id" in subject) {
       const [place] = await tx.select().from(worldGeography).where(and(eq(worldGeography.id, subject.id), eq(worldGeography.worldId, worldId), worldOrdinaryContent(context.worldId,context.ordinary) ? ordinaryPlace() : undefined));
       if (!place) throw missing(); sourceName = place.name;
@@ -243,7 +277,7 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
       if (!choice) throw missing(); sourceName = choice.name;
       for (const link of links.links.filter(link => !link.archived && link.mode !== "excluded" && link.draft.kind === "society-time" && (link.draft.calendarId === subject.id || link.draft.datingSystemId === subject.id))) records.push({ id: link.source.lore.id, kind: "lore", name: link.source.lore.name, relationship: link.draft.label, coverage: associationPeriodAtYear(link.draft.beginning, link.draft.ending, context.year), versionId: link.source.lore.versionId, associationId: link.id, associationVersionId: link.versionId, href: worldContextUrl(context, { tab: loreWorkspaceTab(link.source.lore.family), entity: link.source.lore.id, loreVersion: link.source.lore.versionId }) });
     }
-    const maps = context.ordinary ? [] : await placeRepresentations(tx, userId, context, permissions, accounts.filter(account => account.coverage !== "outside"));
+    const maps = context.ordinary || subject.kind === "region" ? [] : await placeRepresentations(tx, userId, context, permissions, accounts.filter(account => account.coverage !== "outside"));
     if(subject.kind==="lore"&&context.year!==undefined&&!context.ordinary&&worldScopeAllowed(worldId,"atlas")&&worldScopeAllowed(worldId,"appearances")){
       const candidates=bounded((await tx.execute<{id:string;name:string}>(sql`select canvas.map_id id,m.name from world_map_canvas canvas join world_atlas_map m on m.id=canvas.map_id and m.world_id=canvas.world_id where canvas.world_id=${worldId} and exists(
         select 1 from world_map_state_head head join world_map_state_version v on v.id=head.version_id and v.world_id=head.world_id
@@ -266,8 +300,9 @@ export async function discoverWorldAtlas(userId: string, worldId: string, input:
       const reading = await mapReading(tx, userId, context, permissions, { kind: "terrain", id: map.id }, native.name);
       maps.push(representation(context, { kind: "terrain", id: map.id }, reading, map.account));
     }
-    return { worldId, timelineId: context.timelineId, year: context.year, sourceName, records: [...new Map(records.map(record => [`${record.kind}:${record.id}:${record.associationId ?? ""}:${record.versionId ?? ""}`, record])).values()], maps: [...new Map(maps.map(map => [map.id, map])).values()],
-      explanation: context.ordinary ? "Atlas positions are unavailable in ordinary-knowledge views. Only authorized World relationships are shown." : subject.kind === "calendar" || subject.kind === "chronology" ? "This timekeeping record has no physical position. Saved society relationships provide contextual navigation." : subject.kind === "campaign" ? "A Campaign association supplies World, timeline and year context, not a geographic position." : !maps.length && !records.length ? "No geographic relationship or map representation is established here. Saved records remain available; no location has been inferred." : context.year === undefined ? "Current reference. These saved relationships do not assert historical coverage." : `Year ${context.year}. Unknown relationship or map coverage remains unknown; every link opens a separate view to preserve unfinished work.`,
+    const pixelMaps = timeline.primary && !timeline.archivedAt ? await pixelGeographyMaps(tx, context, accounts) : [];
+    return { worldId, timelineId: context.timelineId, year: context.year, sourceName, records: [...new Map(records.map(record => [`${record.kind}:${record.id}:${record.associationId ?? ""}:${record.versionId ?? ""}`, record])).values()], maps: [...new Map(maps.map(map => [map.id, map])).values()], pixelMaps,
+      explanation: context.ordinary ? "Atlas positions are unavailable in ordinary-knowledge views. Only authorized World relationships are shown." : subject.kind === "calendar" || subject.kind === "chronology" ? "This timekeeping record has no physical position. Saved society relationships provide contextual navigation." : subject.kind === "campaign" ? "A Campaign association supplies World, timeline and year context, not a geographic position." : !maps.length && !pixelMaps.length && !records.length ? "No geographic relationship or map representation is established here. Saved records remain available; no location has been inferred." : context.year === undefined ? "Current reference. These saved relationships do not assert historical coverage." : `Year ${context.year}. Unknown relationship or map coverage remains unknown; every link opens a separate view to preserve unfinished work.`,
     };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

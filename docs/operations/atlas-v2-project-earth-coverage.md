@@ -84,3 +84,11 @@ North America, South America, Europe, Africa, Asia, Australia and Oceania, and A
 ### E3 geographic outline controls
 
 While drawing the first U.S. boundaries, the point count, finish, remove and cancel controls were below the fold in Properties. Creators lost access to them with that panel hidden. Routes, boundaries, labels and markers now offer those controls in the toolbar beside the canvas, with instructions and a live point count. The original layer's visibility and lock still apply. An owned browser finished a label with Properties hidden, reopened Properties to name it, then completed and saved a four-point boundary. The owner World exercised the new controls during national boundary work.
+
+### E3 national regions and the map finder
+
+The lower 48 outlines and the distinct District of Columbia label were saved through native map gestures. Each is associated with its World region. The rendered national map reopened with all 48 state boundaries in the original map. An authoring automation retry created a second map while the catalog was still loading. The duplicate was identified, renamed and archived through Map management. Its six boundaries were redrawn on the original map, and subsequent work uses the original map identity.
+
+The Regions page still said Atlas was coming soon and offered no map link for North America. **Find in Atlas** now opens the matching live map from a saved current-timeline region or linked feature. The real North America record reopened its exact saved map in a new tab. The owned check covers the separate feature-linked case and confirms that dated and ordinary-knowledge requests withhold current positions. Earlier map metadata has been retained. Full dated appearance navigation is still open.
+
+The national map also reached the existing eight-layer limit. Add layer had been disabled without explaining why. The layer panel now reports the limit and directs the creator to an existing layer. State and city names can share a label layer. The same eight-layer limit remains enforced by the document, renderer and database.

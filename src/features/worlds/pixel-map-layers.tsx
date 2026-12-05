@@ -42,6 +42,7 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
         <button type="button" className={secondary} onClick={() => onChange("visibility")}>{active?.visible ? "Hide layer" : "Show layer"}</button>
         <button type="button" className={secondary} onClick={() => onChange("lock")}>{active?.locked ? "Unlock layer" : "Lock layer"}</button>
       </div>
+      {full && <p className="text-sm" role="status">This map has the maximum of {MAP_LIMITS.layers} layers. Choose an existing layer to keep drawing.</p>}
       {layers.length > 1 && <div role="group" aria-label="Layer order">
         <p className="mb-1 text-sm" aria-live="polite">Layer {layers.length - index} of {layers.length} from the top</p>
         <div className="flex flex-wrap gap-1">

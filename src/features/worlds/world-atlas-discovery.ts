@@ -6,7 +6,7 @@ import { yearSchema } from "./world-year";
 export const worldAtlasSourceSchema=z.object({kind:z.enum(["lore","history"]),id:z.uuid(),versionId:z.uuid(),territory:z.object({id:z.uuid(),relationshipId:z.uuid(),mapVersionId:z.uuid()}).strict().optional()}).strict().refine(value=>!value.territory||value.kind==="lore","Political relationships retain a real World lore identity.");
 export type WorldAtlasSource=z.infer<typeof worldAtlasSourceSchema>;
 export const worldAtlasSubjectSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.enum(["lore", "history", "town", "place", "calendar", "chronology", "campaign"]), id: z.uuid(), versionId: z.uuid().optional() }).strict(),
+  z.object({ kind: z.enum(["lore", "history", "town", "place", "region", "calendar", "chronology", "campaign"]), id: z.uuid(), versionId: z.uuid().optional() }).strict(),
   z.object({ kind: z.literal("shop"), id: z.uuid(), branchId: z.uuid().optional() }).strict(),
   z.object({ kind: z.literal("map"), target: nativeMapTargetSchema, scope: nativeHistoryScopeSchema.optional(), objectId: z.uuid().optional(), source:worldAtlasSourceSchema.optional() }).strict(),
   z.object({ kind: z.literal("world") }).strict(),
@@ -40,5 +40,7 @@ export type AtlasRepresentation = {
 };
 export type WorldAtlasDiscovery = {
   worldId: string; timelineId: string; year?: number; sourceName: string;
-  records: WorldsRecordLink[]; maps: AtlasRepresentation[]; explanation: string;
+  records: WorldsRecordLink[]; maps: AtlasRepresentation[];
+  pixelMaps: { id: string; name: string; relationship: string; href: string }[];
+  explanation: string;
 };

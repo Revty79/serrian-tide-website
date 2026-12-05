@@ -145,6 +145,27 @@ await withAtlasV2Database(async fixture=>{
     await page.unroute(pinnedWindow);
    }
    assert.deepEqual((await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document,record);assert.deepEqual(errors,[]);
+   await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();
+   await page.getByRole("navigation",{name:"World workspace",exact:true}).getByRole("button",{name:"Regions",exact:true}).click();
+   const region=page.getByRole("heading",{name:/^Veyra.*place$/u}).locator("..");
+   await region.getByText("Find in Atlas",{exact:true}).click();
+   const linkedMap=region.getByRole("link",{name:/^Open Asterra.*native planet in Atlas$/u});
+   await linkedMap.waitFor();
+   const destination=new URL((await linkedMap.getAttribute("href"))!,page.url());
+   assert.equal(destination.pathname,`/worlds/${worldId}`);
+   assert.equal(destination.searchParams.get("pixelMap"),mapId);
+   assert.equal(destination.searchParams.get("pixelMapExact"),"1");
+   const ordinaryQuery=new URLSearchParams({timeline:destination.searchParams.get("timeline")!,knowledge:"ordinary",subject:JSON.stringify({kind:"region",id:geographyId})});
+   const ordinary=await context.request.get(`${base}/api/worlds/${worldId}/atlas-discovery?${ordinaryQuery}`);
+   assert.equal(ordinary.status(),200);
+   assert.deepEqual((await ordinary.json()).pixelMaps,[]);
+   const datedQuery=new URLSearchParams(ordinaryQuery);
+   datedQuery.delete("knowledge");
+   datedQuery.set("year","1500");
+   const dated=await context.request.get(`${base}/api/worlds/${worldId}/atlas-discovery?${datedQuery}`);
+   assert.equal(dated.status(),200);
+   assert.deepEqual((await dated.json()).pixelMaps,[]);
+   groups.push("native Regions links open the actual saved map inherited from a geographic feature; ordinary and dated views withhold current positions");
    groups.push("actual native planet creation at 32768 by 16384 with forty-million-metre calibration and east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-failure.png"});console.error("Native page errors",errors);throw error;}finally{await context.close();}
  });
