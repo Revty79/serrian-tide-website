@@ -54,6 +54,7 @@ export function featurePointer(draft:MapDraft,tool:ConstructionTool,layer:string
    const extent = [...next.map(point => point.x), x];
    if (Math.max(...extent) - Math.min(...extent) > width) throw Error("Keep the outline within one width of the world map.");
   } else if(previous&&draft.document.wrapEastWest)x+=Math.round((previous.x-x)/draft.document.width)*draft.document.width;
+  if (kind === "terrain" && next.some(corner => corner.x === x && corner.y === point.y)) return { draft, selected };
   if(next.length>=128)throw Error("Finish this outline; it has reached 128 corners.");const snapping=draft.sketch?.snapRoutes??options?.snapRoutes??true,chosenTransition=draft.sketch?draft.sketch.transition:options?.transition;const placed={x,y:point.y};next.push(kind==="route"&&snapping?snapNetworkPoint(draft.document,layer,placed,tolerance):placed);
   return{draft:{...draft,sketch:{kind,layer,points:next,tile:draft.sketch?.tile??tile,...(kind==="terrain"&&(draft.sketch?draft.sketch.smooth:options?.roundTerrain)?{smooth:true}:{}),...(kind==="route"?{width:draft.sketch?.width??options?.routeWidth??3,snapRoutes:snapping,...(chosenTransition?{transition:{...(chosenTransition.interiorFrame!==undefined?{interiorFrame:chosenTransition.interiorFrame}:{}),frames:[...chosenTransition.frames],...(chosenTransition.turns?{turns:[...chosenTransition.turns]}:{})}}:{})}:{})}},selected};
  }

@@ -6,7 +6,7 @@ Major Pass 5 includes a new, private contemporary Earth built with the current A
 
 | Section | Existing controls and record relationships | Earth exercise | Native result |
 | --- | --- | --- | --- |
-| World registry and Overview | World name, introduction, description, classification, tags, cover, owner, edit, archive, restore, private access, author notes | Create the private Earth World through the registry. Save and reopen its introduction and associated maps. | Pending |
+| World registry and Overview | World name, introduction, description, classification, tags, cover, owner, edit, archive, restore, private access, author notes | Create the private Earth World through the registry. Save and reopen its introduction and associated maps. | Fresh private World and description saved through the owner's verified local session. Full Overview coverage remains open. |
 | Regions | Continent, island and location records with place, region or local-area scope, parent selection, search, edit and archive | Associate the continents, United States, states, Utah counties and Sevier settlements with their drawn geography. | Pending |
 | History | Historical eras and entries, approximate and exact time, author notes, search, context, typed links and Atlas appearances | Relate a dated Richfield or Salina entry to an earlier saved appearance. | Pending |
 | Chronology | Dating systems, display preferences, eras, source dates and historical context | Establish the chosen Gregorian presentation and verify another display where supported. | Pending |
@@ -60,3 +60,9 @@ The [typed-family register](../architecture/atlas-v2-content-coverage.json) iden
 ## Defects and evidence
 
 Record the creator task, exact reproduction, expected outcome, observed outcome, severity, cause, correction, source commit, regression, successful native retry and remaining limitation for each discovery. Add the exact Earth map and World record identities as native workflows are completed.
+
+### E1 point entry at the wrap seam
+
+On a 32,768 × 16,384 world map, draw Antarctica across the east–west seam with **Fill by points**. After reaching the southern boundary on the east edge, click its counterpart on the west edge. The isolated native authoring attempt remained at 59 points instead of adding the new corner. The nearby-point hit box recognized the repeated handle at the seam. This blocked completing the outline at fit zoom.
+
+Use **Add points only** to enter a series of corners without dragging nearby handles, or hold Shift for an individual click. Clear the checkbox to move a point again. Exact duplicates in the same map copy are ignored. The owned large-map browser check adds adjacent corners both ways, removes the last corner and verifies that the remaining draft survives a reload. The fresh owner World completed and saved all 86 Antarctica corners using the visible tool. The existing handle behavior remains the default for editing a sketch. At fit zoom, one screen pixel still spans multiple cells, so very close points may require zooming in.

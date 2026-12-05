@@ -66,7 +66,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const world = camera().getWorldPoint(event.clientX - box.left, event.clientY - box.top);
     const projected = { x: world.x / cell, y: world.y / cell };
     const precise = { x: reader.wrapEastWest ? ((projected.x % reader.width) + reader.width) % reader.width : projected.x, y: projected.y };
-    options.onPointer?.({ phase, point: { x: Math.floor(precise.x), y: Math.floor(precise.y) }, precise, projected, buttons: event.buttons, pointerType: event.pointerType });
+    options.onPointer?.({ phase, point: { x: Math.floor(precise.x), y: Math.floor(precise.y) }, precise, projected, shiftKey: event.shiftKey, buttons: event.buttons, pointerType: event.pointerType });
   };
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
