@@ -21,6 +21,7 @@ const buildingUses = {
 async function collect(input: {
   collectionId: string; collectionName: string; atlasAssetId: string; runtimeVersion: number; asset: PackageAsset;
   sheet: string; portable: string | null; sources: string[]; limitations?: string;
+  availability?: "built-in" | "retained" | "import";
 }) {
   const { asset } = input;
   const bytes = await readFile(`public${input.sheet}`);
@@ -31,7 +32,7 @@ async function collect(input: {
     assetId: input.atlasAssetId, assetName: asset.name, assetVersion: input.runtimeVersion, packageAssetId: asset.id,
     packageAssetVersion: asset.version, image: input.sheet, imageWidth: image.width, imageHeight: image.height,
     sha256: createHash("sha256").update(bytes).digest("hex"), portablePackage: input.portable,
-    classification: asset.kind, workingPixels: 64, columns: asset.slicing.columns, rows: asset.slicing.rows,
+    classification: asset.kind, availability: input.availability??"built-in", workingPixels: 64, columns: asset.slicing.columns, rows: asset.slicing.rows,
     families: asset.families, genres: asset.genres, license: asset.license, sources: input.sources,
     limitations: input.limitations ?? "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
     transitionDefinitions: asset.autotiles, animations: asset.animations,
@@ -67,18 +68,21 @@ async function main() {
       collectionId: "serrian-village-starter",collectionName: "Original retained Atlas starter",
       atlasAssetId: "starter",runtimeVersion: 1,asset: legacyAsset,sheet: "/atlas-v2/starter/v1/tiles-64.png",portable: null,
       sources: ["/atlas-v2/starter/v1/provenance.json","/atlas-v2/starter/v1/source-alpha-v2.png"],
-      limitations: "The legacy sheet serves retained maps. A standalone legacy package is unavailable.",
+      availability: "retained", limitations: "Available on saved maps that use the original starter edition.",
     }),
     collect({ collectionId:starter.collection.id,collectionName:starter.collection.name,atlasAssetId:"starter",runtimeVersion:2, asset:original,
       sheet:"/atlas-v2/starter/v2/tiles-64.png",portable:packagePath,sources:["/atlas-v2/starter/v2/provenance/generation.json","/atlas-v2/starter/v2/manifest.json"] }),
     collect({ collectionId:starter.collection.id,collectionName:starter.collection.name,atlasAssetId:genre.id,runtimeVersion:genre.version,asset:genre,
       sheet:"/atlas-v2/starter/v2/genres-64.png",portable:packagePath,sources:["/atlas-v2/starter/v2/provenance/generation.json","/atlas-v2/starter/v2/sources/genre-examples.png"],
-      limitations:"The genre sheet is included in the portable starter ZIP and can be explicitly imported." }),
+      availability: "import", limitations:"Available after importing the portable starter ZIP." }),
     ...environmentAssets.map(collect),
   ]);
+  const frameCountsByAvailability = Object.fromEntries((["built-in","retained","import"] as const).map(availability=>[
+    availability,entries.filter(entry=>entry.availability===availability).reduce((sum,entry)=>sum+entry.frames.length,0),
+  ]));
   await writeFile(`${root}/inventory.json`,JSON.stringify({
     version:1, name:"Serrian Tide Atlas permanent artwork", scope:"Delivered built-in and retained Atlas V2 map artwork. Disposable fixtures are excluded.",
-    workingPixels:64, frameCount:entries.reduce((sum,entry)=>sum+entry.frames.length,0), assets:entries,
+    workingPixels:64, frameCount:entries.reduce((sum,entry)=>sum+entry.frames.length,0), frameCountsByAvailability, assets:entries,
   },null,2)+"\n");
   const sections=entries.map(entry=>`<section><h2>${exportXml(entry.assetName)}</h2><p>${exportXml(entry.families.join(" · "))}</p><p>${exportXml(entry.limitations)}</p>${entry.portablePackage?`<a href="${entry.portablePackage}" download>Download this collection</a>`:""}<ul>${entry.frames.map(frame=>{
     const left = entry.columns > 1 ? frame.index % entry.columns * 100 / (entry.columns - 1) : 0;
@@ -92,7 +96,7 @@ async function main() {
 h1,h2{font-family:Georgia,serif;color:#ffe2a2}h1{font-size:clamp(2rem,5vw,3rem)}section{margin-top:2rem;border-top:1px solid #3b424f;padding-top:1rem}a{color:#f9d486}
 ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.7rem;padding:0;list-style:none}li{display:grid;gap:.3rem;align-content:start;padding:.7rem;border:1px solid #3b424f;border-radius:.55rem;background:#171f2b}
 li span{display:block;width:64px;height:64px;margin-bottom:.3rem;image-rendering:pixelated;background-repeat:no-repeat;outline:1px solid #4a515c}small{color:#c7cbd2}p{max-width:85ch}
-</style></head><body><main><h1>Atlas starter artwork</h1><p>Every permanent Atlas V2 frame, with the package and exact logical footprint.</p><a href="/atlas-v2/inventory.json">Download the complete inventory</a>${sections}</main></body></html>
+</style></head><body><main><h1>Atlas starter artwork</h1><p>${frameCountsByAvailability["built-in"]} built-in frames are available directly on new maps. The full inventory also includes ${frameCountsByAvailability.retained} frames from the original edition for retained maps and ${frameCountsByAvailability.import} modern and science-fiction frames in the optional starter ZIP.</p><a href="/atlas-v2/inventory.json">Download the complete inventory</a>${sections}</main></body></html>
 `;
   await writeFile(`${root}/reference.html`,html);
 }

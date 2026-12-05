@@ -1,6 +1,8 @@
 # Atlas starter artwork
 
-The Atlas [visual reference](/atlas-v2/reference.html) shows 255 permanent frames at 64 pixels. The [machine-readable inventory](/atlas-v2/inventory.json) records stable collection and asset identities, immutable versions, source sheets, image checksums, footprints, placement anchors, map families, genre, frame categories, terrain and object roles, network transitions, license terms and portable packages. The legacy Starter v1 sheet is retained for saved maps. Disposable verification artwork is excluded.
+In **Artwork and layers**, **Search all built-in artwork** searches the 223 frames ready to select on a new map. Those frames include 64 in the current Village and wilderness sheet and 159 in the other built-in collections. Search by name or subject, filter when needed, and select a thumbnail directly. The finder adds its exact collection to the current map when needed.
+
+The Atlas [visual reference](/atlas-v2/reference.html) shows 255 permanent frames at 64 pixels. Its total also includes 16 Starter v1 frames for maps pinned to the original edition and 16 modern and science-fiction examples available through the optional portable starter ZIP. The [machine-readable inventory](/atlas-v2/inventory.json) records how each frame is available, alongside its stable identity, immutable version, checksum, footprint, anchor, map families, genre, category, role, transitions, license and portable package. Disposable verification artwork is excluded.
 
 Frame sizes describe the sprite sheet. Logical cells describe map scale and placement. The built-in railway couplings share a gauge. Track and utility pipe tiles use documented north, east, south and west masks that align at their edges. Door, hatch and gangway sprites can mark an entrance. Creators save the actual connection with Atlas’s **Entrances and passages** control.
 

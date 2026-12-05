@@ -3,6 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
+import { clickCell } from "./atlas-v2-native-map-actions";
+import { bundledArtwork } from "../src/features/map-rendering/bundled-artwork";
 
 async function main() {
  await mkdir("artifacts/atlas-v2-major-pass-3",{recursive:true});
@@ -27,6 +29,9 @@ async function main() {
     await page.getByLabel("Map family",{exact:true}).selectOption("tactical");
     await page.getByRole("button",{name:"Create map",exact:true}).click();
     const workspace=page.getByRole("region",{name:"Atlas V2 mapmaker",exact:true}),canvas=page.locator("canvas");
+    const artworkPanel=page.locator('[id^="atlas-palette-"]'),propertiesPanel=page.locator('[id^="atlas-properties-"]');
+    const toggleArtwork=page.getByRole("button",{name:"Artwork and layers",exact:true});
+    const toggleProperties=page.getByRole("button",{name:"Properties panel",exact:true});
     await page.getByRole("status").filter({hasText:"Saved · revision 1"}).first().waitFor();
     await canvas.waitFor(); await canvas.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>document.querySelector('[aria-label^="Map canvas:"]')?.getAttribute("aria-busy")==="false");
@@ -57,6 +62,8 @@ async function main() {
     await canvas.click({position:{x:b.width/2,y:b.height/2}});await idle();
     assert.equal(await undo(),"Undo (1)");
     const center=await position();
+    const embeddedArtwork=await artworkPanel.boundingBox(),embeddedProperties=await propertiesPanel.boundingBox();
+    assert.ok(embeddedArtwork&&embeddedProperties);
     for(let i=0;i<3;i++){
       await page.getByRole("button",{name:"Full Screen",exact:true}).click();
       await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).waitFor();await idle();
@@ -65,7 +72,23 @@ async function main() {
       assert.equal(await position(),center,"Camera center survives a renderer resize");
       assert.equal(await page.getByLabel("Artwork",{exact:true}).inputValue(),"starter");
       assert.equal(await page.getByRole("button",{name:"Grass",exact:true}).getAttribute("aria-pressed"),"true");
-      if(i===0)await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-native-fullscreen.png"});
+      if(i===0){
+        const artwork=await artworkPanel.boundingBox(),properties=await propertiesPanel.boundingBox();
+        assert.ok(artwork&&artwork.width>=embeddedArtwork.width+48);
+        assert.ok(properties&&properties.width>=embeddedProperties.width+32);
+        const both=await box();
+        assert.ok(both.width>500,"Both expanded desktop panels leave substantial room for the map");
+        await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-native-fullscreen.png"});
+        await toggleArtwork.click();await artworkPanel.waitFor({state:"hidden"});await idle();
+        const onlyProperties=await box();assert.ok(onlyProperties.width>both.width);
+        await propertiesPanel.waitFor();
+        await toggleProperties.click();await propertiesPanel.waitFor({state:"hidden"});await idle();
+        assert.ok((await box()).width>onlyProperties.width);
+        await toggleArtwork.click();await artworkPanel.waitFor();
+        await toggleProperties.click();await propertiesPanel.waitFor();await idle();
+        assert.equal((await box()).width,both.width);
+        assert.equal(await position(),center);
+      }
       if(i===1)await page.keyboard.press("Escape");else await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();
       await workspace.waitFor();await idle();assert.equal(await position(),center);
     }
@@ -112,14 +135,54 @@ async function main() {
     assert.ok(Object.keys(row.document.chunks).length);assert.deepEqual(row.document.calibration,{unit:"ft",x:3,y:3});
     await page.reload();await canvas.waitFor();await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
     assert.equal(await canvas.count(),1);
+    await page.setViewportSize({width:1680,height:1100});
+    await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
+    const artworkSearch=page.getByLabel("Search all built-in artwork",{exact:true});
+    await page.getByText("223 built-in frames",{exact:true}).waitFor();
+    await artworkSearch.fill("nebula");
+    await page.getByRole("button",{name:"Select Nebula from Stars, planets and galaxies",exact:true}).waitFor();
+    await artworkSearch.fill("train seat");
+    const coachSeats=page.getByRole("button",{name:"Select Coach seats from Railway cars and interiors",exact:true});
+    await coachSeats.click();
+    assert.equal(await coachSeats.getAttribute("aria-pressed"),"true");
+    assert.ok(await coachSeats.locator('[aria-hidden="true"]').evaluate(element=>{
+      const preview=element.getBoundingClientRect();
+      return preview.width>=36&&preview.height>=36&&getComputedStyle(element).backgroundImage.includes("railway");
+    }),"A named result displays its full artwork thumbnail");
+    await artworkSearch.scrollIntoViewIfNeeded();
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-artwork-search.png"});
+    await page.getByRole("button",{name:"object",exact:true}).click();
+    await clickCell(page,31,31);
+    await page.getByRole("button",{name:"Save map",exact:true}).click();
+    await page.getByRole("status").filter({hasText:"Saved · revision 3"}).first().waitFor();
+    const railway=bundledArtwork.find(pack=>pack.slug==="railway")!.asset;
+    const seats=railway.frames.find(asset=>asset.name==="Coach seats")!;
+    const placements=(await fixture.pool.query("select document from world_pixel_map where id=$1",[row.id])).rows[0].document;
+    assert.deepEqual(placements.objects.map((object:{tile:unknown})=>object.tile),[{artwork:railway.id,frame:seats.index}]);
+    assert.ok(placements.artwork.some((pin:{id:string;version:number})=>pin.id===railway.id&&pin.version===railway.version));
+    await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await workspace.waitFor();await idle();
     await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
     const small=await box();assert.ok(small.width>250&&small.height>150);
     await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-phone-viewport.png"});
+    for(const [toggle,panel,other,name]of [
+      [toggleArtwork,artworkPanel,propertiesPanel,"artwork"],
+      [toggleProperties,propertiesPanel,artworkPanel,"properties"],
+    ] as const){
+      await toggle.click();await panel.waitFor();await idle();
+      const overlay=await panel.boundingBox();
+      assert.ok(overlay&&overlay.x>=0&&overlay.x+overlay.width<=390&&overlay.width>=300);
+      await other.waitFor({state:"hidden"});
+      assert.equal((await box()).width,small.width,"Phone panels overlay the canvas without shrinking it");
+      await page.screenshot({path:`artifacts/atlas-v2-major-pass-3/workspace-phone-${name}.png`});
+      await toggle.click();await panel.waitFor({state:"hidden"});
+    }
     await page.keyboard.press("Escape");await workspace.waitFor();await idle();
     assert.equal(await page.evaluate(()=>document.body.style.overflow),"");
     await page.getByRole("navigation",{name:"World workspace",exact:true}).getByRole("button",{name:"Overview",exact:true}).click();await canvas.waitFor({state:"detached"});assert.equal(await canvas.count(),0);
     assert.deepEqual(errors,[]);
     results.push("resize, full-screen save/readback/reopen, phone viewport, restored body scroll and zero canvases after leaving Atlas");
+    results.push("wider full-screen artwork and properties panels, independently reclaimable desktop canvas space, and bounded phone overlays");
+    results.push("accurate directly available artwork count, search across map families, exact frame selection and preserved artwork pin after save");
    }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-failure.png",fullPage:true}).catch(()=>{});await writeFile("artifacts/atlas-v2-major-pass-3/workspace-failure.json",JSON.stringify({url:page.url(),errors,body:await page.locator("body").innerText()},null,2));throw error;}
    finally{await context.close();}
   });

@@ -1,30 +1,123 @@
 "use client";
 
-import { useState } from "react";
-import { bundledArtwork, bundledArtworkDownload, type BundledArtworkPack } from "@/features/map-rendering/bundled-artwork";
+import { useId, useMemo, useRef, useState } from "react";
+import { bundledArtwork, bundledArtworkDownload, bundledArtworkImage, type BundledArtworkPack } from "@/features/map-rendering/bundled-artwork";
 import type { MapFamily } from "@/features/map-rendering/map-family";
+import { starterFrame, starterNamesV1, starterNamesV2 } from "@/features/map-rendering/starter-artwork";
 
-export function PixelBundledArtwork({ family, disabled, onSelect }: {
+const frameSize = 40;
+const pageSize = 24;
+const normalized = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const collectionAliases: Record<string, string> = {
+  railway: "train railroad passenger freight carriage",
+  "rail-track": "train railroad rails sleepers",
+  decks: "ship boat spacecraft spaceship starship station",
+  "utility-pipes": "sewer plumbing water cables utility",
+};
+type FramePreview = {
+  index: number; name: string; category: string; collection: string; collectionId: string;
+  genres: readonly string[]; families?: readonly MapFamily[]; search: string;
+  image: string; columns: number; rows: number; pack?: BundledArtworkPack;
+};
+const environmentFrames: FramePreview[] = bundledArtwork.flatMap(pack => pack.asset.frames.map(frame => ({
+  index: frame.index, name: frame.name, category: frame.category,
+  collection: pack.name, collectionId: pack.id, families: pack.asset.families, genres: pack.asset.genres,
+  search: normalized([frame.name, frame.category, frame.subcategory, ...frame.tags, pack.name, ...pack.asset.genres, collectionAliases[pack.slug]].join(" ")),
+  image: bundledArtworkImage(pack, 64), columns: pack.asset.slicing.columns, rows: pack.asset.slicing.rows, pack,
+})));
+const starterFrames = ([1, 2] as const).map(version => {
+  const names = version === 1 ? starterNamesV1 : starterNamesV2;
+  const edge = version === 1 ? 4 : 8;
+  return names.map((_, index): FramePreview => {
+    const frame = starterFrame(version, index);
+    return {
+      index, name: frame.name, category: frame.category, collection: "Village and wilderness", collectionId: "starter",
+      genres: ["fantasy"], search: normalized(`${frame.name} ${frame.category} village wilderness fantasy`),
+      image: `/atlas-v2/starter/v${version}/tiles-64.png`, columns: edge, rows: edge,
+    };
+  });
+});
+const catalogs = starterFrames.map(starter => {
+  const frames = [...starter, ...environmentFrames];
+  return { frames, genres: [...new Set(frames.flatMap(frame=>frame.genres))].sort(),
+    categories: [...new Set(frames.map(frame=>frame.category))].sort() };
+});
+
+export function PixelBundledArtwork({ family, starterVersion, activeArtwork, activeFrame, disabled, onSelect, onFrame }: {
   family: MapFamily;
+  starterVersion: 1 | 2;
+  activeArtwork: string;
+  activeFrame: number;
   disabled: boolean;
   onSelect: (pack: BundledArtworkPack) => void;
+  onFrame: (index: number, pack?: BundledArtworkPack) => void;
 }) {
-  const [all,setAll]=useState(false), [search,setSearch]=useState(""), [genre,setGenre]=useState("");
-  const genres=[...new Set(bundledArtwork.flatMap(pack=>pack.asset.genres))].sort();
-  const choices=bundledArtwork.filter(pack=>(all||pack.asset.families.includes(family))&&(!genre||pack.asset.genres.includes(genre))
-    && (!search.trim() || [pack.name, ...pack.asset.frames.flatMap(frame=>[frame.name,frame.category,frame.subcategory])].some(value=>value.toLowerCase().includes(search.trim().toLowerCase()))));
-  return <details className="my-2">
-    <summary>Built-in starter artwork</summary>
-    <label><input type="checkbox" checked={all} onChange={event=>setAll(event.target.checked)}/> Show all collections</label>
-    <label>Find built-in artwork<input className="st-control" value={search} onChange={event=>setSearch(event.target.value)}/></label>
-    <label>Built-in genre<select aria-label="Built-in genre" className="st-control" value={genre} onChange={event=>setGenre(event.target.value)}><option value="">All genres</option>{genres.map(value=><option key={value}>{value}</option>)}</select></label>
-    <a className="block my-2" href="/atlas-v2/reference.html" target="_blank" rel="noopener">Browse the starter artwork reference</a>
-    {!choices.length&&<p>No collections match these filters.</p>}
-    <ul className="space-y-2">
+  const [all,setAll]=useState(true), [search,setSearch]=useState(""), [genre,setGenre]=useState("");
+  const [collection,setCollection]=useState(""), [category,setCategory]=useState(""), [page,setPage]=useState(0);
+  const [expanded,setExpanded]=useState(false);
+  const details=useRef<HTMLDetailsElement>(null);
+  const resultsId=useId();
+  const {frames,genres,categories}=catalogs[starterVersion-1];
+  const matches=useMemo(()=>{
+    if(!expanded)return [];
+    const terms=normalized(search).split(" ").filter(Boolean);
+    return frames.filter(frame=>(all||!frame.families||frame.families.includes(family))
+      &&(!collection||collection===frame.collectionId)&&(!category||category===frame.category)
+      &&(!genre||frame.genres.includes(genre))&&terms.every(term=>frame.search.includes(term)));
+  },[all,category,collection,expanded,family,frames,genre,search]);
+  const choices=bundledArtwork.filter(pack=>(all||pack.asset.families.includes(family))&&(!collection||collection===pack.id)
+    &&(!genre||pack.asset.genres.includes(genre)));
+  const first=page*pageSize;
+  return <div className="my-2">
+    <label>Search all built-in artwork<input className="st-control" type="search" maxLength={100} value={search} aria-controls={resultsId}
+      onChange={event=>{setSearch(event.target.value);setPage(0);if(details.current)details.current.open=true;}}/></label>
+    <p className="my-1 text-sm">{frames.length} built-in frames</p>
+    <details ref={details} className="my-2" onToggle={event=>setExpanded(event.currentTarget.open)}>
+      <summary>Built-in starter artwork</summary>
+      <details className="my-1">
+        <summary>Filter artwork</summary>
+        <label><input type="checkbox" checked={all} onChange={event=>{setAll(event.target.checked);setPage(0);}}/> Show all collections</label>
+        <label>Built-in collection<select className="st-control" value={collection} onChange={event=>{setCollection(event.target.value);setPage(0);}}>
+          <option value="">All collections</option><option value="starter">Village and wilderness</option>{bundledArtwork.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
+        </select></label>
+        <label>Built-in category<select className="st-control" value={category} onChange={event=>{setCategory(event.target.value);setPage(0);}}><option value="">All categories</option>{categories.map(value=><option key={value}>{value}</option>)}</select></label>
+        <label>Built-in genre<select aria-label="Built-in genre" className="st-control" value={genre} onChange={event=>{setGenre(event.target.value);setPage(0);}}><option value="">All genres</option>{genres.map(value=><option key={value}>{value}</option>)}</select></label>
+        {(collection||category||genre||!all)&&<button type="button" className="st-button is-secondary my-1" onClick={()=>{
+          setCollection("");setCategory("");setGenre("");setAll(true);setPage(0);
+        }}>Clear artwork filters</button>}
+      </details>
+      <div id={resultsId} aria-label="Built-in artwork results">
+        {expanded&&<>
+          <p role="status" className="my-1 text-sm">{matches.length>1?`Showing ${first+1}–${Math.min(first+pageSize,matches.length)} of ${matches.length} frames` : matches.length===1?"1 frame":"No frames match these filters."}</p>
+          <ul className="grid grid-cols-2 gap-1">
+            {matches.slice(first,first+pageSize).map(frame=><li key={`${frame.collectionId}:${frame.index}`} className="min-w-0">
+              <button type="button" className="st-button is-secondary h-full w-full min-w-0 flex-col p-2 text-center aria-pressed:border-amber-300" disabled={disabled}
+                aria-pressed={activeArtwork===(frame.pack?.asset.id??"starter")&&activeFrame===frame.index}
+                aria-label={`Select ${frame.name} from ${frame.collection}`} onClick={()=>onFrame(frame.index,frame.pack)}>
+                <span aria-hidden="true" className="mx-auto block size-10 shrink-0 rounded-sm bg-black/40" style={{
+                  backgroundImage:`url(${frame.image})`,backgroundSize:`${frame.columns*frameSize}px ${frame.rows*frameSize}px`,
+                  backgroundPosition:`${-(frame.index%frame.columns)*frameSize}px ${-Math.floor(frame.index/frame.columns)*frameSize}px`,imageRendering:"pixelated",
+                }}/>
+                <span className="mt-1 block break-words text-xs">{frame.name}</span>
+                <span className="block break-words text-[11px] opacity-80">{frame.collection}</span>
+              </button>
+            </li>)}
+          </ul>
+          {matches.length>pageSize&&<div className="my-2 flex flex-wrap gap-1">
+            <button type="button" className="st-button is-secondary" disabled={page===0} onClick={()=>setPage(value=>value-1)}>Previous frames</button>
+            <button type="button" className="st-button is-secondary" disabled={first+pageSize>=matches.length} onClick={()=>setPage(value=>value+1)}>Next frames</button>
+          </div>}
+        </>}
+      </div>
+      <p className="mt-3 font-medium">Collection shortcuts and downloads</p>
+      <a className="block my-2" href="/atlas-v2/reference.html" target="_blank" rel="noopener">Browse the full artwork reference</a>
+      <a className="block text-sm" href="/atlas-v2/packages/serrian-starter-v2.zip" download>Download the optional modern and science-fiction examples</a>
+      <ul className="space-y-2">
       {choices.map(pack=><li key={pack.id}>
         <button type="button" className="st-button is-secondary" disabled={disabled} onClick={()=>onSelect(pack)}>Use {pack.name}</button>
         <a className="block text-sm" href={bundledArtworkDownload(pack)} download={`${pack.slug}-starter-v${pack.version}.zip`}>Download {pack.name}</a>
       </li>)}
-    </ul>
-  </details>;
+      </ul>
+    </details>
+  </div>;
 }

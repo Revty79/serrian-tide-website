@@ -31,7 +31,10 @@ async function expand(summary:Locator){
 async function useCollection(page:Page, slug:string){
   await expand(page.getByText("Built-in starter artwork",{exact:true}));
   const show = label(page,"Show all collections");
-  if(!await show.isChecked())await show.check();
+  if(!await show.isChecked()){
+    await expand(page.getByText("Filter artwork",{exact:true}));
+    await show.check();
+  }
   const pack=bundledArtwork.find(entry=>entry.slug===slug)!;
   await button(page,`Use ${pack.name}`).click();
   assert.equal(await label(page,"Artwork").inputValue(),pack.asset.id);

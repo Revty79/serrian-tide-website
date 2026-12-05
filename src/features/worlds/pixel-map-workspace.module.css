@@ -26,6 +26,7 @@
 .canvas { min-width: 0; overscroll-behavior: contain; }
 .frame { position: relative; height: min(65dvh, 680px); min-height: 320px; }
 .workspace[data-expanded] { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: .65rem; z-index: 1000; background: var(--st-page); color: var(--st-text); border: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; overscroll-behavior: none; }
+.workspace[data-expanded] { --atlas-palette-width: clamp(15rem, 18.5vw, 21rem); --atlas-properties-width: clamp(16rem, 19.25vw, 22rem); }
 .workspace[data-expanded]::backdrop { background: var(--st-page); }
 /* Expanded Atlas has an opaque workspace backdrop. Its panels do not need
    to resample that backdrop while the canvas is moving. */
@@ -42,25 +43,27 @@
 .openMap > select { min-width: 0; max-width: min(18rem, 68vw); }
 .workspace[data-expanded] > .workbench { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
 .workspace[data-expanded] .toolbar { position: relative; top: 0; flex: 0 0 auto; }
-.workspace[data-expanded] .grid { flex: 1 1 0; min-height: 0; margin-top: 0; grid-template-columns: 12rem minmax(0, 1fr) 15rem; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-.workspace[data-expanded] .palette, .workspace[data-expanded] .properties { grid-column: auto; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.workspace[data-expanded] .grid { flex: 1 1 0; min-height: 0; margin-top: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+.workspace[data-expanded] .palette, .workspace[data-expanded] .properties { grid-column: auto; max-height: none; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
 .workspace[data-expanded] .palette[hidden], .workspace[data-expanded] .properties[hidden] { display: none; }
-.workspace[data-expanded] .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr) 15rem; }
-.workspace[data-expanded] .grid:has(.properties[hidden]) { grid-template-columns: 12rem minmax(0, 1fr); }
-.workspace[data-expanded] .grid:has(.palette[hidden]):has(.properties[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .workspace[data-expanded] .canvas { display: flex; min-height: 0; flex-direction: column; }
 .workspace[data-expanded] .frame { flex: 1 1 0; height: auto; min-height: 0; }
 .workspace[data-expanded] .frame > div { min-height: 0; }
 .workspace[data-expanded] .canvas > p { flex: 0 0 auto; }
+@media (min-width: 901px) {
+  .workspace[data-expanded] .grid { grid-template-columns: var(--atlas-palette-width) minmax(0, 1fr) var(--atlas-properties-width); }
+  .workspace[data-expanded] .grid:has(.palette[hidden]) { grid-template-columns: minmax(0, 1fr) var(--atlas-properties-width); }
+  .workspace[data-expanded] .grid:has(.properties[hidden]) { grid-template-columns: var(--atlas-palette-width) minmax(0, 1fr); }
+  .workspace[data-expanded] .grid:has(.palette[hidden]):has(.properties[hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 900px) {
   .toolbox { flex-wrap: wrap; }
   .toolstrip { flex: 1 1 100%; }
   .workspace[data-expanded] .grid { grid-template-columns: minmax(0, 1fr); position: relative; }
   .workspace[data-expanded] .canvas { grid-column: 1; grid-row: 1; }
-  .workspace[data-expanded] .palette, .workspace[data-expanded] .properties { position: absolute; z-index: 20; top: 0; bottom: 0; width: min(18rem, 85%); background: var(--st-surface); }
-  .workspace[data-expanded] .palette { left: 0; }
-  .workspace[data-expanded] .properties { right: 0; }
-  .workspace[data-expanded] .grid:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .workspace[data-expanded] .palette, .workspace[data-expanded] .properties { position: absolute; z-index: 20; top: 0; bottom: 0; background: var(--st-surface); }
+  .workspace[data-expanded] .palette { left: 0; width: min(21rem, 86%); }
+  .workspace[data-expanded] .properties { right: 0; width: min(20rem, 86%); }
 }
 @media (min-width: 1320px) {
   .grid { grid-template-columns: 12rem minmax(0, 1fr) 15rem; }
