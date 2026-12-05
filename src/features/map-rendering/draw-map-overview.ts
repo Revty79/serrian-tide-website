@@ -2,7 +2,7 @@ import { bundledOverviewColor } from "./bundled-artwork";
 import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
 import { illustratedAreaEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
-import { featureBounds, terrainOutline, type GeographicBounds } from "./map-geography";
+import { featureBounds, terrainOutline, wideRoadSurface, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
 import { starterOverviewColor } from "./starter-artwork";
 
@@ -141,8 +141,9 @@ export async function drawMapOverview(
           ? terrainIllustrationFor(feature.tile as MapTile, version, feature) : undefined;
         const planWater=reader.planOverview&&feature.kind==="terrain"&&!feature.floorPlan&&planWaterSurface(feature.tile,version);
         const portal=feature.kind==="terrain"&&(feature.floorPlan?.role==="window"||feature.floorPlan?.role==="door");
-        const portalTile=portal&&reader.planPortalTile?.(layer.id,Math.floor(box.x0),Math.floor(box.y0));
-        const pattern = planWater?terrainStamp(planWater,true):stamp(portalTile||feature.tile as MapTile,kind,!!planSummary&&!portal&&(!feature.floorPlan||feature.floorPlan.role==="room"||feature.floorPlan.role==="corridor"));
+        const portalTile=portal?reader.planPortalTile?.(layer.id,Math.floor(box.x0),Math.floor(box.y0)):undefined;
+        const roadTile=feature.kind==="route"?wideRoadSurface(feature,version):undefined;
+        const pattern = planWater?terrainStamp(planWater,true):stamp(portalTile??roadTile??feature.tile as MapTile,kind,!!planSummary&&!portal&&(!feature.floorPlan||feature.floorPlan.role==="room"||feature.floorPlan.role==="corridor"));
         if (!pattern) continue;
         const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
         const route = feature.kind === "route" && (illustrated && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification)

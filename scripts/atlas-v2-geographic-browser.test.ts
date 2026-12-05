@@ -22,6 +22,25 @@ async function fit(page:Page){
   await ready(page);
 }
 
+async function expectRoadSurface(page:Page) {
+  const region=page.getByRole("region",{name:`Map canvas: ${localMap}`,exact:true});
+  await ready(page);
+  const camera=JSON.parse((await region.getAttribute("data-map-camera"))!) as {x:number;y:number;zoom:number};
+  const {data,info}=await sharp(await region.locator("canvas").screenshot({scale:"css"})).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  const sample=(column:number,row:number)=>{
+    const x=Math.floor(info.width/2+(column+.5-camera.x)*64*camera.zoom);
+    const y=Math.floor(info.height/2+(row+.5-camera.y)*64*camera.zoom);
+    const index=(y*info.width+x)*info.channels;
+    return [...data.subarray(index,index+3)];
+  };
+  for(const row of [126,127,128,129,130]){
+    const [red,green,blue]=sample(129,row);
+    assert.ok(red>green+15&&red>blue+25,`Road row ${row} shows a dirt surface at zoom ${camera.zoom}, observed ${[red,green,blue]}.`);
+  }
+  const [red,green,blue]=sample(129,135);
+  assert.ok(blue>red&&green>=red,"The land outside the road retains the snowy ground.");
+}
+
 async function navigationSample(page:Page){
   const canvas=page.getByRole("region",{name:/^Map canvas:/}).locator("canvas");
   await canvas.focus();
@@ -165,7 +184,18 @@ async function main(){
         await chooseTile(page,"Cottage");
         await page.getByRole("button",{name:"object",exact:true}).click();
         for(const [x,y] of [[83,104],[111,110],[132,87],[146,111],[171,98]])await clickCell(page,x,y);
+        await chooseTile(page,"Snow");
+        await page.getByRole("button",{name:"Fill by points",exact:true}).click();
+        for(const [x,y] of [[90,120],[175,120],[175,147],[90,147]])await clickCell(page,x,y);
+        await page.getByRole("button",{name:"Fill outlined area",exact:true}).click();
+        await page.getByLabel("Feature name",{exact:true}).fill("Winter meadow");
+        await page.getByLabel("New path width in cells",{exact:true}).fill("5");
+        await drawPath(page,"Road isolated","Winter market road","Road",[[78,128],[185,128]]);
         await saveMap(page);
+        await expectRoadSurface(page);
+        for(let zoom=0;zoom<3;zoom++)await page.getByRole("button",{name:"Zoom in",exact:true}).click();
+        await expectRoadSurface(page);
+        await fit(page);
         await page.screenshot({path:`${evidence}/05-linked-settlement.png`});
         const breadcrumbs=page.getByRole("navigation",{name:"Map breadcrumbs"});
         await breadcrumbs.getByRole("button",{name:worldMap,exact:true}).click();

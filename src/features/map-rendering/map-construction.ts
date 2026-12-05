@@ -120,6 +120,33 @@ export function floorBelowWalls(draft:MapDraft,wall:MapGeographicFeature,tile:Ma
  return {id,draft:{...draft,document:mapDocument.parse({...draft.document,geography})}};
 }
 
+export function roomWallOutline(room:MapGeographicFeature):MapPoint[]|undefined{
+ if(room.kind!=="terrain"||room.floorPlan?.role!=="room"||room.points.length!==4)return;
+ const {x0,y0,x1,y1}=featureBounds(room);
+ if(Math.abs(polygonArea(room.points))!==(x1-x0)*(y1-y0)||
+  !room.points.every(point=>(point.x===x0||point.x===x1)&&(point.y===y0||point.y===y1)))return;
+ const left=Math.floor(x0),top=Math.floor(y0),right=Math.ceil(x1)-1,bottom=Math.ceil(y1)-1;
+ if(left>=right||top>=bottom)return;
+ return [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom},{x:left,y:top}];
+}
+
+export function wallsAroundRoom(draft:MapDraft,room:MapGeographicFeature,tile:MapTileValue):{draft:MapDraft;id:string}{
+ const points=roomWallOutline(room);
+ if(!points)throw Error("Choose a rectangular room to add walls around it.");
+ const {document}=draft,layer=document.layers.find(layer=>layer.id===room.layer);
+ if(!room.visible||!layer?.visible||layer.locked)throw Error("Show the room and unlock its layer before adding walls.");
+ if(!document.geography?.some(feature=>feature.id===room.id))throw Error("The selected room is no longer on this map.");
+ const alreadyEnclosed=document.geography.some(feature=>feature.kind==="route"&&feature.floorPlan?.role==="wall"&&
+  feature.layer===room.layer&&feature.visible&&feature.protected===room.protected&&feature.points.length===5&&
+  points.slice(0,-1).every(point=>feature.points.some(other=>point.x===other.x&&point.y===other.y))&&
+  feature.points[0].x===feature.points[4].x&&feature.points[0].y===feature.points[4].y);
+ if(alreadyEnclosed)throw Error("This room already has a closed wall around it.");
+ const id=crypto.randomUUID();
+ const feature:MapGeographicFeature={id,layer:room.layer,kind:"route",name:`Walls around ${room.name}`.slice(0,160),classification:"",geographyId:null,
+  visible:true,protected:room.protected,minZoom:room.minZoom,maxZoom:room.maxZoom,points,tile,width:1,floorPlan:{role:"wall"}};
+ return {id,draft:{...draft,document:mapDocument.parse({...document,geography:insertFloorFeature(document,feature)})}};
+}
+
 function enclosedWallOutline(wall: Extract<MapGeographicFeature,{kind:"route"}>, geography:readonly MapGeographicFeature[]) {
  const endpoint = ({x,y}: MapPoint) => `${x},${y}`;
  const start = endpoint(wall.points[0]);

@@ -965,6 +965,325 @@ export const bundledArtworkCatalog = [
     }
   },
   {
+    "slug": "household",
+    "id": "5c11a993-7291-4e76-a804-fb8142907c32",
+    "version": 1,
+    "name": "Kitchens, bathrooms and living rooms",
+    "description": "Furnish homes, working kitchens and shops with fixtures that sit over the floor.",
+    "asset": {
+      "id": "fc02fccc-7839-45ac-a5e1-f8f99517d993",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Kitchens, bathrooms and living rooms",
+      "genres": [
+        "historical",
+        "historical fantasy",
+        "modern"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/household.png",
+        "sha256": "22bb4c40e132ccf8cb22b25a2dbaf1b30ca26012eb221ef977a9f3821e29c558",
+        "bytes": 120793
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Cast iron stove",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Kitchen sink",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Kitchen prep counter",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Pantry icebox",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Ceramic toilet",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Bathroom washbasin",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Claw-foot bathtub",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Shower tray",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Two-seat settee",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Leather armchair",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Woven rug",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Bedside cabinet",
+          "category": "Bedroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "Kitchen sideboard",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "Oak dining bench",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "Linen shelf",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Shop display shelves",
+          "category": "Shop",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "building",
+        "interior",
+        "settlement",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generated household fixture sprites. The prompt and source are retained in atlas-v2/environments/sources/household-source.md.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "c71bceff0bc0c4e96383dfeeabfb88815ae1113c02a84d7b546f20500da78f18",
+        "bytes": 34362
+      },
+      "64": {
+        "sha256": "22bb4c40e132ccf8cb22b25a2dbaf1b30ca26012eb221ef977a9f3821e29c558",
+        "bytes": 120793
+      },
+      "128": {
+        "sha256": "18e39d5edb9888a327ab4dd4600e6c35b4fd8a914c623da5a85c1ef14cbd4af2",
+        "bytes": 436491
+      }
+    }
+  },
+  {
     "slug": "underground",
     "id": "59f9052d-93b3-4667-a536-0b1913dcda97",
     "version": 1,

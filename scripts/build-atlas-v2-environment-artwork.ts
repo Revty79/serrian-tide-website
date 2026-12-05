@@ -17,6 +17,7 @@ function identity(name: string) {
 
 type Name = [name: string, category: string, footprint?: [number, number]];
 type Collection = { slug:string; name:string; kind: PackageAsset["kind"]; family:MapFamily; families:MapFamily[]; frames:Name[]; columns?:number; exclude?:number; genres:string[]; description:string };
+const householdGutters = { x: [0, 321, 614, 925, 1254], y: [0, 335, 666, 940, 1254] };
 
 const collections: Collection[] = [
   {
@@ -33,6 +34,17 @@ const collections: Collection[] = [
     slug:"interiors",name:"Rooms and furnishings",kind:"object-sheet",family:"interior",families:["building","interior","settlement","underground","mobile","local","tactical"],genres:["historical fantasy","modern","science fiction"],
     description:"Furnish homes, offices, labs, sickbays and transport cabins.",
     frames:[["Tavern counter","Furniture",[2,1]],["Bookshelf","Furniture"],["Worktable","Furniture",[2,1]],["Stone brazier","Decorations"],["Office desk","Furniture",[2,1]],["Office partition","Interiors",[2,1]],["Diner booth","Furniture",[2,2]],["Industrial shelves","Furniture",[2,1]],["Laboratory bench","Equipment",[2,1]],["Medical bed","Furniture",[1,2]],["Bridge console","Equipment",[2,1]],["Server rack","Equipment"],["Passenger seats","Furniture",[2,2]],["Cargo locker","Equipment"],["Crew bunk","Furniture",[1,2]],["Industrial drum","Equipment"]],
+  },
+  {
+    slug: "household", name: "Kitchens, bathrooms and living rooms", kind: "object-sheet", family: "interior",
+    families: ["building", "interior", "settlement", "underground", "mobile", "local", "tactical"], genres: ["historical", "historical fantasy", "modern"],
+    description: "Furnish homes, working kitchens and shops with fixtures that sit over the floor.",
+    frames: [
+      ["Cast iron stove", "Kitchen"], ["Kitchen sink", "Kitchen", [2,1]], ["Kitchen prep counter", "Kitchen", [2,1]], ["Pantry icebox", "Kitchen"],
+      ["Ceramic toilet", "Bathroom"], ["Bathroom washbasin", "Bathroom"], ["Claw-foot bathtub", "Bathroom", [1,2]], ["Shower tray", "Bathroom"],
+      ["Two-seat settee", "Living room", [2,1]], ["Leather armchair", "Living room"], ["Woven rug", "Living room", [2,1]], ["Bedside cabinet", "Bedroom"],
+      ["Kitchen sideboard", "Kitchen", [2,1]], ["Oak dining bench", "Kitchen", [2,1]], ["Linen shelf", "Bathroom"], ["Shop display shelves", "Shop", [2,2]],
+    ],
   },
   {
     slug:"underground",name:"Caves, mines and utilities",kind:"object-sheet",family:"underground",families:["underground","interior","settlement","mobile","local","tactical"],genres:["historical fantasy","modern","science fiction"],
@@ -96,20 +108,31 @@ async function rows(slug: string) {
   const bytes = await readFile(path), meta = await sharp(bytes).metadata();
   if(!meta.width||!meta.height)throw Error(`Missing image dimensions for ${slug}`);
   const edge = { width:meta.width,height:meta.height };
+  const gutters = slug === "household" ? householdGutters : undefined;
+  if (gutters && (gutters.x.at(-1) !== edge.width || gutters.y.at(-1) !== edge.height)) throw Error("The household fixtures require their reviewed source grid.");
   return Array.from({length:16},(_,index)=>{
-    const col=index%4,row=Math.floor(index/4),left=Math.floor(col*edge.width/4),top=Math.floor(row*edge.height/4);
-    const right=Math.floor((col+1)*edge.width/4),bottom=Math.floor((row+1)*edge.height/4);
+    const col=index%4,row=Math.floor(index/4),left=gutters?.x[col]??Math.floor(col*edge.width/4),top=gutters?.y[row]??Math.floor(row*edge.height/4);
+    const right=gutters?.x[col+1]??Math.floor((col+1)*edge.width/4),bottom=gutters?.y[row+1]??Math.floor((row+1)*edge.height/4);
     return sharp(bytes).extract({left,top,width:right-left,height:bottom-top}).ensureAlpha().png().toBuffer();
   });
 }
 
-async function pack(images: Buffer[], columns: number, pixels: number, inset = false) {
+async function pack(images: Buffer[], columns: number, pixels: number, inset = false, frames?: Name[]) {
   const rows = images.length/columns;
   const border=inset?Math.max(1,Math.floor(pixels*.06)):0, edge=pixels-border*2;
-  const tiles = await Promise.all(images.map(async (input,index)=>({
-    input:await sharp(input).resize(edge,edge,{fit:"fill",kernel:"nearest"}).png().toBuffer(),
-    left:index%columns*pixels+border,top:Math.floor(index/columns)*pixels+border,
-  })));
+  const tiles = await Promise.all(images.map(async (input,index) => {
+    if (frames) {
+      const [width,height]=frames[index][2]??[1,1];
+      // Fit the silhouette in world-cell proportions before storing a square
+      // frame. The renderer stretches that frame back over its footprint.
+      input=await sharp(input).trim({background:"#00000000",threshold:8})
+        .resize(edge*width,edge*height,{fit:"contain",kernel:"nearest",background:"#00000000"}).png().toBuffer();
+    }
+    return {
+      input:await sharp(input).resize(edge,edge,{fit:"fill",kernel:"nearest"}).png().toBuffer(),
+      left:index%columns*pixels+border,top:Math.floor(index/columns)*pixels+border,
+    };
+  }));
   return sharp({create:{width:columns*pixels,height:rows*pixels,channels:4,background:"#00000000"}}).composite(tiles).png({compressionLevel:9}).toBuffer();
 }
 
@@ -124,7 +147,8 @@ async function collection(input: Collection) {
   await mkdir(prefix,{recursive:true});
   const sizes=[32,64,128] as const;
   const output=Object.fromEntries(await Promise.all(sizes.map(async size=>{
-    const bytes=await pack(source,columns,size,slug==="railway"||slug==="decks");
+    const household=slug==="household";
+    const bytes=await pack(source,columns,size,slug==="railway"||slug==="decks"||household,household?frames:undefined);
     await writeFile(`${prefix}/tiles-${size}.png`,bytes);
     return [size,{sha256:hash(bytes),bytes:bytes.length}] as const;
   })));
@@ -152,6 +176,10 @@ async function collection(input: Collection) {
     asset.license.credits="Serrian Tide project";
     asset.license.copyright="Original timber fence artwork created for Serrian Tide.";
     asset.license.source="Original bitmap fence pieces generated for the N/E/S/W connection masks.";
+  }
+  if (slug==="household") {
+    asset.license.copyright="Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.";
+    asset.license.source="Original generated household fixture sprites. The prompt and source are retained in atlas-v2/environments/sources/household-source.md.";
   }
   const id=identity(`${slug}/collection`),layer=identity(`${slug}/template/layer`),document=emptyMap(layer,input.family,24,slug==="railway"?26:20);
   document.artwork=[{id:asset.id,version:1,framePixels:64,columns,rows:rowsCount}];

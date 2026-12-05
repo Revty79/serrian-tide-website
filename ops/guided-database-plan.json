@@ -115,6 +115,12 @@
       "tag": "0186_atlas_joined_fence_artwork",
       "when": 1796448000000,
       "sha256": "423ff1e2d845788ee928c5058c7ea9642477c85d22fab82d8a470fe8415491ee"
+    },
+    {
+      "idx": 187,
+      "tag": "0187_atlas_household_fixtures",
+      "when": 1796472600000,
+      "sha256": "b8406f8383ad39d93a504222b4d2de26d69acbbd958bb18cfb66f8c1336503f7"
     }
   ]
 }

@@ -6,7 +6,7 @@ const ROOT_KEYS=["SERRIAN_TERRAIN_ROOT","SERRIAN_ASSET_ROOT","SERRIAN_RASTER_ROO
 const TABLES=["world","world_terrain_tile","world_terrain_refinement_tile","world_terrain_transfer","world_terrain_transfer_tile","atlas_asset_version","world_raster_version","world_raster_asset"];
 function requireValue(value,code){if(!value)throw Error(code);}
 /** @param {number} length */
-export function bootstrapLedgerLengthSupported(length){return [162,163,164,165,166,167,168,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187].includes(length);}
+export function bootstrapLedgerLengthSupported(length){return [162,163,164,165,166,167,168,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188].includes(length);}
 export async function storageProbe(root){
  requireValue(path.isAbsolute(root)&&path.normalize(root)===root&&!root.includes(","),"BOOTSTRAP_STORAGE_PATH");
  const result={};

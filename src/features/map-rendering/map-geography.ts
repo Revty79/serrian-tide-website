@@ -3,6 +3,7 @@ import type {MapDocument,MapTileValue} from "./map-document";
 import {floorPlanDetails,floorPlanStroke} from "./floor-plan";
 import {mapMechanics} from "./map-mechanics";
 import { terrainIllustrations } from "./geographic-presentation";
+import { starterNetworkRoads } from "./starter-artwork";
 
 const point=z.object({x:z.number().finite().min(-32768).max(65536),y:z.number().finite().min(0).max(32768)}).strict();
 const color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -31,6 +32,17 @@ export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
  });
 }
 export type MapGeographicFeature=z.infer<ReturnType<typeof geographicFeatureSchema>>;
+type GeographicRoute = Extract<MapGeographicFeature, {kind:"route"}>;
+
+export function wideRoadSurface(route: GeographicRoute, artworkVersion: number | undefined): Pick<MapTileValue,"artwork"|"frame"> | undefined {
+ const {tile,transition}=route;
+ // The Starter path stamps include grass around a narrow track. Wide
+ // routes have their own edges, so use the pinned dirt surface throughout.
+ if (route.width<=1||tile.artwork!=="starter"||artworkVersion!==2||
+     transition?.interiorFrame!==starterNetworkRoads.interiorFrame||
+     !starterNetworkRoads.frames.includes(tile.frame)) return;
+ return {artwork:tile.artwork,frame:transition.interiorFrame};
+}
 export type GeographicPoint={x:number;y:number};
 export type GeographicBounds={x0:number;y0:number;x1:number;y1:number};
 export const featurePoints=(feature:MapGeographicFeature):readonly GeographicPoint[]=>"points"in feature?feature.points:[feature.point];
@@ -69,10 +81,14 @@ export class MapTerrainIndex{
  private readonly roots=new Map<string,Node|undefined>();
  private readonly raw=new Map<string,TerrainChunk>();
  private readonly displayed=new Map<string,(MapTileValue|null)[]>();
- constructor(private readonly document:Pick<MapDocument,"width"|"height"|"layers"|"geography"|"wrapEastWest">){
+ private readonly roadSurfaces=new Map<MapGeographicFeature,MapTileValue>();
+ constructor(private readonly document:Pick<MapDocument,"width"|"height"|"layers"|"geography"|"wrapEastWest"|"artwork">){
+  const starterVersion=document.artwork.find(art=>art.id==="starter")?.version;
   for(const layer of document.layers){
    const items:IndexedFeature[]=[];
    for(const[order,feature]of(document.geography??[]).entries())if(feature.layer===layer.id&&feature.visible&&(feature.kind==="terrain"||feature.kind==="route")){
+    const surface=feature.kind==="route"?wideRoadSurface(feature,starterVersion):undefined;
+    if(surface)this.roadSurfaces.set(feature,surface);
     const bounds=featureBounds(feature);
     for(const offset of document.wrapEastWest?[-document.width,0,document.width]:[0]){
       if(feature.kind==="route")for(let segment=1;segment<feature.points.length;segment++){const a=feature.points[segment-1],b=feature.points[segment],pad=feature.width/2;items.push({feature,order,offset,segment,bounds:{x0:Math.min(a.x,b.x)+offset-pad,x1:Math.max(a.x,b.x)+offset+pad,y0:Math.min(a.y,b.y)-pad,y1:Math.max(a.y,b.y)+pad}});}
@@ -136,6 +152,8 @@ export class MapTerrainIndex{
    const chunk=this.rawChunk(layer,cx,cy);result=[...chunk.tiles];
    for(let n=0;n<1024;n++){
     const feature=chunk.features[n];if(!feature||(feature.kind!=="terrain"&&feature.kind!=="route")||!feature.transition)continue;
+    const surface=this.roadSurfaces.get(feature);
+    if(surface){result[n]=surface;continue;}
     const px=cx*32+n%32,py=cy*32+Math.floor(n/32);let mask=0;
     for(const[dx,dy,bit]of [[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]]){const tile=this.original(layer,px+dx,py+dy);if(tile&&tile.artwork===feature.tile.artwork&&feature.transition.frames.includes(tile.frame))mask|=bit;}
     const fill=feature.kind==="route"&&feature.width>1&&feature.transition.interiorFrame!==undefined&&(mask===7||mask===11||mask===13||mask===14||mask===15);

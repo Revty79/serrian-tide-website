@@ -29,9 +29,16 @@ test("axis-aligned path widths remain exact at chunk edges and locked junction e
  const rows=Array.from({length:50},(_,y)=>y).filter(y=>draftTile(road.draft,layer,32,y)?.frame===1);assert.equal(rows.length,20);assert.ok(rows.includes(31));
  const locked=structuredClone(road.draft);locked.document.layers[0].locked=true;assert.throws(()=>featurePointer(locked,"move-junction",layer,[{x:10,y:31},{x:12,y:32}],{artwork:"starter",frame:1},road.id,2),/Unlock/);assert.deepEqual(locked.document.geography,road.draft.document.geography);
 });
-test("wide paths use their explicit interior frame while narrow paths retain their cardinal junction artwork",()=>{
- const source=base(),road=path(source,[{x:10,y:31},{x:60,y:31}],{width:8}),layer=source.document.layers[0].id;
+test("wide starter paths use dirt from one edge to the other over any background",()=>{
+ const source=base(),layer=source.document.layers[0].id;
+ source.document.layers[0].background={artwork:"starter",frame:11};
+ const road=path(source,[{x:10,y:31},{x:60,y:31}],{width:8});
  assert.equal(draftTile(road.draft,layer,32,31)?.frame,starterRoads.interiorFrame);
  assert.equal(draftTile(road.draft,layer,32,28)?.frame,starterRoads.interiorFrame);
+ const street=path(source,[{x:10,y:31},{x:60,y:31}],{width:2});
+ assert.deepEqual([30,31,32,33].map(y=>draftTile(street.draft,layer,32,y)?.frame),[11,1,1,11]);
+ const savedStreet=street.draft.document.geography?.[0];
+ assert.ok(savedStreet?.kind==="route");
+ assert.equal(savedStreet.tile.frame,48);
  const invalid=structuredClone(road.draft.document),feature=invalid.geography![0];if(feature.kind!=="route")throw Error();feature.transition!.interiorFrame=4095;assert.throws(()=>mapDocument.parse(invalid),/pinned artwork frame/);
 });

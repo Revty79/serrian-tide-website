@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { floorBelowWalls, floorPlanPointer, finishFeature } from "./map-construction";
+import { editFeature, floorBelowWalls, floorPlanPointer, finishFeature, wallsAroundRoom } from "./map-construction";
 import { emptyMap, mapReader } from "./map-document";
 import type { MapDraft } from "./map-edit";
 import { floorPlanWallArtwork, floorPlanWallPixels } from "./floor-plan-walls";
@@ -80,4 +80,44 @@ test("floor follows separately drawn walls and refuses gaps, branches and hidden
  draft.document.geography!.at(-1)!.protected=false;
  addWall({x:18,y:4},{x:18,y:0});
  assert.throws(()=>floorBelowWalls(draft,first(),tile(13)),/one closed outline/);
+});
+
+test("shared wall junctions update across a chunk edge when one section is removed", () => {
+ const layer=randomUUID();
+ let draft:MapDraft={document:emptyMap(layer,"interior",64,64),bodies:{}};
+ function wall(start: {x:number;y:number}, end: {x:number;y:number}) {
+  const added=finishFeature(floorPlanPointer(draft,"wall",layer,start,end,tile(36),1).draft);
+  draft=added.draft;
+  return added.id;
+ }
+ wall({x:24,y:32},{x:40,y:32});
+ const south=wall({x:32,y:32},{x:32,y:42});
+ const north=wall({x:32,y:20},{x:32,y:32});
+ function joined(x:number,y:number) {
+  return mapReader(draft.document,draft.bodies,"junction",()=>"").tileAt(layer,x,y);
+ }
+ const frame=(frame:number)=>({artwork:floorPlanWallArtwork.id,frame});
+ assert.deepEqual(joined(32,32),frame(15));
+ assert.deepEqual(joined(31,32),frame(10));
+ assert.deepEqual(joined(32,31),frame(5));
+ draft=editFeature(draft,south,()=>null);
+ assert.deepEqual(joined(32,32),frame(11));
+ assert.equal(joined(32,33),null);
+ draft=editFeature(draft,north,()=>null);
+ assert.deepEqual(joined(32,32),frame(10));
+});
+
+test("adding walls around a room preserves its floor and places each corner on its last cell", () => {
+ const layer=randomUUID(),document=emptyMap(layer,"interior",32,32);
+ const drafted=floorPlanPointer({document,bodies:{}},"room",layer,{x:6,y:8},{x:22,y:16},tile(15),1).draft;
+ const room=drafted.document.geography![0];
+ const {draft}=wallsAroundRoom(drafted,room,tile(39));
+ const [retained,wall]=draft.document.geography!;
+ assert.deepEqual(retained,room);
+ assert.equal(wall.kind,"route");
+ assert.deepEqual(wall.points,[{x:6,y:8},{x:22,y:8},{x:22,y:16},{x:6,y:16},{x:6,y:8}]);
+ assert.throws(()=>wallsAroundRoom(draft,room,tile(39)),/already has a closed wall/);
+ const reader=mapReader(draft.document,draft.bodies,"room",()=>"");
+ assert.deepEqual(reader.tileAt(layer,21,15),tile(15));
+ assert.deepEqual(reader.tileAt(layer,22,16),{artwork:floorPlanWallArtwork.id,frame:25});
 });

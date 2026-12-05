@@ -96,7 +96,7 @@ async function main() {
 h1,h2{font-family:Georgia,serif;color:#ffe2a2}h1{font-size:clamp(2rem,5vw,3rem)}section{margin-top:2rem;border-top:1px solid #3b424f;padding-top:1rem}a{color:#f9d486}
 ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.7rem;padding:0;list-style:none}li{display:grid;gap:.3rem;align-content:start;padding:.7rem;border:1px solid #3b424f;border-radius:.55rem;background:#171f2b}
 li span{display:block;width:64px;height:64px;margin-bottom:.3rem;image-rendering:pixelated;background-repeat:no-repeat;outline:1px solid #4a515c}small{color:#c7cbd2}p{max-width:85ch}
-</style></head><body><main><h1>Atlas starter artwork</h1><p>${frameCountsByAvailability["built-in"]} built-in frames are available directly on new maps. The full inventory also includes ${frameCountsByAvailability.retained} frames from the original edition for retained maps and ${frameCountsByAvailability.import} modern and science-fiction frames in the optional starter ZIP.</p><a href="/atlas-v2/inventory.json">Download the complete inventory</a>${sections}</main></body></html>
+</style></head><body><main><h1>Atlas starter artwork</h1><p>${frameCountsByAvailability["built-in"]} built-in frames come with this release. The artwork search in Atlas shows how many your server can use on a map. The full inventory also includes ${frameCountsByAvailability.retained} frames from the original edition for retained maps and ${frameCountsByAvailability.import} modern and science-fiction frames in the optional starter ZIP.</p><a href="/atlas-v2/inventory.json">Download the complete inventory</a>${sections}</main></body></html>
 `;
   await writeFile(`${root}/reference.html`,html);
 }

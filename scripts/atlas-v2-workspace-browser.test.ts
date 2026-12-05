@@ -182,7 +182,19 @@ async function main() {
     await page.setViewportSize({width:1680,height:1100});
     await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
     const artworkSearch=page.getByLabel("Search all built-in artwork",{exact:true});
-    await page.getByText("239 built-in pieces",{exact:true}).waitFor();
+    await page.getByText("255 built-in pieces",{exact:true}).waitFor();
+    assert.ok(await artworkSearch.evaluate(input=>{
+      const palette=input.closest('[role="region"][aria-label="Artwork palette"]')!;
+      return input.getBoundingClientRect().bottom <= palette.getBoundingClientRect().bottom;
+    }),"The search across all built-in collections appears before the creator scrolls through the tiles.");
+    const drawingTools=page.getByRole("group",{name:"Common drawing tools",exact:true});
+    for(const name of ["brush","erase","object"]){
+      assert.ok(await drawingTools.getByRole("button",{name,exact:true}).evaluate(tool=>{
+        const strip=tool.closest('[role="toolbar"]')!.getBoundingClientRect();
+        const bounds=tool.getBoundingClientRect();
+        return bounds.left>=strip.left-1&&bounds.right<=strip.right+1;
+      }),`The ${name} tool is visible without scrolling.`);
+    }
     const collection = page.getByLabel("Map artwork collection",{exact:true});
     const tilePicker = page.getByRole("button",{name:"Cave entrance",exact:true});
     await collection.selectOption("starter");
@@ -197,6 +209,8 @@ async function main() {
     await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-artwork-collections.png"});
     await artworkSearch.fill("nebula");
     await page.getByRole("button",{name:"Select Nebula from Stars, planets and galaxies",exact:true}).waitFor();
+    await artworkSearch.fill("bathroom toilet");
+    await page.getByRole("button",{name:"Select Ceramic toilet from Kitchens, bathrooms and living rooms",exact:true}).waitFor();
     await artworkSearch.fill("train seat");
     const coachSeats=page.getByRole("button",{name:"Select Coach seats from Railway cars and interiors",exact:true});
     await coachSeats.click();

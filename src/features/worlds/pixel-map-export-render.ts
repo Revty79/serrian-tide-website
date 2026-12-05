@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { objectDrawing, PLAN_DETAIL_PIXELS } from "@/features/map-rendering/model";
 import type { MapTileValue } from "@/features/map-rendering/map-document";
-import { featureBounds, terrainOutline } from "@/features/map-rendering/map-geography";
+import { featureBounds, terrainOutline, wideRoadSurface } from "@/features/map-rendering/map-geography";
 import { sameTile } from "@/features/map-rendering/map-edit";
 import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
@@ -99,7 +99,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
       for (const feature of features) if (feature.kind === "terrain" || feature.kind === "route") for (const offset of wrap) {
         if(joinedWalls&&feature.kind==="route"&&feature.floorPlan?.role==="wall"&&stockWallMaterial(feature.tile,pins.get("starter")?.version))continue;
         if(planDetail&&reader.planConnectedCells&&feature.kind==="route"&&feature.width===1&&feature.transition)continue;
-        const center = (illustrated || reader.planOverview) && feature.kind === "route" ? .5 : 0;
+        const center = feature.kind === "route" ? .5 : 0;
         const points = terrainOutline(feature).map(point => `${point.x + offset + center},${point.y + center}`).join(" ");
         const version = pins.get(feature.tile.artwork)?.version;
         if (feature.kind === "terrain") {
@@ -115,7 +115,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
           const width = route ? Math.max(feature.width, route.minimumPixels * unit) : feature.width;
           const path = (color: string, weight: number) => `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
           if (route) base.push(path(route.outline, width + 1.15 * unit));
-          base.push(path(route ? route.center : fill(feature.tile), width));
+          base.push(path(route ? route.center : fill(wideRoadSurface(feature,version)??feature.tile), width));
         }
       }
       for(const {x,y,tile} of reader.planConnectedCells?.(layer.id,{x0:area.x,y0:area.y,x1:area.x+area.width,y1:area.y+area.height},planDetail)??[])base.push(rect(x,y,1,1,fill(tile)));

@@ -52,7 +52,7 @@ async function main() {
     await assert.rejects(maps.changePixelMap(actor, worldId, save), /Floor plans require/);
     await fixture.migrateCurrent();
     const migrated = (await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
-    assert.equal(migrated.length, 187);
+    assert.equal(migrated.length, 188);
     assert.deepEqual(migrated.slice(0, 180), ledger);
     assert.deepEqual((await pool.query("select * from world_pixel_map_version where map_id=$1", [mapId])).rows, history);
     const invalid = structuredClone(room);
@@ -73,7 +73,7 @@ async function main() {
     await pool.query("insert into user_role(user_id,role) values($1,'god')", [actor]);
     assert.equal((await maps.getPixelMap(actor, worldId, mapId)).document.geography![0].floorPlan!.refereeNotes, "Private referee room witness");
     assert.deepEqual((await maps.getPixelMap(actor, worldId, mapId, 2)).document, room);
-    results.push("Additive 180-to-187 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
+    results.push("Additive 180-to-188 migration preserves existing history and refuses invalid floor geometry. Ordinary and non-G.O.D. reads exclude notes, while a permitted public-name edit preserves the protected notes and prior revision.");
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const context = await browser.newContext({ viewport: { width: 1680, height: 1050 } });
@@ -303,6 +303,12 @@ async function main() {
         }
         await chooseTile(page, "Wood floor");
         await page.getByRole("button", { name: "Lay floor inside walls", exact: true }).click();
+        await page.getByRole("button", { name: "Draw room", exact: true }).click();
+        await clickCell(page, 42, 33);
+        await clickCell(page, 54, 43);
+        await page.getByLabel("Feature name", { exact: true }).fill("Reading annex");
+        await page.getByLabel("Room wall material", { exact: true }).selectOption("timber");
+        await page.getByRole("button", { name: "Add walls around room", exact: true }).click();
         await chooseTile(page, "Stone floor");
         await page.getByRole("button", { name: "brush", exact: true }).click();
         await clickCell(page, 72, 64);
@@ -310,7 +316,9 @@ async function main() {
         await clickCell(page, 74, 64);
         await saveMap(page);
         const painted = (await pool.query("select document from world_pixel_map where id=$1", [paintedId])).rows[0].document as MapDocument;
-        assert.deepEqual(painted.geography?.map(feature => feature.floorPlan?.role), ["room", "wall", "wall", "wall", "wall"]);
+        assert.deepEqual(painted.geography?.map(feature => feature.floorPlan?.role), ["room", "room", "wall", "wall", "wall", "wall", "wall"]);
+        const annexWall=painted.geography?.find(feature=>feature.name==="Walls around Reading annex");
+        assert.ok(annexWall?.kind==="route"&&annexWall.tile.frame===39);
         const hashes = Object.values(painted.chunks);
         assert.equal(hashes.length, 1);
         const windows: URL[] = [];
@@ -340,7 +348,7 @@ async function main() {
         results.push("Native furnished interior retains room, wall, door, furniture and independently authored area/object interaction properties after database save and browser reload.");
         results.push("Native three-level structure uses signed order, independent basement dimensions, navigable floors, an optional read-only alignment outline, and separate copies of the furnished layout.");
         results.push("The native entrance form persists exact coordinates and navigates to the corresponding cells in both directions.");
-        results.push("Four separately drawn walls enclose one native floor. Its fitted map uses compact summaries and zooming in retrieves both exact saved inlays from the pinned revision.");
+        results.push("Four separately drawn walls enclose one native floor. The annex adds timber walls around its selected room in one action. The fitted map uses compact summaries and zooming in retrieves both exact saved inlays from the pinned revision.");
         await page.getByRole("button",{name:"Release control",exact:true}).click();
         await page.getByRole("button",{name:"Start editing",exact:true}).waitFor();
         await context.close();

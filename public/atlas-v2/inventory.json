@@ -3,9 +3,9 @@
   "name": "Serrian Tide Atlas permanent artwork",
   "scope": "Delivered built-in and retained Atlas V2 map artwork. Disposable fixtures are excluded.",
   "workingPixels": 64,
-  "frameCount": 271,
+  "frameCount": 287,
   "frameCountsByAvailability": {
-    "built-in": 239,
+    "built-in": 255,
     "retained": 16,
     "import": 16
   },
@@ -3861,6 +3861,430 @@
           "footprint": [
             1,
             1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        }
+      ]
+    },
+    {
+      "collectionId": "5c11a993-7291-4e76-a804-fb8142907c32",
+      "collectionName": "Kitchens, bathrooms and living rooms",
+      "assetId": "fc02fccc-7839-45ac-a5e1-f8f99517d993",
+      "assetName": "Kitchens, bathrooms and living rooms",
+      "assetVersion": 1,
+      "packageAssetId": "fc02fccc-7839-45ac-a5e1-f8f99517d993",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/household/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "22bb4c40e132ccf8cb22b25a2dbaf1b30ca26012eb221ef977a9f3821e29c558",
+      "portablePackage": "/atlas-v2/environments/household/v1/package.zip",
+      "classification": "object-sheet",
+      "availability": "built-in",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "building",
+        "interior",
+        "settlement",
+        "underground",
+        "mobile",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical",
+        "historical fantasy",
+        "modern"
+      ],
+      "license": {
+        "creator": "Serrian Tide project (AI-assisted)",
+        "copyright": "Original project artwork. No exclusive copyright claim is asserted for AI-generated imagery.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original generated household fixture sprites. The prompt and source are retained in atlas-v2/environments/sources/household-source.md.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project (using ImageGen)",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "/atlas-v2/environments/sources/household.png",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Cast iron stove",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 1,
+          "name": "Kitchen sink",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 2,
+          "name": "Kitchen prep counter",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 3,
+          "name": "Pantry icebox",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 4,
+          "name": "Ceramic toilet",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 5,
+          "name": "Bathroom washbasin",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 6,
+          "name": "Claw-foot bathtub",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            2
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 7,
+          "name": "Shower tray",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 8,
+          "name": "Two-seat settee",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 9,
+          "name": "Leather armchair",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 10,
+          "name": "Woven rug",
+          "category": "Living room",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 11,
+          "name": "Bedside cabinet",
+          "category": "Bedroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 12,
+          "name": "Kitchen sideboard",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 13,
+          "name": "Oak dining bench",
+          "category": "Kitchen",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 14,
+          "name": "Linen shelf",
+          "category": "Bathroom",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "object",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Place as an editable object or landmark"
+        },
+        {
+          "index": 15,
+          "name": "Shop display shelves",
+          "category": "Shop",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            2,
+            2
           ],
           "anchor": [
             0.5,

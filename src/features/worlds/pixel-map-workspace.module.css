@@ -33,12 +33,13 @@
 .technicalNotes { padding: .55rem .75rem; color: var(--st-text-soft); }
 .workbench { position: relative; min-width: 0; }
 .toolbar { position: sticky; top: calc(var(--st-navigation-height, 0px) + .5rem); z-index: 30; padding: .65rem; background: var(--st-surface); }
-.toolbox { display: flex; align-items: flex-start; gap: .35rem; min-width: 0; }
+.toolbox { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .35rem; min-width: 0; }
 .workspaceActions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: .35rem; max-width: 100%; padding: .2rem 0; }
 .workspaceActions button:not(.helpButton) { min-height: 2.5rem; padding: .4rem .65rem; }
 .workspaceActions button[aria-expanded="true"], .workspaceActions button[aria-pressed="true"], .toolstrip button[aria-pressed="true"] { border-color: var(--st-primary-border); background: var(--st-primary-soft); color: var(--st-primary-soft-text); }
 .toolstrip, .commands { display: flex; align-items: center; gap: .4rem; min-width: 0; overflow-x: auto; padding: .2rem; scrollbar-width: thin; }
-.toolsExpanded { flex-wrap: wrap; max-height: min(13rem, 26dvh); overflow-y: auto; overscroll-behavior: contain; }
+.toolstrip { flex: 1 1 20rem; }
+.toolsExpanded { flex: 1 1 100%; flex-wrap: wrap; max-height: min(13rem, 26dvh); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--st-border); }
 .toolstrip > *, .commands > * { flex: 0 0 auto; }
 .toolGroup { display: flex; gap: .35rem; }
 .toolGroup + .toolGroup { padding-inline-start: .45rem; border-inline-start: 1px solid var(--st-border-strong); }
@@ -106,7 +107,6 @@
   .workspace[data-expanded] .grid:has(.palette[hidden]):has(.properties[hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .toolbox { flex-wrap: wrap; }
   .toolstrip { flex: 1 1 100%; }
   .workspace[data-expanded] .grid { grid-template-columns: minmax(0, 1fr); position: relative; }
   .workspace[data-expanded] .canvas { grid-column: 1; grid-row: 1; }

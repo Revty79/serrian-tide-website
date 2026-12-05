@@ -111,7 +111,22 @@ async function detailLevel(page:Page,name:string,order:number){
 async function main(){
   await mkdir(evidence,{recursive:true});
   await withAtlasV2Database(async fixture=>{
+    const householdPack=bundledArtwork.find(pack=>pack.slug==="household")!;
+    const readBuiltIns=async()=>(await fixture.pool.query("select asset_id,version,columns,rows,images from atlas_pixel_bundled_artwork order by asset_id,version")).rows;
+    const ledger=async()=>(await fixture.pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
+    const oldLedger=await ledger();
+    assert.equal(oldLedger.length,187);
+    const oldBuiltIns=await readBuiltIns();
+    assert.ok(oldBuiltIns.length>0&&!oldBuiltIns.some(row=>row.asset_id===householdPack.asset.id));
     await fixture.migrateCurrent();
+    const nextLedger=await ledger();
+    assert.equal(nextLedger.length,188);
+    assert.deepEqual(nextLedger.slice(0,oldLedger.length),oldLedger);
+    const nextBuiltIns=await readBuiltIns();
+    assert.deepEqual(nextBuiltIns.filter(row=>row.asset_id!==householdPack.asset.id),oldBuiltIns);
+    assert.deepEqual(nextBuiltIns.find(row=>row.asset_id===householdPack.asset.id),{
+      asset_id:householdPack.asset.id,version:1,columns:4,rows:4,images:householdPack.output,
+    });
     const {pool}=fixture;
     await pool.query('insert into "user"(id,name,email,username,display_username,email_verified) values($1,$1,$2,$3,$3,true)',[user,`${user}@example.invalid`,username]);
     await pool.query("insert into user_role(user_id,role) values($1,'god'),($1,'player')",[user]);
@@ -398,16 +413,19 @@ async function main(){
         await canvas(page,cottageName).waitFor();
         await ready(page);
         const cottageId=await label(page,"Open map").inputValue();
-        await room(page,"Wood floor",[[28,13],[46,34]],"Main living floor");
-        await room(page,"Wood floor",[[18,22],[27,34]],"Entry hall");
+        await room(page,"Wood floor",[[28,13],[34,21]],"Dining floor");
+        await room(page,"Wood floor",[[18,22],[34,34]],"Living and entry floor");
         await room(page,"Stone floor",[[18,13],[27,21]],"Kitchen floor");
+        await room(page,"Wood floor",[[35,13],[46,24]],"Bedroom floor");
+        await room(page,"Stone floor",[[35,25],[46,34]],"Bathroom floor");
         await chooseTile(page,"Timber wall east–west");
         await pathway(page,"Draw wall",[[18,13],[46,13],[46,34],[18,34],[18,13]],"Cottage perimeter",true);
         await chooseTile(page,"Wood floor");
         await button(page,"Lay floor inside walls").click();
         await label(page,"Feature name").fill("Cottage foundation");
         await chooseTile(page,"Timber wall east–west");
-        await pathway(page,"Draw wall",[[34,13],[34,25]],"Bedroom partition",true);
+        await pathway(page,"Draw wall",[[34,13],[34,34]],"Private rooms partition",true);
+        await pathway(page,"Draw wall",[[34,24],[46,24]],"Bathroom partition",true);
         await chooseTile(page,"Window");
         await button(page,"Place window").click();
         await clickCell(page,45,18);
@@ -415,26 +433,42 @@ async function main(){
         await chooseTile(page,"Closed door");
         await button(page,"Place door").click();
         await clickCell(page,27,34);
+        await label(page,"Feature name").fill("Front door");
+        await clickCell(page,33,18);
+        await label(page,"Feature name").fill("Bedroom door");
+        await clickCell(page,33,29);
+        await label(page,"Feature name").fill("Bathroom door");
         await chooseTile(page,"Stairs down");
         await button(page,"Place stairs").click();
-        await clickCell(page,43,29);
+        await clickCell(page,31,29);
         await object(page,"Bed",[41,16]);
-        await object(page,"Table",[23,19]);
-        await object(page,"Chair",[23,18]);
-        await object(page,"Chair",[24,19]);
-        await object(page,"Bench",[22,26]);
-        await object(page,"Crate",[19,15]);
-        await object(page,"Barrel",[19,17]);
+        await object(page,"Table",[30,16]);
+        await object(page,"Chair",[30,15]);
+        await object(page,"Chair",[31,16]);
+        await object(page,"Crate",[25,19]);
         await useCollection(page,"interiors");
         await object(page,"Bookshelf",[41,21]);
-        await object(page,"Worktable",[22,15]);
+        await useCollection(page,"household");
+        await object(page,"Cast iron stove",[19,15]);
+        await object(page,"Kitchen sink",[22,15]);
+        await object(page,"Kitchen prep counter",[25,15]);
+        await object(page,"Pantry icebox",[19,19]);
+        await object(page,"Ceramic toilet",[44,28]);
+        await object(page,"Bathroom washbasin",[37,27]);
+        await object(page,"Claw-foot bathtub",[43,31]);
+        await object(page,"Woven rug",[24,29]);
+        await object(page,"Two-seat settee",[23,27]);
+        await object(page,"Leather armchair",[27,29]);
         const cottageInterior=await finish(cottageId,cottageName);
         const fittedWindow=cottageInterior.document.geography?.find(feature=>feature.name==="East window");
         assert.ok(fittedWindow?.kind==="terrain");
         assert.deepEqual(fittedWindow.points[0],{x:46,y:18});
         assert.deepEqual(cottageInterior.document.parent,{mapId:village.id,anchor:{kind:"object",id:cottage.id}});
-        assert.deepEqual(cottageInterior.document.geography?.filter(feature=>feature.floorPlan?.role==="room").map(feature=>feature.name),["Cottage foundation","Main living floor","Entry hall","Kitchen floor"]);
-        assert.equal(cottageInterior.document.objects.length,9);
+        assert.deepEqual(cottageInterior.document.geography?.filter(feature=>feature.floorPlan?.role==="room").map(feature=>feature.name),["Cottage foundation","Dining floor","Living and entry floor","Kitchen floor","Bedroom floor","Bathroom floor"]);
+        assert.equal(cottageInterior.document.objects.length,16);
+        const fixtures=cottageInterior.document.objects.filter(object=>object.tile.artwork===householdPack.asset.id);
+        assert.deepEqual(fixtures.map(object=>[object.tile.frame,object.width,object.height,object.anchorX,object.anchorY]),
+          [0,1,2,3,4,5,6,10,8,9].map(index=>[index,...householdPack.asset.frames[index].footprint,...householdPack.asset.frames[index].anchor]));
         await label(page,"Grid").uncheck();
         await button(page,"Fit map").click();
         for(let n=0;n<3;n++)await button(page,"Zoom out").click();
@@ -443,6 +477,27 @@ async function main(){
         for(let n=0;n<6;n++)await button(page,"Zoom in").click();
         await ready(page);
         await page.screenshot({path:`${evidence}/caretaker-cottage-detail.png`});
+
+        const cottageBasementName="Caretaker cottage basement";
+        const cottageBasementId=await detailLevel(page,cottageBasementName,-1);
+        await room(page,"Stone floor",[[18,12],[40,32]],"Cellar floor");
+        await chooseTile(page,"Stone wall east–west");
+        await pathway(page,"Draw wall",[[18,12],[40,12],[40,32],[18,32],[18,12]],"Cellar perimeter",true);
+        await chooseTile(page,"Stairs down");
+        await button(page,"Place stairs").click();
+        await clickCell(page,31,27);
+        await object(page,"Barrel",[23,18]);
+        const cottageBasement=await finish(cottageBasementId,cottageBasementName);
+        assert.equal(cottageBasement.document.level?.rootId,cottageInterior.id);
+        await addEntrance(page,"Cottage basement stair",cottageInterior,[31,27],[31,29]);
+        for(const [target,x,y] of [[cottageName,31.5,29.5],[cottageBasementName,31.5,27.5]] as const){
+          await button(page,`Go to ${target}`).click();
+          const destination=canvas(page,target);
+          await destination.waitFor();
+          await ready(page);
+          const camera=JSON.parse((await destination.getAttribute("data-map-camera"))!);
+          assert.ok(Math.abs(camera.x-x)<.001&&Math.abs(camera.y-y)<.001);
+        }
 
         await label(page,"Open map").selectOption(modern.id);
         await canvas(page,modern.name).waitFor();
@@ -691,7 +746,7 @@ async function main(){
         await context.close();
       }
     },{softwareRendering:true,artworkWrites:true});
-  },183);
+  },186);
 }
 
 main().catch(error=>{console.error(error);process.exitCode=1;});
