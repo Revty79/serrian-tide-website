@@ -424,14 +424,17 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    const canMove=editableOutline === pointDrag.sketch && layer === editableOutline.layer
     && draft.document.layers.some(entry => entry.id === layer && entry.visible && !entry.locked);
    const sketch=canMove && isDrag ? moveTerrainOutlinePoint(pointDrag.sketch,pointDrag.index,drawingRegion?position:event.point,draft.document) : pointDrag.sketch;
-   if (event.phase === "move") surface.current?.previewTerrainOutline?.(canMove ? sketch.points : null);
-   else {
-    terrainPointDrag.current=null;
-    stroke.current=[];
-    surface.current?.previewTerrainOutline?.(null);
-    if (sketch !== pointDrag.sketch) { recordEdit({...draft,sketch},"Move outline point"); setError(""); }
+   if (event.phase === "move") {
+    surface.current?.previewTerrainOutline?.(canMove ? sketch.points : null);
+    return;
    }
-   return;
+   terrainPointDrag.current=null;
+   stroke.current=[];
+   surface.current?.previewTerrainOutline?.(null);
+   if (sketch !== pointDrag.sketch) { recordEdit({...draft,sketch},"Move outline point"); setError(""); return; }
+   if (isDrag || !canMove || terrainOutlinePointAt(sketch,position,1/(64*zoom),draft.document.wrapEastWest?draft.document.width:undefined)!==undefined) return;
+   // A click beside a corner places a point. Only dragging takes over the existing corner.
+   stroke.current=[event.point];
   }
   if (event.phase === "down") { stroke.current = [event.point]; if (tool === "sample") { stroke.current=[];setBusy(true);try{const working=await hydrateArea(draft,{x0:event.point.x,y0:event.point.y,x1:event.point.x,y1:event.point.y});const tile=draftTile(working,layer,event.point.x,event.point.y);setDraft(working);if(tile){pickPinnedArtwork(tile.artwork,tile.frame);setTool("brush");}}catch(error){setError((error as Error).message);}finally{setBusy(false);}return; } }
   if (event.phase === "move" && event.buttons === 1 && stroke.current.length < 32768) stroke.current.push(event.point);
@@ -783,7 +786,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  <div className={styles.workbench}><CardPanel className={styles.toolbar} aria-label="Canvas editing toolbar"> <div className={styles.toolbox}><div className={styles.workspaceActions}><button className={button} data-workspace-exit={workspaceExpanded?true:undefined} aria-pressed={workspaceExpanded} onClick={()=>{if(workspaceExpanded)void exitWorkspace();else{if(window.innerWidth<=900){setPaletteOpen(false);setPropertiesOpen(false);}void enterWorkspace();}}}>{workspaceExpanded?"Exit Full Screen":"Full Screen"}</button><button className={button} aria-expanded={paletteOpen} aria-controls={`atlas-palette-${saved.id}`} onClick={()=>setPaletteOpen(value=>!value)}>Artwork and layers</button><button className={button} aria-expanded={propertiesOpen} aria-controls={`atlas-properties-${saved.id}`} onClick={()=>setPropertiesOpen(value=>!value)}>Properties panel</button><button type="button" className={button} aria-expanded={toolsExpanded} aria-controls={`atlas-map-tools-${saved.id}`} onClick={()=>{toolShelf.current?.scrollTo(0,0);setToolsExpanded(!toolsExpanded);}}>Browse tools</button>
     <PixelMapHelp topic="drawing and map tools">
       <p>Pick artwork, then use <strong>Brush</strong> to draw, <strong>Erase</strong> to remove paint, or <strong>Object</strong> to place a tree, building, or furnishing. <strong>Fill</strong> replaces a connected area of matching tiles. Review the preview, then apply it. On a large layer with uniform terrain, Fill changes the layer background.</p>
-      <p>Use <strong>Fill by points</strong> to draw a coastline, forest, or other area. Pick the artwork first. Click at least three points around the edge, drag any point to adjust it, then choose <strong>Fill outlined area</strong>. Use <strong>Add points only</strong> or Shift-click to place a point beside an existing corner. Use <strong>Move corner</strong> to adjust a finished area.</p>
+      <p>Use <strong>Fill by points</strong> to draw a coastline, forest, or other area. Pick the artwork first. Click at least three points around the edge, drag a point to move it, then choose <strong>Fill outlined area</strong>. Check <strong>Add points only</strong> to turn off dragging while you add points. Use <strong>Move corner</strong> to adjust a finished area.</p>
       {mapHasTerrain&&<p>Use <strong>Draw region</strong> to mark a state, county, or territory point by point. To adjust a saved border, use <strong>Select region</strong>, then choose <strong>Move corner</strong> under Browse tools. Use <strong>Create a detailed map</strong> in Properties to make a detailed map for that region. To link a map you already have, open that map and choose its larger map in Properties. Choose <strong>Open connected map</strong> and click inside the border to visit it.</p>}
       <p><strong>Browse tools</strong> shows the full list. Use <strong>Fit map</strong> to see the whole map. Roll to zoom, or hold Space and drag to move around.</p>
       <p><strong>Full Screen</strong> gives you more space. Use <strong>Artwork and layers</strong> and <strong>Properties panel</strong> to show or hide each side.</p>
@@ -811,7 +814,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  </div>}</div>
  {(terrainSketch || tool === "construct-terrain" && !draft.sketch) && <section className={styles.editReview} aria-label="Outline fill controls">
   <p aria-live="polite">{terrainSketch
-   ? `${terrainSketch.points.length} ${terrainSketch.points.length === 1 ? "point" : "points"} placed. ${terrainSketch.layer !== layer ? `This outline is on ${terrainLayer?.name ?? "its original layer"}.` : tool === "construct-terrain" ? addOutlinePointsOnly ? "Click to add points beside existing corners." : "Drag points to adjust the shape." : "Select Fill by points to add or move points."}`
+   ? `${terrainSketch.points.length} ${terrainSketch.points.length === 1 ? "point" : "points"} placed. ${terrainSketch.layer !== layer ? `This outline is on ${terrainLayer?.name ?? "its original layer"}.` : tool === "construct-terrain" ? addOutlinePointsOnly ? "Click to add points. Turn off Add points only to move them." : "Click to add a point. Drag a point to move it." : "Select Fill by points to add or move points."}`
    : "Pick terrain artwork, then click at least three points around the area you want to fill."}</p>
   <div>
      {mapHasTerrain && !draft.sketch?.floorPlan && <TerrainIllustrationPicker label="Terrain to draw" value={terrainSketch ? terrainSketch.illustration : terrainBrush.mapId === saved.id ? terrainBrush.illustration : undefined} disabled={!editable || busy || retainedRequest} onChange={illustration => {

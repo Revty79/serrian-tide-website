@@ -27,7 +27,7 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
       <h4 id={heading}>Layers</h4>
       <PixelMapHelp topic="layers">
         <p>Layers are like transparent sheets over the same map. Pick the sheet you want to edit under <strong>Active layer</strong>.</p>
-        <p>Use <strong>Add layer</strong> for something you may want to move or hide later. Rename or manage layer gives it a name. Use <strong>Move up</strong> or <strong>Move down</strong> to change what draws on top.</p>
+        <p><strong>Add layer</strong> makes a new sheet directly above the active one. Give it a name under Rename or manage layer. Use the arrows or move it straight to the top or bottom.</p>
         <p>To move individual pieces without changing their positions, open <strong>Select and move objects</strong> in Properties and choose <strong>Move to layer</strong>.</p>
         <p>If a dungeon is covering your world map, select the dungeon’s layer and choose <strong>Move down</strong>. Hide a layer to take it out of view, or lock it to keep it safe from edits.</p>
       </PixelMapHelp>
@@ -46,9 +46,14 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
       {full && <p className="text-sm" role="status">This map has the maximum of {MAP_LIMITS.layers} layers. Choose an existing layer to keep drawing.</p>}
       {layers.length > 1 && <div role="group" aria-label="Layer order">
         <p className="mb-1 text-sm" aria-live="polite">Layer {layers.length - index} of {layers.length} from the top</p>
+        {index < layers.length - 1 && <p className="mb-1 text-sm">Artwork on higher layers can cover work here.</p>}
         <div className="flex flex-wrap gap-1">
           <button type="button" className={secondary} aria-label="Move layer up" disabled={index === layers.length - 1} onClick={() => onChange("up")}>↑ Move up</button>
           <button type="button" className={secondary} aria-label="Move layer down" disabled={index <= 0} onClick={() => onChange("down")}>↓ Move down</button>
+          {layers.length > 2 && <>
+            <button type="button" className={secondary} aria-label="Move layer to top" disabled={index === layers.length - 1} onClick={() => onChange("top")}>Move to top</button>
+            <button type="button" className={secondary} aria-label="Move layer to bottom" disabled={index <= 0} onClick={() => onChange("bottom")}>Move to bottom</button>
+          </>}
         </div>
       </div>}
       <details>

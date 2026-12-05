@@ -59,6 +59,10 @@ The native civic tunnel exposed a zoom transition where a thin pipe briefly appe
 
 The first native adjoining-room attempt saved two parallel partitions. The test refused at the saved wall coordinates, and the earlier screenshot is retained as `adjacent-rooms-double-partition-before.png`. **Add walls around room** now checks the existing geometry on its layer at the same visibility and zoom settings. It fills gaps along the outline and can use a neighboring stock wall that spans an entire side. The existing room and wall keep their geometry. The repeat saved two room floors, one common timber partition, a visible open door and connected stone exterior walls. The test reopened the map and captured the two fit and detail views in `artifacts/atlas-v2-major-pass-4/`. The renderer contracts also check a shorter adjoining room and confirm that a protected wall does not replace an ordinary room boundary.
 
+The North American relief study exposed two points where the tool could make valid work hard to see. A click inside a nearby point's drag target used to be consumed. A click now adds a distinct point, and a drag still moves the previous corner. The native 32,768 by 16,384 world test places close points in the default mode, skips an exact repeat and still recovers the unfinished outline after reload. A temporary point-by-point region in the saved relief study also placed three nearby corners from four clicks, including a repeat, before the outline was cancelled.
+
+New layers appear directly above the active layer. In the relief study, a new layer there was covered by the land. The Layers panel explains the stack and now offers **Move to top** and **Move to bottom** for stacks of three or more. In the five-layer relief study, the native commands moved the selected layer from second to first to fifth. Two undos restored the order, and reloading showed the same saved revision 2. The new order tests also check that the saved references and artwork bodies remain exact.
+
 ## Master completion register
 
 | Assignment | Present evidence | Work and disposition |

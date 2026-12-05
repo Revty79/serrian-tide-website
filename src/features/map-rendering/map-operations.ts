@@ -42,12 +42,18 @@ export async function pasteSelection(draft: MapDraft, layer: string, clip: MapCl
  for (const art of clip.artwork.filter(a => required.has(a.id))) { const existing = mutation.document.artwork.find(a => a.id === art.id); if (existing && JSON.stringify(existing) !== JSON.stringify(art)) throw Error("Paste requires the exact pinned artwork version; no version was substituted"); if (!existing) mutation.document.artwork.push(art); }
  for (const cell of clip.cells) mutation.set(layer, at.x + cell.x, at.y + cell.y, cell.tile); return mutation.finish();
 }
-export function changeLayer(draft: MapDraft, layerId: string, action: "add" | "duplicate" | "remove" | "up" | "down" | "visibility" | "lock" | "rename", name = "Layer"): MapDraft {
+export function changeLayer(draft: MapDraft, layerId: string, action: "add" | "duplicate" | "remove" | "up" | "down" | "top" | "bottom" | "visibility" | "lock" | "rename", name = "Layer"): MapDraft {
  if(draft.sketch&&["remove","duplicate"].includes(action)&&draft.sketch.layer===layerId)throw Error("Finish or cancel the retained outline before changing its layer lifecycle.");
  const document = structuredClone(draft.document), index = document.layers.findIndex(l => l.id === layerId), layer = document.layers[index]; if (!layer) throw Error("Choose a layer");
  if (action === "add" || action === "duplicate") { const id = crypto.randomUUID(); document.layers.splice(index + 1, 0, action === "add" ? { id, name, visible: true, locked: false, opacity: 1 } : { ...layer, id, name }); if (action === "duplicate") { for (const [key, hash] of Object.entries(document.chunks)) if (key.startsWith(layerId + ":")) document.chunks[id + key.slice(layerId.length)] = hash; document.objects.push(...document.objects.filter(o => o.layer === layerId).map(o => ({ ...o, id: crypto.randomUUID(), layer: id,...(o.structure?.interior?{structure:{...o.structure,interior:{...o.structure.interior,id:crypto.randomUUID()}}}:{}) }))); if(document.geography)document.geography.push(...document.geography.filter(f=>f.layer===layerId).map(f=>({...f,id:crypto.randomUUID(),layer:id}))); } }
  else if (action === "remove") { if(document.protectedAreas?.some(area=>area.layer===layerId))throw Error("Remove the explicit editing protections before removing their layer."); if (layer.locked) throw Error("Unlock the layer before removing it"); if (document.layers.length === 1) throw Error("Keep at least one layer"); document.layers.splice(index, 1); document.chunks = Object.fromEntries(Object.entries(document.chunks).filter(([key]) => !key.startsWith(layerId + ":"))); document.objects = document.objects.filter(o => o.layer !== layerId);if(document.geography)document.geography=document.geography.filter(f=>f.layer!==layerId); }
- else if (action === "up" || action === "down") { const next = index + (action === "up" ? 1 : -1); if (next >= 0 && next < document.layers.length) [document.layers[index], document.layers[next]] = [document.layers[next], document.layers[index]]; }
+ else if (action === "up" || action === "down" || action === "top" || action === "bottom") {
+  const next = {up:index+1,down:index-1,top:document.layers.length-1,bottom:0}[action];
+  if (next >= 0 && next < document.layers.length && next !== index) {
+   document.layers.splice(index, 1);
+   document.layers.splice(next, 0, layer);
+  }
+ }
  else if (action === "visibility") layer.visible = !layer.visible;
  else if (action === "lock") layer.locked = !layer.locked;
  else layer.name = name;

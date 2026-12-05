@@ -10,6 +10,15 @@ test("independent layer duplicate, ordering, locks and undo retain immutable sou
  const copied=changeLayer(painted,id,"duplicate","Second ground");assert.equal(copied.document.layers.length,2);assert.equal(new Set(Object.values(copied.document.chunks)).size,1);assert.equal(painted.document.layers.length,1);
  const locked=changeLayer(copied,copied.document.layers[1].id,"lock");assert.throws(()=>changeLayer(locked,locked.document.layers[1].id,"remove"),/Unlock/);
  const ordered=changeLayer(copied,id,"up");assert.equal(ordered.document.layers[1].id,id);assert.deepEqual(history.undo(painted),empty);assert.deepEqual(history.redo(empty),painted);
+ const added=changeLayer(copied,id,"add","Details");
+ const initialOrder=added.document.layers.map(layer=>layer.id);
+ const details=initialOrder[1];
+ const first=changeLayer(added,details,"top");
+ assert.deepEqual(first.document.layers.map(layer=>layer.id),[initialOrder[0],initialOrder[2],details]);
+ const last=changeLayer(first,details,"bottom");
+ assert.deepEqual(last.document.layers.map(layer=>layer.id),[details,initialOrder[0],initialOrder[2]]);
+ assert.deepEqual(last.document.chunks,added.document.chunks);
+ assert.deepEqual(last.bodies,added.bodies);
  for(let n=0;n<130;n++)history.push("bounded",empty);assert.equal(history.past.length,100);
 });
 test("single/additive, rectangle and polygon selection copy/cut/paste/rotate/mirror are bounded and exact",async()=>{

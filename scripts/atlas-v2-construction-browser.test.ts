@@ -109,11 +109,12 @@ await withAtlasV2Database(async fixture=>{
    // An unfinished outline must survive full-screen exit and an actual reload.
    await page.getByRole("button",{name:"Fill by points",exact:true}).click();
    await at(20000,12000);
-   await page.keyboard.down("Shift");
-   try { await at(20120,12000); } finally { await page.keyboard.up("Shift"); }
+   await at(20200,12000);
+   await page.getByText(/^2 points placed\./).waitFor();
+   await at(20200,12000);
    await page.getByText(/^2 points placed\./).waitFor();
    await page.getByLabel("Add points only",{exact:true}).check();
-   await at(20120,12120);
+   await at(20200,12200);
    await page.getByText(/^3 points placed\./).waitFor();
    await page.getByRole("button",{name:"Remove last point",exact:true}).click();
    await page.getByLabel("Add points only",{exact:true}).uncheck();
