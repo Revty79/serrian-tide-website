@@ -9,12 +9,28 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import subprocess
 import time
 import uuid
 import urllib.request
 from ubuntu_deploy import Operator, require
 from prebuilt_release import GitHub, legacy
 from integration_forward_recovery_a5 import HISTORICAL, guarded
+
+
+def verify_bundled_registry(shipped, inventory):
+    collections = inventory["collections"]
+    require(len(shipped) == len(collections) == 10 and all(pack["version"] == 1 for pack in collections), "GUIDED_BUNDLED_STARTER_REGISTRY")
+    expected = []
+    for pack in collections:
+        asset = pack["asset"]
+        require(set(pack["output"]) == {"32", "64", "128"}, "GUIDED_BUNDLED_STARTER_VARIANTS")
+        expected.append({
+            "asset_id": asset["id"], "version": pack["version"],
+            "columns": asset["slicing"]["columns"], "rows": asset["slicing"]["rows"],
+            "images": pack["output"],
+        })
+    require(shipped == sorted(expected, key=lambda row: (row["asset_id"], row["version"])), "GUIDED_BUNDLED_STARTER_PINS")
 
 
 def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke, commit, digest):
@@ -97,15 +113,20 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     require(env_file.read_bytes() == original_env and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_SOURCE_CONFIG_OR_OLD_CHANGED")
     require(json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"] == session, "GUIDED_ORIGINAL_SESSION_CHANGED")
     require(any(world["id"] == info["world"] for world in json.load(client.open("http://127.0.0.1:3003/api/worlds", timeout=20))["worlds"]), "GUIDED_ORIGINAL_WORLD_LOST")
-    db_code = "const{Client}=require('pg'),f=require('/owned/info.json');(async()=>{const c=new Client({connectionString:f.databaseUrl});await c.connect();console.log(JSON.stringify((await c.query('select asset_id,version,images from atlas_pixel_bundled_artwork order by asset_id,version')).rows));await c.end();})()"
+    db_code = "const{Client}=require('pg'),f=require('/owned/info.json');(async()=>{const c=new Client({connectionString:f.databaseUrl});await c.connect();console.log(JSON.stringify((await c.query('select asset_id,version,columns,rows,images from atlas_pixel_bundled_artwork order by asset_id,version')).rows));await c.end();})()"
     shipped = json.loads(op.docker("exec", database, "node", "-e", db_code).stdout)
-    require(len(shipped) == 6 and all(row["version"] == 1 for row in shipped), "GUIDED_BUNDLED_STARTER_REGISTRY")
+    source_index = json.loads(subprocess.check_output(["git", "show", f"{commit}:public/atlas-v2/environments/inventory.json"], cwd=repo))
+    verify_bundled_registry(shipped, source_index)
     art_base = "http://127.0.0.1:3003/atlas-v2/environments"
-    art_index = json.load(client.open(art_base + "/inventory.json", timeout=20))
-    require({(pack["asset"]["id"], pack["version"]) for pack in art_index["collections"]} == {(row["asset_id"], row["version"]) for row in shipped}, "GUIDED_BUNDLED_STARTER_PINS")
-    for pack in art_index["collections"]:
-        sheet = client.open(f"{art_base}/{pack['slug']}/v{pack['version']}/tiles-64.png", timeout=20).read()
-        require(hashlib.sha256(sheet).hexdigest() == pack["output"]["64"]["sha256"], "GUIDED_BUNDLED_STARTER_SHEET")
+    with client.open(art_base + "/inventory.json", timeout=20) as response:
+        require(json.load(response) == source_index, "GUIDED_BUNDLED_STARTER_SERVED_INVENTORY")
+    for pack in source_index["collections"]:
+        for pixels, metadata in pack["output"].items():
+            with client.open(f"{art_base}/{pack['slug']}/v{pack['version']}/tiles-{pixels}.png", timeout=20) as response:
+                sheet = response.read(metadata["bytes"] + 1)
+            require(len(sheet) == metadata["bytes"] and hashlib.sha256(sheet).hexdigest() == metadata["sha256"],
+                    f"GUIDED_BUNDLED_STARTER_SHEET {pack['slug']} {pixels}px")
+    print("PASS PREBUILT all ten built-in environment artwork versions and thirty served sprite sheets match the exact source", flush=True)
     # The source worker verified full actual before/after equality to the signed
     # offline rehearsal, including all original rows, sessions and private files.
     private_root = Path.home() / ".local/share/serrian-update/guided"
