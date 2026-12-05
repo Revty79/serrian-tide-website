@@ -37,15 +37,10 @@ const starterFrames = ([1, 2] as const).map(version => {
     };
   });
 });
-const catalogs = starterFrames.map(starter => {
-  const frames = [...starter, ...environmentFrames];
-  return { frames, genres: [...new Set(frames.flatMap(frame=>frame.genres))].sort(),
-    categories: [...new Set(frames.map(frame=>frame.category))].sort() };
-});
-
-export function PixelBundledArtwork({ family, starterVersion, activeArtwork, activeFrame, canSelect, onSelect, onFrame }: {
+export function PixelBundledArtwork({ family, starterVersion, installed, activeArtwork, activeFrame, canSelect, onSelect, onFrame }: {
   family: MapFamily;
   starterVersion: 1 | 2;
+  installed: readonly string[];
   activeArtwork: string;
   activeFrame: number;
   canSelect: (artwork: string) => boolean;
@@ -57,7 +52,10 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
   const [expanded,setExpanded]=useState(false);
   const details=useRef<HTMLDetailsElement>(null);
   const resultsId=useId();
-  const {frames,genres,categories}=catalogs[starterVersion-1];
+  const frames=useMemo(()=>[...starterFrames[starterVersion-1],...environmentFrames.filter(frame=>
+    frame.pack&&installed.includes(`${frame.pack.asset.id}:${frame.pack.asset.version}`))],[installed,starterVersion]);
+  const genres=[...new Set(frames.flatMap(frame=>frame.genres))].sort();
+  const categories=[...new Set(frames.map(frame=>frame.category))].sort();
   const matches=useMemo(()=>{
     if(!expanded)return [];
     const terms=normalized(search).split(" ").filter(Boolean);
@@ -65,7 +63,8 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
       &&(!collection||collection===frame.collectionId)&&(!category||category===frame.category)
       &&(!genre||frame.genres.includes(genre))&&terms.every(term=>frame.search.includes(term)));
   },[all,category,collection,expanded,family,frames,genre,search]);
-  const choices=bundledArtwork.filter(pack=>(all||pack.asset.families.includes(family))&&(!collection||collection===pack.id)
+  const installedPacks=bundledArtwork.filter(pack=>installed.includes(`${pack.asset.id}:${pack.asset.version}`));
+  const choices=installedPacks.filter(pack=>(all||pack.asset.families.includes(family))&&(!collection||collection===pack.id)
     &&(!genre||pack.asset.genres.includes(genre)));
   const first=page*pageSize;
   return <div className="my-2">
@@ -78,7 +77,7 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
         <summary>Filter artwork</summary>
         <label><input type="checkbox" checked={all} onChange={event=>{setAll(event.target.checked);setPage(0);}}/> Show all collections</label>
         <label>Built-in collection<select className="st-control" value={collection} onChange={event=>{setCollection(event.target.value);setPage(0);}}>
-          <option value="">All collections</option><option value="starter">Village and wilderness</option>{bundledArtwork.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
+          <option value="">All collections</option><option value="starter">Village and wilderness</option>{installedPacks.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
         </select></label>
         <label>Built-in category<select className="st-control" value={category} onChange={event=>{setCategory(event.target.value);setPage(0);}}><option value="">All categories</option>{categories.map(value=><option key={value}>{value}</option>)}</select></label>
         <label>Built-in genre<select aria-label="Built-in genre" className="st-control" value={genre} onChange={event=>{setGenre(event.target.value);setPage(0);}}><option value="">All genres</option>{genres.map(value=><option key={value}>{value}</option>)}</select></label>

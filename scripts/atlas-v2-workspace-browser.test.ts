@@ -5,6 +5,8 @@ import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { clickCell } from "./atlas-v2-native-map-actions";
 import { bundledArtwork } from "../src/features/map-rendering/bundled-artwork";
+import { draftTile } from "../src/features/map-rendering/map-edit";
+import type { MapDraft } from "../src/features/map-rendering/map-edit";
 
 async function main() {
  await mkdir("artifacts/atlas-v2-major-pass-3",{recursive:true});
@@ -104,7 +106,7 @@ async function main() {
       assert.equal(await page.evaluate(el=>el===document.querySelector("canvas"),identity),true);
       assert.equal(await canvas.count(),1);assert.equal(await undo(),"Undo (1)");
       assert.equal(await position(),center,"Camera center survives a renderer resize");
-      assert.equal(await page.getByLabel("Artwork",{exact:true}).inputValue(),"starter");
+      assert.equal(await page.getByLabel("Map artwork collection",{exact:true}).inputValue(),"starter");
       assert.equal(await page.getByRole("button",{name:"Grass",exact:true}).getAttribute("aria-pressed"),"true");
       if(i===0){
         const artwork=await artworkPanel.boundingBox(),properties=await propertiesPanel.boundingBox();
@@ -180,7 +182,19 @@ async function main() {
     await page.setViewportSize({width:1680,height:1100});
     await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
     const artworkSearch=page.getByLabel("Search all built-in artwork",{exact:true});
-    await page.getByText("223 built-in pieces",{exact:true}).waitFor();
+    await page.getByText("239 built-in pieces",{exact:true}).waitFor();
+    const collection = page.getByLabel("Map artwork collection",{exact:true});
+    const tilePicker = page.getByRole("button",{name:"Cave entrance",exact:true});
+    await collection.selectOption("starter");
+    await page.getByLabel("Tile category",{exact:true}).selectOption("Structures");
+    await tilePicker.click();
+    await page.getByRole("button",{name:"brush",exact:true}).click();
+    await page.getByText("Selected Cave entrance",{exact:false}).waitFor();
+    await clickCell(page,29,29);
+    const railway=bundledArtwork.find(pack=>pack.slug==="railway")!.asset;
+    await collection.selectOption(railway.id);
+    await page.getByRole("button",{name:"Coach seats",exact:true}).waitFor();
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-artwork-collections.png"});
     await artworkSearch.fill("nebula");
     await page.getByRole("button",{name:"Select Nebula from Stars, planets and galaxies",exact:true}).waitFor();
     await artworkSearch.fill("train seat");
@@ -195,13 +209,36 @@ async function main() {
     await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-artwork-search.png"});
     await page.getByRole("button",{name:"object",exact:true}).click();
     await clickCell(page,31,31);
+    await page.getByRole("button",{name:"Add layer",exact:true}).click();
+    const fenceLayer = await page.getByLabel("Active layer",{exact:true}).inputValue();
+    const fences = bundledArtwork.find(pack=>pack.slug==="fences")!.asset;
+    await collection.selectOption(fences.id);
+    await page.getByRole("button",{name:"Timber fence",exact:true}).click();
+    await page.getByRole("button",{name:"brush",exact:true}).click();
+    const join = page.getByLabel("Automatically join matching tiles",{exact:true});
+    await join.check();
+    for(const [x,y] of [[30,30],[31,30],[32,30],[32,31],[33,30]]) await clickCell(page,x,y);
+    await join.uncheck();
+    await page.getByRole("button",{name:"East-west fence",exact:true}).click();
+    await clickCell(page,38,30);
+    await join.check();
+    await collection.selectOption("starter");
+    await page.getByRole("button",{name:"Grass",exact:true}).click();
+    await page.getByRole("button",{name:"erase",exact:true}).click();
+    await clickCell(page,33,30);
     await page.getByRole("button",{name:"Save map",exact:true}).click();
     await page.getByRole("status").filter({hasText:"Saved · revision 3"}).first().waitFor();
-    const railway=bundledArtwork.find(pack=>pack.slug==="railway")!.asset;
     const seats=railway.frames.find(asset=>asset.name==="Coach seats")!;
     const placements=(await fixture.pool.query("select document from world_pixel_map where id=$1",[row.id])).rows[0].document;
     assert.deepEqual(placements.objects.map((object:{tile:unknown})=>object.tile),[{artwork:railway.id,frame:seats.index}]);
     assert.ok(placements.artwork.some((pin:{id:string;version:number})=>pin.id===railway.id&&pin.version===railway.version));
+    const bodies = Object.fromEntries((await fixture.pool.query("select hash,body from world_pixel_chunk where hash = any($1::text[])",[Object.values(placements.chunks)])).rows
+      .map(({hash,body})=>[hash,body]));
+    const persisted: MapDraft = { document: placements, bodies };
+    assert.deepEqual(draftTile(persisted,placements.layers[0].id,29,29),{artwork:"starter",frame:47});
+    const fenceAt = (x:number,y:number) => draftTile(persisted,fenceLayer,x,y)?.frame;
+    assert.deepEqual([fenceAt(30,30),fenceAt(31,30),fenceAt(32,30),fenceAt(32,31),fenceAt(33,30),fenceAt(38,30)],[2,10,12,1,undefined,10]);
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-connected-fences.png"});
     await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await workspace.waitFor();await idle();
     await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
     const small=await box();assert.ok(small.width>250&&small.height>150);
@@ -233,7 +270,8 @@ async function main() {
     assert.deepEqual(errors,[]);
     results.push("resize, full-screen save/readback/reopen, phone viewport, restored body scroll and zero canvases after leaving Atlas");
     results.push("wider full-screen artwork and properties panels, independently reclaimable desktop canvas space, and bounded phone overlays");
-    results.push("accurate directly available artwork count, search across map families, exact frame selection and preserved artwork pin after save");
+    results.push("direct artwork collections, named thumbnails, cross-family search, cave entrance painted after choosing Brush, and exact pins after save");
+    results.push("timber fence ends, corner and straight sections connect across a chunk edge, repair after erasing with other artwork selected, and preserve a manual piece with automatic joining off");
     results.push("contextual question-mark help opens with keyboard and pointer, explains the action, returns focus, and stays inside the phone viewport");
    }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-failure.png",fullPage:true}).catch(()=>{});await writeFile("artifacts/atlas-v2-major-pass-3/workspace-failure.json",JSON.stringify({url:page.url(),errors,body:await page.locator("body").innerText()},null,2));throw error;}
    finally{await context.close();}

@@ -37,7 +37,7 @@ async function useCollection(page:Page, slug:string){
   }
   const pack=bundledArtwork.find(entry=>entry.slug===slug)!;
   await button(page,`Use ${pack.name}`).click();
-  assert.equal(await label(page,"Artwork").inputValue(),pack.asset.id);
+  assert.equal(await label(page,"Map artwork collection").inputValue(),pack.asset.id);
 }
 
 async function pathway(page:Page, tool:string, points:readonly Point[], name:string, floor=false){
@@ -348,7 +348,7 @@ async function main(){
         const groundsId=await start("Lamplighter Tavern grounds","building","0");
         await useCollection(page,"settlement");
         await structure(page,"Timber tavern",[29,21],"Lamplighter Tavern");
-        await label(page,"Artwork").selectOption("starter");
+        await label(page,"Map artwork collection").selectOption("starter");
         await chooseTile(page,"Road isolated");
         await pathway(page,"Draw route",[[19,30],[29,30],[29,23]],"Tavern lane");
         await linkParent(page,village,[29,21],"Lamplighter Tavern","object");

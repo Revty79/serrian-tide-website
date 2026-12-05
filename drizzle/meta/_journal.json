@@ -1303,6 +1303,13 @@
       "when": 1796420651685,
       "tag": "0185_artwork_source_export_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1796448000000,
+      "tag": "0186_atlas_joined_fence_artwork",
+      "breakpoints": true
     }
   ]
 }

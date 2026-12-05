@@ -1,0 +1,62 @@
+# Project Earth native coverage
+
+Major Pass 5 includes a new, private contemporary Earth built with the current Atlas tools. The [construction assignment](../architecture/atlas-v2-major-pass-5-project-earth.md) and [functional coverage extension](../architecture/atlas-v2-major-pass-5-earth-functional-coverage.md) govern the exercise. This register starts with the implemented controls and persistence paths. Native acceptance requires a saved Earth example and a repeat through the rendered interface.
+
+## Visible Worlds sections
+
+| Section | Existing controls and record relationships | Earth exercise | Native result |
+| --- | --- | --- | --- |
+| World registry and Overview | World name, introduction, description, classification, tags, cover, owner, edit, archive, restore, private access, author notes | Create the private Earth World through the registry. Save and reopen its introduction and associated maps. | Pending |
+| Regions | Continent, island and location records with place, region or local-area scope, parent selection, search, edit and archive | Associate the continents, United States, states, Utah counties and Sevier settlements with their drawn geography. | Pending |
+| History | Historical eras and entries, approximate and exact time, author notes, search, context, typed links and Atlas appearances | Relate a dated Richfield or Salina entry to an earlier saved appearance. | Pending |
+| Chronology | Dating systems, display preferences, eras, source dates and historical context | Establish the chosen Gregorian presentation and verify another display where supported. | Pending |
+| Calendars | Calendar definitions, versions, epochs and day references, months, leap rules, assigned dates, adoptions and reforms | Author the modern calendar and retain dated history through a representative change or separate continuity. | Pending |
+| Timelines | Primary and alternate timelines, scope, snapshots, archive and recovery, date interpretation | Create a bounded alternate presentation and compare isolated history with the primary World. | Pending |
+| Peoples | Species, peoples, origins, cultures, civilizations, language, population, beliefs, traditions and relationships | Populate appropriate human and wildlife species, representative peoples, languages, beliefs, cultural practices and settlement relationships. | Pending |
+| Individuals | Individuals, role and location associations, public and protected details, History and NPC relationships | Create and locate representative fictional individuals attached to the authored places. Verify the existing explicit NPC association without developing gameplay. | Pending |
+| Politics | Polities, governments, institutions, offices, appointments, claims, agreements and conflicts | Represent the United States, Utah and relevant county institutions and relationships. Verify illustrative claims or conflicts in an identified exercise when contemporary content is unsuitable. | Pending |
+| Organizations | Organizations, roles, memberships, assignments and networks | Record representative civic, commercial, transport and volunteer organizations in the authored settlements. | Pending |
+| Cosmology | Cosmological frameworks, realms, celestial bodies, principles, relationships, sky cycles, observations and calendar links | Relate the Milky Way, Solar System, Earth and an illustrative sky example to their native Atlas maps. | Pending |
+| Lore, Stories and Legends | Typed Story records, account and date fields, narrator context, associated places and historical pins | Write a short local account with related people, geography and History. | Pending |
+| Towns | Town profiles, places, buildings, businesses, offerings, recorded entrances, settlement memberships and relationships | Create Richfield and Salina. Associate representative public buildings, shops and connected interiors. | Pending |
+| Atlas | Current pixel maps, exact saved appearances, entrances, map history and all authoring controls below | Construct and navigate E1 through E9. | Pending |
+| Campaigns and Source updates | World–Campaign association, source releases, independent continuity labels, dependencies and selective adoption | Use private, owned Campaign fixtures where applicable. Prove retained Earth identity while testing authorized copies. | Pending |
+| Gameplay | Campaign-only materialization and existing authoring bridges | Verify existing record associations and permissions. New graphical gameplay, combat and movement mechanics are outside this assignment. | Pending applicable association checks |
+| Sources and rights and Manage access | Origin and attribution records, ordinary and protected projections, exact versions, invitation, editing grant, lease and revocation | Record the Earth reference sources. Invite an owned reviewer, exercise normal collaboration, and confirm that ordinary readers cannot see protected content. | Pending |
+
+The [typed-family register](../architecture/atlas-v2-content-coverage.json) identifies 33 versioned lore families and their exact storage authority. Current visible section sources are [Worlds workspace](../../src/features/worlds/world-workspace.tsx), [Regions](../../src/features/worlds/region-definitions-workspace.tsx), [Peoples and typed workshops](../../src/features/worlds/peoples-workspace.tsx), and [Towns](../../src/features/worlds/world-town-workspace.tsx). Review these alongside the [World tables](../../src/db/world-schema.ts), [typed lore and relationships](../../src/db/world-peoples-schema.ts), [geography tables](../../src/db/world-geographic-schema.ts), [town and commerce tables](../../src/db/world-town-commerce-schema.ts), and [map tables](../../src/db/world-pixel-map-schema.ts). Retired scientific terrain and earlier graphical Atlas engines are outside the exercise. Historical rows stay intact.
+
+## Atlas capabilities
+
+| Native workflow | Planned Earth use | Native result |
+| --- | --- | --- |
+| Create, find, open, rename, describe, archive, restore and select map type | Galaxy, Star system, Constellation, Sky chart, Planet or world, Continent, Region, Settlement, Underground, Building, Interior, Ship/station/vehicle, Local area and Tactical map. Check each after reopening. | Pending all 14 families |
+| Artwork collection, category, named piece, global search, recent artwork, built-in reference and library | Browse geographic and local packs, apply correct pins, use exact cave artwork, import owned art, apply a named kit and create a template. | Pending |
+| Brush, Erase, reset terrain, bucket Fill, Fill by points, Line, Rectangle, Outline, Sample and brush size | Coastlines, inland water, broad biomes, state/county work and detailed surfaces. Recheck exact fill reviews and undo. | Pending |
+| Draw route, snap, move junction, route widths, corner properties, transitions and curving | Sevier River, highways, rail, utility pipes and branching local streets. Use the join setting and exact manual pieces. | Pending |
+| Draw boundary, Draw label, Draw marker, select feature, move feature and move vertex | Coastlines, political boundaries, labels, settlements, cave entrances and celestial markers. | Pending |
+| Layers, rename, hide, lock, opacity, order, duplicate and remove | Separate terrain, water, roads, boundaries, labels, structures, furnishings and publicly visible details. Verify locked and protected edits. | Pending |
+| Object, move, remove, rotate, mirror, size, anchors and sample placed artwork | Buildings, trees, furnishings, industrial infrastructure, vehicles and symbolic markers. | Pending |
+| Structure and footprint placement, association, duplication and relocation | Named civic and private sites, mobile exteriors with interiors and saved relocation. | Pending |
+| Selection, additive point, rectangle and polygon selection, copy, paste, cut, grouped editing and reusable kits | A representative street and furnished room. Preserve members, exact orientation, group anchors and recovery. | Pending |
+| Room, wall, corridor, door, window, opening, stairs, floor references and levels | Home, shop, office, restaurant, civic building, warehouse and a connected ground floor, upper floor and basement. | Pending |
+| Map dimensions, resize anchors, separate map scale, grid and physical units | Appropriate illustrative world scale, regional and detailed local calibration, and exactly 3 ft tactical cells. | Pending |
+| Full Screen, toolbar, panel toggles, mouse/keyboard/touch gestures, zoom, fit, center, minimap and focus | Sustained large-map and local authoring, desktop and bounded phone-size review. | Pending |
+| Map hierarchy, associated World records, explicit entrances, one-way and two-way travel, arrivals, return and archive | Galaxy to Earth, Earth to seven continents, Utah and Sevier branch, settlement grounds, buildings, floors, underground links and vehicles. | Pending |
+| Passability, barriers, cover, hazard, interactions and hidden fields | A private fictional underground exercise and selected public and restricted room and map records. | Pending |
+| Historical appearances, comparison, associated history, archive, restore, independent edits | Richfield earlier town plan and current counterpart, a remodeled interior and a seasonal or night appearance. | Pending |
+| Checkpoints, revision preview and restore, undo/redo, browser drafts, failed and committed acknowledgement recovery | Actual saves, browser reload and verified original-request recovery on owned Earth material. | Pending |
+| Collaboration, access, source rights and private art grants | Owned creator and reviewer, invite, handoff, revocation and exact access after reopen. | Pending |
+| PNG, JPEG, SVG, PDF, tactical tiled print and editable-package transfer | World overview, Utah detail and a tactical floor. Retain policy-appropriate exact art and assembly dependencies. | Pending |
+| Paired environment backup, independent restoration, source publication and updater proof | Owner-review Earth with complete matching database and private roots. Reopen content from a restored copy and qualify the final exact application source. | Pending |
+
+## Geographic references
+
+- Natural Earth public-domain generalized land, coastlines, rivers and lakes will guide global and continental shapes. [Natural Earth data and terms](https://www.naturalearthdata.com/about/)
+- The Census cartographic boundary files will guide the national, state and county shapes. Separate geographic framing will keep Alaska, Hawaii and the federal district distinct. [U.S. Census Bureau cartographic boundary files](https://www.census.gov/geographies/mapping-files/2025/geo/carto-boundary-file.html)
+- Utah’s web map data and state water plan will guide Utah and Sevier County geography. Depict underground sites through fictional layouts. [Utah Geospatial Resource Center](https://api.mapserv.utah.gov/) · [Utah State Water Plan](https://le.utah.gov/interim/2026/pdf/00003199.pdf)
+- NASA’s Solar System facts provide the major celestial names and bodies for an illustrative sky and Solar System. [NASA Solar System facts](https://science.nasa.gov/solar-system/solar-system-facts/)
+
+## Defects and evidence
+
+Record the creator task, exact reproduction, expected outcome, observed outcome, severity, cause, correction, source commit, regression, successful native retry and remaining limitation for each discovery. Add the exact Earth map and World record identities as native workflows are completed.

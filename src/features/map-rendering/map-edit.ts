@@ -14,6 +14,7 @@ type PaintProgress = {
  onProgress?: (visited: number) => void;
  readFillChunk?: (hash: string, point: MapPoint) => Promise<MapChunk>;
  allowBackgroundFill?: boolean;
+ connectedArtwork?: ReadonlyMap<string, readonly MapAutotile[]>;
 };
 
 function editLimit(): never {
@@ -120,8 +121,9 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
  }
  const sourceTerrain=new MapTerrainIndex(draft.document),sample=(x:number,y:number)=>draftTile(draft,layer,x,y,sourceTerrain);
  const mutation = mapMutation(draft), first = points[0], last = points.at(-1)!;
- const rule=transitions&&transitions.frames.length===16&&transitions.frames.includes(tile.frame)?transitions:undefined;
- const affected = rule ? new Set<number>() : null;
+ const rules = progress?.connectedArtwork ?? (transitions ? new Map([[tile.artwork, [transitions]]]) : undefined);
+ const ruleFor = (value: MapTileValue | null) => value && rules?.get(value.artwork)?.find(rule => rule.frames.length === 16 && rule.frames.includes(value.frame));
+ const affected = rules?.size ? new Set<number>() : null;
  let visited = 0;
  function visit() {
   if (++visited > MAX_EDIT_CELLS) editLimit();
@@ -139,15 +141,27 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
    if (affected.size > MAX_AUTOTILE_CELLS) editLimit();
   }
  };
+ const markNeighbors = (x: number, y: number) => {
+  mark(x,y);
+  for (const [dx, dy] of directions) mark(x + dx, y + dy);
+ };
  const set = (x: number, y: number, value: MapTileValue | null) => {
   visit();
+  const connected = affected && (ruleFor(value) || ruleFor(mutation.get(layer, x, y)));
   mutation.set(layer, x, y, value);
-  if (rule) { mark(x, y); for (const [dx, dy] of directions) mark(x + dx, y + dy); }
+  if (connected) markNeighbors(x, y);
  };
  const brush = (x: number, y: number) => {
   const offset = Math.floor((size - 1) / 2);
   for (let yy = y - offset; yy < y - offset + size; yy++) {
-   for (let xx = x - offset; xx < x - offset + size; xx++){if(tool==="reset"){visit();mutation.reset(layer,xx,yy);}else set(xx, yy, tool === "erase" ? null : tile);}
+   for (let xx = x - offset; xx < x - offset + size; xx++){
+    if(tool==="reset"){
+     visit();
+     const connected = affected && ruleFor(mutation.get(layer,xx,yy));
+     mutation.reset(layer,xx,yy);
+     if (connected || affected && ruleFor(mutation.get(layer,xx,yy))) markNeighbors(xx,yy);
+    }else set(xx, yy, tool === "erase" ? null : tile);
+   }
   }
  };
  if (tool === "brush" || tool === "erase" || tool === "reset" || tool === "line") {
@@ -176,7 +190,7 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   const firstHash = missingBody(first.x, first.y);
   if (firstHash) await loadFillBody(firstHash, first.x, first.y);
   const target = sample(first.x,first.y); if (sameTile(target, tile)) return draft;
-  if (progress?.allowBackgroundFill && width * height > MAX_EDIT_CELLS && !rule
+  if (progress?.allowBackgroundFill && width * height > MAX_EDIT_CELLS && !ruleFor(tile)
     && !Object.keys(draft.document.chunks).some(key => key.startsWith(`${layer}:`))
     && !draft.document.geography?.some(feature => feature.layer === layer && feature.visible && (feature.kind === "terrain" || feature.kind === "route"))) {
    const layers = draft.document.layers.map(entry => entry.id === layer ? { ...entry, background: tile } : entry);
@@ -206,21 +220,22 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
    if (visited % 8192 === 0) await yieldProgress();
   }
  }
- if(rule&&affected){
-  const path=(value:MapTileValue|null)=>!!value&&value.artwork===tile.artwork&&rule.frames.includes(value.frame);
+ if(affected){
   let count = 0;
   for (const n of affected) {
    const x = n % width, y = Math.floor(n / width);
    const hash = missingBody(x, y);
    if (hash) await loadFillBody(hash, x, y);
-   if (path(mutation.get(layer, x, y))) {
+   const current = mutation.get(layer, x, y), rule = ruleFor(current);
+   if (current && rule) {
     let mask = 0;
     for (const [dx, dy, bit] of directions) {
      const hash = missingBody(x + dx, y + dy);
      if (hash) await loadFillBody(hash, x + dx, y + dy);
-     if (path(mutation.get(layer, x + dx, y + dy))) mask |= bit;
+     const neighbor = mutation.get(layer, x + dx, y + dy);
+     if (neighbor?.artwork === current.artwork && ruleFor(neighbor) === rule) mask |= bit;
     }
-    mutation.set(layer, x, y, { artwork: tile.artwork, frame: rule.frames[mask], turn: rule.turns?.[mask] ?? 0 });
+    mutation.set(layer, x, y, { artwork: current.artwork, frame: rule.frames[mask], turn: rule.turns?.[mask] ?? 0 });
    }
    if (++count % 8192 === 0) await yieldProgress();
   }

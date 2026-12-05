@@ -18,7 +18,7 @@ import { CardPanel } from "@/components/cards";
 import { PixelMapHelp } from "./pixel-map-help";
 import { MapCanvas } from "@/features/map-rendering/map-surface";
 import { emptyMap, mapDocument, mapReader, type MapChunk, type MapDocument,type MapObject } from "@/features/map-rendering/map-document";
-import { canonicalMapJson,draftTile, paintMap, type MapDraft, type PaintTool } from "@/features/map-rendering/map-edit";
+import { canonicalMapJson,draftTile, paintMap, type MapAutotile, type MapDraft, type PaintTool } from "@/features/map-rendering/map-edit";
 import type { MapPoint, MapPointer, MapSurface,MapRenderObject } from "@/features/map-rendering/model";
 import { worldApi,SaveError } from "./client-api";
 import {worldRequestActor} from "./world-editor-credentials";
@@ -56,7 +56,7 @@ import {useWorldResourcePermission} from "./world-permission-context";
 
 type CalibrationUnit=NonNullable<MapDocument["calibration"]>["unit"];
 type MapRecord = { id: string; worldId: string; name: string; description: string; geographyId: string | null; revision: number; archived: boolean; protected: boolean; creatorId: string; authorId: string; document: MapDocument; bodies: Record<string, MapChunk>; windowed?:boolean;overviews?:Record<string,MapChunkOverview>;locationId?:string;appearanceReadOnly?:boolean };
-type MapIndex = { ready: boolean; appearances?:boolean;largeMaps?:boolean;construction?:boolean;structures?:boolean;connections?:boolean;floorPlans?:boolean;levels?:boolean;entrances?:boolean;celestial?:boolean;bundled?:boolean; records: { id: string; name: string; revision: number; width: number; height: number; family: string }[]; hasMore: boolean };
+type MapIndex = { ready: boolean; appearances?:boolean;largeMaps?:boolean;construction?:boolean;structures?:boolean;connections?:boolean;floorPlans?:boolean;levels?:boolean;entrances?:boolean;celestial?:boolean;bundled?:boolean;bundledArtwork?:string[]; records: { id: string; name: string; revision: number; width: number; height: number; family: string }[]; hasMore: boolean };
 const tools = ["brush", "erase", "fill", "line", "rectangle", "outline", "sample", "object", "move-object", "remove-object", "select", "select-rectangle", "select-polygon", "paste", "move-selection", "reset", "structure", "place-kit", "open-map"] as const;
 type Tool = typeof tools[number]|ConstructionTool|FloorPlanTool;
 const button = "st-button";
@@ -75,7 +75,10 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const [levelOverlay,setLevelOverlay]=useState<{id:string;document:MapDocument}>();
  const [origins,setOrigins]=useState<{id:string;name:string;camera:MapCamera}[]>([]);const pendingCamera=useRef<MapCamera|null>(null);
  const [saved, setSaved] = useState<MapRecord>(), [draft, setDraft] = useState<MapDraft>(), [name, setName] = useState(""), [description, setDescription] = useState(""), [geographyId, setGeographyId] = useState<string | null>(null), [protectedMap, setProtectedMap] = useState(true), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
- const [newName, setNewName] = useState(""), [newFamily, setNewFamily] = useState<MapDocument["family"]>("local"), [newWidth, setNewWidth] = useState(64), [newHeight, setNewHeight] = useState(64), [tool, setTool] = useState<Tool>("brush"), [size, setSize] = useState(1), [frame, setFrame] = useState(0), [artwork, setArtwork] = useState("starter"), [layer, setLayer] = useState(""), [objectWidth, setObjectWidth] = useState(1), [objectHeight, setObjectHeight] = useState(1), [selectedObject, setSelectedObject] = useState<string>(), [coordinates, setCoordinates] = useState<MapPoint>({ x: 0, y: 0 }), [gridSetting, setGridSetting] = useState<{ mapId: string; enabled: boolean }>(), [zoom, setZoom] = useState(1), [navigator, setNavigator] = useState<MapPoint>({ x: 32, y: 32 });
+ const [newName, setNewName] = useState(""), [newFamily, setNewFamily] = useState<MapDocument["family"]>("local"), [newWidth, setNewWidth] = useState(64), [newHeight, setNewHeight] = useState(64), [tool, setTool] = useState<Tool>("brush"), [size, setSize] = useState(1), [pickedFrame, setFrame] = useState(0), [pickedArtwork, setArtwork] = useState("starter"), [layer, setLayer] = useState(""), [objectWidth, setObjectWidth] = useState(1), [objectHeight, setObjectHeight] = useState(1), [selectedObject, setSelectedObject] = useState<string>(), [coordinates, setCoordinates] = useState<MapPoint>({ x: 0, y: 0 }), [gridSetting, setGridSetting] = useState<{ mapId: string; enabled: boolean }>(), [zoom, setZoom] = useState(1), [navigator, setNavigator] = useState<MapPoint>({ x: 32, y: 32 });
+ const activePin = draft?.document.artwork.find(pin => pin.id === pickedArtwork);
+ const artwork = activePin?.id ?? draft?.document.artwork[0]?.id ?? pickedArtwork;
+ const frame = activePin && pickedFrame < activePin.columns * activePin.rows ? pickedFrame : 0;
  const geographicOverview=isGeographicOverview(draft?.document.family);
  const celestial=isCelestialFamily(draft?.document.family);
  const newCelestial=isCelestialFamily(newFamily);
@@ -113,13 +116,14 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const [undoHistory]=useState(()=>new MapUndo()),[selection,setSelection]=useState<MapSelection>(),[clipboard,setClipboard]=useState<MapClipboard>(),[addSelection,setAddSelection]=useState(false),[polygon,setPolygon]=useState<MapPoint[]>([]);
  const [recentTiles,setRecentTiles]=useState<{artwork:string;version:number;frame:number;name:string}[]>([]);
  const [artMetadata,setArtMetadata]=useState<Record<string,PackageAsset>>({}),[palettePage,setPalettePage]=useState(0),[paletteSearch,setPaletteSearch]=useState(""),[paletteCategory,setPaletteCategory]=useState(""),[autoTerrain,setAutoTerrain]=useState(true);
+ const [browsingArtwork,setBrowsingArtwork]=useState<string>();
  const [planPreview,setPlanPreview]=useState<{start?:MapPoint;end:MapPoint}>();
  const[selectedFeature,setSelectedFeature]=useState<string>(),[routeWidth,setRouteWidth]=useState(3),[snapRoutes,setSnapRoutes]=useState(true);
  const[newUnit,setNewUnit]=useState<"none"|CalibrationUnit>("none"),[newPhysicalWidth,setNewPhysicalWidth]=useState(1000000),[newPhysicalHeight,setNewPhysicalHeight]=useState(1000000),[newWrap,setNewWrap]=useState(false),[newBackground,setNewBackground]=useState("blank");
  const[hiddenLabels,setHiddenLabels]=useState(0);
  const [minimap,setMinimap]=useState<string|null>(null);
  const mapApi=useCallback(async<T,>(url:string,method="GET",body?:unknown,signal?:AbortSignal):Promise<T>=>{if(worldRequestActor(url)!==actorId)throw Error("The signed-in account changed. Keep this account's map draft and reload before submitting.");const result=await worldApi<T>(url,method,body,signal);if(worldRequestActor(url)!==actorId)throw Error("The signed-in account changed. This response cannot replace the original draft.");return result;},[actorId]);
- const metadataPin=draft?.document.artwork.find(a=>a.id===artwork),metadataAssetId=metadataPin?.id,metadataAssetVersion=metadataPin?.version,savedMapId=saved?.id;
+ const metadataPin=draft?.document.artwork.find(a=>a.id===(browsingArtwork??artwork)),metadataAssetId=metadataPin?.id,metadataAssetVersion=metadataPin?.version,savedMapId=saved?.id;
  useEffect(()=>{if(!metadataAssetId||metadataAssetId==="starter"||bundledArtworkById(metadataAssetId)||!savedMapId)return;let active=true;void mapApi<PackageAsset>(`/api/worlds/${worldId}/pixel-artwork?id=${metadataAssetId}&version=${metadataAssetVersion}&mapId=${savedMapId}&metadata=1&${suffix}`).then(meta=>{if(active)setArtMetadata(old=>({...old,[`${metadataAssetId}:${metadataAssetVersion}`]:meta}));}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[metadataAssetId,metadataAssetVersion,savedMapId,worldId,suffix,mapApi]);
  const permission=useWorldResourcePermission(worldId),mayCreate=!!permission&&(permission.role==="owner"||permission.role==="editor")&&permission.protectedContent&&!review&&!ordinary;
  const editable = canEdit && !review && !ordinary && !saved?.archived && !saved?.appearanceReadOnly;
@@ -216,7 +220,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  if(!latest){setSaved(undefined);setDraft(value.draft);setName(value.name);setDescription(value.description);setGeographyId(value.geographyId);setProtectedMap(value.protected);setPendingCommand(value.request);originalRequest.current=value.request;setRetainedRequest(true);setDirty(true);setConnections(undefined);return;}
  const base=value.baseRevision===latest.revision?latest:await mapApi<MapRecord>(`${api}?manifest=1&${suffix}&id=${mapId}&revision=${value.baseRevision}`),copySource=value.request?.action==="create"?value.request.from:undefined;const originalPins=copySource?(await mapApi<MapRecord>(`${api}?manifest=1&${suffix}&id=${copySource.mapId}&revision=${copySource.revision}`)).document.chunks:base.document.chunks;if(value.draft.baseChunks&&canonicalMapJson(value.draft.baseChunks)!==canonicalMapJson(originalPins))throw Error("This recovery packet does not match its original immutable map revision.");
  if(!mounted.current||version!==generation.current)throw Error("Another map navigation superseded this recovery. The original device copy remains retained.");bodyCache.current.reset();setSaved(base);setRemoteRevision(latest.revision);setConnections(undefined);setConnectionOffset(0);setDraft(value.draft);setName(value.name);setDescription(value.description);setGeographyId(value.geographyId);setProtectedMap(value.protected);setLayer(value.draft.sketch?.layer??value.draft.document.layers[0].id);if(value.draft.sketch?.floorPlan)setTool(value.draft.sketch.hiddenFloorPlan?"plan-secret-passage":`plan-${value.draft.sketch.floorPlan}`);setPendingCommand(value.request);originalRequest.current=value.request;setRetainedRequest(!!value.request);undoHistory.reset();setDrawingVersion(n=>n+1);setDirty(true);}finally{if(mounted.current&&version===generation.current)setBusy(false);}}});
- function accept(record: MapRecord,keepUndo=false) {recovery.clearRestoreNotice();setPlanPreview(undefined);setPlacementNotice("");if(record.id!==saved?.id)setLevelOverlay(undefined);if(!keepUndo){setKit(undefined);setStructureStamp(undefined);setStructureName("");setStructureClass("Building");setArtMetadata({});undoHistory.reset();}setSelection(undefined);setPolygon([]);setSelectedFeature(undefined); setSaved(record); bodyCache.current.reset();setDraft({ document: record.document, bodies: record.bodies, ...(record.windowed?{baseChunks:record.document.chunks}:{}) }); setName(record.name); setDescription(record.description); setGeographyId(record.geographyId); setProtectedMap(record.protected); setLayer(previous=>keepUndo&&record.document.layers.some(l=>l.id===previous)?previous:record.document.layers[0].id); setArtwork(previous=>keepUndo&&record.document.artwork.some(a=>a.id===previous)?previous:record.document.artwork[0]?.id??"starter"); setSelectedObject(previous=>keepUndo&&record.document.objects.some(o=>o.id===previous)?previous:undefined); setDirty(false); originalRequest.current = null;setPendingCommand(null);setRemoteRevision(null);setRetainedRequest(false);setDrawingVersion(n=>n+1); generation.current++; }
+ function accept(record: MapRecord,keepUndo=false) {recovery.clearRestoreNotice();setPlanPreview(undefined);setPlacementNotice("");if(record.id!==saved?.id)setLevelOverlay(undefined);if(!keepUndo){browseArtwork(undefined);setFrame(0);setKit(undefined);setStructureStamp(undefined);setStructureName("");setStructureClass("Building");setArtMetadata({});undoHistory.reset();}setSelection(undefined);setPolygon([]);setSelectedFeature(undefined); setSaved(record); bodyCache.current.reset();setDraft({ document: record.document, bodies: record.bodies, ...(record.windowed?{baseChunks:record.document.chunks}:{}) }); setName(record.name); setDescription(record.description); setGeographyId(record.geographyId); setProtectedMap(record.protected); setLayer(previous=>keepUndo&&record.document.layers.some(l=>l.id===previous)?previous:record.document.layers[0].id); setArtwork(previous=>keepUndo&&record.document.artwork.some(a=>a.id===previous)?previous:record.document.artwork[0]?.id??"starter"); setSelectedObject(previous=>keepUndo&&record.document.objects.some(o=>o.id===previous)?previous:undefined); setDirty(false); originalRequest.current = null;setPendingCommand(null);setRemoteRevision(null);setRetainedRequest(false);setDrawingVersion(n=>n+1); generation.current++; }
  function setMapUrl(record: MapRecord, exact: boolean) {
   const url = new URL(location.href);
   url.searchParams.set("pixelMap", exact ? record.id : record.locationId ?? record.id);
@@ -434,12 +438,18 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     else if (object) { setSelectedObject(object.id); if (tool === "remove-object") doc.objects = doc.objects.filter(o => o.id !== object.id); else {if(saved?.document.objects.some(prior=>prior.id===object.id&&prior.structure?.mobile))throw Error("Use Relocate mobile structure in Properties to move the exterior and attached entrances together.");const start=object.structure?structureDragStart.current??points[0]:points[0],end=object.structure?event.precise??point:point;let dx=end.x-start.x;if(doc.wrapEastWest)dx-=Math.round(dx/doc.width)*doc.width;object.x+=dx;object.y+=end.y-start.y;if(object.structure&&structureSnap)Object.assign(object,snapStructure(object,structureStep));if(doc.wrapEastWest)object.x=((object.x%doc.width)+doc.width)%doc.width;if(object.structure)structureOverlap(object); } }
     recordEdit({ ...draft, document: mapDocument.parse(doc) },tool);
    } else {
-    const pin=workingDraft.document.artwork.find(a=>a.id===artwork),rule=autoTerrain?(artwork==="starter"&&pin?.version===2?starterRoads:(bundledArtworkById(artwork)?.asset??artMetadata[`${artwork}:${pin?.version}`])?.autotiles.find(a=>a.frames.includes(frame))):undefined;
+    const connectedArtwork = new Map<string, readonly MapAutotile[]>();
+    if (autoTerrain) for (const pin of workingDraft.document.artwork) {
+     const rules = pin.id==="starter"&&pin.version===2 ? [starterRoads] :
+      (bundledArtworkById(pin.id)?.asset??artMetadata[`${pin.id}:${pin.version}`])?.autotiles;
+     if (rules?.length) connectedArtwork.set(pin.id, rules);
+    }
     const signal = controller.signal;
     setProgress(tool === "fill" ? "Preparing fill preview" : "Preparing edit");
-    const next = await paintMap(workingDraft, layer, tool as PaintTool, points, { artwork, frame }, size, rule, {
+    const next = await paintMap(workingDraft, layer, tool as PaintTool, points, { artwork, frame }, size, undefined, {
      signal, onProgress:n=>setProgress(`Processing ${n.toLocaleString()} cells`),
      allowBackgroundFill: !!index?.largeMaps,
+     connectedArtwork,
      readFillChunk: tool === "fill" && saved?.windowed ? async (hash, point) => {
       const loaded = await hydrateArea({ ...workingDraft, bodies: {} }, { x0: point.x, y0: point.y, x1: point.x, y1: point.y }, signal);
       if (!loaded.bodies[hash]) throw Error("A saved chunk needed for the fill is unavailable. The current draft is intact.");
@@ -477,8 +487,12 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  function rememberTile(id:string,version:number,frame:number,name:string){
   setRecentTiles(previous=>[{artwork:id,version,frame,name},...previous.filter(value=>value.artwork!==id||value.version!==version||value.frame!==frame)].slice(0,8));
  }
- function focusArtworkFrame(id:string,index:number,footprint?:readonly [number,number]) {
-  setArtwork(id);setFrame(index);setPaletteSearch("");setPaletteCategory("");setPalettePage(Math.floor(index/32));
+ function browseArtwork(id: string | undefined, page = 0) {
+  setBrowsingArtwork(id);setPaletteSearch("");setPaletteCategory("");setPalettePage(page);
+ }
+ function focusArtworkFrame(id:string,index:number,footprint?:readonly [number,number],keepCollection=false) {
+  setArtwork(id);setFrame(index);
+  if(!keepCollection)browseArtwork(undefined,Math.floor(index/32));
   if(footprint){setObjectWidth(footprint[0]);setObjectHeight(footprint[1]);}
  }
  function suggestObjectPlacement(isObject:boolean,label:string) {
@@ -493,7 +507,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   focusArtworkFrame(id,index,candidate?.footprint);
   rememberTile(id,pin.version,index,candidate?.name??`Frame ${index+1}`);
  }
- function selectArtworkAsset(asset:PackageAsset,frameIndex?:number){
+ function selectArtworkAsset(asset:PackageAsset,frameIndex?:number,keepCollection=false){
   if(!draft||!canChooseArtwork(asset.id))return;
   try{
    const chosen=frameIndex===undefined?asset.frames[0]:asset.frames.find(frame=>frame.index===frameIndex);
@@ -504,20 +518,20 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    if(!pinned)recordEdit({...draft,document:mapDocument.parse({...draft.document,artwork:[...draft.document.artwork,{id:asset.id,version:asset.version,framePixels,columns,rows}]})},"Add artwork to map");
    setStructureStamp(undefined);
    setArtMetadata(old=>({...old,[`${asset.id}:${asset.version}`]:asset}));
-   focusArtworkFrame(asset.id,frameIndex??0,chosen.footprint);
+   focusArtworkFrame(asset.id,frameIndex??0,chosen.footprint,keepCollection);
    if(frameIndex!==undefined){rememberTile(asset.id,asset.version,frameIndex,chosen.name);suggestObjectPlacement(asset.kind==="object-sheet",chosen.name);}
    setError("");
   }catch(failure){setError((failure as Error).message);}
  }
- function selectBuiltInFrame(index:number,pack?:BundledArtworkPack){
-  if(pack){selectArtworkAsset(pack.asset,index);return;}
+ function selectBuiltInFrame(index:number,pack?:BundledArtworkPack,keepCollection=false){
+  if(pack){selectArtworkAsset(pack.asset,index,keepCollection);return;}
   if(!draft||!canChooseArtwork("starter"))return;
   try{
    const pinned=draft.document.artwork.find(pin=>pin.id==="starter");
    const version=pinned?.version??2;
    if(!pinned)recordEdit({...draft,document:mapDocument.parse({...draft.document,artwork:[...draft.document.artwork,{id:"starter",version,framePixels:64,columns:8,rows:8}]})},"Add starter artwork");
    const chosen=starterFrame(version,index);
-   setStructureStamp(undefined);focusArtworkFrame("starter",index,chosen.footprint);
+   setStructureStamp(undefined);focusArtworkFrame("starter",index,chosen.footprint,keepCollection);
    rememberTile("starter",version,index,chosen.name);suggestObjectPlacement(starterFrameIsObject(version,index),chosen.name);
    setError("");
   }catch(failure){setError((failure as Error).message);}
@@ -566,9 +580,24 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const availableMapFamilies = MAP_FAMILIES.filter(family => !blockedMapFamilies.includes(family));
  const selectedArt = draft?.document.artwork.find(a => a.id === artwork), object = draft?.document.objects.find(o => o.id === selectedObject);
  const activeLayer = draft?.document.layers.find(entry => entry.id === layer);
- const bundledSelection=selectedArt&&bundledArtworkById(selectedArt.id);
- const allFrames=selectedArt?Array.from({length:selectedArt.columns*selectedArt.rows},(_,n)=>selectedArt.id==="starter"?starterFrame(selectedArt.version,n):(bundledSelection?.asset??artMetadata[`${selectedArt.id}:${selectedArt.version}`])?.frames.find(f=>f.index===n)??{index:n,name:`Tile ${n}`,category:"Artwork",subcategory:"",tags:[],footprint:[1,1] as const,anchor:[.5,.5] as const}):[];
+ const collectionId=browsingArtwork??artwork;
+ const collectionPack=bundledArtworkById(collectionId);
+ const collectionPin=draft?.document.artwork.find(pin=>pin.id===collectionId);
+ const collectionArt=useMemo(()=>collectionPin??(collectionPack?bundledArtworkPin(collectionPack):
+   collectionId==="starter"&&index?.bundled?{id:"starter",version:2,framePixels:64 as const,columns:8,rows:8}:undefined),
+   [collectionPin,collectionPack,collectionId,index?.bundled]);
+ const collectionAsset=collectionPack?.asset??(collectionArt&&artMetadata[`${collectionArt.id}:${collectionArt.version}`]);
+ const allFrames=useMemo(()=>collectionArt?(collectionAsset?.frames??Array.from({length:collectionArt.columns*collectionArt.rows},(_,n)=>collectionId==="starter"
+  ?starterFrame(collectionArt.version,n):{index:n,name:`Tile ${n+1}`,category:"Artwork",subcategory:"",tags:[],footprint:[1,1] as const})): [],
+  [collectionArt,collectionAsset,collectionId]);
  const paletteFrames=allFrames.filter(f=>(!paletteCategory||f.category===paletteCategory)&&`${f.name} ${f.category} ${f.subcategory} ${f.tags.join(" ")}`.toLowerCase().includes(paletteSearch.toLowerCase()));
+ const drawingArtwork=selectedArt&&(artwork==="starter"?starterFrame(selectedArt.version,frame).name:
+   (bundledArtworkById(artwork)?.asset??artMetadata[`${artwork}:${selectedArt.version}`])?.frames.find(entry=>entry.index===frame)?.name??`Tile ${frame+1}`);
+ const builtInCollections=(index?.bundled||draft?.document.artwork.some(pin=>pin.id==="starter")?[{id:"starter",name:"Village and wilderness"}]:[])
+  .concat(bundledArtwork.filter(pack=>index?.bundledArtwork?.includes(`${pack.asset.id}:${pack.asset.version}`)||draft?.document.artwork.some(pin=>pin.id===pack.asset.id))
+   .map(pack=>({id:pack.asset.id,name:pack.name})));
+ const importedCollections=(draft?.document.artwork??[]).filter(pin=>pin.id!=="starter"&&!bundledArtworkById(pin.id));
+ const categoryNames:Record<string,string>={Ground:"Ground and water",Objects:"Trees, furniture and objects",Structures:"Buildings and entrances",Paths:"Roads and paths"};
  const pointFillTool = index?.construction && <button type="button" className={button} aria-pressed={tool === "construct-terrain"}
    disabled={!canChooseDrawingTool} onClick={() => chooseDrawingTool("construct-terrain")}>Fill by points</button>;
  const featureTools = index?.construction && <div className={styles.toolGroup} role="group" aria-label="Draw paths and features">
@@ -697,10 +726,55 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
 </p>}
 {error && <p className={styles.editReview} role="alert">{error}</p>}
 </CardPanel><div className={styles.grid}><CardPanel id={`atlas-palette-${saved.id}`} hidden={!paletteOpen} className={styles.palette}><div className={styles.layerControls}><PixelMapLayers key={saved.id} layers={draft.document.layers} activeId={layer} disabled={!editable||busy||retainedRequest} onSelect={id=>{setLayer(id);setSelectedObject(undefined);setSelection(undefined);}} onChange={layerAction}/></div><div className={styles.paletteContent} role="region" aria-label="Artwork palette" tabIndex={0}><div className={styles.panelHeading}><h4>Artwork</h4><PixelMapHelp topic="finding artwork">
-    <p>Search the built-in artwork by name or by what you’re trying to draw. Try <strong>train seat</strong>, <strong>tree</strong>, or <strong>nebula</strong>. Pick a picture, then draw or place it on the map.</p>
-    <p>Open Artwork library to add your own images, use shared collections, or find reusable designs. The artwork picker below shows the collection you’ve chosen.</p>
-  </PixelMapHelp></div><div>{index?.bundled&&<PixelBundledArtwork key={`bundled-${saved.id}`} family={draft.document.family} starterVersion={draft.document.artwork.find(pin=>pin.id==="starter")?.version===1?1:2} activeArtwork={artwork} activeFrame={frame} canSelect={canChooseArtwork} onSelect={pack=>selectArtworkAsset(pack.asset)} onFrame={selectBuiltInFrame}/>}<PixelArtworkLibrary actorId={actorId} family={draft.document.family} disabled={!editable||busy||retainedRequest} onAdd={selectArtworkAsset} onConstruction={(definition,pin)=>{if(!index?.connections){setError("The reviewed construction-library database update is required.");return;}if(definition.kind==="kit"){setKit({definition,pin});setTool("place-kit");setNotice(`Click the kit's top-left location on the active layer: ${definition.name}. Its artwork versions and this map's calibration stay exact.`);}else{const title=window.prompt("Name the new map",definition.name);if(!title)return;if((dirty||retainedRequest)&&!window.confirm("Retain the current unfinished map on this device and create an independent template map?"))return;try{const next=instantiateTemplate(definition,pin);void send({action:"create",requestId:crypto.randomUUID(),mapId:crypto.randomUUID(),name:title,description:definition.description,geographyId:null,protected:true,document:next.document,bodies:next.bodies},true);}catch(e){setError((e as Error).message);}}}}/>{recentTiles.some(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version))&&<details><summary>Recent artwork</summary>{recentTiles.filter(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version)).map(tile=><button key={`${tile.artwork}:${tile.version}:${tile.frame}`} className={button} type="button" disabled={!editable||busy||retainedRequest} onClick={()=>pickPinnedArtwork(tile.artwork,tile.frame)}>{tile.name}</button>)}</details>}{geographicOverview&&<p className="text-sm">{celestial?"Use Draw marker for named stars and planets. Draw boundary for orbits and constellation lines.":"Use Fill by points to draw land or water. Use objects for trees and landmarks."}</p>}<label>Artwork<select aria-label="Artwork" className="st-control" value={artwork} onChange={e => { setStructureStamp(undefined);setArtwork(e.target.value); setFrame(0);setPalettePage(0);setPaletteSearch("");setPaletteCategory(""); }}>{draft.document.artwork.map(a => <option key={a.id} value={a.id}>{a.id==="starter"?"Village and wilderness":bundledArtworkById(a.id)?.name??artMetadata[`${a.id}:${a.version}`]?.name??"Imported artwork"} · v{a.version}</option>)}</select></label><label>Find tiles<input aria-label="Find tiles" className="st-control" value={paletteSearch} onChange={e=>{setPaletteSearch(e.target.value);setPalettePage(0);}}/></label><label>Tile category<select aria-label="Tile category" className="st-control" value={paletteCategory} onChange={e=>{setPaletteCategory(e.target.value);setPalettePage(0);}}><option value="">All categories</option>{[...new Set(allFrames.map(f=>f.category))].map(c=><option key={c}>{c}</option>)}</select></label><div className="my-2"><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{if(!window.confirm("Use the selected tile as repeated background terrain on this layer? Existing painted chunks keep their contents."))return;const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background={artwork,frame};change({...draft,document:mapDocument.parse(document)},"Set repeated terrain");}}>Set background terrain</button><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background=null;change({...draft,document:mapDocument.parse(document)},"Clear repeated terrain");}}>Clear background terrain</button></div><label className="block"><input type="checkbox" checked={autoTerrain} onChange={e=>setAutoTerrain(e.target.checked)}/> Automatic terrain transitions</label><p className="text-sm">Connected path tiles join automatically. Other artwork uses manual painting; turn this off to preserve a chosen transition frame.</p><div className="mt-3 grid grid-cols-4 gap-1">{selectedArt && paletteFrames.slice(palettePage*32,(palettePage+1)*32).map(meta=>{const n=meta.index,label=meta.name;return ( <button title={label} aria-label={label} aria-pressed={frame === n} className="h-10 w-10 rounded border border-white/25 aria-pressed:border-amber-300" key={n} onClick={() => {setStructureStamp(undefined);setFrame(n);rememberTile(artwork,selectedArt.version,n,label);if(meta){setObjectWidth(meta.footprint[0]);setObjectHeight(meta.footprint[1]);}
- suggestObjectPlacement(bundledSelection?.asset.kind==="object-sheet"||artwork==="starter"&&starterFrameIsObject(selectedArt.version,n),label);}} style={{ imageRendering: "pixelated", backgroundImage: `url(${artwork === "starter" ? `/atlas-v2/starter/v${selectedArt.version}/tiles-${selectedArt.framePixels}.png` : bundledSelection ? bundledArtworkImage(bundledSelection,selectedArt.framePixels) : `/api/worlds/${worldId}/pixel-artwork?id=${artwork}&version=${selectedArt.version}&mapId=${saved.id}&${suffix}`})`, backgroundSize: `${selectedArt.columns * 40}px ${selectedArt.rows * 40}px`, backgroundPosition: `${-(n % selectedArt.columns) * 40}px ${-Math.floor(n / selectedArt.columns) * 40}px` }}/>);})}</div>{selectedArt&&paletteFrames.length>32&&<div><button className={button} disabled={!palettePage} onClick={()=>setPalettePage(n=>n-1)}>Previous tiles</button><button className={button} disabled={(palettePage+1)*32>=paletteFrames.length} onClick={()=>setPalettePage(n=>n+1)}>Next tiles</button></div>}</div><details className="mt-4" open><summary>Navigator</summary>{minimap&&<button className="block w-full" aria-label="Map minimap" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();surface.current?.center({x:Math.min(draft.document.width-1,Math.max(0,Math.floor((event.clientX-box.left)/box.width*draft.document.width))),y:Math.min(draft.document.height-1,Math.max(0,Math.floor((event.clientY-box.top)/box.height*draft.document.height)))});}}><Image unoptimized width={256} height={Math.max(1,Math.round(256*draft.document.height/draft.document.width))} src={minimap} alt="Map overview. Click to navigate." className="w-full" style={{imageRendering:"pixelated"}}/></button>}<label>Column<input className="st-control" type="range" min={0} max={draft.document.width - 1} value={navigator.x} onChange={e => { const point = { ...navigator, x: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label><label>Row<input className="st-control" type="range" min={0} max={draft.document.height - 1} value={navigator.y} onChange={e => { const point = { ...navigator, y: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label></details></div></CardPanel>
+    <p>Choose an <strong>Artwork collection</strong> and browse its named pieces. Use <strong>Tile category</strong> to narrow the collection, such as Buildings and entrances. Pick a picture, then use the active drawing tool.</p>
+    <p>Search all built-in artwork to find a piece across collections. Open <strong>Artwork library</strong> for your own images, shared collections, and reusable designs.</p>
+    <p><strong>Automatically join matching tiles</strong> joins compatible roads, fences, rails, and pipes. Turn it off to place the exact piece you picked.</p>
+  </PixelMapHelp></div>
+ <div>
+  <label>Artwork collection<select aria-label="Map artwork collection" className="st-control" value={collectionId} onChange={event=>browseArtwork(event.target.value)}>
+   <optgroup label="Built-in collections">{builtInCollections.map(choice=><option key={choice.id} value={choice.id}>{choice.name}</option>)}</optgroup>
+   {importedCollections.length>0&&<optgroup label="Artwork added to this map">{importedCollections.map((pin,n)=>
+    <option key={pin.id} value={pin.id}>{artMetadata[`${pin.id}:${pin.version}`]?.name??`Imported sheet ${n+1}`} · v{pin.version}</option>)}</optgroup>}
+  </select></label>
+  {drawingArtwork&&<p className="my-1 text-sm">Selected {drawingArtwork} · Tool <span className="capitalize">{tool==="construct-terrain"?"Fill by points":tool.replace("construct-","Draw ").replaceAll("-"," ")}</span></p>}
+  <label>Tile category<select aria-label="Tile category" className="st-control" value={paletteCategory} onChange={event=>{setPaletteCategory(event.target.value);setPalettePage(0);}}>
+   <option value="">All categories</option>{[...new Set(allFrames.map(item=>item.category))].map(category=><option key={category} value={category}>
+    {collectionId==="starter"?categoryNames[category]??category:category}
+   </option>)}
+  </select></label>
+  <label>Find tiles<input aria-label="Find tiles" className="st-control" value={paletteSearch} onChange={event=>{setPaletteSearch(event.target.value);setPalettePage(0);}}/></label>
+  <label className="my-2 block"><input type="checkbox" checked={autoTerrain} onChange={event=>setAutoTerrain(event.target.checked)}/> Automatically join matching tiles</label>
+  {collectionPack?.slug==="fences"&&<p className="my-1 text-sm">Use Brush or Line. Put fencing on a layer above ground to keep the ground visible.</p>}
+  <div className="mt-2 grid grid-cols-2 gap-1" aria-label="Collection tiles">
+   {collectionArt&&paletteFrames.slice(palettePage*32,(palettePage+1)*32).map(item=>{
+    const n=item.index;
+    const url=collectionId==="starter"?`/atlas-v2/starter/v${collectionArt.version}/tiles-${collectionArt.framePixels}.png`
+     :collectionPack?bundledArtworkImage(collectionPack,collectionArt.framePixels)
+     :`/api/worlds/${worldId}/pixel-artwork?id=${collectionId}&version=${collectionArt.version}&mapId=${saved.id}&${suffix}`;
+    return <button type="button" key={n} title={item.name} aria-label={item.name} aria-pressed={artwork===collectionId&&frame===n}
+      disabled={!canChooseArtwork(collectionId)} className={`st-button ${styles.paletteTile}`}
+      onClick={()=>{
+       if(collectionId==="starter"||collectionPack){selectBuiltInFrame(n,collectionPack,true);return;}
+       setStructureStamp(undefined);focusArtworkFrame(collectionId,n,item.footprint,true);
+       rememberTile(collectionId,collectionArt.version,n,item.name);suggestObjectPlacement(collectionAsset?.kind==="object-sheet",item.name);
+      }}>
+      <span aria-hidden="true" className="mx-auto block size-10 shrink-0 rounded-sm bg-black/40" style={{imageRendering:"pixelated",
+       backgroundImage:`url(${url})`, backgroundSize:`${collectionArt.columns*40}px ${collectionArt.rows*40}px`,
+       backgroundPosition:`${-(n%collectionArt.columns)*40}px ${-Math.floor(n/collectionArt.columns)*40}px`}}/>
+      <span className="block break-words text-xs">{item.name}</span>
+    </button>;
+   })}
+  </div>
+  {!paletteFrames.length&&<p className="text-sm">No pieces match this collection and filter.</p>}
+  {paletteFrames.length>32&&<div>
+   <button className={button} disabled={!palettePage} onClick={()=>setPalettePage(n=>n-1)}>Previous tiles</button>
+   <button className={button} disabled={(palettePage+1)*32>=paletteFrames.length} onClick={()=>setPalettePage(n=>n+1)}>Next tiles</button>
+  </div>}
+  {recentTiles.some(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version))&&<details><summary>Recent artwork</summary>{recentTiles.filter(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version)).map(tile=><button key={`${tile.artwork}:${tile.version}:${tile.frame}`} className={button} type="button" disabled={!editable||busy||retainedRequest} onClick={()=>pickPinnedArtwork(tile.artwork,tile.frame)}>{tile.name}</button>)}</details>}
+  <div className="my-2"><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{if(!window.confirm("Use the selected tile as repeated background terrain on this layer? Existing painted chunks keep their contents."))return;const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background={artwork,frame};change({...draft,document:mapDocument.parse(document)},"Set repeated terrain");}}>Set background terrain</button><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background=null;change({...draft,document:mapDocument.parse(document)},"Clear repeated terrain");}}>Clear background terrain</button></div>
+  {index?.bundled&&<PixelBundledArtwork key={`bundled-${saved.id}`} family={draft.document.family} starterVersion={draft.document.artwork.find(pin=>pin.id==="starter")?.version===1?1:2} installed={index.bundledArtwork??[]} activeArtwork={artwork} activeFrame={frame} canSelect={canChooseArtwork} onSelect={pack=>selectArtworkAsset(pack.asset)} onFrame={selectBuiltInFrame}/>}
+  <PixelArtworkLibrary actorId={actorId} family={draft.document.family} disabled={!editable||busy||retainedRequest} onAdd={selectArtworkAsset} onConstruction={(definition,pin)=>{if(!index?.connections){setError("The reviewed construction-library database update is required.");return;}if(definition.kind==="kit"){setKit({definition,pin});setTool("place-kit");setNotice(`Click the kit's top-left location on the active layer: ${definition.name}. Its artwork versions and this map's calibration stay exact.`);}else{const title=window.prompt("Name the new map",definition.name);if(!title)return;if((dirty||retainedRequest)&&!window.confirm("Retain the current unfinished map on this device and create an independent template map?"))return;try{const next=instantiateTemplate(definition,pin);void send({action:"create",requestId:crypto.randomUUID(),mapId:crypto.randomUUID(),name:title,description:definition.description,geographyId:null,protected:true,document:next.document,bodies:next.bodies},true);}catch(e){setError((e as Error).message);}}}}/>
+ </div><details className="mt-4" open><summary>Navigator</summary>{minimap&&<button className="block w-full" aria-label="Map minimap" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();surface.current?.center({x:Math.min(draft.document.width-1,Math.max(0,Math.floor((event.clientX-box.left)/box.width*draft.document.width))),y:Math.min(draft.document.height-1,Math.max(0,Math.floor((event.clientY-box.top)/box.height*draft.document.height)))});}}><Image unoptimized width={256} height={Math.max(1,Math.round(256*draft.document.height/draft.document.width))} src={minimap} alt="Map overview. Click to navigate." className="w-full" style={{imageRendering:"pixelated"}}/></button>}<label>Column<input className="st-control" type="range" min={0} max={draft.document.width - 1} value={navigator.x} onChange={e => { const point = { ...navigator, x: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label><label>Row<input className="st-control" type="range" min={0} max={draft.document.height - 1} value={navigator.y} onChange={e => { const point = { ...navigator, y: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label></details></div></CardPanel>
  <div className={styles.canvas}>{kit&&tool==="place-kit"&&<div className="mb-2 flex flex-wrap items-center gap-2">
  <span>Place {kit.definition.name} ({kit.definition.document.width} by {kit.definition.document.height} cells)</span>
  <button type="button" className={button} disabled={busy||!editable} onClick={()=>{try{setKit({...kit,definition:rotateConstructionKit(kit.definition)});}catch(failure){setError((failure as Error).message);}}}>Rotate kit clockwise</button>

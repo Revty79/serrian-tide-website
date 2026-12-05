@@ -3,9 +3,9 @@
   "name": "Serrian Tide Atlas permanent artwork",
   "scope": "Delivered built-in and retained Atlas V2 map artwork. Disposable fixtures are excluded.",
   "workingPixels": 64,
-  "frameCount": 255,
+  "frameCount": 271,
   "frameCountsByAvailability": {
-    "built-in": 223,
+    "built-in": 239,
     "retained": 16,
     "import": 16
   },
@@ -6843,6 +6843,450 @@
           "index": 15,
           "name": "Four-way pipe junction",
           "category": "Utility pipes",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        }
+      ]
+    },
+    {
+      "collectionId": "db920f5e-416a-4cfb-add6-a40edcfa167a",
+      "collectionName": "Timber fences",
+      "assetId": "a788e131-150e-4b15-ae6b-583b73168d1a",
+      "assetName": "Timber fences",
+      "assetVersion": 1,
+      "packageAssetId": "a788e131-150e-4b15-ae6b-583b73168d1a",
+      "packageAssetVersion": 1,
+      "image": "/atlas-v2/environments/fences/v1/tiles-64.png",
+      "imageWidth": 256,
+      "imageHeight": 256,
+      "sha256": "64a750788fc7fe3a24363d3d8a62098a76ef1d6dc57b4fe552762a6c2b9fea5f",
+      "portablePackage": "/atlas-v2/environments/fences/v1/package.zip",
+      "classification": "tile-sheet",
+      "availability": "built-in",
+      "workingPixels": 64,
+      "columns": 4,
+      "rows": 4,
+      "families": [
+        "regional",
+        "settlement",
+        "building",
+        "local",
+        "tactical"
+      ],
+      "genres": [
+        "historical fantasy",
+        "modern"
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original timber fence artwork created for Serrian Tide.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original bitmap fence pieces generated for the N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sources": [
+        "scripts/atlas-v2-fence-art.ts",
+        "/atlas-v2/environments/sources/generation.json"
+      ],
+      "limitations": "Logical footprints and anchors are editable on placement. Connect map entrances explicitly.",
+      "transitionDefinitions": [
+        {
+          "id": "Timber fence",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "animations": [],
+      "frames": [
+        {
+          "index": 0,
+          "name": "Timber fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 1,
+          "name": "North fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 2,
+          "name": "East fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 3,
+          "name": "North-east fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 0,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 4,
+          "name": "South fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 5,
+          "name": "North-south fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 6,
+          "name": "South-east fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 7,
+          "name": "East fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 64,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 8,
+          "name": "West fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 9,
+          "name": "North-west fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 10,
+          "name": "East-west fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 11,
+          "name": "North fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 192,
+            "y": 128,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 12,
+          "name": "South-west fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 0,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 13,
+          "name": "West fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 64,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 14,
+          "name": "South fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "classification": "terrain",
+          "imageCrop": {
+            "x": 128,
+            "y": 192,
+            "width": 64,
+            "height": 64
+          },
+          "constructionUse": "Paint as a tile or repeat as a background"
+        },
+        {
+          "index": 15,
+          "name": "Four-way fence junction",
+          "category": "Timber fences",
           "subcategory": "",
           "tags": [],
           "footprint": [

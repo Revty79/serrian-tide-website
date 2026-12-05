@@ -68,7 +68,7 @@ async function main(){
     const [versionTwo]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Export exact version",exact:true}).click()]);await versionTwo.saveAs("artifacts/atlas-v2/artwork-browser-version-two.zip");
     await page.getByRole("button",{name:"Archive collection",exact:true}).click();await page.getByRole("button",{name:"Restore collection",exact:true}).waitFor();
     await page.getByLabel("Collection version",{exact:true}).selectOption("1");await page.getByLabel("Configure asset",{exact:true}).getByRole("option",{name:/v1$/}).waitFor({state:"attached"});await page.getByLabel("Collection version",{exact:true}).selectOption("2");
-    await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();await map.getByLabel("Artwork",{exact:true}).selectOption(asset.id);await map.getByRole("button",{name:"Portable tree",exact:true}).waitFor();
+    await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();await map.getByLabel("Map artwork collection",{exact:true}).selectOption(asset.id);await map.getByRole("button",{name:"Portable tree",exact:true}).waitFor();
     const retained=await creator.request.get(`${base}/api/worlds/${worldId}/pixel-artwork?id=${asset.id}&version=1&mapId=${saved.id}`);assert.equal(retained.status(),200);assert.equal(retained.headers()["content-type"],"image/png");
     // Configure an individual spritesheet in the native interface as well.
     await browseForArtwork(page,"public/atlas-v2/starter/v2/genres-128.png");await page.getByLabel("Collection name",{exact:true}).fill("Owned native cross-genre sheet");
@@ -98,7 +98,11 @@ async function main(){
     await map.getByRole("button",{name:"Save map",exact:true}).click();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 3$/}).waitFor();const genres=(await fixture.pool.query("select document->'objects' objects from world_pixel_map where id=$1",[saved.id])).rows[0].objects;assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===0&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));assert.ok(genres.some((o:{tile:{frame:number;artwork:string}})=>o.tile.frame===8&&o.tile.artwork==="64ab47e4-72f3-4fae-b6a5-ea26368b65ac"));
     assert.ok([asset.id,...builtin.map(pack=>pack.asset.id)].every(id=>genres.some((entry:{tile:{artwork:string}})=>entry.tile.artwork===id)));
     await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 3$/}).waitFor();
-    for(const pack of builtin)await map.getByLabel("Artwork",{exact:true}).getByRole("option",{name:`${pack.name} · v1`,exact:true}).waitFor({state:"attached"});
+    const retainedPins=(await fixture.pool.query("select document->'artwork' pins from world_pixel_map where id=$1",[saved.id])).rows[0].pins;
+    for(const pack of builtin){
+      assert.ok(retainedPins.some((pin:{id:string;version:number})=>pin.id===pack.asset.id&&pin.version===pack.asset.version));
+      await map.getByLabel("Map artwork collection",{exact:true}).getByRole("option",{name:pack.name,exact:true}).waitFor({state:"attached"});
+    }
     await map.screenshot({path:"artifacts/atlas-v2/pass-2e-native-cross-genre.png",fullPage:true});
     // Both-account import/publication/update/export checks are complete. Keep
     // the editor benchmark to one visible workspace; headless contexts can

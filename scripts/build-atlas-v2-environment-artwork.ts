@@ -6,6 +6,7 @@ import { emptyMap, mapDocument } from "../src/features/map-rendering/map-documen
 import type { MapFamily } from "../src/features/map-rendering/map-family";
 import { writeArtworkZip } from "../src/features/worlds/artwork-zip";
 import { railTrackArt, railTrackFrames, railTrackRule, utilityPipeArt, utilityPipeFrames, utilityPipeRule } from "./atlas-v2-rail-track-art";
+import { fenceArt, fenceFrames, fenceRule } from "./atlas-v2-fence-art";
 
 const directory = "public/atlas-v2/environments";
 const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
@@ -82,6 +83,12 @@ const collections: Collection[] = [
     description:"Lay matching pipe ends, elbows, junctions and valves in sewers, mines, ships and service corridors.",
     frames:utilityPipeFrames,
   },
+  {
+    slug:"fences",name:"Timber fences",kind:"tile-sheet",family:"settlement",
+    families:["regional","settlement","building","local","tactical"],genres:["historical fantasy","modern"],
+    description:"Build timber fences with matching ends, straight runs, corners and junctions.",
+    frames:fenceFrames,
+  },
 ];
 
 async function rows(slug: string) {
@@ -109,7 +116,7 @@ async function pack(images: Buffer[], columns: number, pixels: number, inset = f
 async function collection(input: Collection) {
   const {slug,name,kind,families,genres,frames,description}=input, columns=input.columns??4, rowsCount=frames.length/columns;
   if(!Number.isInteger(rowsCount))throw Error(`${slug} must have complete rows`);
-  const source=slug==="rail-track"?await railTrackArt():slug==="utility-pipes"?await utilityPipeArt():await Promise.all(await rows(slug));
+  const source=slug==="rail-track"?await railTrackArt():slug==="utility-pipes"?await utilityPipeArt():slug==="fences"?await fenceArt():await Promise.all(await rows(slug));
   if(slug==="celestial")source[5]=await readFile(`${directory}/sources/fictional-planet.png`);
   if(input.exclude!==undefined)source.splice(input.exclude,1);
   if(source.length!==frames.length)throw Error(`Artwork frame count mismatch for ${slug}`);
@@ -126,7 +133,7 @@ async function collection(input: Collection) {
     file:{path:`images/${slug}.png`,...output[64]},width:columns*64,height:rowsCount*64,
     slicing:{width:64,height:64,margin:0,spacing:0,columns,rows:rowsCount,framePixels:64},
     frames:frames.map(([name,category,footprint],index)=>({index,name,category,subcategory:"",tags:[],footprint:footprint??[1,1],anchor:[.5,.5]})),
-    families,animations:[],autotiles:slug==="rail-track"?[railTrackRule]:slug==="utility-pipes"?[utilityPipeRule]:[],
+    families,animations:[],autotiles:slug==="rail-track"?[railTrackRule]:slug==="utility-pipes"?[utilityPipeRule]:slug==="fences"?[fenceRule]:[],
     license:{creator:"Serrian Tide project (AI-assisted)",copyright:"Original commissioned project artwork with retained ImageGen provenance.",name:"Serrian Tide built-in starter artwork",url:"https://github.com/Revty79/serrian-tide-website",source:`Original generation and selected frame arrangement recorded under atlas-v2/environments/sources for ${slug}.`,cost:"no-cost",credits:"Serrian Tide project (using ImageGen)",terms:"Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",display:true,modify:true,recipients:true,export:true},
   };
   if (["railway","rail-track","decks"].includes(slug)) {
@@ -140,9 +147,15 @@ async function collection(input: Collection) {
     asset.license.copyright="Original utility network artwork created for Serrian Tide.";
     asset.license.source="Original bitmapped pipe and valve architecture computed from the N/E/S/W connection masks.";
   }
+  if (slug==="fences") {
+    asset.license.creator="Serrian Tide project";
+    asset.license.credits="Serrian Tide project";
+    asset.license.copyright="Original timber fence artwork created for Serrian Tide.";
+    asset.license.source="Original bitmap fence pieces generated for the N/E/S/W connection masks.";
+  }
   const id=identity(`${slug}/collection`),layer=identity(`${slug}/template/layer`),document=emptyMap(layer,input.family,24,slug==="railway"?26:20);
   document.artwork=[{id:asset.id,version:1,framePixels:64,columns,rows:rowsCount}];
-  if(kind==="tile-sheet")document.layers[0].background={artwork:asset.id,frame:["rail-track","utility-pipes"].includes(slug)?10:8};
+  if(kind==="tile-sheet")document.layers[0].background={artwork:asset.id,frame:["rail-track","utility-pipes","fences"].includes(slug)?10:8};
   else for(const [index,x,y] of slug==="railway"?[[0,8,3],[6,8,6],[1,8,9],[6,8,12],[2,8,15],[6,8,18],[4,8,21]]:[[0,7,8],[1,16,11]]){
     const [width,height]=asset.frames[index].footprint;
     document.objects.push({id:identity(`${slug}/template/object/${index}${slug==="railway"?`-${x}-${y}`:""}`),layer,tile:{artwork:asset.id,frame:index},x,y,width,height,anchorX:.5,anchorY:.5,turn:0,mirrorX:false,mirrorY:false,mechanics:{}});
@@ -158,7 +171,7 @@ async function main(){
   for(const item of collections)metadata.push(await collection(item));
   const code="// Generated by scripts/build-atlas-v2-environment-artwork.ts.\nimport type { BundledArtworkPack } from './bundled-artwork';\n\nexport const bundledArtworkCatalog = "+JSON.stringify(metadata,null,2)+" satisfies BundledArtworkPack[];\n";
   await writeFile("src/features/map-rendering/bundled-artwork-catalog.ts",code);
-  const names=[...collections.filter(item=>!["rail-track","utility-pipes"].includes(item.slug)).map(item=>item.slug),"fictional-planet"];
+  const names=[...collections.filter(item=>!["rail-track","utility-pipes","fences"].includes(item.slug)).map(item=>item.slug),"fictional-planet"];
   const sources=Object.fromEntries(await Promise.all(names.map(async name=>[name,hash(await readFile(`${directory}/sources/${name}.png`))])));
   await writeFile(`${directory}/inventory.json`,JSON.stringify({sourceHashes:sources,collections:metadata},null,2)+"\n");
   console.log(JSON.stringify({collections:metadata.length,frames:metadata.reduce((total,pack)=>total+pack.asset.frames.length,0),sources},null,2));

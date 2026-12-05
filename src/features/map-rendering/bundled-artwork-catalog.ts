@@ -3222,5 +3222,344 @@ export const bundledArtworkCatalog = [
         "bytes": 5143
       }
     }
+  },
+  {
+    "slug": "fences",
+    "id": "db920f5e-416a-4cfb-add6-a40edcfa167a",
+    "version": 1,
+    "name": "Timber fences",
+    "description": "Build timber fences with matching ends, straight runs, corners and junctions.",
+    "asset": {
+      "id": "a788e131-150e-4b15-ae6b-583b73168d1a",
+      "version": 1,
+      "kind": "tile-sheet",
+      "name": "Timber fences",
+      "genres": [
+        "historical fantasy",
+        "modern"
+      ],
+      "tags": [
+        "starter",
+        "original"
+      ],
+      "file": {
+        "path": "images/fences.png",
+        "sha256": "64a750788fc7fe3a24363d3d8a62098a76ef1d6dc57b4fe552762a6c2b9fea5f",
+        "bytes": 4207
+      },
+      "width": 256,
+      "height": 256,
+      "slicing": {
+        "width": 64,
+        "height": 64,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 4,
+        "rows": 4,
+        "framePixels": 64
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Timber fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 1,
+          "name": "North fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 2,
+          "name": "East fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 3,
+          "name": "North-east fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 4,
+          "name": "South fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 5,
+          "name": "North-south fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 6,
+          "name": "South-east fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 7,
+          "name": "East fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 8,
+          "name": "West fence end",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 9,
+          "name": "North-west fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 10,
+          "name": "East-west fence",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 11,
+          "name": "North fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 12,
+          "name": "South-west fence corner",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 13,
+          "name": "West fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 14,
+          "name": "South fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "index": 15,
+          "name": "Four-way fence junction",
+          "category": "Timber fences",
+          "subcategory": "",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "families": [
+        "regional",
+        "settlement",
+        "building",
+        "local",
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [
+        {
+          "id": "Timber fence",
+          "neighbors": "cardinal-4",
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ],
+      "license": {
+        "creator": "Serrian Tide project",
+        "copyright": "Original timber fence artwork created for Serrian Tide.",
+        "name": "Serrian Tide built-in starter artwork",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original bitmap fence pieces generated for the N/E/S/W connection masks.",
+        "cost": "no-cost",
+        "credits": "Serrian Tide project",
+        "terms": "Delivered with Serrian Tide for map authoring, modification of placements and sharing resulting maps or editable packages. Final commercial terms and unrelated standalone distribution are outside this starter release.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      }
+    },
+    "output": {
+      "32": {
+        "sha256": "15c176b7d7c7a824922398c5875ed4bbb233147bf5b291938fdf0ef3d1c79d13",
+        "bytes": 1137
+      },
+      "64": {
+        "sha256": "64a750788fc7fe3a24363d3d8a62098a76ef1d6dc57b4fe552762a6c2b9fea5f",
+        "bytes": 4207
+      },
+      "128": {
+        "sha256": "1cb21e89632d59deafbd5eef2a932c678712427a3f62fdf46052d0d136b1b6bf",
+        "bytes": 9645
+      }
+    }
   }
 ] satisfies BundledArtworkPack[];

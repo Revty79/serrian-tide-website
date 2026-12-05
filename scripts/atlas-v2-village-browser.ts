@@ -15,7 +15,7 @@ export async function villageMapBrowser(page:Page,pool:pg.Pool,mapId:string){
  // End-to-end observations include native input, Playwright scheduling and two
  // rendered frames. They are individual samples, not pure algorithm CPU times.
  async function measure(name:string,run:()=>Promise<unknown>){const start=performance.now();await run();await rendered();operationMs[name]=performance.now()-start;}
- async function tile(name:string){await page.getByLabel("Artwork",{exact:true}).selectOption("starter");await page.getByLabel("Find tiles",{exact:true}).fill(name);await page.getByRole("button",{name,exact:true}).click();}
+ async function tile(name:string){await page.getByLabel("Map artwork collection",{exact:true}).selectOption("starter");await page.getByLabel("Find tiles",{exact:true}).fill(name);await page.getByRole("button",{name,exact:true}).click();}
  async function point(x:number,y:number){await canvas.evaluate(el=>el.scrollIntoView({block:"end"}));const b=await canvas.boundingBox();assert.ok(b);const unit=Math.min(b.width/width,b.height/height)*.94;return{x:b.x+(b.width-width*unit)/2+(x+.5)*unit,y:b.y+(b.height-height*unit)/2+(y+.5)*unit};}
  async function click(x:number,y:number){const p=await point(x,y);await page.mouse.move(p.x,p.y);await page.getByText(new RegExp(`^Column ${x}, row ${y} `)).waitFor();await page.mouse.click(p.x,p.y);}
  async function drag(x0:number,y0:number,x1:number,y1:number){const a=await point(x0,y0),b=await point(x1,y1);await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();}
@@ -27,7 +27,7 @@ export async function villageMapBrowser(page:Page,pool:pg.Pool,mapId:string){
  });
  await tile("Sand");await page.getByRole("button",{name:"rectangle",exact:true}).click();await drag(42,17,58,34);
  await tile("Water");await page.getByRole("button",{name:"rectangle",exact:true}).click();await measure("paintWaterRectangle",()=>drag(44,19,56,32));
- await tile("Road isolated");await page.getByLabel("Automatic terrain transitions",{exact:true}).check();
+ await tile("Road isolated");await page.getByLabel("Automatically join matching tiles",{exact:true}).check();
  for(const line of [[8,40,56,40],[30,12,30,56],[17,28,17,40],[44,40,44,53]]){await page.getByRole("button",{name:"line",exact:true}).click();await drag(...line as [number,number,number,number]);}
  await page.getByText("Rename or manage layer",{exact:true}).click();await page.getByLabel("Layer name",{exact:true}).fill("Village structures and vegetation");await page.getByRole("button",{name:"Add layer",exact:true}).click();
  for(const [name,positions] of [["Cottage",[[13,24],[22,24],[13,34],[22,34],[35,34],[35,46],[49,47]]],["Well",[[34,40]]],["Tree",[[8,19],[21,17],[38,21],[56,39],[8,50],[20,51],[51,54]]],["Shrub",[[12,28],[26,29],[35,25]]],["Boulder",[[39,17],[59,30]]],["Bench",[[34,42]]]] as const){

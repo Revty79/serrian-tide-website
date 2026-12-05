@@ -109,6 +109,12 @@
       "tag": "0185_artwork_source_export_sharing",
       "when": 1796420651685,
       "sha256": "31a6ec8c330951bd4ea80e233f50855dbb2ddfe5673b1dc038bb79376f4094b8"
+    },
+    {
+      "idx": 186,
+      "tag": "0186_atlas_joined_fence_artwork",
+      "when": 1796448000000,
+      "sha256": "423ff1e2d845788ee928c5058c7ea9642477c85d22fab82d8a470fe8415491ee"
     }
   ]
 }

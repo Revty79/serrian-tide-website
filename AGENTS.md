@@ -1,3 +1,7 @@
+## Atlas V2 Project Earth validation supplement (2026-12-04)
+
+The owner authorized the [Project Earth construction exercise](docs/architecture/atlas-v2-major-pass-5-project-earth.md) and the [complete Worlds and Atlas coverage extension](docs/architecture/atlas-v2-major-pass-5-earth-functional-coverage.md) within Major Pass 5. Audit the actual interface, entity fields, schema and tools before authoring. Use native visible authoring in a new, independently owned persistent environment and retain verified recoverable content. This exercise uses the current pixel-map editor. The retired scientific Earth system, existing owner Worlds, shared DEV, Production and Major Pass 6 remain outside the authorization. Commit and push work on main and complete the exact-source release gates after the final native exercise.
+
 ## Atlas V2 Major Pass 5 authorization and artwork supplement (2026-12-04)
 
 The owner authorized autonomous 5A–5F directly on synchronized main. Exact source `153d57b795834a9160254b61edc0eef622797344` passed the technical Pass 4 transition, including signed installed 173-to-184 rehearsal and independent OCI/updater selection. Preserve that independently deployable image, existing data/history/rights and all earlier failure records. Read the [complete assignment](docs/architecture/atlas-v2-major-pass-5-assignment.md), [starter artwork and ownership supplement](docs/architecture/atlas-v2-major-pass-5-artwork-supplement.md), and [current pass register](docs/operations/atlas-v2-major-pass-5.md).

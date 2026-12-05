@@ -5,6 +5,8 @@ import { emptyMap } from "./map-document";
 import { draftTile, mapHash, paintMap, type MapDraft } from "./map-edit";
 import { worldContentHash } from "../worlds/world-continuity-codec";
 import {starterRoads} from "./starter-artwork";
+import { bundledArtwork, bundledArtworkPin } from "./bundled-artwork";
+import sharp from "sharp";
 const tile = { artwork: "starter", frame: 1 };
 
 test("cardinal path transitions cross chunk boundaries and update after erase without changing metadata or other terrain",async()=>{
@@ -68,4 +70,30 @@ test("world-size uniform fill changes one layer background and preserves the sou
  protectedMap.document.protectedAreas = [{ id: randomUUID(), name: "Protected shore", layer, x: 0, y: 0, width: 1, height: 1 }];
  await assert.rejects(fill(protectedMap), /Protected shore/);
  assert.equal(protectedMap.document.layers[0].background, undefined);
+});
+
+test("timber fence artwork and editing use the same sixteen neighbor masks", async () => {
+ const pack = bundledArtwork.find(value => value.slug === "fences")!;
+ const rule = pack.asset.autotiles[0], layer = randomUUID(), document = emptyMap(layer);
+ document.artwork.push(bundledArtworkPin(pack));
+ const original: MapDraft = { document, bodies: {} }, timber = { artwork: pack.asset.id, frame: 0 };
+ const options = { connectedArtwork: new Map([[timber.artwork, [rule]]]) };
+ const straight = await paintMap(original,layer,"line",[{x:30,y:30},{x:33,y:30}],timber,1,undefined,options);
+ const junction = await paintMap(straight,layer,"brush",[{x:32,y:31}],timber,1,undefined,options);
+ assert.equal(draftTile(junction,layer,32,30)?.frame,14);
+ const erased = await paintMap(junction,layer,"erase",[{x:33,y:30}],tile,1,undefined,options);
+ assert.equal(draftTile(erased,layer,32,30)?.frame,12);
+ const manual = await paintMap(erased,layer,"brush",[{x:46,y:30}],{...timber,frame:10});
+ assert.equal(draftTile(manual,layer,46,30)?.frame,10);
+ const { data, info } = await sharp("public/atlas-v2/environments/fences/v1/tiles-64.png").raw().toBuffer({ resolveWithObject: true });
+ for (const [mask, frame] of rule.frames.entries()) {
+  const cellX = frame % 4 * 64, cellY = Math.floor(frame / 4) * 64;
+  for (const [bit, edge] of [[1, (p:number)=>[p,0]], [2,(p:number)=>[63,p]], [4,(p:number)=>[p,63]], [8,(p:number)=>[0,p]]] as const) {
+   for (let p = 0; p < 64; p++) {
+    const [x,y] = edge(p);
+    const alpha = data[((cellY + y) * info.width + cellX + x) * info.channels + 3];
+    assert.equal(alpha, (mask & bit) && p >= 27 && p <= 36 ? 255 : 0, `Fence mask ${mask}, edge ${bit}, pixel ${p}`);
+   }
+  }
+ }
 });

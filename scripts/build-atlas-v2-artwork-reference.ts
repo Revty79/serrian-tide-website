@@ -60,7 +60,7 @@ async function main() {
   const environmentAssets = bundledArtwork.map(pack => ({
     collectionId: pack.id, collectionName: pack.name, atlasAssetId: pack.asset.id, runtimeVersion: pack.asset.version,
     asset: pack.asset, sheet: bundledArtworkImage(pack,64), portable: bundledArtworkDownload(pack),
-    sources: [["rail-track","utility-pipes"].includes(pack.slug) ? "scripts/atlas-v2-rail-track-art.ts" : `/atlas-v2/environments/sources/${pack.slug}.png`,
+    sources: [pack.slug==="fences" ? "scripts/atlas-v2-fence-art.ts" : ["rail-track","utility-pipes"].includes(pack.slug) ? "scripts/atlas-v2-rail-track-art.ts" : `/atlas-v2/environments/sources/${pack.slug}.png`,
       "/atlas-v2/environments/sources/generation.json", ...(pack.slug==="celestial"?["/atlas-v2/environments/sources/fictional-planet.png"]:[])],
   }));
   const entries = await Promise.all([
