@@ -14,6 +14,7 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
   const [collections,setCollections]=useState<Collection[]>([]);
   const [selected,setSelected]=useState<Collection>();
   const [offset,setOffset]=useState(0), [more,setMore]=useState(false), [refresh,setRefresh]=useState(0);
+  const [completedRefresh,setCompletedRefresh]=useState(0);
   const [search,setSearch]=useState(""), [filter,setFilter]=useState(""), [genre,setGenre]=useState(""), [category,setCategory]=useState("");
   const [allFamilies,setAllFamilies]=useState(true), [page,setPage]=useState(0), [error,setError]=useState("");
   const [choice,setChoice]=useState("");
@@ -21,21 +22,31 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
     let active=true;
     const timer=window.setTimeout(()=>{
       void artworkApi<{collections:Collection[];hasMore:boolean}>(actorId,`/api/artwork/collections?offset=${offset}&q=${encodeURIComponent(search)}`)
-        .then(result=>{if(active){setCollections(result.collections);setMore(result.hasMore);}})
+        .then(result=>{
+          if(!active)return;
+          setCollections(result.collections);
+          setMore(result.hasMore);
+          setChoice(current=>{
+            const latest=result.collections.find(item=>item.id===current.split(":")[0]);
+            return latest?`${latest.id}:${latest.manifest.collection.version}`:current;
+          });
+          setCompletedRefresh(refresh);
+        })
         .catch(failure=>{if(active)setError(failure.message);});
     },200);
     return()=>{active=false;clearTimeout(timer);};
   },[actorId,offset,refresh,search]);
   useEffect(()=>{
-    if(!choice)return;
+    if(!choice||completedRefresh!==refresh)return;
     let active=true;
     const [id,version]=choice.split(":");
     void artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&version=${version}`)
       .then(collection=>{if(active)setSelected(collection);})
-      .catch(failure=>{if(active)setError(failure.message);});
+      .catch(failure=>{if(active){setSelected(undefined);setError(failure.message);}});
     return()=>{active=false;};
-  },[actorId,choice,refresh]);
-  const collection=selected?.manifest;
+  },[actorId,choice,completedRefresh,refresh]);
+  const savedSelection=selected?`${selected.id}:${selected.manifest.collection.version}`:"";
+  const collection=completedRefresh===refresh&&savedSelection===choice?selected?.manifest:undefined;
   const allAssets=collection?.assets??[];
   const genres=[...new Set(allAssets.flatMap(asset=>asset.genres))].sort();
   const categories=[...new Set(allAssets.flatMap(asset=>asset.frames.map(frame=>frame.category)))].sort();
@@ -51,8 +62,8 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
       setChoice(entry?`${entry.id}:${entry.manifest.collection.version}`:"");setSelected(undefined);setPage(0);setGenre("");setCategory("");setError("");
     }}>
       <option value="">Select a collection</option>
-      {selected&&!collections.some(item=>item.id===selected.id&&item.manifest.collection.version===collection?.collection.version)
-        &&<option value={selected.id}>{collection?.collection.name}</option>}
+      {selected&&!collections.some(item=>item.id===selected.id)
+        &&<option value={selected.id}>{selected.manifest.collection.name}</option>}
       {collections.map(item=><option key={item.id} value={item.id}>{item.manifest.collection.name}{item.canUse?"":" · view only"}</option>)}
     </select></label>
     <div className="flex flex-wrap gap-2">
@@ -60,7 +71,9 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
       <button type="button" className="st-button is-secondary" disabled={!more} onClick={()=>setOffset(value=>value+24)}>More collections</button>
       <button type="button" className="st-button is-secondary" onClick={()=>{setError("");setRefresh(value=>value+1);}}>Refresh artwork</button>
     </div>
+    {completedRefresh!==refresh&&!error&&<p role="status">Refreshing artwork…</p>}
     {collection&&<>
+      <p className="text-sm">Collection version {collection.collection.version}</p>
       {selected?.canExportSources&&<a className="st-button is-secondary" href={`/api/artwork/collections?id=${selected.id}&version=${collection.collection.version}&export=1`}>Download licensed source package</a>}
       <label>Find artwork in this collection<input className="st-control" value={filter} onChange={event=>{setFilter(event.target.value);setPage(0);}}/></label>
       <label>Collection artwork genre<select aria-label="Collection artwork genre" className="st-control" value={genre} onChange={event=>{setGenre(event.target.value);setPage(0);}}>
