@@ -4,6 +4,7 @@ import {hashPassword} from "better-auth/crypto";
 import type {Page} from "playwright-core";
 import {withAtlasV2Database} from "./atlas-v2-disposable-fixture";
 import {withAtlasV2Browser} from "./atlas-v2-owned-browser";
+import {chooseTile,clickCell,createMap} from "./atlas-v2-native-map-actions";
 
 async function ready(page:Page){await page.waitForFunction(()=>document.querySelector('[aria-label^="Map canvas:"]')?.getAttribute("aria-busy")==="false");await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));}
 async function main(){await mkdir("artifacts/atlas-v2-major-pass-3",{recursive:true});const groups:string[]=[];
@@ -27,6 +28,16 @@ await withAtlasV2Database(async fixture=>{
    async function at(x:number,y:number){const point=await screenPoint(x,y);await page.mouse.click(point.x,point.y);await ready(page);}
    await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);
    await page.locator('[aria-label="Physical map scale"]').filter({hasText:/km horizontally.*km vertically/u}).waitFor();
+   const panes=[page.getByRole("button",{name:"Artwork and layers",exact:true}),page.getByRole("button",{name:"Properties panel",exact:true})];
+   for(const pane of panes)await pane.click();
+   await page.getByRole("button",{name:"Fit map",exact:true}).click();
+   await ready(page);
+   assert.match(await canvas.evaluate(el=>getComputedStyle(el).clipPath),/^inset/);
+   for(let zoom=0;zoom<4;zoom++)await page.getByRole("button",{name:"Zoom in",exact:true}).click();
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector("canvas")!).clipPath==="none");
+   for(const pane of panes)await pane.click();
+   await page.getByRole("button",{name:"Fit map",exact:true}).click();
+   await ready(page);
    await page.getByLabel("Find tiles",{exact:true}).fill("Shallow water");
    const water = page.getByRole("button",{name:"Shallow water",exact:true});
    await water.click();await page.getByRole("button",{name:"fill",exact:true}).click();await at(20000,8000);
@@ -166,7 +177,36 @@ await withAtlasV2Database(async fixture=>{
    assert.equal(dated.status(),200);
    assert.deepEqual((await dated.json()).pixelMaps,[]);
    groups.push("native Regions links open the actual saved map inherited from a geographic feature; ordinary and dated views withhold current positions");
-   groups.push("actual native planet creation at 32768 by 16384 with forty-million-metre calibration and east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
+   await page.getByRole("navigation",{name:"World workspace",exact:true}).getByRole("button",{name:"Towns",exact:true}).click();
+   await page.getByRole("button",{name:"Create Town",exact:true}).click();
+   const townEditor=page.getByRole("dialog",{name:"Create Town",exact:true});
+   await townEditor.getByLabel("Town name",{exact:true}).fill("Port Vey settlement");
+   await townEditor.getByLabel("Town overview",{exact:true}).fill("A fictional harbor used to verify that saved profiles open immediately.");
+   await townEditor.getByRole("button",{name:"Save and close",exact:true}).click();
+   const townProfile=page.getByRole("article",{name:"Town details",exact:true});
+   await townProfile.getByRole("heading",{name:"Port Vey settlement",exact:true}).waitFor();
+   await townProfile.getByText("A fictional harbor used to verify that saved profiles open immediately.",{exact:true}).waitFor();
+   assert.equal(await page.getByRole("region",{name:"Atlas Coming Soon",exact:true}).count(),0);
+   groups.push("native Town save opens the acknowledged profile immediately and opens its exact settlement map through a saved structure");
+   const townId=new URL(page.url()).searchParams.get("town");
+   assert.ok(townId);
+   const workspace=page.getByRole("navigation",{name:"World workspace",exact:true});
+   await workspace.getByRole("button",{name:"Atlas",exact:true}).click();
+   const townMap=await createMap(page,"Port Vey practice map","settlement","0",undefined,[64,48],"town");
+   await chooseTile(page,"Well");
+   await page.getByLabel("New structure name",{exact:true}).fill("Public well");
+   await page.getByRole("button",{name:"Place structure",exact:true}).click();
+   await clickCell(page,24,20);
+   await page.getByLabel("Structure Town",{exact:true}).selectOption(townId);
+   await page.getByRole("button",{name:"Save changes",exact:true}).click();
+   await page.getByRole("status").filter({hasText:/^Saved.*revision 2$/u}).first().waitFor();
+   await workspace.getByRole("button",{name:"Towns",exact:true}).click();
+   await page.getByRole("navigation",{name:"Town list",exact:true}).getByRole("button",{name:/^Port Vey settlement ?/u}).click();
+   await townProfile.getByText("Find in Atlas",{exact:true}).click();
+   const throughStructure=townProfile.getByRole("link",{name:"Open Port Vey practice map in Atlas",exact:true});
+   await throughStructure.waitFor();
+   assert.equal(new URL((await throughStructure.getAttribute("href"))!,page.url()).searchParams.get("pixelMap"),townMap);
+   groups.push("actual 32768 by 16384 planet with independent calibration, one visible world at widescreen fit and seamless east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-failure.png"});console.error("Native page errors",errors);throw error;}finally{await context.close();}
  });
 });await writeFile("artifacts/atlas-v2-major-pass-3/3b-construction-browser-results.json",JSON.stringify({passed:true,groups},null,2));console.log(JSON.stringify({passed:true,groups},null,2));}

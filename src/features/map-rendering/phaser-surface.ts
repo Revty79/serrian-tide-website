@@ -47,7 +47,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   let highlights: PhaserTypes.GameObjects.Graphics, selectedCells = new Set<number>();
   let selectedBounds:{x0:number;y0:number;x1:number;y1:number}|undefined;
   let frames = 0, lastFrameMs = 0, textureBytes = 0, activeTiles = 0;
-  let cameraSignature = "", chunkRevision = "", overviewKey = "";
+  let cameraSignature = "", chunkRevision = "", overviewKey = "", wrappedViewClip = "";
   const artwork = new Map<string, LoadedArt>(), chunks = new Map<string, Chunk>();
   const sprites = new Map<string, PhaserTypes.GameObjects.Image>();
   const events = new AbortController();
@@ -72,6 +72,16 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
   const overviewUnit = () => Math.min(reader.cartographic ? 16 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
+  function clipWrappedView() {
+    const cam = camera();
+    // Keep one visible world period while panning across either copy of the seam.
+    const margin = reader.wrapEastWest ? Math.max(0, (1 - reader.width * cell * cam.zoom / cam.width) * 50) : 0;
+    const clip = margin > 0 ? `inset(0 ${margin}%)` : "";
+    if (wrappedViewClip !== clip) {
+      game.canvas.style.clipPath = clip;
+      wrappedViewClip = clip;
+    }
+  }
   function fit() {
     camera().setZoom(Math.max(minZoom(), Math.min(4, Math.min(camera().width / (reader.width * cell), camera().height / (reader.height * cell)) * 0.94)));
     camera().centerOn(reader.width * cell / 2, reader.height * cell / 2);
@@ -409,7 +419,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
       if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
-      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); refreshOverviewView();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
+      if (signature !== cameraSignature) { cameraSignature = signature; try { clipWrappedView(); refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); refreshOverviewView();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
   }
   const scene: PhaserTypes.Scene = new MapScene();

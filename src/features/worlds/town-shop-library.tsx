@@ -3,7 +3,6 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {worldApi} from "./client-api";
 import {matchesCreationSearch,townPeopleDirectory} from "./town-shop-directory";
-import {AtlasComingSoon} from "./atlas-coming-soon";
 import {TownShopCreator} from "./town-shop-creator";
 import type {CreationTarget} from "./town-shop-creator-model";
 import type {BusinessBundle,BusinessPlace,BusinessShop} from "./world-business";
@@ -16,12 +15,12 @@ import {worldContextUrl,type WorldAtlasContext} from "./world-atlas-context";
 export function TownShopLibrary({worldId,review,ordinary,canEdit,onDirty,context}:{context:WorldAtlasContext;worldId:string;review:boolean;ordinary:boolean;canEdit:boolean;onDirty:(v:boolean)=>void}){
  const params=useSearchParams();
  const [towns,setTowns]=useState<TownBundle>(),[business,setBusiness]=useState<BusinessBundle>(),[selected,setSelected]=useState(()=>params.get("town")??""),[editor,setEditor]=useState<CreationTarget|null>(null),[section,setSection]=useState(()=>["shops","places","buildings","people"].includes(params.get("townSection")??"")?params.get("townSection")!:"towns"),[archived,setArchived]=useState(false),[search,setSearch]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[pending,setPending]=useState(false);
- const generation=useRef(0),api=`/api/worlds/${worldId}`,query=review?"?review=1":"";
+ const generation=useRef(0),selection=useRef(selected),api=`/api/worlds/${worldId}`,query=review?"?review=1":"";
  const dirtyChanged=useCallback((value:boolean)=>onDirty(value),[onDirty]);
- const reload=useCallback(async()=>{const run=++generation.current;const [t,b]=await Promise.all([worldApi<TownBundle>(`${api}/towns${query}${review?"&":"?"}${selected?`town=${encodeURIComponent(selected)}`:""}`),worldApi<BusinessBundle>(`${api}/business${query}`)]);if(run===generation.current){setTowns(t);setBusiness(b);}return {towns:t,business:b};},[api,query,review,selected]);
- useEffect(()=>{if(ordinary)return;let alive=true;void reload().catch(e=>{if(alive)setError(e.message);});return()=>{alive=false;};},[ordinary,reload]);
+ const reload=useCallback(async(townId=selection.current)=>{const run=++generation.current;const [t,b]=await Promise.all([worldApi<TownBundle>(`${api}/towns${query}${review?"&":"?"}${townId?`town=${encodeURIComponent(townId)}`:""}`),worldApi<BusinessBundle>(`${api}/business${query}`)]);if(run===generation.current){setTowns(t);setBusiness(b);}return {towns:t,business:b};},[api,query,review]);
+ useEffect(()=>{if(ordinary)return;let alive=true;void reload(selected).catch(e=>{if(alive)setError(e.message);});return()=>{alive=false;};},[ordinary,reload,selected]);
  useEffect(()=>{const refresh=()=>{if(!editor)void reload().catch(e=>setError(e.message));};window.addEventListener("focus",refresh);return()=>window.removeEventListener("focus",refresh);},[editor,reload]);
- function select(id:string){setSelected(id);const url=new URL(window.location.href);if(id)url.searchParams.set("town",id);else url.searchParams.delete("town");window.history.replaceState(null,"",url.pathname+url.search);}
+ function select(id:string){selection.current=id;setSelected(id);const url=new URL(window.location.href);if(id)url.searchParams.set("town",id);else url.searchParams.delete("town");window.history.replaceState(null,"",url.pathname+url.search);}
  useEffect(()=>{const id=params.get("worldRecord");if(!id||editor||!towns||!business)return;const node=document.querySelector<HTMLElement>(`[data-world-record="${CSS.escape(id)}"]`);node?.scrollIntoView({block:"center"});},[params,towns,business,editor]);
  const editable=canEdit&&!review&&!!towns?.canEdit&&!!business?.canEdit,town=towns?.town?.id===selected?towns.town:null;
  async function lifecycle(kind:"town"|"shop"|"place",record:TownRecord|BusinessShop|BusinessPlace){const reason=record.archived?"":window.prompt(`Archive reason (optional). The ${kind} and its relationships will be retained.`,"");if(reason===null)return;if(record.archived&&!window.confirm(`Restore this ${kind}? Removed map markers and entrances stay removed.`))return;setPending(true);setError("");try{await worldApi(`${api}/${kind==="town"?"towns":"business"}`,"POST",kind==="town"?{action:record.archived?"restore":"archive",requestId:crypto.randomUUID(),id:record.id,revision:record.revision,geographyRevision:(record as TownRecord).geographyRevision,...record.archived?{}:{reason}}:{action:"lifecycle",requestId:crypto.randomUUID(),kind,id:record.id,revision:record.revision,archived:!record.archived,reason});await reload();setNotice(`${kind} ${record.archived?"restored":"archived"}. Its identity and relationships are retained.`);}catch(e){setError((e as Error).message);}finally{setPending(false);}}
@@ -30,7 +29,6 @@ export function TownShopLibrary({worldId,review,ordinary,canEdit,onDirty,context
  if(ordinary)return <section className={styles.workspace}><h2>Towns</h2><p>Town authoring and private notes are unavailable in ordinary-knowledge views.</p></section>;
  return <section className={styles.workspace} aria-label="World towns">
   <header className={styles.heading}><div><h2>Towns</h2><p>Bring your World’s communities to life: their stories, places, buildings, businesses and inhabitants.</p></div>{editable&&<button className="st-button is-primary" onClick={()=>setEditor({kind:"town"})}>Create Town</button>}</header>
-  {selected&&<AtlasComingSoon worldId={worldId} context={context} compact/>}
   <nav className={styles.actions} aria-label="Town building sections">{[["towns","Towns"],["shops","Shops"],["places","Places of interest"],["buildings","Buildings & facilities"],["people","Residents & associations"]].map(([id,label])=><button key={id} className={`st-button ${section===id?"is-primary":"is-secondary"}`} aria-current={section===id?"page":undefined} onClick={()=>{setSection(id);const url=new URL(window.location.href);url.searchParams.set("townSection",id);window.history.replaceState(null,"",url.pathname+url.search);}}>{label}</button>)}</nav>
   {review&&<p>Administrator review is read-only.</p>}{error&&<p role="alert">{error} <button className="st-button is-secondary" onClick={()=>void reload().then(()=>setError("")).catch(e=>setError(e.message))}>Refresh saved creations</button></p>}{notice&&<p role="status">{notice}</p>}
   {!towns||!business?<p role="status">Loading your World’s creations...</p>:<>

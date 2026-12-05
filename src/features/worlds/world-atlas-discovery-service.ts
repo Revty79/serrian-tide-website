@@ -51,9 +51,10 @@ async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, acc
   const ids = [...new Set(accounts.filter(account => !account.branchId).map(account => account.id))];
   if (!ids.length || context.year !== undefined || context.review ||
       worldOrdinaryContent(context.worldId, context.ordinary) || !worldScopeAllowed(context.worldId, "atlas")) return [];
-  const capabilities = (await tx.execute<{ maps: boolean; appearances: boolean }>(
+  const capabilities = (await tx.execute<{ maps: boolean; appearances: boolean; structures: boolean }>(
     sql`select to_regclass('public.world_pixel_map') is not null maps,
-       to_regclass('public.world_pixel_appearance') is not null appearances`
+       to_regclass('public.world_pixel_appearance') is not null appearances,
+       to_regclass('public.world_pixel_structure_use') is not null structures`
   )).rows[0];
   if (!capabilities?.maps) return [];
   const requested = sql`any(${sql.param(ids)}::text[])`;
@@ -65,11 +66,15 @@ async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, acc
       and (m.geography_id=${requested} or exists (
         select 1 from jsonb_array_elements(coalesce(m.document->'geography','[]'::jsonb)) feature
         where feature->>'geographyId'=${requested}
-      ))
+      ) ${capabilities.structures ? sql`or exists (
+        select 1 from world_pixel_structure_use structure
+        where structure.map_id=m.id and structure.revision=m.revision and structure.world_id=m.world_id
+          and (structure.town_id=${requested} or structure.place_id=${requested} or structure.geography_id=${requested})
+      )` : sql``})
     order by m.name,m.id limit 65`
   )).rows;
   return bounded(candidates,64,"Atlas map selection").map(map => ({
-    id: map.id, name: map.name, relationship: map.linkedMap ? "Saved map for this place" : "Saved map feature linked to this place",
+    id: map.id, name: map.name, relationship: map.linkedMap ? "Saved map for this place" : "Linked through a saved feature or structure",
     href: worldContextUrl(context, { tab: "atlas", pixelMap: map.id, pixelMapExact: "1" })
   }));
 }

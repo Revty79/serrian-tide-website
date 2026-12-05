@@ -65,7 +65,7 @@ export function MapCanvas({ reader, onReady, onPointer, onCamera, onError, label
     }).catch(error => { if (!controller.signal.aborted) {initializing.current=false;setLoading("failed");callbacks.current.onError?.(error);} });
     return () => { controller.abort(); surface.current = null; applied.current = null; callbacks.current.onReady?.(null); };
   }, []);
-  return <div ref={element} role="region" aria-label={label} aria-busy={loading==="loading"||loading==="updating"} className="relative h-full min-h-80 w-full overflow-hidden rounded-lg border border-white/15 [&_canvas:focus-visible]:outline-2 [&_canvas:focus-visible]:outline-amber-200">
+  return <div ref={element} role="region" aria-label={label} aria-busy={loading==="loading"||loading==="updating"} className="relative h-full min-h-80 w-full overflow-hidden rounded-lg border border-white/15 has-[canvas:focus-visible]:outline-2 has-[canvas:focus-visible]:outline-amber-200">
     {(loading==="loading"||loading==="failed")&&<div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--st-surface)] p-6 text-center" role={loading==="failed"?"alert":"status"}>{loading==="failed"?"The map could not finish loading. Reload this page to retry; your saved work is retained.":"Loading map…"}</div>}
     {loading==="updating"&&<span className="sr-only" role="status">Updating the map view…</span>}
   </div>;
