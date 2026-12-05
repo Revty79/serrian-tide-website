@@ -71,6 +71,10 @@ The intermediate `996a62e6` deployment run refused when the appearance test matc
 
 The signed publisher for `ebc767c5` reached the real guided migration and recovery and then refused at `GUIDED_BUNDLED_STARTER_REGISTRY`. The launcher test still required the eleven earlier artwork collections after the household fixtures added the twelfth. It now requires each of the twelve named collections, exact PostgreSQL pins and all 36 served images. The signed refusal remains in `hosted-publisher-refusal-ebc767c5.log`. [Installed updater run](https://github.com/Revty79/serrian-tide-website/actions/runs/47563621127)
 
+At `595b1394`, the owned environment browser reran all 28 saved examples and exported PNG and one-page PDF across all 14 map families. The fitted siding stayed visible past the vehicle footprint. The latest run peaked at 16.8 ms pan p95 and 230,215,179 bytes sampled browser heap. This is a local browser measurement. The hosted image, physical-device, and printed proofs are tracked separately.
+
+The lantern-walk exercise exposed a discovery gap in Peoples. Selecting traditions filtered the library without showing how to make one. The matching creation button now sits by the filters for traditions, beliefs, languages, populations, cultures and civilizations while the user is editing. The ordinary view has no creation action. The private Project Earth profile reopened its saved person and place, and its visible Atlas link loaded the exact trailhead canvas. The new entry and the revised Europe and full-world relief are captured in the latest private Primary History source version. [Project Earth native coverage](atlas-v2-project-earth-coverage.md#lantern-walk-and-planetary-relief)
+
 ## Master completion register
 
 | Assignment | Present evidence | Work and disposition |

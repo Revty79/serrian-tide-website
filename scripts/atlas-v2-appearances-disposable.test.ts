@@ -295,6 +295,20 @@ async function main() {
         assert.deepEqual(errors, []);
         const forgery = await context.request.post(`${baseUrl}/api/worlds/${worldId}/pixel-maps?appearances=1`, { data: activate, headers: { Origin: "https://unrelated.invalid" } });
         assert.equal(forgery.status(), 403);
+        await account.getByRole("button",{name:"Close historical details",exact:true}).click();
+        await account.waitFor({state:"hidden"});
+        await page.getByRole("button",{name:"Peoples",exact:true}).click();
+        await page.getByLabel("Record family",{exact:true}).selectOption("tradition");
+        const addTradition=page.getByRole("button",{name:"Create tradition or practice",exact:true});
+        await addTradition.click();
+        const workshop=page.getByRole("dialog",{name:"Create tradition or practice",exact:true});
+        await workshop.getByRole("textbox",{name:"Name",exact:true}).fill("Harbour lantern walk");
+        await workshop.getByRole("button",{name:"Save record",exact:true}).click();
+        await workshop.waitFor({state:"hidden"});
+        await page.getByRole("article",{name:"World entity details",exact:true}).getByRole("heading",{name:"Harbour lantern walk",exact:true}).waitFor();
+        await page.getByRole("button",{name:"Ordinary knowledge preview",exact:true}).click();
+        await page.getByRole("button",{name:"Return to author knowledge",exact:true}).waitFor();
+        assert.equal(await addTradition.count(),0);
       } catch (error) {
         await page.screenshot({ path: `${evidence}/5a-appearance-native-failure.png`, fullPage: true });
         throw error;
