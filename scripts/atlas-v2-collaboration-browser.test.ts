@@ -68,7 +68,7 @@ async function main() {
         await chooseTile(owner,"Barrel");
         await showTool(owner,"object");
         await clickCell(owner,31,25);
-        await owner.getByText("Select and move objects",{exact:true}).click();
+        await owner.locator("summary").filter({hasText:/^Select and move objects$/}).click();
         await owner.getByLabel("Object at column 25, row 25",{exact:true}).check();
         await owner.getByLabel("Object at column 31, row 25",{exact:true}).check();
         await owner.getByLabel("Move columns",{exact:true}).fill("2");
@@ -77,6 +77,17 @@ async function main() {
         await owner.getByRole("button",{name:"Cancel preview",exact:true}).click();
         await owner.getByRole("button",{name:"Preview object move",exact:true}).click();
         await owner.getByRole("button",{name:"Apply object move",exact:true}).click();
+        await owner.getByRole("button",{name:"Add layer",exact:true}).click();
+        await owner.getByText("Rename or manage layer",{exact:true}).click();
+        await owner.getByLabel("Layer name",{exact:true}).fill("Yard furnishings");
+        await owner.getByRole("button",{name:"Rename layer",exact:true}).click();
+        await owner.getByLabel("Move columns",{exact:true}).fill("0");
+        await owner.getByLabel("Move rows",{exact:true}).fill("0");
+        await owner.getByRole("combobox",{name:"Move to layer",exact:true}).selectOption({label:"Yard furnishings"});
+        await owner.getByRole("button",{name:"Preview object move",exact:true}).click();
+        await owner.getByText("When applied, these objects will draw on Yard furnishings.",{exact:true}).waitFor();
+        await owner.getByRole("button",{name:"Apply object move",exact:true}).click();
+        await owner.getByLabel("Active layer",{exact:true}).selectOption({label:"Ground"});
         await chooseTile(owner,"Dirt");
         await showTool(owner,"fill");
         await clickCell(owner,22,22);
@@ -108,6 +119,9 @@ async function main() {
         await saveMap(owner,2);
         const saved=(await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document;
         assert.deepEqual(saved.objects.map((object:{x:number;y:number})=>[object.x,object.y]),[[27,28],[33,28]]);
+        const furnishingLayer=saved.layers.find((layer:{name:string})=>layer.name==="Yard furnishings");
+        assert.ok(furnishingLayer);
+        assert.deepEqual(saved.objects.map((object:{layer:string})=>object.layer),[furnishingLayer.id,furnishingLayer.id]);
         assert.equal(saved.protectedAreas[0].name,"Yard arrangement");
         assert.ok(Object.keys(saved.chunks).length>0,"The previewed fill was saved after explicit application");
 
@@ -183,7 +197,7 @@ async function main() {
     });
   },183);
   await writeFile(`${evidence}/5b-5c-authoring-collaboration.json`,JSON.stringify({passed:true,accounts:3,native:true}));
-  console.log("PASS native Atlas group moves, area protection, invitation, editing control, revision conflict, checkpoint and revocation");
+  console.log("PASS native Atlas group moves and layer changes, area protection, invitation, editing control, revision conflict, checkpoint and revocation");
 }
 
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -28,6 +28,7 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
       <PixelMapHelp topic="layers">
         <p>Layers are like transparent sheets over the same map. Pick the sheet you want to edit under <strong>Active layer</strong>.</p>
         <p>Use <strong>Add layer</strong> for something you may want to move or hide later. Rename or manage layer gives it a name. Use <strong>Move up</strong> or <strong>Move down</strong> to change what draws on top.</p>
+        <p>To move individual pieces without changing their positions, open <strong>Select and move objects</strong> in Properties and choose <strong>Move to layer</strong>.</p>
         <p>If a dungeon is covering your world map, select the dungeon’s layer and choose <strong>Move down</strong>. Hide a layer to take it out of view, or lock it to keep it safe from edits.</p>
       </PixelMapHelp>
     </div>

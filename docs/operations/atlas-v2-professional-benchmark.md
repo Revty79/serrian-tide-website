@@ -51,6 +51,10 @@ Changing the artwork on a saved path could retain tile references from the previ
 
 Illustrated biome edges now fade within their own painted outline, without cutting into the land beneath. Canvas and the exported image use the same falloff for forest, peaks, dunes and other interior biomes. The coast, original boundary selection and editable corners retain their distinct rendering. The owned 8,192 by 4,608 landscape showed the changed edges in the browser and in the rendered PNG. Its measured pan p95 was 18.1 ms and sampled heap was 97 MiB. Print and broader sustained zoom review remain open.
 
+Opening an exact Richfield version from one timeline while browsing another showed buttons for choosing it as the default or using it to make a new version. The server already refused those actions across timelines. The editor now identifies the out-of-timeline version and offers the valid timeline choices. The owned appearance browser test opened an exact version from outside its timeline, confirmed there were no invalid actions, then opened the base map and regained the creation option. The privacy help also explains that an active appearance belongs to a timeline and System Canon applies to a World.
+
+**Select and move objects** can now place a group on another named layer with zero positional offset. The preview checks protection, locks and overlaps. The saved market refit proved the ten fixtures kept their positions, orientation, artwork and anchors when moved between layers. The owned collaboration journey verified group transfer alongside the original invitation, recovery and revision checks.
+
 ## Master completion register
 
 | Assignment | Present evidence | Work and disposition |

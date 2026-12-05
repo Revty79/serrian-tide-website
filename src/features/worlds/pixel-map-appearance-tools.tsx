@@ -31,7 +31,9 @@ export function PixelMapAppearanceTools(props: Props) {
   const api = `/api/worlds/${worldId}/pixel-maps?${suffix}`;
   const endpoint = `${api}&appearances=1&timeline=${timelineId}`;
   const activeId = data?.activeId ?? locationId;
-  const choices = data?.appearances.filter(record => showArchived || !record.archived) ?? [];
+  const current = data?.appearances.find(record => record.id === mapId);
+  const choices = data?.appearances.filter(record => showArchived || !record.archived || record.id === mapId) ?? [];
+  const canChangeThisAppearance = canEdit && !!current && !current.archived;
   const label = (record: MapAppearance) => {
     const history = historyOptions.find(option => option.id === (record.eraId ?? record.entryId));
     return `${record.name}${record.id === locationId ? " (base map)" : ""}${record.id === activeId ? " (active)" : ""}${record.archived ? " (archived)" : ""}${history ? ` — ${history.label}` : ""}`;
@@ -95,13 +97,17 @@ export function PixelMapAppearanceTools(props: Props) {
     {pending && <p role="status">Working on map appearances…</p>}
     {data && <>
       <div className="flex flex-wrap items-end gap-2">
-        <label>Open appearance<select aria-label="Open appearance" className="st-control" value={mapId} disabled={pending || disabled} onChange={event => {
+        <label>Open appearance<select aria-label="Open appearance" className="st-control" value={current?.id ?? ""} disabled={pending || disabled} onChange={event => {
           const target = event.currentTarget.value;
           void run(async () => { if (await onOpen(target)) setCompared(undefined); });
-        }}>{choices.map(record => <option key={record.id} value={record.id}>{label(record)}</option>)}</select></label>
+        }}>
+          {!current&&<option value="" disabled>Choose a version from this timeline</option>}
+          {choices.map(record => <option key={record.id} value={record.id}>{label(record)}</option>)}
+        </select></label>
         {!ordinary && <label><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)}/> Include archived appearances</label>}
-        {canEdit && mapId !== activeId && <button type="button" className="st-button is-secondary" disabled={pending || disabled || !!retry} onClick={() => void run(activate)}>Make this the active appearance</button>}
+        {canChangeThisAppearance && mapId !== activeId && <button type="button" className="st-button is-secondary" disabled={pending || disabled || !!retry} onClick={() => void run(activate)}>Make this the active appearance</button>}
       </div>
+      {!current && <p>This saved version is outside this timeline. Choose a version from the list to set the default map or create an appearance here.</p>}
       {choices.some(record => record.id !== mapId) && <div className="flex flex-wrap items-end gap-2">
         <label>Compare with<select aria-label="Compare with" className="st-control" value={compareId} disabled={pending || disabled} onChange={event => setCompareId(event.target.value)}>
           <option value="">Choose an appearance</option>
@@ -109,7 +115,7 @@ export function PixelMapAppearanceTools(props: Props) {
         </select></label>
         <button type="button" className="st-button is-secondary" disabled={!compareId || pending || disabled} onClick={() => void run(compare)}>Compare saved appearances</button>
       </div>}
-      {canEdit && <details>
+      {canChangeThisAppearance && <details>
         <summary>Create an appearance</summary>
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void run(create); }}>
           <p className="w-full">Start with the open map’s saved revision {revision}.</p>

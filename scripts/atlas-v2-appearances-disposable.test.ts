@@ -167,6 +167,12 @@ async function main() {
     assert.deepEqual((await maps.getPixelMap(owner, worldId, expanded.mapId, 1)).document, base);
     await mkdir(evidence, { recursive: true });
     if (process.argv.includes("--browser")) await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, baseUrl) => {
+      const { changeTimeline } = await import("../src/features/worlds/branching-history-service");
+      const primary = (await worlds.getWorld(owner, worldId)).selectedTimeline;
+      const alternate = await changeTimeline(owner, worldId, {
+        action: "create", parentRevision: primary.revision,
+        draft: { parentId: timelineId, divergenceYear: 120, name: "Harbour planning timeline", description: "", explanation: "Keep the port plan separate from the primary history." },
+      });
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       const page = await context.newPage();
       const errors: string[] = [];
@@ -178,7 +184,8 @@ async function main() {
         await page.getByText("You are editing", { exact: true }).waitFor();
         await page.getByRole("region", { name: "Map canvas: Briarport", exact: true }).waitFor();
         await ready(page);
-        await page.getByText("Map appearances", { exact: true }).click();
+        const appearanceMenu = page.locator("summary").filter({ hasText: /^Map appearances$/ });
+        await appearanceMenu.click();
         await page.getByLabel("Open appearance", { exact: true }).selectOption(night.mapId);
         await page.getByRole("region", { name: "Map canvas: Briarport at night", exact: true }).waitFor();
         await ready(page);
@@ -218,6 +225,17 @@ async function main() {
         await page.getByRole("region", { name: "Map canvas: Briarport after the flood", exact: true }).waitFor();
         await page.goto(`${baseUrl}/worlds/${worldId}?tab=atlas&pixelMap=${locationId}`);
         await page.getByRole("region", { name: "Map canvas: Briarport after the flood", exact: true }).waitFor();
+        await page.goto(`${baseUrl}/worlds/${worldId}?tab=atlas&timeline=${alternate}&atlasTimeline=${alternate}&pixelMap=${created.id}&pixelMapExact=1`);
+        await page.getByRole("region", { name: "Map canvas: Briarport after the flood", exact: true }).waitFor();
+        await appearanceMenu.click();
+        await page.getByText("This saved version is outside this timeline.", { exact: false }).waitFor();
+        const openAppearance = page.getByLabel("Open appearance", { exact: true });
+        assert.equal(await openAppearance.inputValue(), "");
+        assert.equal(await page.getByRole("button", { name: "Make this the active appearance", exact: true }).count(), 0);
+        assert.equal(await page.getByText("Create an appearance", { exact: true }).count(), 0);
+        await openAppearance.selectOption(locationId);
+        await page.getByRole("region", { name: "Map canvas: Briarport", exact: true }).waitFor();
+        await page.getByText("Create an appearance", { exact: true }).waitFor();
         assert.deepEqual(errors, []);
         const forgery = await context.request.post(`${baseUrl}/api/worlds/${worldId}/pixel-maps?appearances=1`, { data: activate, headers: { Origin: "https://unrelated.invalid" } });
         assert.equal(forgery.status(), 403);

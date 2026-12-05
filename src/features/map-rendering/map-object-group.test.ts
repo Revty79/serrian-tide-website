@@ -33,6 +33,23 @@ test("reviewed object moves keep identities, group spacing and individual object
   assert.throws(() => reviewMapObjectMove(document, ids, 8, 0), /unlocked objects/);
 });
 
+test("selected objects can change layers in place while retaining their exact geometry", () => {
+  const {document,layer}=fixture();
+  const upper={id:crypto.randomUUID(),name:"Furnishings",visible:true,locked:false,opacity:1};
+  document.layers.push(upper);
+  const [first,second]=document.objects;
+  second.layer=upper.id;
+  second.x=first.x;
+  const moved=reviewMapObjectMove(document,[first.id,second.id],0,0,upper.id);
+  assert.equal(moved.overlapCount,2);
+  assert.deepEqual(moved.document.objects,[{...first,layer:upper.id},second,document.objects[2]]);
+  assert.equal(first.layer,layer);
+  document.protectedAreas=[{id:crypto.randomUUID(),layer:upper.id,name:"Sealed display",x:11,y:11,width:3,height:3}];
+  assert.throws(()=>reviewMapObjectMove(document,[first.id],0,0,upper.id),/Sealed display/);
+  upper.locked=true;
+  assert.throws(()=>reviewMapObjectMove(document,[first.id],0,0,upper.id),/visible, unlocked layer/);
+});
+
 test("protected cells and objects survive paint, replacement, crop, and an unsuccessful group move", async () => {
   const { document, layer, draft } = fixture();
   const id = document.objects[0].id;
