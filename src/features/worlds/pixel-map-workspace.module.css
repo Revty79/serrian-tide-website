@@ -23,7 +23,7 @@
 .availability { border-inline-start: 3px solid var(--st-warning); padding: .45rem .7rem; color: var(--st-text-soft); font-size: .9rem; }
 .helpButton { flex: 0 0 auto; display: inline-grid; place-items: center; width: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: 50%; font-size: 1rem; }
 .helpDialog { width: min(32rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.3rem; border: 1px solid var(--st-border-strong); border-radius: 1.15rem; background: var(--st-surface); color: var(--st-text); box-shadow: 0 1rem 3rem var(--st-shadow); overflow: auto; }
-.helpDialog::backdrop { background: rgb(0 0 0 / 62%); }
+.helpDialog::backdrop { background: color-mix(in srgb, var(--st-page) 75%, transparent); }
 .helpDialog h3 { margin: 0; font-size: 1.25rem; text-transform: capitalize; }
 .helpBody { display: grid; gap: .7rem; margin: .75rem 0 1rem; color: var(--st-text-soft); line-height: 1.5; }
 .helpBody p { margin: 0; }
