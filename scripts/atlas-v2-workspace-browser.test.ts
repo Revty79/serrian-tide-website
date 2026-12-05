@@ -55,6 +55,10 @@ async function main() {
     await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-map-type-help.png"});
     await page.keyboard.press("Escape");await typeDialog.waitFor({state:"hidden"});
     assert.equal(await mapTypeHelp.evaluate(el=>document.activeElement===el),true);
+    await familyPicker.selectOption("galaxy");
+    await page.getByLabel("Physical units",{exact:true}).selectOption("ly");
+    await page.getByLabel("Starting terrain",{exact:true}).selectOption("blank");
+    assert.equal(await page.getByLabel("Physical width",{exact:true}).inputValue(),"1");
     await page.getByLabel("New map name",{exact:true}).fill("Workspace village");
     await familyPicker.selectOption("tactical");
     await page.getByRole("button",{name:"Create map",exact:true}).click();

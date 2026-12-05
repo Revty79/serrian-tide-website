@@ -546,12 +546,12 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
           <div className={styles.sizeFields}>
             <label>Width in cells<input className="st-control" type="number" min={1} max={creationBounds.width} value={newWidth} onChange={event => setNewWidth(Number(event.target.value))}/></label>
             <label>Height in cells<input className="st-control" type="number" min={1} max={creationBounds.height} value={newHeight} onChange={event => setNewHeight(Number(event.target.value))}/></label>
-            {index.largeMaps && <label>Starting terrain<select className="st-control" value={newBackground} onChange={event => setNewBackground(event.target.value)}>
+            {index.largeMaps && <label>Starting terrain<select aria-label="Starting terrain" className="st-control" value={newBackground} onChange={event => setNewBackground(event.target.value)}>
               <option value="blank">Blank</option><option value="5">Deep ocean</option><option value="4">Water</option><option value="0">Grassland</option><option value="2">Sand</option><option value="11">Snow</option>
             </select></label>}
           </div>
           <div className={styles.creationExtras}>
-            {newFamily === "tactical" ? <p>Each square represents 3 feet by 3 feet.</p> : <label>Physical units<select className="st-control" value={newUnit} onChange={event => setNewUnit(event.target.value as typeof newUnit)}>
+            {newFamily === "tactical" ? <p>Each square represents 3 feet by 3 feet.</p> : <label>Physical units<select aria-label="Physical units" className="st-control" value={newUnit} onChange={event => setNewUnit(event.target.value as typeof newUnit)}>
               <option value="none">{newCelestial ? "Illustrative" : "No physical scale"}</option>
               {newCelestial ? <><option value="au">Astronomical units</option><option value="ly">Light-years</option></> : <><option value="m">Metres</option><option value="ft">Feet</option></>}
             </select></label>}
