@@ -100,14 +100,14 @@ async function main() {
         await page.getByText("Show this layer to draw on it.", { exact: true }).waitFor();
         await page.getByRole("button", { name: "Show layer", exact: true }).click();
         await chooseTile(page, "Shallow water");
-        await page.getByRole("button", { name: "Draw terrain", exact: true }).click();
+        await page.getByRole("button", { name: "Fill by points", exact: true }).click();
         for (const [x, y] of [[23, 17], [29, 13], [39, 15], [45, 23], [40, 30], [31, 33], [24, 27]]) await clickCell(page, x, y);
-        await page.getByRole("button", { name: "Finish outline", exact: true }).click();
+        await page.getByRole("button", { name: "Fill outlined area", exact: true }).click();
         assert.equal(await page.getByLabel("Round terrain corners", { exact: true }).isChecked(), true);
         await chooseTile(page, "Deep water");
-        await page.getByRole("button", { name: "Draw terrain", exact: true }).click();
+        await page.getByRole("button", { name: "Fill by points", exact: true }).click();
         for (const [x, y] of [[28, 19], [33, 16], [39, 18], [41, 23], [36, 28], [29, 26]]) await clickCell(page, x, y);
-        await page.getByRole("button", { name: "Finish outline", exact: true }).click();
+        await page.getByRole("button", { name: "Fill outlined area", exact: true }).click();
         await page.getByRole("button", { name: "brush", exact: true }).click();
         await chooseTile(page, "Pine");
         assert.equal(await page.getByRole("button", { name: "object", exact: true }).getAttribute("aria-pressed"), "true");

@@ -1,6 +1,6 @@
 import {joinNetwork,snapNetworkPoint,moveNetworkJunction} from "./map-network";
 import {mapDocument,type MapTileValue} from "./map-document";
-import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygonContains,segmentDistance,type MapGeographicFeature} from "./map-geography";
+import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygonContains,segmentDistance,type MapConstructionSketch,type MapGeographicFeature} from "./map-geography";
 import type {MapDraft,MapAutotile} from "./map-edit";
 import type {MapPoint} from "./model";
 import {extendFloorPath,floorPlanName,floorRectangle,openingRectangle,supportsFloorPlans,type FloorPlanRole} from "./floor-plan";
@@ -8,6 +8,29 @@ import {isCelestialFamily} from "./map-family";
 
 export type ConstructionTool="construct-route"|"move-junction"|"construct-terrain"|"construct-boundary"|"construct-label"|"construct-marker"|"select-feature"|"move-feature"|"move-vertex";
 export const constructionTools:readonly ConstructionTool[]=["construct-route","move-junction","construct-terrain","construct-boundary","construct-label","construct-marker","select-feature","move-feature","move-vertex"];
+
+export function terrainOutlinePointAt(sketch: MapConstructionSketch, point: MapPoint, tolerance: number, wrapWidth?: number) {
+ let closest: number | undefined;
+ let bestDistance = tolerance;
+ for (const [index, corner] of sketch.points.entries()) {
+  let dx = point.x - corner.x;
+  if (wrapWidth) dx -= Math.round(dx / wrapWidth) * wrapWidth;
+  const distance = Math.hypot(dx, point.y - corner.y);
+  if (distance <= bestDistance) { closest = index; bestDistance = distance; }
+ }
+ return closest;
+}
+
+export function moveTerrainOutlinePoint(sketch: MapConstructionSketch, index: number, point: MapPoint, document: MapDraft["document"]): MapConstructionSketch {
+ const original = sketch.points[index];
+ const { width, height, wrapEastWest } = document;
+ if (!original || point.x < 0 || point.x > width || point.y < 0 || point.y > height) return sketch;
+ const x = point.x + (wrapEastWest ? Math.round((original.x - point.x) / width) * width : 0);
+ const y = point.y;
+ if (x < -width || x > width * 2 || sketch.points.some(corner => corner.x === x && corner.y === y)) return sketch;
+ const points = sketch.points.map((corner, at) => at === index ? {x, y} : corner);
+ return { ...sketch, points };
+}
 export function editFeature(draft:MapDraft,id:string,update:(feature:MapGeographicFeature)=>MapGeographicFeature|null):MapDraft{
  const feature=draft.document.geography?.find(f=>f.id===id);if(!feature||draft.document.layers.find(l=>l.id===feature.layer)?.locked)throw Error("Choose a geographic feature on an unlocked layer.");
  const changed=update(structuredClone(feature));return{...draft,document:mapDocument.parse({...draft.document,geography:draft.document.geography!.flatMap(f=>f.id===id?changed?[changed]:[]:[f])})};
@@ -40,7 +63,7 @@ export function featurePointer(draft:MapDraft,tool:ConstructionTool,layer:string
 export function finishFeature(draft:MapDraft):{draft:MapDraft;id:string}{
  const sketch=draft.sketch;if(!sketch)throw Error("Click the map to start a feature.");
  if(sketch.floorPlan==="room")throw Error("Choose the opposite corner on the map to finish the room.");
- if(sketch.floorPlan&&!draft.document.layers.some(layer=>layer.id===sketch.layer&&layer.visible&&!layer.locked))throw Error("Show and unlock the retained path's layer before finishing it.");
+ if(!draft.document.layers.some(layer=>layer.id===sketch.layer&&layer.visible&&!layer.locked))throw Error("Show and unlock the outline's layer before finishing it.");
  const hidden=!!sketch.hiddenFloorPlan;
  const id=crypto.randomUUID(),common={id,layer:sketch.layer,name:hidden?"Secret passage":sketch.floorPlan?floorPlanName(sketch.floorPlan):sketch.kind==="label"?"New label":"New "+sketch.kind,classification:hidden?"Secret passage":"",geographyId:null,visible:true,protected:hidden,minZoom:.00001,maxZoom:8,...(sketch.floorPlan?{floorPlan:{role:sketch.floorPlan}}:{})};
  const sky=isCelestialFamily(draft.document.family);

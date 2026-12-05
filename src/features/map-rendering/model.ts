@@ -35,6 +35,7 @@ export interface MapRenderReader {
   readonly layers: readonly MapRenderLayer[];
   readonly objects: readonly MapRenderObject[];
   readonly geography?:readonly MapGeographicFeature[];
+  readonly terrainOutlinePoints?: readonly MapPoint[];
   /** Exact rectangles made from the saved chunk runs, in logical cells. */
   readonly overviewChunks?: Readonly<Record<string,string>>;
   readonly overviewBodies?: ReadonlySet<string>;
@@ -55,6 +56,7 @@ export type MapSurfaceStats = Readonly<{
 }>;
 export interface MapSurface {
   preview?(object:MapRenderObject|null,invalid?:boolean):void;
+  previewTerrainOutline?(points: readonly MapPoint[] | null): void;
   replace(reader: MapRenderReader): Promise<void>;
   fit(): void;
   center(point?: MapPoint): void;

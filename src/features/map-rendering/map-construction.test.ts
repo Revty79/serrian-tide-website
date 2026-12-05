@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import test from "node:test";
 import {emptyMap,mapChunk,mapDocument,mapReader} from "./map-document";
 import {draftTile,paintMap,mapHash,type MapDraft} from "./map-edit";
-import {editFeature,featurePointer,finishFeature,floorPlanPointer} from "./map-construction";
+import {editFeature,featurePointer,finishFeature,floorPlanPointer,moveTerrainOutlinePoint,terrainOutlinePointAt} from "./map-construction";
 import {portableConstruction} from "./map-construction-library";
 import {changeLayer,resizeMap} from "./map-operations";
 import {featurePoints} from "./map-geography";
@@ -35,6 +35,20 @@ test("wrapped terrain and short brush strokes cross the seam without painting ac
  assert.deepEqual(wrappedMapAreas(4096,{x0:4093,y0:39,x1:4099,y1:41}),[{x0:4093,y0:39,x1:4095,y1:41},{x0:0,y0:39,x1:3,y1:41}]);
  assert.deepEqual(wrappedMapAreas(4096,{x0:-3,y0:39,x1:3,y1:41}),[{x0:4093,y0:39,x1:4095,y1:41},{x0:0,y0:39,x1:3,y1:41}]);
  const fractional=wrappedMapAreas(4096,{x0:.75,y0:0,x1:32.25,y1:32});assert.equal(fractional[0].x1,32.25);
+
+ let draft: MapDraft = base;
+ for (const point of [{x:4090,y:20},{x:6,y:20},{x:6,y:80},{x:4090,y:80}]) draft=featurePointer(draft,"construct-terrain",layer,[point],grass,undefined,1).draft;
+ const sketch=draft.sketch!;
+ assert.equal(terrainOutlinePointAt(sketch,{x:6,y:20},1,4096),1);
+ assert.equal(terrainOutlinePointAt(sketch,{x:2000,y:20},1,4096),undefined);
+ const moved=moveTerrainOutlinePoint(sketch,1,{x:4095,y:25},draft.document);
+ assert.deepEqual(moved.points[1],{x:4095,y:25});
+ assert.deepEqual(sketch.points[1],{x:4102,y:20});
+ assert.equal(moveTerrainOutlinePoint(sketch,1,{x:4090,y:20},draft.document),sketch);
+ assert.equal(moveTerrainOutlinePoint(sketch,1,{x:10,y:-1},draft.document),sketch);
+ const filled=finishFeature({...draft,sketch:moved}).draft;
+ assert.equal(draftTile(filled,layer,4094,40)?.frame,grass.frame);
+ assert.equal(draftTile(filled,layer,2000,40)?.frame,water.frame);
 });
 test("outlines recover independently, reject degenerate completion, and retain exact points after failed moves",async()=>{
  const base=world(),layer=base.document.layers[0].id,unfinished=featurePointer(base,"construct-terrain",layer,[{x:12,y:12}],sand,undefined,1).draft;assert.throws(()=>finishFeature(unfinished));

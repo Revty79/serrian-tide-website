@@ -33,6 +33,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   let overview: PhaserTypes.GameObjects.Image | undefined, overviewTexture: PhaserTypes.Textures.CanvasTexture | undefined;
   let lines: PhaserTypes.GameObjects.Graphics, showGrid = false, overviewMode = false;
   let geographicLines:PhaserTypes.GameObjects.Graphics,placementLines:PhaserTypes.GameObjects.Graphics;
+  let outlineLines: PhaserTypes.GameObjects.Graphics | undefined;
+  let outlinePreview: readonly MapPoint[] | null = null;
   let placement:{object:import("./model").MapRenderObject;invalid:boolean}|null=null;
   const placementSprites:PhaserTypes.GameObjects.Image[]=[];
   const geographicDecorations=new Map<string,PhaserTypes.GameObjects.Text|PhaserTypes.GameObjects.Image>();
@@ -303,6 +305,26 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
     for(const[key,item]of geographicDecorations)if(!wanted.has(key)){item.destroy();geographicDecorations.delete(key);}
   }
+  function renderTerrainOutline() {
+    outlineLines?.clear();
+    const points = outlinePreview ?? reader.terrainOutlinePoints;
+    if (!points?.length) return;
+    const outline = outlineLines ??= scene.add.graphics().setDepth(10004);
+    const zoom = camera().zoom;
+    for (const offset of reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0]) {
+      if (points.length > 1) {
+        outline.lineStyle(2 / zoom, 0xf2d27b, 1).beginPath();
+        outline.moveTo((points[0].x + offset) * cell, points[0].y * cell);
+        for (const point of points.slice(1)) outline.lineTo((point.x + offset) * cell, point.y * cell);
+        if (points.length > 2) outline.closePath().fillStyle(0xf2d27b, .16).fillPath();
+        outline.strokePath();
+      }
+      for (const point of points) {
+        outline.fillStyle(0xf2d27b, 1).fillCircle((point.x + offset) * cell, point.y * cell, 6 / zoom);
+        outline.fillStyle(0x171b16, 1).fillCircle((point.x + offset) * cell, point.y * cell, 3 / zoom);
+      }
+    }
+  }
   function renderPlacement(){
     placementLines?.clear();for(const sprite of placementSprites)sprite.destroy();placementSprites.length=0;if(!placement||closed)return;
     const{object,invalid}=placement,art=artwork.get(object.tile.artwork);if(!art)return;const pose=objectDrawing(object),b=structureBounds(object);
@@ -317,7 +339,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
-      const previous=reader;reader = next;placement=null;renderPlacement(); clearChunks(); clearSprites(); await loadArtwork();
+      const previous=reader;reader = next;placement=null;renderPlacement();
+      if (previous.terrainOutlinePoints !== next.terrainOutlinePoints) { outlinePreview = null; renderTerrainOutline(); }
+      clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
       await buildOverview(sequence,previous); chunkRevision = next.revision; cameraSignature = "";
     });
@@ -374,7 +398,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
       if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
-      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography();renderPlacement(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
+      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
   }
   const scene: PhaserTypes.Scene = new MapScene();
@@ -391,6 +415,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   return {
     overviewImage:()=>overviewTexture?(overviewUrl??=overviewTexture.canvas.toDataURL("image/png")):null,
     preview:(object,invalid=false)=>{if(closed)return;placement=object?{object,invalid}:null;renderPlacement();},
+    previewTerrainOutline: points => { if (!closed) { outlinePreview = points; renderTerrainOutline(); } },
     replace, fit, center: point => camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell),
     zoom, grid: visible => { showGrid = visible; cameraSignature="";renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {

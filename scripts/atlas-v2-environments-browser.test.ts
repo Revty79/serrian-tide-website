@@ -43,7 +43,7 @@ async function useCollection(page:Page, slug:string){
 async function pathway(page:Page, tool:string, points:readonly Point[], name:string, floor=false){
   await button(page,tool).click();
   for(const [x,y] of points)await clickCell(page,x,y);
-  await button(page,floor?"Finish path":"Finish outline").click();
+  await button(page,floor ? "Finish path" : tool === "Fill by points" ? "Fill outlined area" : "Finish outline").click();
   await label(page,"Feature name").fill(name);
 }
 
@@ -270,13 +270,13 @@ async function main(){
         const planetId=await start("Caldera planetary map","world","5");
         await useCollection(page,"terrain");
         await chooseTile(page,"Deciduous forest");
-        await pathway(page,"Draw terrain",[[15,15],[24,12],[31,9],[44,13],[48,18],[44,22],[50,27],[46,32],[38,36],[27,35],[23,30],[16,33],[13,26],[18,22]],"Windward continent");
+        await pathway(page,"Fill by points",[[15,15],[24,12],[31,9],[44,13],[48,18],[44,22],[50,27],[46,32],[38,36],[27,35],[23,30],[16,33],[13,26],[18,22]],"Windward continent");
         await chooseTile(page,"Snowy tundra");
-        await pathway(page,"Draw terrain",[[6,7],[10,4],[20,4],[26,5],[36,7],[27,10],[22,12],[12,11]],"Polar shore");
+        await pathway(page,"Fill by points",[[6,7],[10,4],[20,4],[26,5],[36,7],[27,10],[22,12],[12,11]],"Polar shore");
         await chooseTile(page,"Desert dunes");
-        await pathway(page,"Draw terrain",[[19,23],[27,22],[33,25],[29,31],[20,29]],"Red Salt Desert");
+        await pathway(page,"Fill by points",[[19,23],[27,22],[33,25],[29,31],[20,29]],"Red Salt Desert");
         await chooseTile(page,"Coastal shallows");
-        await pathway(page,"Draw terrain",[[30,15],[35,14],[38,17],[36,20],[31,19]],"Lighthouse Lake");
+        await pathway(page,"Fill by points",[[30,15],[35,14],[38,17],[36,20],[31,19]],"Lighthouse Lake");
         await linkParent(page,system,[41,25],"Caldera");
         const planet=await finish(planetId,"Caldera planetary map");
 
@@ -306,7 +306,7 @@ async function main(){
         const continentId=await start("Windward continent","continental","5");
         await useCollection(page,"terrain");
         await chooseTile(page,"Agricultural fields");
-        await pathway(page,"Draw terrain",[[10,14],[28,8],[43,11],[51,24],[38,37],[16,33]],"Eastern basin");
+        await pathway(page,"Fill by points",[[10,14],[28,8],[43,11],[51,24],[38,37],[16,33]],"Eastern basin");
         await useCollection(page,"settlement");
         await marker(page,"Mountain ridge marker",[27,17],"Greywall Range");
         await linkParent(page,planet,[25,20],"Windward continent");
@@ -315,7 +315,7 @@ async function main(){
         const regionId=await start("Eastern basin","regional","0");
         await useCollection(page,"terrain");
         await chooseTile(page,"Coastal shallows");
-        await pathway(page,"Draw terrain",[[39,9],[55,12],[57,36],[42,39],[36,25]],"Eastern harbour");
+        await pathway(page,"Fill by points",[[39,9],[55,12],[57,36],[42,39],[36,25]],"Eastern harbour");
         await useCollection(page,"settlement");
         await marker(page,"Fortified tower",[24,24],"Lanternhaven");
         await linkParent(page,continent,[27,24],"Eastern basin");
@@ -435,10 +435,10 @@ async function main(){
         const caveId=await start("Caverns below Windward","underground");
         await useCollection(page,"terrain");
         await chooseTile(page,"Slate cavern floor");
-        await pathway(page,"Draw terrain",[[15,16],[27,11],[43,14],[50,24],[38,36],[22,32]],"Broken slate cave");
+        await pathway(page,"Fill by points",[[15,16],[27,11],[43,14],[50,24],[38,36],[22,32]],"Broken slate cave");
         await label(page,"Round terrain corners").check();
         await chooseTile(page,"Coastal shallows");
-        await pathway(page,"Draw terrain",[[26,22],[38,19],[40,24],[33,31],[25,28]],"Flooded floor");
+        await pathway(page,"Fill by points",[[26,22],[38,19],[40,24],[33,31],[25,28]],"Flooded floor");
         await useCollection(page,"underground");
         await object(page,"Cavern spires",[20,22]);
         await object(page,"Mine cart",[43,24]);
@@ -540,7 +540,7 @@ async function main(){
         const tacticalId=await start("Rail crossing tactical yard","tactical");
         await useCollection(page,"terrain");
         await chooseTile(page,"Industrial floor");
-        await pathway(page,"Draw terrain",[[19,14],[43,14],[43,31],[19,31]],"Restricted maintenance yard");
+        await pathway(page,"Fill by points",[[19,14],[43,14],[43,31],[19,31]],"Restricted maintenance yard");
         await expand(page.getByText("Area properties",{exact:true}));
         await label(page,"Passability").selectOption("blocked");
         await label(page,"Environmental hazard").fill("Exposed electrical trench.");
