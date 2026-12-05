@@ -1,11 +1,5 @@
 import type {MapDocument} from "@/features/map-rendering/map-document";
-
-function formatMapDistance(amount:number,unit:NonNullable<MapDocument["calibration"]>["unit"]){
- const [display,suffix]:[number,string]=unit==="m"&&amount>=1000?[amount/1000,"km"]
-  :unit==="ft"&&amount>=5280?[amount/5280,"mi"]
-  :[amount,unit==="au"?"AU":unit];
- return `${display.toLocaleString(undefined,{maximumSignificantDigits:4})} ${suffix}`;
-}
+import {formatMapDistance} from "@/features/map-rendering/map-scale";
 
 export function PixelMapScale({document,zoom}:{document:MapDocument;zoom:number}){
  if(!document.calibration)return <span>Uncalibrated · no physical distances</span>;

@@ -98,6 +98,7 @@ async function main() {
     assert.notDeepEqual(refereePng.bytes,png.bytes);
     const vector = await renderPixelMapOutput(player,{...options,format:"svg"});
     assert.match(vector.bytes.toString(),/data:image\/png;base64,/);
+    assert.match(vector.bytes.toString(), /Each map cell represents 3 ft by 3 ft\./);
     assert.doesNotMatch(vector.bytes.toString(),/Private shaft|sheet0f15/);
     await writeFile(`${evidence}/5d-player-print-map.svg`,vector.bytes);
     const jpeg = await renderPixelMapOutput(player,{...options,format:"jpeg"});
@@ -117,13 +118,17 @@ async function main() {
 
     const worldMap = emptyMap(randomUUID(),"world",32768,16384);
     worldMap.layers[0].background={artwork:"starter",frame:0};
+    worldMap.calibration = { unit: "m", x: 40_075_000 / 32768, y: 20_004_000 / 16384 };
     const overviewId = randomUUID();
     await create(overviewId,"Wide world overview",worldMap);
     const overview = {...options,mapId:overviewId,area:{x:0,y:0,width:32768,height:16384},grid:false,longEdge:1024};
     await assert.rejects(preparePixelMapExport(owner,worldId,overview),/smaller detail area/);
     const wide = {...overview,rendering:"overview" as const};
-    const compressed = await renderPixelMapOutput(await preparePixelMapExport(owner,worldId,wide),wide);
+    const worldSource = await preparePixelMapExport(owner, worldId, wide);
+    const compressed = await renderPixelMapOutput(worldSource,wide);
     assert.equal((await sharp(compressed.bytes).metadata()).width,1024);
+    const worldVector = await renderPixelMapOutput(worldSource, { ...wide, format: "svg" });
+    assert.match(worldVector.bytes.toString(), /Each map cell represents 1\.223 km by 1\.221 km\./);
     await writeFile(`${evidence}/5d-large-world-overview.png`,compressed.bytes);
 
     const zip = await exportPixelMapPackage(owner,worldId,mapId,1);

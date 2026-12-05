@@ -206,6 +206,40 @@ await withAtlasV2Database(async fixture=>{
    const throughStructure=townProfile.getByRole("link",{name:"Open Port Vey practice map in Atlas",exact:true});
    await throughStructure.waitFor();
    assert.equal(new URL((await throughStructure.getAttribute("href"))!,page.url()).searchParams.get("pixelMap"),townMap);
+
+   const shops=page.getByRole("button",{name:"Shops",exact:true});
+   await shops.click();
+   await page.getByRole("button",{name:"Create Shop",exact:true}).click();
+   const shopEditor=page.getByRole("dialog",{name:"Create Shop",exact:true});
+   const shopName="Port Vey trade kiosk";
+   await shopEditor.getByLabel("Shop name",{exact:true}).fill(shopName);
+   await shopEditor.getByRole("button",{name:"Towns & entrances",exact:true}).click();
+   await shopEditor.getByLabel("Initial Town (optional)",{exact:true}).selectOption(townId);
+   await shopEditor.getByRole("button",{name:"Save and close",exact:true}).click();
+   const shopProfile=page.getByRole("heading",{name:shopName,exact:true}).locator("xpath=ancestor::article[1]");
+   const finders=shopProfile.locator("summary").filter({hasText:/^Find in Atlas$/u});
+   await finders.first().click();
+   await shopProfile.getByText(/No geographic relationship or map representation is established/u).waitFor();
+
+   await page.goto(`${base}/worlds/${worldId}?tab=atlas&pixelMap=${townMap}&pixelMapExact=1`);
+   const object=page.getByLabel("Selected object",{exact:true});
+   const wellOption=object.locator("option").filter({hasText:/^Public well/u});
+   await wellOption.waitFor({state:"attached"});
+   await object.selectOption((await wellOption.getAttribute("value"))!);
+   const shopChoice=page.getByLabel("Structure Shop",{exact:true});
+   await shopChoice.selectOption({label:`${shopName} · location/place`});
+   await page.getByRole("button",{name:"Save changes",exact:true}).click();
+   await page.getByRole("toolbar",{name:"Map view and history",exact:true}).getByRole("status").filter({hasText:/^Saved.*revision 3$/u}).waitFor();
+   await workspace.getByRole("button",{name:"Towns",exact:true}).click();
+   await shops.click();
+   for(const finder of await finders.all()){
+     if(await finder.locator("..").getAttribute("open")===null)await finder.click();
+     const linkedMap=finder.locator("..").getByRole("link",{name:"Open Port Vey practice map in Atlas",exact:true});
+     await linkedMap.waitFor();
+     assert.equal(new URL((await linkedMap.getAttribute("href"))!,page.url()).searchParams.get("pixelMap"),townMap);
+   }
+   assert.equal(await finders.count(),2);
+   groups.push("Shop and branch Find in Atlas follow the saved current structure; sharing its Town alone reveals no map");
    groups.push("actual 32768 by 16384 planet with independent calibration, one visible world at widescreen fit and seamless east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-failure.png"});console.error("Native page errors",errors);throw error;}finally{await context.close();}
  });

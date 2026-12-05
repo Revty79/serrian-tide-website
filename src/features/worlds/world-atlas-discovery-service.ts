@@ -49,7 +49,8 @@ type Permissions = { ownerId: string; archived: boolean; review: boolean; ordina
 
 async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, accounts: PlaceAccount[]) {
   const ids = [...new Set(accounts.filter(account => !account.branchId).map(account => account.id))];
-  if (!ids.length || context.year !== undefined || context.review ||
+  const branchIds = [...new Set(accounts.flatMap(account => account.branchId ? [account.branchId] : []))];
+  if ((!ids.length && !branchIds.length) || context.year !== undefined || context.review ||
       worldOrdinaryContent(context.worldId, context.ordinary) || !worldScopeAllowed(context.worldId, "atlas")) return [];
   const capabilities = (await tx.execute<{ maps: boolean; appearances: boolean; structures: boolean }>(
     sql`select to_regclass('public.world_pixel_map') is not null maps,
@@ -69,7 +70,14 @@ async function pixelGeographyMaps(tx: HistoryTx, context: WorldAtlasContext, acc
       ) ${capabilities.structures ? sql`or exists (
         select 1 from world_pixel_structure_use structure
         where structure.map_id=m.id and structure.revision=m.revision and structure.world_id=m.world_id
-          and (structure.town_id=${requested} or structure.place_id=${requested} or structure.geography_id=${requested})
+          and (structure.town_id=${requested} or structure.place_id=${requested} or structure.geography_id=${requested}
+            ${branchIds.length ? sql`or exists (
+              select 1 from world_shop_location branch
+              where branch.id=any(${sql.param(branchIds)}::text[]) and branch.world_id=structure.world_id
+                and branch.shop_id=structure.shop_id and branch.town_id=structure.town_id
+                and branch.removed_at is null
+                and (branch.place_id is null or structure.place_id is null or branch.place_id=structure.place_id)
+            )` : sql``})
       )` : sql``})
     order by m.name,m.id limit 65`
   )).rows;

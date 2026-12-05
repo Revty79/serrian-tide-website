@@ -5,6 +5,7 @@ import { objectDrawing } from "@/features/map-rendering/model";
 import type { MapTileValue } from "@/features/map-rendering/map-document";
 import { terrainOutline } from "@/features/map-rendering/map-geography";
 import { sameTile } from "@/features/map-rendering/map-edit";
+import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
 import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
 import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
@@ -111,9 +112,12 @@ function paint(source: Source, options: PixelMapExportOptions, area: PixelExport
 
 function linesFor(source: Source, options: PixelMapExportOptions) {
   const scale = source.document.calibration;
+  const scaleText = scale
+    ? `Each map cell represents ${formatMapDistance(scale.x, scale.unit, "en-US")} by ${formatMapDistance(scale.y, scale.unit, "en-US")}.`
+    : "Illustrative map. No physical distance is assigned.";
   const range = options.area;
   return [
-    ...(options.scale ? [scale ? `One logical cell represents ${scale.x} by ${scale.y} ${scale.unit}.` : "Illustrative map. No physical distance is assigned."] : []),
+    ...(options.scale ? [scaleText] : []),
     ...(options.legend ? [`Saved ${options.rendering} · ${range.width} by ${range.height} cells · ${options.grid ? "Grid shows each logical cell" : "Cell grid hidden"}`] : []),
     ...source.credits,
   ];
