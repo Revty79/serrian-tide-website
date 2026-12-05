@@ -38,14 +38,22 @@ export function editFeature(draft:MapDraft,id:string,update:(feature:MapGeograph
 export function featureAt(draft:MapDraft,layer:string,point:MapPoint,tolerance:number){
  return[...(draft.document.geography??[])].reverse().find(f=>{if(!f.visible||f.layer!==layer)return false;const points=featurePoints(f),b=featureBounds(f),at={...point,x:point.x+(draft.document.wrapEastWest?Math.round(((b.x0+b.x1)/2-point.x)/draft.document.width)*draft.document.width:0)};return f.kind==="terrain"&&polygonContains(terrainOutline(f),at.x,at.y)||points.some(p=>Math.hypot(p.x-at.x,p.y-at.y)<=tolerance)||points.slice(1).some((p,n)=>segmentDistance(at,points[n],p)<=tolerance);});
 }
-export function featurePointer(draft:MapDraft,tool:ConstructionTool,layer:string,points:readonly MapPoint[],tile:MapTileValue,selected:string|undefined,tolerance:number,options?:{routeWidth?:number;snapRoutes?:boolean;roundTerrain?:boolean;transition?:MapAutotile}):{draft:MapDraft;selected?:string}{
+export function featurePointer(draft:MapDraft,tool:ConstructionTool,layer:string,points:readonly MapPoint[],tile:MapTileValue,selected:string|undefined,tolerance:number,options?:{routeWidth?:number;snapRoutes?:boolean;roundTerrain?:boolean;transition?:MapAutotile;terrainProjection?:MapPoint}):{draft:MapDraft;selected?:string}{
  if(draft.document.layers.find(l=>l.id===layer)?.locked)throw Error("Unlock the layer before constructing geography.");
  const point=points.at(-1)!;if(point.y<0||point.y>draft.document.height||point.x<0||point.x>draft.document.width)return{draft,selected};
  if(tool.startsWith("construct-")){
   const kind=tool.slice(10) as "terrain"|"route"|"boundary"|"label"|"marker";
   if(draft.sketch&&(draft.sketch.floorPlan||draft.sketch.kind!==kind||draft.sketch.layer!==layer))throw Error("Finish or cancel the retained outline before starting another kind or layer.");
   const next=[...(draft.sketch?.points??[])],previous=next.at(-1);let x=point.x;
-  if(previous&&draft.document.wrapEastWest)x+=Math.round((previous.x-x)/draft.document.width)*draft.document.width;
+  if (kind === "terrain" && draft.document.wrapEastWest && options?.terrainProjection) {
+   // Keep the copy of the map the author actually clicked. The shortest
+   // wrapped segment can invert an outline spanning more than half a world.
+   x = Math.floor(options.terrainProjection.x);
+   const width = draft.document.width;
+   if (x < -width || x > 2 * width) return { draft, selected };
+   const extent = [...next.map(point => point.x), x];
+   if (Math.max(...extent) - Math.min(...extent) > width) throw Error("Keep the outline within one width of the world map.");
+  } else if(previous&&draft.document.wrapEastWest)x+=Math.round((previous.x-x)/draft.document.width)*draft.document.width;
   if(next.length>=128)throw Error("Finish this outline; it has reached 128 corners.");const snapping=draft.sketch?.snapRoutes??options?.snapRoutes??true,chosenTransition=draft.sketch?draft.sketch.transition:options?.transition;const placed={x,y:point.y};next.push(kind==="route"&&snapping?snapNetworkPoint(draft.document,layer,placed,tolerance):placed);
   return{draft:{...draft,sketch:{kind,layer,points:next,tile:draft.sketch?.tile??tile,...(kind==="terrain"&&(draft.sketch?draft.sketch.smooth:options?.roundTerrain)?{smooth:true}:{}),...(kind==="route"?{width:draft.sketch?.width??options?.routeWidth??3,snapRoutes:snapping,...(chosenTransition?{transition:{...(chosenTransition.interiorFrame!==undefined?{interiorFrame:chosenTransition.interiorFrame}:{}),frames:[...chosenTransition.frames],...(chosenTransition.turns?{turns:[...chosenTransition.turns]}:{})}}:{})}:{})}},selected};
  }

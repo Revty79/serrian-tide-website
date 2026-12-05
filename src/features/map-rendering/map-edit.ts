@@ -2,6 +2,7 @@ import { compressChunk, emptyMap, expandChunk, expandChunkMask, compressOverlayC
 import {MapTerrainIndex,type MapConstructionSketch} from "./map-geography";
 import type { MapPoint } from "./model";
 import { requireUnprotectedArea } from "./map-edit-protection";
+import { isGeographicOverview } from "./map-family";
 
 export type MapDraft = { document: MapDocument; bodies: Record<string, MapChunk>; baseChunks?: MapDocument["chunks"]; sketch?:MapConstructionSketch };
 export type PaintTool = "brush" | "erase" | "reset" | "fill" | "line" | "rectangle" | "outline";
@@ -12,6 +13,7 @@ type PaintProgress = {
  signal?: AbortSignal;
  onProgress?: (visited: number) => void;
  readFillChunk?: (hash: string, point: MapPoint) => Promise<MapChunk>;
+ allowBackgroundFill?: boolean;
 };
 
 function editLimit(): never {
@@ -174,6 +176,14 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   const firstHash = missingBody(first.x, first.y);
   if (firstHash) await loadFillBody(firstHash, first.x, first.y);
   const target = sample(first.x,first.y); if (sameTile(target, tile)) return draft;
+  if (progress?.allowBackgroundFill && width * height > MAX_EDIT_CELLS && !rule
+    && !Object.keys(draft.document.chunks).some(key => key.startsWith(`${layer}:`))
+    && !draft.document.geography?.some(feature => feature.layer === layer && feature.visible && (feature.kind === "terrain" || feature.kind === "route"))) {
+   const layers = draft.document.layers.map(entry => entry.id === layer ? { ...entry, background: tile } : entry);
+   if (!layers.some(entry => entry.id === layer && entry.visible && !entry.locked)) throw Error("Choose a visible, unlocked layer.");
+   requireUnprotectedArea(draft.document, layer, { x0: 0, y0: 0, x1: width, y1: height });
+   return { ...draft, document: mapDocument.parse({ ...draft.document, layers }) };
+  }
   const queue = [first.y * width + first.x], seen = new Set(queue);
   for (let read = 0; read < queue.length; read++) {
    const n = queue[read], x = n % width, y = Math.floor(n / width);
@@ -186,7 +196,10 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
     const hash = missingBody(xx, yy);
     if (hash) await loadFillBody(hash, xx, yy);
     if (sameTile(sample(xx,yy), target)) {
-     if (queue.length === MAX_EDIT_CELLS) editLimit();
+     if (queue.length === MAX_EDIT_CELLS) {
+      if (progress?.allowBackgroundFill && isGeographicOverview(draft.document.family)) throw Error("This connected area is too large to fill cell by cell. Choose Fill by points, trace its edge, then choose Fill outlined area. Your draft is intact.");
+      editLimit();
+     }
      seen.add(next); queue.push(next);
     }
    }

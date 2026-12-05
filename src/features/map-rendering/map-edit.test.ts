@@ -52,3 +52,20 @@ test("fill loads missing pinned chunks on demand and leaves the resident draft u
  assert.strictEqual(resident.document, full.document);
  assert.deepEqual(resident.bodies, {});
 });
+
+test("world-size uniform fill changes one layer background and preserves the source and protected areas", async () => {
+ const layer = randomUUID(), document = emptyMap(layer, "world", 32768, 16384);
+ document.wrapEastWest = true;
+ const original: MapDraft = { document, bodies: {} };
+ const fill = (draft: MapDraft) => paintMap(draft, layer, "fill", [{ x: 24000, y: 8000 }], tile, 1, undefined, { allowBackgroundFill: true });
+ const result = await fill(original);
+ assert.deepEqual(result.document.layers[0].background, tile);
+ assert.deepEqual(draftTile(result, layer, 32767, 16383), tile);
+ assert.deepEqual(result.document.chunks, {});
+ assert.deepEqual(result.bodies, {});
+ assert.equal(original.document.layers[0].background, undefined);
+ const protectedMap = structuredClone(original);
+ protectedMap.document.protectedAreas = [{ id: randomUUID(), name: "Protected shore", layer, x: 0, y: 0, width: 1, height: 1 }];
+ await assert.rejects(fill(protectedMap), /Protected shore/);
+ assert.equal(protectedMap.document.layers[0].background, undefined);
+});

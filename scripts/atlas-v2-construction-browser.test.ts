@@ -25,6 +25,30 @@ await withAtlasV2Database(async fixture=>{
     },{x,y});
    }
    async function at(x:number,y:number){const point=await screenPoint(x,y);await page.mouse.click(point.x,point.y);await ready(page);}
+   await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);
+   await page.getByLabel("Find tiles",{exact:true}).fill("Shallow water");
+   const water = page.getByRole("button",{name:"Shallow water",exact:true});
+   await water.click();await page.getByRole("button",{name:"fill",exact:true}).click();await at(20000,8000);
+   await page.getByText("This fill sets the background across the active layer.",{exact:false}).waitFor();
+   const brush = page.getByRole("button",{name:"brush",exact:true});
+   assert.ok(await brush.evaluate(button => {
+    const box = button.getBoundingClientRect(), toolbar = button.closest('[role="toolbar"]')!.getBoundingClientRect();
+    return box.left >= toolbar.left && box.right <= toolbar.right;
+   }), "Brush is visible in the initial world drawing tools");
+   await page.getByRole("searchbox",{name:"Search all built-in artwork",exact:true}).fill("Moss");
+   const moss = page.getByRole("button",{name:"Select Moss from Village and wilderness",exact:true});
+   await moss.click();
+   assert.equal(await moss.getAttribute("aria-pressed"),"true");
+   await brush.click();
+   await page.getByRole("region",{name:"Review map edit",exact:true}).waitFor({ state: "hidden" });
+   assert.equal(await brush.getAttribute("aria-pressed"),"true");
+   await page.getByRole("status").filter({hasText:"Saved · revision 1"}).first().waitFor();
+   await page.getByRole("searchbox",{name:"Search all built-in artwork",exact:true}).fill("");
+   await page.getByText("Built-in starter artwork",{exact:true}).click();
+   await page.getByLabel("Find tiles",{exact:true}).fill("Shallow water");await water.click();
+   await page.getByRole("button",{name:"fill",exact:true}).click();await at(20000,8000);
+   await page.getByRole("button",{name:"Apply fill",exact:true}).click();await ready(page);
+   console.log("Native world-size bucket fill complete");
    async function shape(name:string,tile:string,points:[number,number][],classification:string,moveFirst?:[number,number]){
     await page.getByLabel("Find tiles",{exact:true}).fill("");await page.getByRole("button",{name:tile,exact:true}).click();await page.getByRole("button",{name:"Fill by points",exact:true}).click();await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);
     const fill=page.getByRole("button",{name:"Fill outlined area",exact:true});
@@ -47,7 +71,8 @@ await withAtlasV2Database(async fixture=>{
    // Create a real World record using the existing authorized definition service.
    const picker=page.getByLabel("Feature World record",{exact:true}).locator("..").locator("..");await picker.getByText("Find or create a World location",{exact:true}).click();await picker.getByLabel("Location name",{exact:true}).fill("Veyra");await picker.getByLabel("Location type",{exact:true}).selectOption("continent");await picker.getByRole("button",{name:"Save World location",exact:true}).click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('select[aria-label="Feature World record"]')).some(e=>(e as HTMLSelectElement).value!==""));const geographyId=await page.getByLabel("Feature World record",{exact:true}).inputValue();assert.ok(geographyId);
    await shape("Crown Range","Stone",[[6800,3600],[8300,3000],[10900,6000],[10100,7200],[8200,5700]],"Mountains");await shape("Velwood","Moss",[[4500,6500],[6500,5600],[9000,7400],[10300,9700],[8000,11300],[5000,9600]],"Forest");await shape("Southern sands","Sand",[[9000,11300],[11700,10400],[13100,11900],[11200,13800]],"Desert");await shape("Pale Reach","Snow",[[5600,2400],[8600,2100],[10700,2900],[8500,3500],[6500,3200]],"Tundra");
-   await shape("East island","Grass",[[23000,5300],[25500,4800],[27300,6300],[26000,8500],[24000,7900]],"Island");await shape("Far isles","Grass",[[27000,10000],[28500,9700],[29200,11000],[27800,11800]],"Archipelago");
+   await shape("East island","Grass",[[23000,5300],[25500,4800],[27300,6300],[26000,8500],[24000,7900]],"Island");
+   const broad = await shape("Southern shelf","Grass",[[5100,15100],[23400,14900],[25100,15100],[16100,15700],[6200,15600]],"Landmass");
    await page.getByRole("button",{name:"Draw label",exact:true}).click();await at(8500,8000);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("VEYRA");await ready(page);await page.getByRole("button",{name:"Draw boundary",exact:true}).click();for(const p of [[7500,3400],[9300,5400],[9500,8000],[8500,10700]]as const)await at(p[0],p[1]);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("Highland border");
    await page.getByLabel("Find tiles",{exact:true}).fill("Well");await page.getByRole("button",{name:"Well",exact:true}).click();await page.getByRole("button",{name:"Draw marker",exact:true}).click();await at(11000,9200);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("Port Vey");await ready(page);
    console.log("Native geographic features complete");
@@ -60,9 +85,40 @@ await withAtlasV2Database(async fixture=>{
    const filledCoast=record.geography.find((f:{id:string})=>f.id===coast);
    assert.equal(filledCoast.kind,"terrain");assert.equal(filledCoast.points.length,shore.length);
    assert.ok(Math.abs(filledCoast.points[0].x-2750)<100 && Math.abs(filledCoast.points[0].y-3750)<100,"The saved filled coast includes the dragged corner without adding a point");
+   const shelf = record.geography.find((f:{id:string})=>f.id===broad);
+   assert.ok(Math.abs(shelf.points[1].x-23400)<100 && shelf.points[1].x-shelf.points[0].x>record.width/2,"The wrapped world saves the broad outline where the author placed it");
+   assert.equal(record.layers[0].background.frame,6,"The world-size fill persisted as background terrain");
    await canvas.focus();await page.keyboard.down("ArrowRight");const sample=await page.evaluate(async()=>{const deltas:number[]=[];let prior=performance.now();for(let n=0;n<120;n++)await new Promise<void>(r=>requestAnimationFrame(now=>{deltas.push(now-prior);prior=now;r();}));deltas.sort((a,b)=>a-b);return{p95:deltas[Math.floor(deltas.length*.95)],sampledHeap:(performance as Performance&{memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??null};});await page.keyboard.up("ArrowRight");assert.ok(sample.p95<=100);if(sample.sampledHeap!==null)assert.ok(sample.sampledHeap<=512*1024*1024);await writeFile("artifacts/atlas-v2-major-pass-3/3b-native-performance.json",JSON.stringify(sample));await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);
-   await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-world.png"});await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await page.reload();await ready(page);assert.equal(await page.getByLabel("Geographic feature",{exact:true}).locator("option").count(),12);assert.deepEqual((await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document,record);assert.deepEqual(errors,[]);
-   groups.push("actual native planet creation at 32768 by 16384 with forty-million-metre calibration and east/west wrap","native fill by points with movable corners, preview and explicit fill; the saved editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition save and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
+   await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-world.png"});
+   await page.getByLabel("Geographic feature",{exact:true}).selectOption(land);
+   await page.getByRole("button",{name:"Center on feature",exact:true}).click();
+   for(let n=0;n<4;n++)await page.getByRole("button",{name:"Zoom in",exact:true}).click();
+   await page.waitForTimeout(350);await ready(page);
+   await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-continent.png"});
+   await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await page.reload();await ready(page);assert.equal(await page.getByLabel("Geographic feature",{exact:true}).locator("option").count(),12);
+   await page.getByRole("button",{name:"Full Screen",exact:true}).click();await ready(page);
+   await page.getByRole("button",{name:"Fit map",exact:true}).click();await ready(page);
+   const [,chunkX,chunkY] = Object.keys(record.chunks)[0].split(":").map(Number);
+   const pinnedWindow = (url: URL) => url.pathname.endsWith("/pixel-maps") && url.searchParams.get("window") === "1";
+   let release!: () => void;
+   const paused = new Promise<void>(resolve => { release = resolve; });
+   await page.route(pinnedWindow, async route => { await paused; await route.continue().catch(() => {}); });
+   try {
+    await page.getByRole("button",{name:"fill",exact:true}).click();
+    const request = page.waitForRequest(req => pinnedWindow(new URL(req.url())));
+    await at(chunkX * 32 + 16, chunkY * 32 + 16);
+    await request;
+    await page.getByText("Loading map area",{exact:true}).waitFor();
+    await brush.click();
+    await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
+    assert.equal(await brush.getAttribute("aria-pressed"),"true");
+    assert.equal(await page.getByRole("region",{name:"Review map edit",exact:true}).count(),0);
+   } finally {
+    release();
+    await page.unroute(pinnedWindow);
+   }
+   assert.deepEqual((await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document,record);assert.deepEqual(errors,[]);
+   groups.push("actual native planet creation at 32768 by 16384 with forty-million-metre calibration and east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-failure.png"});console.error("Native page errors",errors);throw error;}finally{await context.close();}
  });
 });await writeFile("artifacts/atlas-v2-major-pass-3/3b-construction-browser-results.json",JSON.stringify({passed:true,groups},null,2));console.log(JSON.stringify({passed:true,groups},null,2));}

@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir, cpus, totalmem } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import sharp from "sharp";
 import type {} from "./atlas-v2-renderer-entry";
 
 async function main() {
@@ -33,6 +34,33 @@ try {
   await page.goto(`http://127.0.0.1:${address.port}`); await page.waitForFunction(() => window.atlasRendererTest);
   result.browser = await page.evaluate(() => window.atlasRendererTest.hardware());
   if(process.argv.includes("--drafts-only")){result.deviceDrafts=await page.evaluate(()=>window.atlasRendererTest.deviceDrafts());assert.equal((result.deviceDrafts as {passed:boolean}).passed,true);assert.deepEqual(pageErrors,[]);await context.close();console.log(JSON.stringify(result.deviceDrafts));return;}
+  for (const backend of ["auto", "canvas"] as const) {
+    await page.evaluate(backend => window.atlasRendererTest.mountCoast(backend), backend);
+    await page.waitForFunction(() => {
+      const stats = window.atlasRendererTest.stats();
+      return stats.overview && stats.estimatedTextureBytes > (1024 * 512 + 256 * 256) * 4;
+    });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const snapshot = await page.locator("canvas").screenshot({ path: path.join(output, `continent-inlet-${backend}.png`) });
+    const { data, info } = await sharp(snapshot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const color = (dx: number) => {
+      const i = (Math.floor(info.height / 2) * info.width + Math.floor(info.width / 2) + dx) * info.channels;
+      return [...data.subarray(i, i + 3)];
+    };
+    const close = (sample: number[], expected: number[]) => expected.every((channel, i) => Math.abs(channel - sample[i]) <= 5);
+    assert.ok(close(color(0), [60,117,142]), `${backend} preserves the open four-pixel inlet: ${color(0)}`);
+    assert.ok(close(color(-8), [119,137,84]) && close(color(8), [119,137,84]), `${backend} retains both banks`);
+    const stats = await page.evaluate(() => window.atlasRendererTest.stats());
+    assert.ok(stats.overview && stats.activeChunks === 0 && stats.estimatedTextureBytes <= 64 * 1024 * 1024);
+    await page.evaluate(() => window.atlasRendererTest.center(.7, 9600));
+    await page.waitForTimeout(250);
+    const seam = await page.locator("canvas").screenshot();
+    const row = await sharp(seam).extract({ left: Math.floor(info.width / 2) - 3, top: Math.floor(info.height / 2), width: 7, height: 1 })
+      .removeAlpha().raw().toBuffer();
+    for (let i = 0; i < row.length; i += 3) assert.ok(close([...row.subarray(i, i + 3)], [60,117,142]), `${backend} keeps an even ocean across the wrap seam`);
+    assert.deepEqual(await page.evaluate(() => window.atlasRendererTest.dispose()), { canvases: 0, errors: [] });
+  }
+  if (process.argv.includes("--cartographic-only")) { await context.close(); console.log("Cartographic coastline passed in WebGL and Canvas"); return; }
   for (const size of (process.argv.includes("--lifecycle-only") ? [] : [64, 256, 1024])) for (const pixels of [32, 64, 128] as const) {
     const load = await page.evaluate(({ size, pixels }) => window.atlasRendererTest.mount(size, pixels), { size, pixels });
     const overviewFrames = await page.evaluate(() => window.atlasRendererTest.frames(1200));

@@ -1,10 +1,9 @@
 import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
-import {featureBounds,terrainOutline} from "./map-geography";
+import {featureBounds,terrainOutline,type GeographicBounds} from "./map-geography";
+import { drawMapOverview } from "./draw-map-overview";
 import { installMapInput } from "./map-input";
-import { starterOverviewColor } from "./starter-artwork";
-import { bundledOverviewColor } from "./bundled-artwork";
-import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface, type MapTile } from "./model";
+import { MAP_RENDER_LIMITS as LIMIT, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface } from "./model";
 
 export type SurfaceOptions = {
   signal?: AbortSignal;
@@ -17,7 +16,10 @@ export type SurfaceOptions = {
 type Chunk = { map: PhaserTypes.Tilemaps.Tilemap; layer: PhaserTypes.Tilemaps.TilemapLayer; used: number };
 type LoadedArt = { definition: MapArtwork; key: string; image: HTMLImageElement };
 const abortError = () => new DOMException("Map surface initialization cancelled", "AbortError");
-const pause = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+const VIEW_TEXTURE_KEY = "map-overview-view";
+const VIEW_TEXTURE_EDGE = 1536;
+const covers = (area: GeographicBounds, box: GeographicBounds) =>
+  area.x0 <= box.x0 && area.y0 <= box.y0 && area.x1 >= box.x1 && area.y1 >= box.y1;
 
 /** The runtime is imported only after a real browser element has mounted.
  * Persisted models and server modules never depend on this module's runtime. */
@@ -31,6 +33,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   let reader = initial, closed = false, loaded = false, generation = 0;
   let overviewUrl: string | null = null;
   let overview: PhaserTypes.GameObjects.Image | undefined, overviewTexture: PhaserTypes.Textures.CanvasTexture | undefined;
+  let overviewView: { image: PhaserTypes.GameObjects.Image; area: GeographicBounds; zoom: number; bytes: number } | undefined;
+  let viewTimer: number | undefined, viewSequence = 0;
   let lines: PhaserTypes.GameObjects.Graphics, showGrid = false, overviewMode = false;
   let geographicLines:PhaserTypes.GameObjects.Graphics,placementLines:PhaserTypes.GameObjects.Graphics;
   let outlineLines: PhaserTypes.GameObjects.Graphics | undefined;
@@ -56,8 +60,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const cameraState = (): MapCamera => ({ x: (camera().scrollX + camera().width / 2) / cell, y: (camera().scrollY + camera().height / 2) / cell, zoom: camera().zoom });
   const clearChunks = () => { for (const chunk of chunks.values()) { chunk.layer.destroy(); chunk.map.destroy(); } chunks.clear(); activeTiles = 0; };
   const clearSprites = () => { for (const sprite of sprites.values()) sprite.destroy(); sprites.clear(); };
-  const point = (event: PointerEvent): MapPoint => { const box = game.canvas.getBoundingClientRect(); camera().preRender(); const p = camera().getWorldPoint(event.clientX - box.left, event.clientY - box.top); const x=Math.floor(p.x/cell);return { x: reader.wrapEastWest?((x%reader.width)+reader.width)%reader.width:x, y: Math.floor(p.y / cell) }; };
-  const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {const box=game.canvas.getBoundingClientRect();camera().preRender();const p=camera().getWorldPoint(event.clientX-box.left,event.clientY-box.top),x=p.x/cell;options.onPointer?.({ phase, point: point(event),precise:{x:reader.wrapEastWest?((x%reader.width)+reader.width)%reader.width:x,y:p.y/cell}, buttons: event.buttons, pointerType: event.pointerType });};
+  const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {
+    const box = game.canvas.getBoundingClientRect();
+    camera().preRender();
+    const world = camera().getWorldPoint(event.clientX - box.left, event.clientY - box.top);
+    const projected = { x: world.x / cell, y: world.y / cell };
+    const precise = { x: reader.wrapEastWest ? ((projected.x % reader.width) + reader.width) % reader.width : projected.x, y: projected.y };
+    options.onPointer?.({ phase, point: { x: Math.floor(precise.x), y: Math.floor(precise.y) }, precise, projected, buttons: event.buttons, pointerType: event.pointerType });
+  };
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
   const overviewUnit = () => Math.min(reader.cartographic ? 16 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
@@ -110,82 +120,82 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const nextKey = `map-overview-${sequence}`;
     const texture = scene.textures.createCanvas(nextKey, width, height);
     if (!texture) throw Error("Overview texture allocation failed");
-    const target = texture.context;
-    if(dirty&&overviewTexture){target.drawImage(overviewTexture.canvas,0,0);target.beginPath();for(const point of dirty)target.rect(point.x*unit,point.y*unit,32*unit,32*unit);target.clip();target.clearRect(0,0,width,height);}
-    const layerCanvas=document.createElement("canvas");layerCanvas.width=width;layerCanvas.height=height;
-    const ctx=layerCanvas.getContext("2d")!;
-    if(dirty){ctx.beginPath();for(const point of dirty)ctx.rect(point.x*unit,point.y*unit,32*unit,32*unit);ctx.clip();}
-    // Actual artwork is downsampled once per frame, then stamped into a bounded overview.
-    const stamps = new Map<string, CanvasPattern>();
-    const stamp = (tile: MapTile) => {
-      const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`; if (stamps.has(key)) return stamps.get(key)!;
-      const art = artwork.get(tile.artwork); if (!art) return undefined;
-      const terrainColor=reader.cartographic&&(tile.artwork==="starter"?starterOverviewColor(art.definition.version,tile.frame):bundledOverviewColor(tile.artwork,art.definition.version,tile.frame));
-      if(terrainColor)return terrainColor;
-      const canvas = document.createElement("canvas"); canvas.width = canvas.height = Math.max(1, Math.ceil(unit));
-      const c = canvas.getContext("2d")!;
-      c.translate(canvas.width / 2, canvas.height / 2); c.rotate((tile.turn ?? 0) * Math.PI / 2); c.scale(tile.mirrorX ? -1 : 1, tile.mirrorY ? -1 : 1);
-      c.drawImage(art.image, tile.frame % art.definition.columns * art.definition.framePixels, Math.floor(tile.frame / art.definition.columns) * art.definition.framePixels, art.definition.framePixels, art.definition.framePixels, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
-      const pattern = ctx.createPattern(canvas, "repeat")!; pattern.setTransform(new DOMMatrix().scale(unit / canvas.width));
-      stamps.set(key, pattern); return pattern;
-    };
-    const equalTile = (a: MapTile | null, b: MapTile | null) => a === b || (a !== null && b !== null && a.artwork === b.artwork && a.frame === b.frame && (a.turn ?? 0) === (b.turn ?? 0) && !!a.mirrorX === !!b.mirrorX && !!a.mirrorY === !!b.mirrorY);
-    let slice = performance.now();
-    for (const layer of reader.layers.filter(layer => layer.visible)) {
-      ctx.clearRect(0,0,width,height);ctx.globalAlpha=1;
-      if(layer.background){const pattern=stamp(layer.background);if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,width,height);}}
-      for(const feature of reader.geography??[]){
-        if(!feature.visible||feature.layer!==layer.id||(feature.kind!=="terrain"&&feature.kind!=="route"))continue;
-        const pattern=stamp(feature.tile as MapTile);if(!pattern)continue;ctx.fillStyle=ctx.strokeStyle=pattern;
-        for(const offset of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
-          ctx.beginPath();terrainOutline(feature).forEach((p,n)=>{const center=feature.kind==="route"?.5:0;if(n)ctx.lineTo((p.x+offset+center)*unit,(p.y+center)*unit);else ctx.moveTo((p.x+offset+center)*unit,(p.y+center)*unit);});
-          if(feature.kind==="terrain"){ctx.closePath();ctx.fill("evenodd");}else{ctx.lineWidth=feature.width*unit;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();}
-        }
-      }
-      if (reader.overviewSpans) {
-        for (const { x, y, width, height, tile, clear, opacity } of reader.overviewSpans(layer.id)) {
-          if (closed) return;
-          if (sequence !== generation) { scene.textures.remove(nextKey); return; }
-          if(clear){ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=opacity??1;ctx.fillStyle="#000";ctx.fillRect(x*unit,y*unit,width*unit,height*unit);ctx.restore();}
-          const pattern = tile&&stamp(tile);
-          ctx.globalAlpha=opacity??1;
-          if (pattern) {
-            ctx.fillStyle = pattern;
-            ctx.fillRect(x * unit, y * unit, width * unit, height * unit);
-          }
-          if (performance.now() - slice > 8) { await pause(); slice = performance.now(); }
-        }
-      } else for (let y = 0; y < reader.height; y++) {
-        if (closed) return;
-        if (sequence !== generation) { scene.textures.remove(nextKey); return; }
-        // Run-length stamping avoids a draw call for every populated grass cell.
-        let start = 0, tile = reader.tileAt(layer.id, 0, y);
-        for (let x = 1; x <= reader.width; x++) {
-          const next = x === reader.width ? null : reader.tileAt(layer.id, x, y);
-          if (x !== reader.width && equalTile(tile, next)) continue;
-          if (tile) { const pattern = stamp(tile); if (pattern) { ctx.fillStyle = pattern; ctx.fillRect(start * unit, y * unit, (x - start) * unit, unit); } }
-          tile = next; start = x;
-        }
-        if (performance.now() - slice > 8) { await pause(); slice = performance.now(); }
-      }
-      ctx.globalAlpha=1;
-      for (const object of reader.objects.filter(object => object.layer === layer.id)) {
-        const art = artwork.get(object.tile.artwork); if (!art) continue;
-        const { frame } = object.tile, pixels = art.definition.framePixels;
-        const pose=objectDrawing(object);
-        ctx.save(); ctx.translate(pose.x * unit, pose.y * unit); ctx.rotate(pose.turn * Math.PI / 2); ctx.scale(pose.mirrorX ? -1 : 1, pose.mirrorY ? -1 : 1);
-        ctx.drawImage(art.image, frame % art.definition.columns * pixels, Math.floor(frame / art.definition.columns) * pixels, pixels, pixels, -pose.width * unit/2, -pose.height * unit/2, pose.width * unit, pose.height * unit); ctx.restore();
-      }
-      target.globalAlpha=layer.opacity;target.drawImage(layerCanvas,0,0);
+    let completed = false;
+    try {
+      if (dirty && overviewTexture) texture.context.drawImage(overviewTexture.canvas, 0, 0);
+      const area = { x0: 0, y0: 0, x1: reader.width, y1: reader.height };
+      completed = await drawMapOverview(texture.context, reader, artwork, { area, unit, dirty: dirty ?? undefined },
+        () => !closed && sequence === generation);
+      if (!completed || closed || sequence !== generation) return;
+    } finally {
+      if (!closed && (!completed || sequence !== generation)) scene.textures.remove(nextKey);
     }
-    ctx.globalAlpha = 1;
-    if (closed) return;
-    if (sequence !== generation) { scene.textures.remove(nextKey); return; }
+    if (reader.cartographic) texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     texture.refresh(); overview?.destroy();for(const copy of wrappedOverviews)copy.destroy();wrappedOverviews=[]; if (overviewKey) scene.textures.remove(overviewKey);
     overviewKey = nextKey; overviewTexture = texture;overviewUrl=null;
     overview = scene.add.image(0, 0, nextKey).setOrigin(0).setDisplaySize(reader.width * cell, reader.height * cell).setDepth(-1000);
     if(reader.wrapEastWest)wrappedOverviews=[-1,1].map(offset=>scene.add.image(offset*reader.width*cell,0,nextKey).setOrigin(0).setDisplaySize(reader.width*cell,reader.height*cell).setDepth(-1000));
     cameraSignature = "";
+  }
+  function discardOverviewView() {
+    window.clearTimeout(viewTimer);
+    viewSequence++;
+    if (!overviewView) return;
+    overviewView.image.destroy();
+    scene.textures.remove(VIEW_TEXTURE_KEY);
+    overviewView = undefined;
+  }
+  function showOverviewView() {
+    overview?.setVisible(false);
+    for (const copy of wrappedOverviews) copy.setVisible(false);
+    overviewView?.image.setVisible(true);
+  }
+  function refreshOverviewView() {
+    const box = bounds(), zoom = camera().zoom;
+    const eligible = overviewMode && !!reader.cartographic && !!overviewTexture && !!reader.overviewSpans
+      && zoom * cell > overviewUnit() * 1.1 && box.x1 > box.x0 && box.y1 > box.y0;
+    if (eligible && overviewView?.zoom === zoom && covers(overviewView.area, box)) {
+      showOverviewView();
+      return;
+    }
+    discardOverviewView();
+    if (!eligible) return;
+    const padX = Math.ceil((box.x1 - box.x0) / 6), padY = Math.ceil((box.y1 - box.y0) / 6);
+    const area = {
+      x0: Math.max(reader.wrapEastWest ? -reader.width : 0, box.x0 - padX),
+      y0: Math.max(0, box.y0 - padY),
+      x1: Math.min(reader.wrapEastWest ? reader.width * 2 : reader.width, box.x1 + padX),
+      y1: Math.min(reader.height, box.y1 + padY),
+    };
+    const sequence = viewSequence, source = reader;
+    const isCurrent = () => !closed && sequence === viewSequence && source === reader && overviewMode
+      && camera().zoom === zoom && covers(area, bounds());
+    // Keep navigation responsive. A settled camera gets a new raster drawn from
+    // the underlying geometry and tile spans at its current viewing scale.
+    viewTimer = window.setTimeout(() => {
+      if (!isCurrent()) return;
+      void buildOverviewView(source, area, zoom, isCurrent).catch(fail);
+    }, 120);
+  }
+  async function buildOverviewView(source: MapRenderReader, area: GeographicBounds, zoom: number, isCurrent: () => boolean) {
+    const wide = area.x1 - area.x0, high = area.y1 - area.y0;
+    const unit = Math.min(zoom * cell, VIEW_TEXTURE_EDGE / Math.max(wide, high));
+    if (unit <= overviewUnit() * 1.1) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(wide * unit);
+    canvas.height = Math.ceil(high * unit);
+    const bytes = canvas.width * canvas.height * 4;
+    const fits = () => textureBytes + decorationBytes + LIMIT.overviewEdge ** 2 * 4 + bytes <= LIMIT.textureBytes;
+    if (!fits()) return;
+    const context = canvas.getContext("2d");
+    if (!context || !await drawMapOverview(context, source, artwork, { area, unit }, isCurrent) || !isCurrent() || !fits()) return;
+    const texture = scene.textures.addCanvas(VIEW_TEXTURE_KEY, canvas);
+    if (!texture) return;
+    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const image = scene.add.image(area.x0 * cell, area.y0 * cell, VIEW_TEXTURE_KEY).setOrigin(0)
+      .setDisplaySize(canvas.width / unit * cell, canvas.height / unit * cell).setDepth(-1000);
+    overviewView = { image, area, zoom, bytes };
+    showOverviewView();
   }
   function needsOverview(box: ReturnType<typeof bounds>) {
     if ((box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells) return true;
@@ -267,7 +277,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       const prior=existing instanceof Phaser.GameObjects.Text?existing:undefined;
       const signature=JSON.stringify([name,size,color]),estimate=name.length*(size+8)*(size*2+8)*4;
       const oldBytes=prior?prior.width*prior.height*4:0;
-      if(occupied.length>=64||textureBytes+LIMIT.overviewEdge**2*4+Math.max(decorationBytes,allocatedLabelBytes-oldBytes)+estimate>LIMIT.textureBytes){declutteredLabels++;return;}
+      if(occupied.length>=64||textureBytes+LIMIT.overviewEdge**2*4+(overviewView?.bytes??0)+Math.max(decorationBytes,allocatedLabelBytes-oldBytes)+estimate>LIMIT.textureBytes){declutteredLabels++;return;}
       if(existing&&!prior){existing.destroy();geographicDecorations.delete(key);}
       const text=prior??scene.add.text(0,0,"");
       if(text.getData("signature")!==signature){text.setText(name).setStyle({fontFamily:"Georgia, serif",fontSize:`${size}px`,color,stroke:"#171b16",strokeThickness:3});text.setData("signature",signature);allocatedLabelBytes+=text.width*text.height*4-oldBytes;}
@@ -339,6 +349,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
+      discardOverviewView();
       const previous=reader;reader = next;placement=null;renderPlacement();
       if (previous.terrainOutlinePoints !== next.terrainOutlinePoints) { outlinePreview = null; renderTerrainOutline(); }
       clearChunks(); clearSprites(); await loadArtwork();
@@ -364,7 +375,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   });
   function dispose(): Promise<void> {
     if (disposePromise) return disposePromise;
-    closed = true; generation++; events.abort(); resize.disconnect();
+    closed = true; generation++; window.clearTimeout(viewTimer); events.abort(); resize.disconnect();
     selectedCells.clear();selectedBounds=undefined;
     options.signal?.removeEventListener("abort", abort);
     disposePromise = new Promise<void>(resolve => {
@@ -398,7 +409,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
       if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
-      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
+      if (signature !== cameraSignature) { cameraSignature = signature; try { refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); refreshOverviewView();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
   }
   const scene: PhaserTypes.Scene = new MapScene();
@@ -423,7 +434,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       // Consumers can query immediately after fit or resize, before the next
       // rendered frame updates overviewMode. Never request detail in that gap.
       const overview = overviewMode || needsOverview(bounds());
-      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, camera: cameraState(), frames, lastFrameMs };
+      return { backend: gl ? "WebGL" : "Canvas", backendVersion: gl ? gl.getParameter(gl.VERSION) : "Canvas 2D", maxTextureEdge: gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : null, activeChunks: chunks.size, activeTiles, activeObjects: sprites.size, textures: scene.textures.getTextureKeys().length, declutteredLabels,estimatedTextureBytes: textureBytes + decorationBytes + (overviewView?.bytes ?? 0) + (overviewTexture ? overviewTexture.width * overviewTexture.height * 4 : 0), overview, camera: cameraState(), frames, lastFrameMs };
     },
   };
 }

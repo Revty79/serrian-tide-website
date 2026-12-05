@@ -43,12 +43,12 @@ const catalogs = starterFrames.map(starter => {
     categories: [...new Set(frames.map(frame=>frame.category))].sort() };
 });
 
-export function PixelBundledArtwork({ family, starterVersion, activeArtwork, activeFrame, disabled, onSelect, onFrame }: {
+export function PixelBundledArtwork({ family, starterVersion, activeArtwork, activeFrame, canSelect, onSelect, onFrame }: {
   family: MapFamily;
   starterVersion: 1 | 2;
   activeArtwork: string;
   activeFrame: number;
-  disabled: boolean;
+  canSelect: (artwork: string) => boolean;
   onSelect: (pack: BundledArtworkPack) => void;
   onFrame: (index: number, pack?: BundledArtworkPack) => void;
 }) {
@@ -91,7 +91,7 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
           <p role="status" className="my-1 text-sm">{matches.length>1?`Showing ${first+1}–${Math.min(first+pageSize,matches.length)} of ${matches.length} pieces` : matches.length===1?"1 piece":"No artwork matches these filters."}</p>
           <ul className="grid grid-cols-2 gap-1">
             {matches.slice(first,first+pageSize).map(frame=><li key={`${frame.collectionId}:${frame.index}`} className="min-w-0">
-              <button type="button" className="st-button is-secondary h-full w-full min-w-0 flex-col p-2 text-center aria-pressed:border-amber-300" disabled={disabled}
+              <button type="button" className="st-button is-secondary h-full w-full min-w-0 flex-col p-2 text-center aria-pressed:border-amber-300" disabled={!canSelect(frame.pack?.asset.id??"starter")}
                 aria-pressed={activeArtwork===(frame.pack?.asset.id??"starter")&&activeFrame===frame.index}
                 aria-label={`Select ${frame.name} from ${frame.collection}`} onClick={()=>onFrame(frame.index,frame.pack)}>
                 <span aria-hidden="true" className="mx-auto block size-10 shrink-0 rounded-sm bg-black/40" style={{
@@ -114,7 +114,7 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
       <a className="block text-sm" href="/atlas-v2/packages/serrian-starter-v2.zip" download>Download the optional modern and science-fiction examples</a>
       <ul className="space-y-2">
       {choices.map(pack=><li key={pack.id}>
-        <button type="button" className="st-button is-secondary" disabled={disabled} onClick={()=>onSelect(pack)}>Use {pack.name}</button>
+        <button type="button" className="st-button is-secondary" disabled={!canSelect(pack.asset.id)} onClick={()=>onSelect(pack)}>Use {pack.name}</button>
         <a className="block text-sm" href={bundledArtworkDownload(pack)} download={`${pack.slug}-starter-v${pack.version}.zip`}>Download {pack.name}</a>
       </li>)}
       </ul>

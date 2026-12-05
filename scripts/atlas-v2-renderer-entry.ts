@@ -18,6 +18,23 @@ const fixture = {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     return { milliseconds: performance.now() - start, stats: surface.stats() };
   },
+  async mountCoast(backend: "auto" | "canvas") {
+    await surface?.dispose();
+    const base = rendererFixture(64, 64);
+    const corners = [[8000,2048],[16393,2048],[16393,10000],[16401,10000],[16401,2048],[24576,2048],[24000,14200],[8100,14400]];
+    surface = await createMapSurface(parent, {
+      ...base, width: 32768, height: 16384, wrapEastWest: true, cartographic: true,
+      artwork: base.artwork.map(art => ({ ...art, version: 1 })),
+      layers: [{ id: "ground", visible: true, opacity: 1, background: { artwork: "starter", frame: 4 } }],
+      objects: [],
+      geography: [{ id: "coast", layer: "ground", kind: "terrain", visible: true, protected: false,
+        name: "Narrow inlet", classification: "", geographyId: null, minZoom: .00001, maxZoom: 8,
+        points: corners.map(([x,y]) => ({ x, y })), tile: { artwork: "starter", frame: 0 } }],
+      *overviewSpans() {},
+    }, { backend, onError: error => errors.push(error.message) });
+    surface.center({ x: 16397, y: 9600 });
+    surface.zoom(.5 / 64 / surface.stats().camera.zoom);
+  },
   stats: () => surface!.stats(),
   zoom: (factor: number) => surface!.zoom(factor),
   center: (x: number, y: number) => surface!.center({ x, y }),
