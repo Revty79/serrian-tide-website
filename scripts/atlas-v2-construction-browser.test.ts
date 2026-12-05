@@ -232,13 +232,16 @@ await withAtlasV2Database(async fixture=>{
    await page.getByRole("toolbar",{name:"Map view and history",exact:true}).getByRole("status").filter({hasText:/^Saved.*revision 3$/u}).waitFor();
    await workspace.getByRole("button",{name:"Towns",exact:true}).click();
    await shops.click();
+   // Shops reloads its profiles after Atlas navigation. Wait for both native
+   // disclosures before enumerating them and checking their saved map links.
+   await finders.nth(1).waitFor();
+   assert.equal(await finders.count(),2);
    for(const finder of await finders.all()){
      if(await finder.locator("..").getAttribute("open")===null)await finder.click();
      const linkedMap=finder.locator("..").getByRole("link",{name:"Open Port Vey practice map in Atlas",exact:true});
      await linkedMap.waitFor();
      assert.equal(new URL((await linkedMap.getAttribute("href"))!,page.url()).searchParams.get("pixelMap"),townMap);
    }
-   assert.equal(await finders.count(),2);
    groups.push("Shop and branch Find in Atlas follow the saved current structure; sharing its Town alone reveals no map");
    groups.push("actual 32768 by 16384 planet with independent calibration, one visible world at widescreen fit and seamless east/west wrap","native fill preview and sparse background replacement across the whole world","native Brush and pinned artwork are reachable during fill review; Brush cancels a fill while a saved chunk is deliberately delayed","native fill by points with movable corners and a wide outline that spans more than half the wrapped world; the editable coast, mountains, forest, desert, tundra, islands, labels, borders and marker remain sparse","native continent definition and stable geographic association; full-screen outline recovery through actual IndexedDB reload; explicit database save and exact reopen");
   }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/3b-native-failure.png"});console.error("Native page errors",errors);throw error;}finally{await context.close();}
