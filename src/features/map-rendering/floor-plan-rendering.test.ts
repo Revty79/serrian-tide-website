@@ -53,3 +53,31 @@ test("wall, window and door pixels meet at matching edges",()=>{
  assert.equal(alpha(33,16,15),0);
  assert.equal(alpha(34,16,15),255);
 });
+
+test("floor follows separately drawn walls and refuses gaps, branches and hidden sections", () => {
+ const layer=randomUUID();
+ let draft:MapDraft={document:emptyMap(layer,"interior",32,32),bodies:{}};
+ function addWall(start: { x:number; y:number }, end: { x:number; y:number }) {
+  draft=finishFeature(floorPlanPointer(draft,"wall",layer,start,end,tile(36),1).draft).draft;
+ }
+ addWall({x:4,y:4},{x:18,y:4});
+ addWall({x:18,y:16},{x:18,y:4});
+ addWall({x:18,y:16},{x:4,y:16});
+ const first=()=>draft.document.geography![0];
+ assert.throws(()=>floorBelowWalls(draft,first(),tile(13)),/one closed outline/);
+ addWall({x:4,y:4},{x:4,y:16});
+ const original=structuredClone(draft.document.geography!);
+ const result=floorBelowWalls(draft,first(),tile(13));
+ const [floor,...walls]=result.draft.document.geography!;
+ assert.deepEqual(walls,original);
+ assert.equal(floor.kind,"terrain");
+ assert.deepEqual(floor.points,[{x:4.5,y:4.5},{x:18.5,y:4.5},{x:18.5,y:16.5},{x:4.5,y:16.5}]);
+ const reader=mapReader(result.draft.document,result.draft.bodies,"room",()=>"");
+ assert.deepEqual(reader.tileAt(layer,10,10),tile(13));
+ assert.equal(reader.tileAt(layer,20,10),null);
+ draft.document.geography!.at(-1)!.protected=true;
+ assert.throws(()=>floorBelowWalls(draft,first(),tile(13)),/one closed outline/);
+ draft.document.geography!.at(-1)!.protected=false;
+ addWall({x:18,y:4},{x:18,y:0});
+ assert.throws(()=>floorBelowWalls(draft,first(),tile(13)),/one closed outline/);
+});

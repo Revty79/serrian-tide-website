@@ -486,7 +486,7 @@ async function main(){
         await useCollection(page,"underground");
         await object(page,"Sarcophagus",[38,32]);
         await linkParent(page,village,[22,18]);
-        await label(page,"Protected map").uncheck();
+        await label(page,"Map visibility").selectOption("world");
         const dungeon=await finish(dungeonId,"Windward dungeon");
         assert.equal(dungeon.document.geography?.find(feature=>feature.name==="Hidden watch passage")?.protected,true);
         assert.equal(dungeon.document.geography?.find(feature=>feature.name==="Concealed vault door")?.protected,true);

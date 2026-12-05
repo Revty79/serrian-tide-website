@@ -86,6 +86,7 @@ export function PixelMapTransitionTools({ map, url, request, editable, canHide, 
 
   return <details open className="mt-4">
     <summary>Entrances and passages</summary>
+    <p className="text-sm">Connect a door, stairs, or another spot to a square on a different map. Turn on travel in both directions if people should be able to return the same way.</p>
     {list.records.length===0&&<p className="text-sm">{archive?"No archived entrances.":"This map has no entrances yet."}</p>}
     <ul className="space-y-2">
       {list.records.map(link=>{

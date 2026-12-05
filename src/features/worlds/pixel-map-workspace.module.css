@@ -12,6 +12,8 @@
 .checkbox { display: inline-flex; align-items: center; gap: .42rem; min-height: 2.5rem; }
 .mapActions { display: grid; gap: .5rem; }
 .mapActions > details { margin: 0; }
+.mapVisibility, .mapVisibility label { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.mapVisibility select { max-width: 100%; }
 .createMap { padding: .7rem .85rem; border: 1px solid var(--st-primary-border); border-radius: .8rem; background: var(--st-primary-soft); }
 .createMap > summary { cursor: pointer; color: var(--st-primary-soft-text); font-weight: 700; }
 .createForm { display: grid; gap: .7rem; margin-top: .7rem; padding-top: .6rem; border-top: 1px solid var(--st-border); }

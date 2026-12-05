@@ -72,7 +72,19 @@ async function main(){
         await owner.goto(`${base}/worlds/${ownerWorld}?tab=atlas`);
         await owner.getByText("You are editing",{exact:true}).waitFor();
         const ownerMap=await createMap(owner,"Artist’s first private artwork map","tactical");
-        await owner.getByLabel("Protected map",{exact:true}).uncheck();
+        await owner.getByRole("button",{name:"Full Screen",exact:true}).click();
+        const properties=owner.getByRole("button",{name:"Properties panel",exact:true});
+        if(await properties.getAttribute("aria-expanded")==="true")await properties.click();
+        const visibility=owner.getByLabel("Map visibility",{exact:true});
+        assert.equal(await visibility.inputValue(),"private");
+        const help=owner.getByRole("button",{name:"Help with who can see this map",exact:true});
+        await help.focus();
+        await help.press("Enter");
+        const explanation=owner.getByRole("dialog",{name:"who can see this map",exact:true});
+        await explanation.getByText(/people who already have access to this World/).waitFor();
+        await explanation.getByRole("button",{name:"Close help",exact:true}).click();
+        await visibility.selectOption("world");
+        await owner.getByRole("button",{name:"Exit Full Screen",exact:true}).click();
         function imageUrl(scope:string,mapId:string,audience:PixelMapExportOptions["audience"]){
           const options:PixelMapExportOptions={mapId,revision:2,audience,format:"png",rendering:"detail",area:{x:0,y:0,width:64,height:48},
             layers:[],longEdge:256,quality:90,grid:false,labels:false,title:true,scale:false,legend:false,

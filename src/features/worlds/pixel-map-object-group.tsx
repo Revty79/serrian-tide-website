@@ -28,6 +28,7 @@ export function PixelMapObjectGroup({ document, disabled, onPreview, onMove, onE
 
   return <details onToggle={event => { if (!event.currentTarget.open) resetPreview(); }}>
     <summary>Select and move objects</summary>
+    <p className="text-sm">Choose objects to move them together. Positive columns move right and positive rows move down. Preview the new positions before applying.</p>
     <fieldset disabled={disabled}>
       <label>Find objects<input className="st-control" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }}/></label>
       <p>{ids.length} of {MAP_OBJECT_GROUP_LIMIT} objects selected</p>

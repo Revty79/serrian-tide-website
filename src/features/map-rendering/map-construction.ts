@@ -107,17 +107,51 @@ export function floorBelowWalls(draft:MapDraft,wall:MapGeographicFeature,tile:Ma
  if(wall.kind!=="route"||wall.floorPlan?.role!=="wall")throw Error("Select the walls around the floor first.");
  const layer=draft.document.layers.find(layer=>layer.id===wall.layer);
  if(!layer?.visible||layer.locked)throw Error("Show and unlock the wall's layer first.");
- const first=wall.points[0],last=wall.points.at(-1)!;
- if(first.x!==last.x||first.y!==last.y||wall.points.length<4)throw Error("This wall needs a closed outline. Join the last corner to the first before filling the floor.");
- const id=crypto.randomUUID();
- const floor:MapGeographicFeature={id,layer:wall.layer,kind:"terrain",name:"Floor inside walls",classification:"",geographyId:null,
-  visible:wall.visible,protected:wall.protected,minZoom:wall.minZoom,maxZoom:wall.maxZoom,
-  points:wall.points.slice(0,-1).map(({x,y})=>({x:x+.5,y:y+.5})),tile,floorPlan:{role:"room"}};
+ if(!wall.visible)throw Error("Show the selected wall before laying a floor.");
  const geography=[...draft.document.geography??[]];
  const firstFloor=geography.findIndex(feature=>feature.layer===wall.layer&&feature.floorPlan);
  if(firstFloor<0||!geography.some(feature=>feature.id===wall.id))throw Error("The selected wall is no longer on this map.");
+ const perimeter=enclosedWallOutline(wall,geography);
+ const id=crypto.randomUUID();
+ const floor:MapGeographicFeature={id,layer:wall.layer,kind:"terrain",name:"Floor inside walls",classification:"",geographyId:null,
+  visible:wall.visible,protected:wall.protected,minZoom:wall.minZoom,maxZoom:wall.maxZoom,
+  points:perimeter.map(({x,y})=>({x:x+.5,y:y+.5})),tile,floorPlan:{role:"room"}};
  geography.splice(firstFloor,0,floor);
  return {id,draft:{...draft,document:mapDocument.parse({...draft.document,geography})}};
+}
+
+function enclosedWallOutline(wall: Extract<MapGeographicFeature,{kind:"route"}>, geography:readonly MapGeographicFeature[]) {
+ const endpoint = ({x,y}: MapPoint) => `${x},${y}`;
+ const start = endpoint(wall.points[0]);
+ let end = endpoint(wall.points.at(-1)!);
+ const points = [...wall.points];
+ if (start !== end) {
+  const sections = new Map<string, { id:string; points:readonly MapPoint[] }[]>();
+  for (const candidate of geography) {
+   if (candidate.id === wall.id || candidate.kind !== "route" || candidate.floorPlan?.role !== "wall" ||
+       candidate.layer !== wall.layer || !candidate.visible || candidate.protected !== wall.protected) continue;
+   const first = endpoint(candidate.points[0]), last = endpoint(candidate.points.at(-1)!);
+   if (first === last) continue;
+   for (const [key, oriented] of [[first, candidate.points], [last, [...candidate.points].reverse()]] as const) {
+    const choices = sections.get(key) ?? [];
+    choices.push({ id:candidate.id, points:oriented });
+    sections.set(key, choices);
+   }
+  }
+  const used = new Set<string>();
+  while (end !== start) {
+   const choices = sections.get(end)?.filter(section => !used.has(section.id)) ?? [];
+   if (choices.length !== 1) throw Error("The walls need to form one closed outline. Join the ends at the same corner or select a closed wall around the room.");
+   const next = choices[0];
+   used.add(next.id);
+   points.push(...next.points.slice(1));
+   end = endpoint(points.at(-1)!);
+   if (points.length > 129) throw Error("This floor has too many corners. Fill a smaller room at a time.");
+  }
+ }
+ points.pop();
+ if (points.length < 3 || Math.abs(polygonArea(points)) < .000001) throw Error("The walls must enclose an area before you can lay a floor.");
+ return points;
 }
 
 function floorPortalPosition(document:MapDraft["document"],layer:string,point:MapPoint):MapPoint{

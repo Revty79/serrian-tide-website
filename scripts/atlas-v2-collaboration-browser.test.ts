@@ -55,7 +55,7 @@ async function main() {
         await owner.getByRole("button",{name:"Atlas",exact:true}).click();
         await owner.getByText("You are editing",{exact:true}).waitFor();
         const mapId=await createMap(owner,"Collaborative yard","tactical","0");
-        await owner.getByLabel("Protected map",{exact:true}).uncheck();
+        await owner.getByLabel("Map visibility",{exact:true}).selectOption("world");
         await chooseTile(owner,"Crate");
         await showTool(owner,"object");
         await clickCell(owner,25,25);

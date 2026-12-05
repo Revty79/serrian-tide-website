@@ -1,5 +1,7 @@
 # Atlas V2 Major Pass 5
 
+The [professional benchmark and master completion register](atlas-v2-professional-benchmark.md) tracks the continuation alongside the original 5A–5F work and Project Earth supplements.
+
 The [major assignment](../architecture/atlas-v2-major-pass-5-assignment.md) and [artwork supplement](../architecture/atlas-v2-major-pass-5-artwork-supplement.md) are active on main. The owner has authorized the full assignment through 5F.
 
 ## Major Pass 4 transition
