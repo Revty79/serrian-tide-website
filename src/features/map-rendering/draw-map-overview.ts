@@ -1,6 +1,6 @@
 import { bundledOverviewColor } from "./bundled-artwork";
 import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
-import { illustratedAreaEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
 import { featureBounds, terrainOutline, wideRoadSurface, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
@@ -43,6 +43,39 @@ export async function drawMapOverview(
   const stamps = new Map<string, CanvasPattern | string>();
   const joinsWalls=artwork.has(floorPlanWallArtwork.id);
   const starterVersion=artwork.get("starter")?.definition.version;
+  let biomeCanvas: HTMLCanvasElement | undefined;
+  function paintBiome(path: Path2D, pattern: CanvasPattern | string, box: GeographicBounds, shift: number, edge: NonNullable<ReturnType<typeof illustratedBiomeEdge>>) {
+    const transform=ctx.getTransform();
+    const left=Math.max(0,Math.floor((box.x0+shift)*unit+transform.e)-1);
+    const top=Math.max(0,Math.floor(box.y0*unit+transform.f)-1);
+    const right=Math.min(width,Math.ceil((box.x1+shift)*unit+transform.e)+1);
+    const bottom=Math.min(height,Math.ceil(box.y1*unit+transform.f)+1);
+    if(left>=right||top>=bottom)return;
+    if(!biomeCanvas){
+      biomeCanvas=document.createElement("canvas");
+      biomeCanvas.width=width;
+      biomeCanvas.height=height;
+    }
+    const paint=biomeCanvas.getContext("2d")!;
+    paint.clearRect(left,top,right-left,bottom-top);
+    paint.save();
+    paint.setTransform(transform);
+    paint.fillStyle=pattern;
+    paint.fill(path,"evenodd");
+    // Fade this feature before composing it, leaving any base terrain intact.
+    paint.globalCompositeOperation="destination-out";
+    paint.lineJoin="round";
+    for(const {pixels,opacity} of edge){
+      paint.globalAlpha=opacity;
+      paint.lineWidth=pixels/unit;
+      paint.stroke(path);
+    }
+    paint.restore();
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(biomeCanvas,left,top,right-left,bottom-top,left,top,right-left,bottom-top);
+    ctx.restore();
+  }
   function terrainStamp(kind: TerrainIllustration,plan=false) {
     const key = `terrain:${kind}:${plan}`;
     if (stamps.has(key)) return stamps.get(key);
@@ -146,39 +179,43 @@ export async function drawMapOverview(
         const pattern = planWater?terrainStamp(planWater,true):stamp(portalTile??roadTile??feature.tile as MapTile,kind,!!planSummary&&!portal&&(!feature.floorPlan||feature.floorPlan.role==="room"||feature.floorPlan.role==="corridor"));
         if (!pattern) continue;
         const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
+        const biome = illustrated && illustratedBiomeEdge(kind);
         const route = feature.kind === "route" && (illustrated && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification)
           || planSummary&&planRouteSurface(feature.tile));
         const points = terrainOutline(feature);
         for (const shift of offsets) {
           if (box.x1 + shift + margin < bounds.x0 || box.x0 + shift - margin > bounds.x1) continue;
           const center = feature.kind === "route" ? .5 : 0;
-          ctx.beginPath();
+          const path=new Path2D();
           for (const [n, point] of points.entries()) {
             const x = point.x + shift + center, y = point.y + center;
-            if (n) ctx.lineTo(x, y);
-            else ctx.moveTo(x, y);
+            if (n) path.lineTo(x, y);
+            else path.moveTo(x, y);
           }
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
           if (feature.kind === "terrain") {
-            ctx.closePath();
+            path.closePath();
             if (edges) for (const edge of edges) {
               ctx.strokeStyle = edge.color;
               ctx.lineWidth = edge.pixels / unit;
-              ctx.stroke();
+              ctx.stroke(path);
             }
-            ctx.fillStyle = pattern;
-            ctx.fill("evenodd");
+            if(biome)paintBiome(path,pattern,box,shift,biome);
+            else{
+              ctx.fillStyle = pattern;
+              ctx.fill(path,"evenodd");
+            }
           } else {
             const width = route ? Math.max(feature.width, route.minimumPixels / unit) : feature.width;
             if (route) {
               ctx.strokeStyle = route.outline;
               ctx.lineWidth = width + 1.15 / unit;
-              ctx.stroke();
+              ctx.stroke(path);
             }
             ctx.strokeStyle = route ? route.center : pattern;
             ctx.lineWidth = width;
-            ctx.stroke();
+            ctx.stroke(path);
           }
         }
         if (performance.now() > deadline) { await nextFrame(); if (!isCurrent()) return false; }

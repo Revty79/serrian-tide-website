@@ -36,6 +36,24 @@ export function editFeature(draft:MapDraft,id:string,update:(feature:MapGeograph
  const feature=draft.document.geography?.find(f=>f.id===id);if(!feature||draft.document.layers.find(l=>l.id===feature.layer)?.locked)throw Error("Choose a geographic feature on an unlocked layer.");
  const changed=update(structuredClone(feature));return{...draft,document:mapDocument.parse({...draft.document,geography:draft.document.geography!.flatMap(f=>f.id===id?changed?[changed]:[]:[f])})};
 }
+
+export function featureWithArtwork(feature: MapGeographicFeature, tile: MapTileValue, rule?: MapAutotile): MapGeographicFeature {
+ if (feature.kind==="marker") return {...feature,tile};
+ if (feature.kind!=="terrain"&&feature.kind!=="route") return feature;
+ const next={...feature,tile};
+ if (!rule?.frames.includes(tile.frame)) {
+  delete next.transition;
+  return next;
+ }
+ const sameRules=tile.artwork===feature.tile.artwork&&rule.frames.every((frame,index)=>frame===feature.transition?.frames[index]);
+ const interiorFrame=sameRules?feature.transition?.interiorFrame??rule.interiorFrame:rule.interiorFrame;
+ next.transition={
+  frames:[...rule.frames],
+  ...(rule.turns?{turns:[...rule.turns]}:{}),
+  ...(interiorFrame!==undefined?{interiorFrame}:{}),
+ };
+ return next;
+}
 export function featureAt(draft:MapDraft,layer:string,point:MapPoint,tolerance:number){
  return[...(draft.document.geography??[])].reverse().find(f=>{
   if(!f.visible||f.layer!==layer)return false;

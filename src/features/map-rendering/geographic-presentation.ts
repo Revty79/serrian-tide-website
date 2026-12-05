@@ -83,6 +83,17 @@ export function illustratedAreaEdge(kind: TerrainIllustration | undefined, class
     : kind === "ice" && /\bland ice\b/i.test(classification) ? illustratedIceEdge : undefined;
 }
 
+const featheredBiomes = new Set<TerrainIllustration>([
+  "grassland", "foothills", "mountains", "snowy-peaks", "plateau", "rock", "forest", "evergreen", "jungle", "dunes", "wetland", "farmland", "snow",
+]);
+const biomeEdge = [
+  { pixels: 14, opacity: .22 }, { pixels: 8, opacity: .28 }, { pixels: 4, opacity: .35 }, { pixels: 1.5, opacity: .32 },
+] as const;
+
+export function illustratedBiomeEdge(kind: TerrainIllustration | undefined) {
+  return kind && featheredBiomes.has(kind) ? biomeEdge : undefined;
+}
+
 export function planWaterSurface(tile:Pick<MapTile,"artwork"|"frame">,version?:number):TerrainIllustration|undefined{
   if(tile.artwork!=="starter"||version!==2)return;
   if(tile.frame===4||tile.frame===5)return "lake";

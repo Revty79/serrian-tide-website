@@ -39,7 +39,7 @@ export function wideRoadSurface(route: GeographicRoute, artworkVersion: number |
  // The Starter path stamps include grass around a narrow track. Wide
  // routes have their own edges, so use the pinned dirt surface throughout.
  if (route.width<=1||tile.artwork!=="starter"||artworkVersion!==2||
-     transition?.interiorFrame!==starterNetworkRoads.interiorFrame||
+     transition?.interiorFrame===undefined||transition.interiorFrame>=16||
      !starterNetworkRoads.frames.includes(tile.frame)) return;
  return {artwork:tile.artwork,frame:transition.interiorFrame};
 }

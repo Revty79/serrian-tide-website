@@ -8,7 +8,7 @@ import { sameTile } from "@/features/map-rendering/map-edit";
 import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
 import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
-import { illustratedAreaEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
 import { illustratedTerrainTexture } from "@/features/map-rendering/illustrated-terrain-v1";
 import { floorPlanWallArtwork, floorPlanWallPixels, stockWallMaterial } from "@/features/map-rendering/floor-plan-walls";
 import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
@@ -43,6 +43,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
   const background = options.background === "dark" ? "#1e2530" : options.background === "white" || options.format === "jpeg" || options.format === "pdf" ? "#ffffff" : "none";
   const layers: string[] = [];
   let drawCount = 0;
+  let biomeCount = 0;
   function tileStamp(tile: MapTileValue, x: number, y: number, width: number, height: number) {
     const art = pins.get(tile.artwork), image = assets.get(tile.artwork);
     if (!art || !image) throw new WorldError("A required exact artwork image was unavailable while rendering.", 409);
@@ -108,7 +109,21 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
           if (edges) for (const edge of edges) base.push(`<polygon points="${points}" fill="none" stroke="${edge.color}" stroke-width="${edge.pixels * unit}" stroke-linejoin="round"/>`);
           const bounds=featureBounds(feature),portal=reader.planPortalTile?.(layer.id,Math.floor(bounds.x0),Math.floor(bounds.y0));
           const tile=feature.floorPlan?.role==="door"||feature.floorPlan?.role==="window"?portal??feature.tile:feature.tile;
-          base.push(`<polygon points="${points}" fill="${fill(tile,kind,!!reader.planOverview&&!feature.floorPlan&&!!planWaterSurface(tile,version))}" fill-rule="evenodd"/>`);
+          const pattern=fill(tile,kind,!!reader.planOverview&&!feature.floorPlan&&!!planWaterSurface(tile,version));
+          const biome=illustrated&&illustratedBiomeEdge(kind);
+          if(!biome){
+            base.push(`<polygon points="${points}" fill="${pattern}" fill-rule="evenodd"/>`);
+          }else{
+            const x=Math.max(area.x,bounds.x0+offset),y=Math.max(area.y,bounds.y0);
+            const width=Math.min(area.x+area.width,bounds.x1+offset)-x,height=Math.min(area.y+area.height,bounds.y1)-y;
+            if(width<=0||height<=0)continue;
+            const id=`biome${biomeCount++}`;
+            defs.set(id,`<polygon id="${id}" points="${points}" fill-rule="evenodd"/>`);
+            const edge=biome.map(({pixels,opacity})=>`<use xlink:href="#${id}" fill="none" stroke="#000000" stroke-width="${pixels*unit}" stroke-opacity="${opacity}" stroke-linejoin="round"/>`).join("");
+            defs.set(`${id}mask`,`<mask id="${id}mask" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${width}" height="${height}"><use xlink:href="#${id}" fill="#ffffff"/>${edge}</mask>`);
+            base.push(`<use xlink:href="#${id}" fill="${pattern}" mask="url(#${id}mask)"/>`);
+            drawCount+=biome.length+1;
+          }
         } else {
           const route = illustrated && version !== undefined && illustratedRoute(feature.tile, version, feature.classification)
             || reader.planOverview && !planDetail && planRouteSurface(feature.tile);

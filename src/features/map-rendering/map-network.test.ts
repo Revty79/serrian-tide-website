@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {emptyMap,mapDocument} from "./map-document";
-import {featurePointer,finishFeature,featureAt,editFeature} from "./map-construction";
+import {featurePointer,featureWithArtwork,finishFeature,featureAt,editFeature} from "./map-construction";
 import {curveNetworkPath} from "./map-network";
 import {draftTile,type MapDraft} from "./map-edit";
 import {starterNetworkRoads as starterRoads} from "./starter-artwork";
@@ -40,5 +40,8 @@ test("wide starter paths use dirt from one edge to the other over any background
  const savedStreet=street.draft.document.geography?.[0];
  assert.ok(savedStreet?.kind==="route");
  assert.equal(savedStreet.tile.frame,48);
+ const gravel=editFeature(street.draft,street.id,feature=>feature.kind==="route"?{...feature,transition:{...feature.transition!,interiorFrame:8}}:feature);
+ const sameStyle=editFeature(gravel,street.id,feature=>featureWithArtwork(feature,{artwork:"starter",frame:49},starterRoads));
+ assert.deepEqual([30,31,32,33].map(y=>draftTile(sameStyle,layer,32,y)?.frame),[11,8,8,11]);
  const invalid=structuredClone(road.draft.document),feature=invalid.geography![0];if(feature.kind!=="route")throw Error();feature.transition!.interiorFrame=4095;assert.throws(()=>mapDocument.parse(invalid),/pinned artwork frame/);
 });

@@ -6,6 +6,8 @@ import sharp from "sharp";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
+import { bundledArtwork } from "../src/features/map-rendering/bundled-artwork";
+import type { MapDocument } from "../src/features/map-rendering/map-document";
 
 const evidence="artifacts/atlas-v2-geographic-correction";
 const worldMap="Larkwater Coast";
@@ -216,8 +218,37 @@ async function main(){
         await page.reload();
         await ready(page);
         for(const name of [worldMap,regionalMap])await breadcrumbs.getByRole("button",{name,exact:true}).waitFor();
+        const localId=await page.getByLabel("Open map",{exact:true}).inputValue();
+        const getLane=async()=>{
+          const {rows}=await fixture.pool.query<{document:MapDocument}>("select document from world_pixel_map where id=$1",[localId]);
+          const lane=rows[0].document.geography?.find(feature=>feature.name==="Alderford lane");
+          assert.ok(lane?.kind==="route");
+          return lane;
+        };
+        const originalLane=await getLane();
+        await page.getByLabel("Geographic feature",{exact:true}).selectOption(originalLane.id);
+        await chooseTile(page,"Road isolated");
+        await page.getByRole("button",{name:"Use selected artwork",exact:true}).click();
+        await saveMap(page,3);
+        const connectedLane=await getLane();
+        assert.equal(connectedLane.transition?.interiorFrame,1);
+        assert.deepEqual(connectedLane.points,originalLane.points);
+        const railway=bundledArtwork.find(pack=>pack.slug==="rail-track")!.asset;
+        await page.getByLabel("Geographic feature",{exact:true}).selectOption(originalLane.id);
+        await page.getByLabel("Map artwork collection",{exact:true}).selectOption(railway.id);
+        await chooseTile(page,"Isolated siding");
+        await page.getByRole("button",{name:"Use selected artwork",exact:true}).click();
+        await page.getByLabel("Path width in cells",{exact:true}).fill("1");
+        await saveMap(page,4);
+        await page.reload();
+        await ready(page);
+        const converted=await getLane();
+        assert.equal(converted.tile.artwork,railway.id);
+        assert.deepEqual(converted.transition?.frames,railway.autotiles[0].frames);
+        assert.equal(converted.transition?.interiorFrame,undefined);
+        assert.deepEqual(converted.points,originalLane.points);
         assert.deepEqual(errors,[]);
-        await writeFile(`${evidence}/native-receipt.json`,JSON.stringify({worldId,worldMap,regionalMap,localMap,worldDimensions:[8192,4608],outsideClicks:2,insideClicks:2,breadcrumbsAfterReload:true,sample,export:{format:metadata.format,width:metadata.width,height:metadata.height}},null,2));
+        await writeFile(`${evidence}/native-receipt.json`,JSON.stringify({worldId,worldMap,regionalMap,localMap,worldDimensions:[8192,4608],outsideClicks:2,insideClicks:2,breadcrumbsAfterReload:true,roadMaterialAtFitAndDetail:true,pathArtworkRetainedPoints:true,sample,export:{format:metadata.format,width:metadata.width,height:metadata.height}},null,2));
       }catch(error){
         await page.screenshot({path:`${evidence}/native-failure.png`});
         await writeFile(`${evidence}/native-failure.txt`,`${error}\n${await page.locator("body").innerText()}`);
