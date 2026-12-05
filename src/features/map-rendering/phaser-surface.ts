@@ -342,7 +342,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         if (points.length > 2) outline.closePath().fillStyle(0xf2d27b, .16).fillPath();
         outline.strokePath();
       }
-      for (const point of points) {
+      if (!reader.hideOutlineHandles) for (const point of points) {
         outline.fillStyle(0xf2d27b, 1).fillCircle((point.x + offset) * cell, point.y * cell, 6 / zoom);
         outline.fillStyle(0x171b16, 1).fillCircle((point.x + offset) * cell, point.y * cell, 3 / zoom);
       }
@@ -364,7 +364,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (closed || sequence !== generation) return;
       discardOverviewView();
       const previous=reader;reader = next;placement=null;renderPlacement();
-      if (previous.terrainOutlinePoints !== next.terrainOutlinePoints) { outlinePreview = null; renderTerrainOutline(); }
+      if (previous.terrainOutlinePoints !== next.terrainOutlinePoints || previous.hideOutlineHandles !== next.hideOutlineHandles) { outlinePreview = null; renderTerrainOutline(); }
       clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
       await buildOverview(sequence,previous); chunkRevision = next.revision; cameraSignature = "";

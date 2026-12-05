@@ -39,6 +39,7 @@ export interface MapRenderReader {
   readonly objects: readonly MapRenderObject[];
   readonly geography?:readonly MapGeographicFeature[];
   readonly terrainOutlinePoints?: readonly MapPoint[];
+  readonly hideOutlineHandles?: boolean;
   /** Exact rectangles made from the saved chunk runs, in logical cells. */
   readonly overviewChunks?: Readonly<Record<string,string>>;
   readonly overviewBodies?: ReadonlySet<string>;

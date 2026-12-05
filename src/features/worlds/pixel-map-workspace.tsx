@@ -131,7 +131,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const [planPreview,setPlanPreview]=useState<{start?:MapPoint;end:MapPoint}>();
  const [terrainBrush, setTerrainBrush] = useState<{ mapId?: string; illustration?: TerrainIllustration }>({});
  const[selectedFeature,setSelectedFeature]=useState<string>(),[routeWidth,setRouteWidth]=useState(3),[snapRoutes,setSnapRoutes]=useState(true);
- const chosenRegion=tool==="select-region"&&draft?.document.geography?.find(feature=>feature.id===selectedFeature&&feature.kind==="boundary"&&feature.closed&&feature.visible);
+ const chosenRegion=(tool==="select-region"||tool==="move-vertex")&&draft?.document.geography?.find(feature=>feature.id===selectedFeature&&feature.kind==="boundary"&&feature.closed&&feature.visible);
  const[newUnit,setNewUnit]=useState<"none"|CalibrationUnit>("none"),[newPhysicalWidth,setNewPhysicalWidth]=useState(1000000),[newPhysicalHeight,setNewPhysicalHeight]=useState(1000000),[newWrap,setNewWrap]=useState(false),[newBackground,setNewBackground]=useState("blank");
  const[hiddenLabels,setHiddenLabels]=useState(0);
  const [minimap,setMinimap]=useState<string|null>(null);
@@ -202,7 +202,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   }
   if(!sketch&&chosenRegion&&draft.document.layers.some(layer=>layer.id===chosenRegion.layer&&layer.visible)){
    const points=anchorFootprint(draft.document,{kind:"feature",id:chosenRegion.id})?.points;
-   if(points)return {...baseReader,terrainOutlinePoints:points};
+   if(points)return {...baseReader,terrainOutlinePoints:points,hideOutlineHandles:tool==="select-region"};
   }
   const start=sketch?.points[0]??planPreview?.start;
   let points=sketch?.points;
@@ -462,7 +462,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     const illustration=terrainBrush.mapId===saved?.id?terrainBrush.illustration:undefined;
     const starterVersion=draft.document.artwork.find(pin=>pin.id==="starter")?.version;
     const ground=tool==="construct-terrain"&&illustration&&starterVersion?starterTerrainTile(illustration,starterVersion):undefined;
-    const geographicPoints=drawingRegion||tool==="select-feature"?[...points.slice(0,-1),event.precise??event.point]:points;
+    const geographicPoints=tool==="move-vertex"&&chosenRegion?[structureDragStart.current??points[0],event.precise??event.point]:drawingRegion||tool==="select-feature"?[...points.slice(0,-1),event.precise??event.point]:points;
     const result=featurePointer(draft,tool as ConstructionTool,layer,geographicPoints,ground??{artwork,frame},selectedFeature,12/(64*zoom),{routeWidth,snapRoutes,roundTerrain:geographicOverview,closedBoundary:drawingRegion,illustration,terrainProjection:event.projected,transition:autoTerrain?(artwork==="starter"&&draft.document.artwork.find(a=>a.id===artwork)?.version===2&&starterRoads.frames.includes(frame)?starterNetworkRoads:(bundledArtworkById(artwork)?.asset??artMetadata[`${artwork}:${draft.document.artwork.find(a=>a.id===artwork)?.version}`])?.autotiles.find(r=>r.frames.includes(frame))):undefined});setSelectedFeature(result.selected);recordEdit(result.draft,"Geographic outline");setError("");}catch(e){setError((e as Error).message);}return;
   }
   if(draft.document.wrapEastWest&&["brush","erase","reset","line"].includes(tool))for(let n=1;n<points.length;n++)points[n]={...points[n],x:points[n].x+Math.round((points[n-1].x-points[n].x)/draft.document.width)*draft.document.width};
@@ -745,7 +745,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     <PixelMapHelp topic="drawing and map tools">
       <p>Pick artwork, then use <strong>Brush</strong> to draw, <strong>Erase</strong> to remove paint, or <strong>Object</strong> to place a tree, building, or furnishing. <strong>Fill</strong> replaces a connected area of matching tiles. Review the preview, then apply it. On a large layer with uniform terrain, Fill changes the layer background.</p>
       <p>Use <strong>Fill by points</strong> to draw a coastline, forest, or other area. Pick the artwork first. Click at least three points around the edge, drag any point to adjust it, then choose <strong>Fill outlined area</strong>. Use <strong>Add points only</strong> or Shift-click to place a point beside an existing corner. Use <strong>Move vertex</strong> to adjust a finished area.</p>
-      {mapHasTerrain&&<p>Use <strong>Draw region</strong> to mark a state, county, or territory, one point at a time. Save the border, then use <strong>Create a detailed map</strong> in Properties, or link an existing map from its <strong>Parent map and footprint</strong> settings. Choose <strong>Open connected map</strong> and click inside the border to visit it.</p>}
+      {mapHasTerrain&&<p>Use <strong>Draw region</strong> to mark a state, county, or territory, one point at a time. To adjust a saved border, use <strong>Select region</strong>, then choose <strong>Move vertex</strong> under Browse tools. Use <strong>Create a detailed map</strong> in Properties for a new map or <strong>Parent map and footprint</strong> to link an existing map. Choose <strong>Open connected map</strong> and click inside the border to visit it.</p>}
       <p><strong>Browse tools</strong> shows the full list. Use <strong>Fit map</strong> to see the whole map. Roll to zoom, or hold Space and drag to move around.</p>
       <p><strong>Full Screen</strong> gives you more space. Use <strong>Artwork and layers</strong> and <strong>Properties panel</strong> to show or hide each side.</p>
     </PixelMapHelp>
