@@ -19,7 +19,7 @@ Major Pass 5 includes a new, private contemporary Earth built with the current A
 | Cosmology | Cosmological frameworks, realms, celestial bodies, principles, relationships, sky cycles, observations and calendar links | Relate the Milky Way, Solar System, Earth and an illustrative sky example to their native Atlas maps. | Pending |
 | Lore, Stories and Legends | Typed Story records, account and date fields, narrator context, associated places and historical pins | Write a short local account with related people, geography and History. | Pending |
 | Towns | Town profiles, places, buildings, businesses, offerings, recorded entrances, settlement memberships and relationships | Create Richfield and Salina. Associate representative public buildings, shops and connected interiors. | Pending |
-| Atlas | Current pixel maps, exact saved appearances, entrances, map history and all authoring controls below | Construct and navigate E1 through E9. | Pending |
+| Atlas | Current pixel maps, exact saved appearances, entrances, map history and all authoring controls below | Construct and navigate E1 through E9. | E1 overview and all seven E2 continental maps saved and reopened. Regional authoring underway. |
 | Campaigns and Source updates | World–Campaign association, source releases, independent continuity labels, dependencies and selective adoption | Use private, owned Campaign fixtures where applicable. Prove retained Earth identity while testing authorized copies. | Pending |
 | Gameplay | Campaign-only materialization and existing authoring bridges | Verify existing record associations and permissions. New graphical gameplay, combat and movement mechanics are outside this assignment. | Pending applicable association checks |
 | Sources and rights and Manage access | Origin and attribution records, ordinary and protected projections, exact versions, invitation, editing grant, lease and revocation | Record the Earth reference sources. Invite an owned reviewer, exercise normal collaboration, and confirm that ordinary readers cannot see protected content. | Pending |
@@ -66,3 +66,17 @@ Record the creator task, exact reproduction, expected outcome, observed outcome,
 On a 32,768 × 16,384 world map, draw Antarctica across the east–west seam with **Fill by points**. After reaching the southern boundary on the east edge, click its counterpart on the west edge. The isolated native authoring attempt remained at 59 points instead of adding the new corner. The nearby-point hit box recognized the repeated handle at the seam. This blocked completing the outline at fit zoom.
 
 Use **Add points only** to enter a series of corners without dragging nearby handles, or hold Shift for an individual click. Clear the checkbox to move a point again. Exact duplicates in the same map copy are ignored. The owned large-map browser check adds adjacent corners both ways, removes the last corner and verifies that the remaining draft survives a reload. The fresh owner World completed and saved all 86 Antarctica corners using the visible tool. The existing handle behavior remains the default for editing a sketch. At fit zoom, one screen pixel still spans multiple cells, so very close points may require zooming in.
+
+### E1 planetary save and local transfer
+
+The private owner World reopened its 32,768 × 16,384 overview at revision 46. It retained 44 geographic features and five named layers, including land and ice, terrain and vegetation, inland water, and geographic labels. The approximate 40,075 × 20,004 km calibration and east–west wrapping match the illustrative overview. The map reopened with its grid off. A local focused Chromium sample with actual keyboard panning across the saved planet measured 18.1 ms p95 over 89 frame intervals and reported an 89 MiB JavaScript heap. This is one browser sample. The exact release and physical-device checks remain outstanding.
+
+The owner downloaded an editable ZIP through the website. The private file passed ZIP integrity checks. The isolated workshop imported it through the visible file chooser as a new map, then reloaded and reopened all five layers and 44 features. A map package has no World identity, lore, connection graph or private storage backup.
+
+### E1 physical scale display
+
+At fit zoom on the authored planet, comparable distances appeared as `2,000 km horizontally` and `1,997,000 m vertically`. The scale now chooses familiar units for each direction independently, while keeping the calibrated distances and on-screen bar length. The owned wide-world browser fixture uses unequal horizontal and vertical calibration and checks the kilometre labels for both directions.
+
+### E2 continental navigation
+
+North America, South America, Europe, Africa, Asia, Australia and Oceania, and Antarctica each have a distinct World geography definition and calibrated continental map. The overview opened North America through the footprint on the canvas and each of the other six through the Connected maps panel. The overview breadcrumb returned from every map. The reopened North American map retained 14 features. Each of the other six retained four or five features. These maps use generalized coastlines and selected terrain areas. Additional local labeling and the full connected regional walkthrough remain open.
