@@ -364,6 +364,21 @@ async function main() {
         await page.getByRole("button", { name: "Center on feature", exact: true }).click();
         await ready(page);
         await inlays.screenshot({ path: `${evidence}/floor-plan-shared-partition-detail.png` });
+        await page.getByRole("button", { name: "Fit map", exact: true }).click();
+        await page.waitForFunction(()=>{
+          const map=document.querySelector('[aria-label="Map canvas: Reading hall with painted inlays"]');
+          const camera=JSON.parse(map?.getAttribute("data-map-camera")??"null");
+          return camera?.x===72&&camera.y===64&&camera.zoom*64<8;
+        });
+        const wholeMapView=JSON.parse((await inlays.getAttribute("data-map-camera"))!);
+        await page.getByRole("button", { name: "Fit floor plan", exact: true }).click();
+        await page.waitForFunction(({ zoom })=>{
+          const visiblePlan=document.querySelector('[aria-label="Map canvas: Reading hall with painted inlays"]');
+          const camera=JSON.parse(visiblePlan?.getAttribute("data-map-camera")??"null");
+          return camera&&camera.zoom>zoom*2&&Math.abs(camera.x-62)<.01&&Math.abs(camera.y-53.5)<.01;
+        },wholeMapView);
+        await inlays.screenshot({ path: `${evidence}/floor-plan-fit-rooms.png` });
+        assert.equal((await pool.query("select revision from world_pixel_map where id=$1",[paintedId])).rows[0].revision,2);
         assert.deepEqual(errors, []);
         results.push("Native world overview opens grid-free, exposes layer naming and ordering beside the map, and keeps vegetation over continuous ground. Actual pixels follow both up and down actions. The saved and reopened lower layer retains all original artwork.");
         results.push("Native furnished interior retains room, wall, door, furniture and independently authored area/object interaction properties after database save and browser reload.");
@@ -371,6 +386,7 @@ async function main() {
         results.push("The native entrance form persists exact coordinates and navigates to the corresponding cells in both directions.");
         results.push("Four separately drawn walls enclose one native floor. The annex adds timber walls around its selected room in one action. The fitted map uses compact summaries and zooming in retrieves both exact saved inlays from the pinned revision.");
         results.push("Two adjacent room floors retain separate bounds. One shared timber partition keeps its open door and joins the new stone walls at both ends.");
+        results.push("Fit floor plan focuses the three drawn rooms and their walls at over twice the whole-map zoom without changing the saved revision.");
         await page.getByRole("button",{name:"Release control",exact:true}).click();
         await page.getByRole("button",{name:"Start editing",exact:true}).waitFor();
         await context.close();

@@ -1,6 +1,6 @@
 import type { MapDocument } from "./map-document";
 import { floorPlanPortalTile, floorPlanWallArtwork, floorPlanWallTile, stockWallMaterial, wallDirections } from "./floor-plan-walls";
-import type { GeographicBounds, MapTerrainIndex } from "./map-geography";
+import { featureBounds, type GeographicBounds, type MapTerrainIndex } from "./map-geography";
 import { MAP_RENDER_LIMITS, type MapTile } from "./model";
 import { railUsesConnectedTiles, stockRailSurface } from "./geographic-presentation";
 
@@ -10,6 +10,17 @@ export function createFloorPlanRendering(doc:MapDocument,terrain:MapTerrainIndex
   const starterVersion=doc.artwork.find(art=>art.id==="starter")?.version;
   const visibleLayers=new Set(doc.layers.filter(layer=>layer.visible).map(layer=>layer.id));
   const floorFeatures=(doc.geography??[]).filter(f=>f.floorPlan&&f.visible&&visibleLayers.has(f.layer));
+  const drawnLayers=new Set(doc.layers.filter(layer=>layer.visible&&layer.opacity>0).map(layer=>layer.id));
+  let floorPlanBounds:GeographicBounds|undefined;
+  for(const feature of floorFeatures){
+    if(!drawnLayers.has(feature.layer))continue;
+    const box=featureBounds(feature);
+    if(!floorPlanBounds){floorPlanBounds=box;continue;}
+    floorPlanBounds.x0=Math.min(floorPlanBounds.x0,box.x0);
+    floorPlanBounds.y0=Math.min(floorPlanBounds.y0,box.y0);
+    floorPlanBounds.x1=Math.max(floorPlanBounds.x1,box.x1);
+    floorPlanBounds.y1=Math.max(floorPlanBounds.y1,box.y1);
+  }
   const walls=floorFeatures.flatMap(f=>f.kind==="route"&&f.floorPlan?.role==="wall"&&stockWallMaterial(f.tile,starterVersion)?[f]:[]);
   const artworkVersions=new Map(doc.artwork.map(art=>[art.id,art.version]));
   const routes=(doc.geography??[]).flatMap(f=>f.kind==="route"&&f.visible&&f.transition&&visibleLayers.has(f.layer)?[f]:[]);
@@ -53,6 +64,7 @@ export function createFloorPlanRendering(doc:MapDocument,terrain:MapTerrainIndex
   }
   return {
     planOverview:floorFeatures.length>0,
+    floorPlanBounds,
     networkOverview:railRoutes.size>0,
     artwork:joinWalls?floorPlanWallArtwork:undefined,
     joinedWallAt,

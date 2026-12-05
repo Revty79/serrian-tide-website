@@ -1,4 +1,4 @@
-import type {MapGeographicFeature} from "./map-geography";
+import type {GeographicBounds, MapGeographicFeature} from "./map-geography";
 import type { GeographicPresentation } from "./geographic-presentation";
 /** Renderer-neutral read contract. No Phaser objects, camera or zoom are saved. */
 export type MapArtwork = Readonly<{
@@ -41,6 +41,7 @@ export interface MapRenderReader {
   readonly terrainOutlinePoints?: readonly MapPoint[];
   readonly hideOutlineHandles?: boolean;
   readonly planOverview?: boolean;
+  readonly floorPlanBounds?: GeographicBounds;
   readonly networkOverview?: boolean;
   planConnectedCells?(layer: string, area: {x0:number;y0:number;x1:number;y1:number}, networks?:boolean): Iterable<{x:number;y:number;tile:MapTile}>;
   planPortalTile?(layer:string,x:number,y:number): MapTile | undefined;
@@ -68,7 +69,7 @@ export interface MapSurface {
   preview?(object:MapRenderObject|null,invalid?:boolean):void;
   previewTerrainOutline?(points: readonly MapPoint[] | null): void;
   replace(reader: MapRenderReader): Promise<void>;
-  fit(): void;
+  fit(area?: GeographicBounds): void;
   center(point?: MapPoint): void;
   zoom(factor: number): void;
   grid(visible: boolean): void;

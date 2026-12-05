@@ -85,9 +85,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       wrappedViewClip = clip;
     }
   }
-  function fit() {
-    camera().setZoom(Math.max(minZoom(), Math.min(4, Math.min(camera().width / (reader.width * cell), camera().height / (reader.height * cell)) * 0.94)));
-    camera().centerOn(reader.width * cell / 2, reader.height * cell / 2);
+  function fit(area?:GeographicBounds) {
+    const cam=camera();
+    const frame=area??{x0:0,y0:0,x1:reader.width,y1:reader.height};
+    const padding=area?4:0;
+    const width=(frame.x1-frame.x0+padding)*cell;
+    const height=(frame.y1-frame.y0+padding)*cell;
+    cam.setZoom(Math.max(minZoom(),Math.min(4,Math.min(cam.width/width,cam.height/height)*.94)));
+    cam.centerOn((frame.x0+frame.x1)*cell/2,(frame.y0+frame.y1)*cell/2);
   }
   function zoom(factor: number, at?: { x: number; y: number }) {
     const cam = camera(); cam.preRender(); const before = at && cam.getWorldPoint(at.x, at.y);
