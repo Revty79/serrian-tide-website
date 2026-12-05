@@ -81,7 +81,7 @@ async function main(){
         }
         const packageUrl=(scope:string,mapId:string)=>`${base}/api/worlds/${scope}/pixel-maps/portable?id=${mapId}&revision=2`;
         async function place(page:typeof owner){
-          await page.getByText("Artwork library",{exact:true}).click();
+          await page.locator("summary").filter({hasText:/^Artwork library$/u}).click();
           await page.getByLabel("Artwork collection",{exact:true}).selectOption(collection.id);
           await page.getByRole("button",{name:/^Private yard surface .*v1$/}).click();
           await chooseTile(page,asset.frames[0].name);

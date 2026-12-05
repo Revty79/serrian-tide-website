@@ -529,7 +529,7 @@ async function main(){
         await useCollection(page,"mobile");
         await structure(page,"Tracked crawler",[30,21],"Survey crawler",true);
         await object(page,"Engine machinery",[40,23]);
-        await expand(page.getByText("Artwork library",{exact:true}));
+        await expand(page.locator("summary").filter({hasText:/^Artwork library$/u}));
         await label(page,"Artwork collection").selectOption(custom.id);
         await page.getByRole("button",{name:/^Windward service plate .*v1$/}).click();
         await object(page,custom.manifest.assets[0].frames[0].name,[33,24]);
