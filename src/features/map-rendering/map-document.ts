@@ -5,7 +5,8 @@ import { z } from "zod";
 import {mapParent,constructionPin} from "./map-connections";
 import {geographicFeatureSchema,MapTerrainIndex,featurePoints,featureBounds} from "./map-geography";
 import {mapMechanics} from "./map-mechanics";
-import { assertMapDimensions, isCelestialFamily, isGeographicOverview, MAP_FAMILIES } from "./map-family";
+import { assertMapDimensions, hasGeographicTerrain, isCelestialFamily, isGeographicOverview, MAP_FAMILIES } from "./map-family";
+import { geographicPresentations } from "./geographic-presentation";
 import {structureBounds} from "./map-structures";
 import { MAP_EDIT_AREA_LIMIT, mapEditArea } from "./map-edit-protection";
 import type { MapChunkOverview } from "./map-overview";
@@ -29,7 +30,19 @@ export const mapArtwork = z.object({ id: z.string().regex(/^(starter|[a-f0-9-]{3
 export const mapLayer = z.object({ id: identity, name: z.string().trim().min(1).max(80), visible: z.boolean(), locked: z.boolean(), opacity: z.number().min(0).max(1), background: mapTile.nullable().optional() }).strict();
 export const mapStructure=z.object({name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a structure name."),classification:z.string().max(80),description:z.string().max(2000).optional(),mobile:z.boolean().optional(),protected:z.boolean(),townId:identity.nullable(),placeId:identity.nullable(),shopId:identity.nullable(),geographyId:identity.nullable(),interior:z.object({id:identity,name:z.string().min(1).max(160).refine(value=>!!value.trim(),"Enter a planned interior name.")}).strict().nullable()}).strict();
 export const mapObject = z.object({ id: identity, layer: identity, tile: mapTile, x: z.number().finite().min(0).max(32768), y: z.number().finite().min(0).max(32768), width: z.number().int().min(1).max(128), height: z.number().int().min(1).max(128), anchorX: z.number().min(0).max(1), anchorY: z.number().min(0).max(1), turn: integer(3), mirrorX: z.boolean(), mirrorY: z.boolean(), mechanics: mapMechanics.default({}),placementVersion:z.literal(2).optional(),structure:mapStructure.optional() }).strict().superRefine((object,ctx)=>{if(object.structure&&object.placementVersion!==2)ctx.addIssue({code:"custom",message:"Structures require their exact placement geometry version."});if(object.placementVersion!==2&&(!Number.isInteger(object.x)||!Number.isInteger(object.y)))ctx.addIssue({code:"custom",message:"Original decorative objects retain integer cell positions."});});
-export const mapDocument = z.object({ version: z.literal(1),parent:mapParent.optional(),level:mapLevel.optional(),constructionSources:z.array(constructionPin).max(256).optional(),structuresVersion:z.literal(1).optional(),settlementType:z.string().max(80).optional(), constructionVersion:z.literal(2).optional(), geography:z.array(mapGeographicFeature).max(512).optional(), protectedAreas:z.array(mapEditArea).max(MAP_EDIT_AREA_LIMIT).optional(), width: z.number().int().min(1).max(MAP_LIMITS.edge), height: z.number().int().min(1).max(MAP_LIMITS.edge), family: z.enum(MAP_FAMILIES), calibration: z.object({ unit: z.enum(["ft", "m", "au", "ly"]), x: z.number().positive().finite().max(1000000000), y: z.number().positive().finite().max(1000000000) }).strict().nullable(), wrapEastWest: z.boolean().optional(), artworkPixels: z.union([z.literal(32), z.literal(64), z.literal(128)]), layers: z.array(mapLayer).min(1).max(MAP_LIMITS.layers), objects: z.array(mapObject).max(MAP_LIMITS.objects), artwork: z.array(mapArtwork).min(1).max(MAP_LIMITS.artwork), chunks: z.record(z.string().regex(/^[a-f0-9-]{36}:(0|[1-9][0-9]{0,3}):(0|[1-9][0-9]{0,3})$/), chunkHash) }).strict().superRefine((doc, ctx) => {
+export const mapDocument = z.object({
+  version: z.literal(1), parent: mapParent.optional(), level: mapLevel.optional(),
+  constructionSources: z.array(constructionPin).max(256).optional(), structuresVersion: z.literal(1).optional(),
+  settlementType: z.string().max(80).optional(), constructionVersion: z.literal(2).optional(),
+  geography: z.array(mapGeographicFeature).max(512).optional(),
+  geographicView: z.object({ presentation: z.enum(geographicPresentations), hideBoundaries: z.boolean().optional() }).strict().optional(),
+  protectedAreas: z.array(mapEditArea).max(MAP_EDIT_AREA_LIMIT).optional(),
+  width: z.number().int().min(1).max(MAP_LIMITS.edge), height: z.number().int().min(1).max(MAP_LIMITS.edge), family: z.enum(MAP_FAMILIES),
+  calibration: z.object({ unit: z.enum(["ft", "m", "au", "ly"]), x: z.number().positive().finite().max(1000000000), y: z.number().positive().finite().max(1000000000) }).strict().nullable(),
+  wrapEastWest: z.boolean().optional(), artworkPixels: z.union([z.literal(32), z.literal(64), z.literal(128)]),
+  layers: z.array(mapLayer).min(1).max(MAP_LIMITS.layers), objects: z.array(mapObject).max(MAP_LIMITS.objects),
+  artwork: z.array(mapArtwork).min(1).max(MAP_LIMITS.artwork), chunks: z.record(z.string().regex(/^[a-f0-9-]{36}:(0|[1-9][0-9]{0,3}):(0|[1-9][0-9]{0,3})$/), chunkHash),
+}).strict().superRefine((doc, ctx) => {
   const issue = (message: string) => ctx.addIssue({ code: "custom", message });
   try { assertMapDimensions(doc.family, doc.width, doc.height); } catch (error) { issue((error as Error).message); }
   for (const layer of doc.layers) if (layer.background && !validTile(doc, layer.background)) issue("Background terrain requires its exact pinned artwork.");
@@ -107,6 +120,8 @@ export function mapReader(doc: MapDocument, bodies: Readonly<Record<string, MapC
   }
   return {
     width: doc.width, height: doc.height, wrapEastWest: doc.wrapEastWest, cartographic: isGeographicOverview(doc.family), sky: isCelestialFamily(doc.family), revision,
+    geographicPresentation: hasGeographicTerrain(doc.family) ? doc.geographicView?.presentation : undefined,
+    hideGeographicBoundaries: hasGeographicTerrain(doc.family) && doc.geographicView?.hideBoundaries,
     artwork: doc.artwork.map(art => {
       const bundled=bundledArtworkById(art.id);
       return {...art,url:bundled?bundledArtworkImage(bundled,art.framePixels):art.id==="starter"?`/atlas-v2/starter/v${art.version}/tiles-${art.framePixels}.png`:assetUrl(art.id,art.version)};

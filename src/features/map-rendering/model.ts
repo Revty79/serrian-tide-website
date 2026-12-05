@@ -1,4 +1,5 @@
 import type {MapGeographicFeature} from "./map-geography";
+import type { GeographicPresentation } from "./geographic-presentation";
 /** Renderer-neutral read contract. No Phaser objects, camera or zoom are saved. */
 export type MapArtwork = Readonly<{
   id: string;
@@ -29,6 +30,8 @@ export interface MapRenderReader {
   readonly height: number;
   readonly wrapEastWest?: boolean;
   readonly cartographic?: boolean;
+  readonly geographicPresentation?: GeographicPresentation;
+  readonly hideGeographicBoundaries?: boolean;
   readonly sky?: boolean;
   readonly revision: string;
   readonly artwork: readonly MapArtwork[];

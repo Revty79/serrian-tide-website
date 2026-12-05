@@ -122,7 +122,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
   }
   async function buildOverview(sequence: number, previous:MapRenderReader) {
-    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&previous.cartographic===reader.cartographic&&JSON.stringify([previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
+    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&previous.cartographic===reader.cartographic&&previous.geographicPresentation===reader.geographicPresentation&&previous.wrapEastWest===reader.wrapEastWest&&JSON.stringify([previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
     const dirty=canPatch?[...new Set([...Object.keys(previous.overviewChunks!),...Object.keys(reader.overviewChunks!)])].filter(key=>{const a=previous.overviewChunks![key],b=reader.overviewChunks![key];return a!==b||previous.overviewBodies?.has(a)!==reader.overviewBodies?.has(b);}).map(key=>{const[,x,y]=key.split(":");return{x:Number(x)*32,y:Number(y)*32};}):null;
     if(dirty?.length===0)return;
     const unit = overviewUnit();
@@ -140,7 +140,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     } finally {
       if (!closed && (!completed || sequence !== generation)) scene.textures.remove(nextKey);
     }
-    if (reader.cartographic) texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    if (reader.cartographic) texture.setFilter(reader.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     texture.refresh(); overview?.destroy();for(const copy of wrappedOverviews)copy.destroy();wrappedOverviews=[]; if (overviewKey) scene.textures.remove(overviewKey);
     overviewKey = nextKey; overviewTexture = texture;overviewUrl=null;
     overview = scene.add.image(0, 0, nextKey).setOrigin(0).setDisplaySize(reader.width * cell, reader.height * cell).setDepth(-1000);
@@ -201,7 +201,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     if (!context || !await drawMapOverview(context, source, artwork, { area, unit }, isCurrent) || !isCurrent() || !fits()) return;
     const texture = scene.textures.addCanvas(VIEW_TEXTURE_KEY, canvas);
     if (!texture) return;
-    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    texture.setFilter(source.geographicPresentation === "illustrated" ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
     const image = scene.add.image(area.x0 * cell, area.y0 * cell, VIEW_TEXTURE_KEY).setOrigin(0)
       .setDisplaySize(canvas.width / unit * cell, canvas.height / unit * cell).setDepth(-1000);
     overviewView = { image, area, zoom, bytes };
@@ -213,6 +213,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     const columns = Math.ceil(box.x1 / size) - Math.floor(box.x0 / size);
     const rows = Math.ceil(box.y1 / size) - Math.floor(box.y0 / size);
     if(reader.layers.filter(layer => layer.visible).length * artwork.size * columns * rows > LIMIT.retainedChunks)return true;
+    if (reader.geographicPresentation === "illustrated" && !showGrid && camera().zoom * cell < 6 && reader.overviewSpans) return true;
     // Draw the continuous geometry at ordinary geographic viewing scales
     // only when every saved paint body in this small view is available.
     return !!reader.cartographic&&!showGrid&&camera().zoom*cell<=overviewUnit()*2
@@ -306,7 +307,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
         const b=featureBounds(feature),pad=100/(zoom*cell);if(b.x1+offset<box.x0-pad||b.x0+offset>box.x1+pad||b.y1<box.y0-pad||b.y0>box.y1+pad)continue;
         const key=`${feature.id}:${offset}`;
         if(feature.kind==="boundary"){
-          geographicLines.lineStyle(feature.width/zoom,parseInt(feature.color.slice(1),16),layer.opacity);geographicLines.beginPath();terrainOutline(feature,reader.sky).forEach((p,n)=>{if(n)geographicLines.lineTo((p.x+offset)*cell,p.y*cell);else geographicLines.moveTo((p.x+offset)*cell,p.y*cell);});if(feature.closed)geographicLines.closePath();geographicLines.strokePath();
+          if (reader.hideGeographicBoundaries && feature.classification !== "Editing protection" && feature.classification !== "Object selection") continue;
+          const weight = reader.geographicPresentation === "political" ? 1.55 : 1;
+          geographicLines.lineStyle(feature.width*weight/zoom,parseInt(feature.color.slice(1),16),layer.opacity);geographicLines.beginPath();terrainOutline(feature,reader.sky&&feature.classification!=="Connected map").forEach((p,n)=>{if(n)geographicLines.lineTo((p.x+offset)*cell,p.y*cell);else geographicLines.moveTo((p.x+offset)*cell,p.y*cell);});if(feature.closed)geographicLines.closePath();geographicLines.strokePath();
           if(feature.showName)showName(`${key}:name`,feature.name,{x:((b.x0+b.x1)/2+offset)*cell,y:b.y0*cell-12/zoom},15,feature.color,layer.opacity);
         }else{
           const point={x:(feature.point.x+offset)*cell,y:feature.point.y*cell};

@@ -2,19 +2,22 @@ import {z} from "zod";
 import type {MapDocument,MapTileValue} from "./map-document";
 import {floorPlanDetails,floorPlanStroke} from "./floor-plan";
 import {mapMechanics} from "./map-mechanics";
+import { terrainIllustrations } from "./geographic-presentation";
 
 const point=z.object({x:z.number().finite().min(-32768).max(65536),y:z.number().finite().min(0).max(32768)}).strict();
 const color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const transition=z.object({interiorFrame:z.number().int().min(0).max(4095).optional(),frames:z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional()}).strict();
-export const mapConstructionSketch=z.object({kind:z.enum(["terrain","route","boundary","label","marker"]),floorPlan:floorPlanStroke.optional(),hiddenFloorPlan:z.literal(true).optional(),smooth:z.boolean().optional(),layer:z.uuid(),points:z.array(point).min(1).max(128),width:z.number().int().min(1).max(256).optional(),snapRoutes:z.boolean().optional(),transition:transition.optional(),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict().superRefine((sketch,ctx)=>{
+export const mapConstructionSketch=z.object({kind:z.enum(["terrain","route","boundary","label","marker"]),floorPlan:floorPlanStroke.optional(),hiddenFloorPlan:z.literal(true).optional(),smooth:z.boolean().optional(),closed:z.literal(true).optional(),illustration:z.enum(terrainIllustrations).optional(),layer:z.uuid(),points:z.array(point).min(1).max(128),width:z.number().int().min(1).max(256).optional(),snapRoutes:z.boolean().optional(),transition:transition.optional(),tile:z.object({artwork:z.string().regex(/^(starter|[a-f0-9-]{36})$/),frame:z.number().int().min(0).max(4095)}).strict()}).strict().superRefine((sketch,ctx)=>{
  if(sketch.hiddenFloorPlan&&sketch.floorPlan!=="corridor")ctx.addIssue({code:"custom",message:"Only a secret passage can retain a hidden path draft."});
+ if(sketch.closed&&sketch.kind!=="boundary")ctx.addIssue({code:"custom",message:"Only a region boundary uses the closed outline option."});
+ if(sketch.illustration&&(sketch.kind!=="terrain"||sketch.floorPlan))ctx.addIssue({code:"custom",message:"Use a terrain illustration on a geographic area."});
  if(sketch.floorPlan&&(sketch.kind!==(sketch.floorPlan==="room"?"terrain":"route")||sketch.floorPlan==="room"&&sketch.points.length!==1))ctx.addIssue({code:"custom",message:"A retained floor plan must have its original geometry."});
 });
 export type MapConstructionSketch=z.infer<typeof mapConstructionSketch>;
 export function geographicFeatureSchema(tile:z.ZodType<MapTileValue>){
  const common={id:z.uuid(),layer:z.uuid(),name:z.string().max(160),classification:z.string().max(80),geographyId:z.uuid().nullable(),visible:z.boolean(),protected:z.boolean(),minZoom:z.number().finite().min(.00001).max(8),maxZoom:z.number().finite().min(.00001).max(8),floorPlan:floorPlanDetails.optional(),mechanics:mapMechanics.optional()};
  return z.discriminatedUnion("kind",[
-  z.object({...common,kind:z.literal("terrain"),points:z.array(point).min(3).max(128),smooth:z.boolean().optional(),tile,transition:transition.optional()}).strict(),
+  z.object({...common,kind:z.literal("terrain"),points:z.array(point).min(3).max(128),smooth:z.boolean().optional(),tile,transition:transition.optional(),illustration:z.enum(terrainIllustrations).optional()}).strict(),
   z.object({...common,kind:z.literal("route"),points:z.array(point).min(2).max(256),tile,width:z.number().int().min(1).max(256),transition:transition.optional()}).strict(),
   z.object({...common,kind:z.literal("boundary"),points:z.array(point).min(2).max(128),closed:z.boolean(),showName:z.boolean().optional(),color,width:z.number().min(1).max(12)}).strict(),
   z.object({...common,kind:z.literal("label"),point,size:z.number().int().min(8).max(48),color}).strict(),

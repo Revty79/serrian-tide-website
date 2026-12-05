@@ -8,6 +8,8 @@ import { sameTile } from "@/features/map-rendering/map-edit";
 import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
 import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
+import { illustratedAreaEdge, illustratedRoute, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
+import { illustratedTerrainTexture } from "@/features/map-rendering/illustrated-terrain-v1";
 import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
 import type { preparePixelMapExport } from "./pixel-map-export-source";
 import { exportXml } from "./atlas-export-image";
@@ -21,13 +23,16 @@ const svgOpen = (size: Dimensions, viewBox = `0 0 ${size.width} ${size.height}`)
 const rect = (x: number, y: number, width: number, height: number, fill: string, opacity = 1) =>
   `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${fill}" opacity="${opacity}"/>`;
 
-function paint(source: Source, options: PixelMapExportOptions, area: PixelExportBounds, size: Dimensions) {
+async function paint(source: Source, options: PixelMapExportOptions, area: PixelExportBounds, size: Dimensions) {
   const { reader, assets } = source;
   const defs = new Map<string, string>(), pins = new Map(reader.artwork.map((art, n) => [art.id, { ...art, name: `sheet${n}` }]));
   const view = `${area.x} ${area.y} ${area.width} ${area.height}`;
   const unit = Math.max(area.width / size.width, area.height / size.height);
   const wrap = reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0];
   const detail = options.rendering === "detail";
+  const illustrated = !detail && reader.geographicPresentation === "illustrated";
+  const wrapWidth = reader.wrapEastWest ? reader.width : undefined;
+  const terrainDefs = new Map<TerrainIllustration, Promise<string>>();
   const background = options.background === "dark" ? "#1e2530" : options.background === "white" || options.format === "jpeg" || options.format === "pdf" ? "#ffffff" : "none";
   const layers: string[] = [];
   let drawCount = 0;
@@ -39,17 +44,30 @@ function paint(source: Source, options: PixelMapExportOptions, area: PixelExport
     if (!defs.has(frame)) defs.set(frame, `<symbol id="${frame}" viewBox="${tile.frame % art.columns * pixels} ${Math.floor(tile.frame / art.columns) * pixels} ${pixels} ${pixels}" preserveAspectRatio="none"><use xlink:href="#${sheet}"/></symbol>`);
     return `<use xlink:href="#${frame}" x="${x}" y="${y}" width="${width}" height="${height}" shape-rendering="crispEdges" image-rendering="optimizeSpeed"/>`;
   }
-  function fill(tile: MapTileValue) {
+  function fill(tile: MapTileValue, illustration?: TerrainIllustration) {
     const art = pins.get(tile.artwork);
     if (!art) throw new WorldError("A required artwork pin is unavailable.", 409);
-    if (!detail && reader.cartographic) {
+    if (illustrated) {
+      const kind = illustration ?? terrainIllustrationFor(tile, art.version);
+      if (kind) {
+        const key = `terrain-${kind}`;
+        if (!terrainDefs.has(kind)) {
+          const texture = illustratedTerrainTexture(kind);
+          const repeat = textureRepeat(1 / unit, texture, wrapWidth);
+          const image = sharp(Buffer.from(texture.pixels), { raw: { width: texture.width, height: texture.height, channels: 4 } }).png().toBuffer();
+          terrainDefs.set(kind, image.then(bytes => `<pattern id="${key}" width="${repeat.width}" height="${repeat.height}" patternUnits="userSpaceOnUse"><image width="${repeat.width}" height="${repeat.height}" preserveAspectRatio="none" image-rendering="optimizeSpeed" xlink:href="${photo(bytes)}"/></pattern>`));
+        }
+        return `url(#${key})`;
+      }
+    } else if (!detail && reader.cartographic) {
       const color = art.id === "starter" ? starterOverviewColor(art.version, tile.frame) : bundledOverviewColor(art.id, art.version, tile.frame);
       if (color) return color;
     }
     const key = `${art.name}p${tile.frame}t${tile.turn ?? 0}x${+!!tile.mirrorX}y${+!!tile.mirrorY}`;
     if (!defs.has(key)) {
       const stamp = tileStamp(tile, -.5, -.5, 1, 1);
-      defs.set(key, `<pattern id="${key}" width="1" height="1" patternUnits="userSpaceOnUse"><g transform="translate(.5 .5) rotate(${(tile.turn ?? 0) * 90}) scale(${tile.mirrorX ? -1 : 1} ${tile.mirrorY ? -1 : 1})">${stamp}</g></pattern>`);
+      const repeat = illustrated ? textureRepeat(1 / unit, { width: 24, height: 24 }, wrapWidth) : { width: 1, height: 1 };
+      defs.set(key, `<pattern id="${key}" width="${repeat.width}" height="${repeat.height}" patternUnits="userSpaceOnUse"><g transform="scale(${repeat.width} ${repeat.height}) translate(.5 .5) rotate(${(tile.turn ?? 0) * 90}) scale(${tile.mirrorX ? -1 : 1} ${tile.mirrorY ? -1 : 1})">${stamp}</g></pattern>`);
     }
     return `url(#${key})`;
   }
@@ -70,9 +88,21 @@ function paint(source: Source, options: PixelMapExportOptions, area: PixelExport
     } else {
       if (layer.background) base.push(rect(area.x, area.y, area.width, area.height, fill(layer.background)));
       for (const feature of features) if (feature.kind === "terrain" || feature.kind === "route") for (const offset of wrap) {
-        const points = terrainOutline(feature).map(point => `${point.x + offset},${point.y}`).join(" ");
-        if (feature.kind === "terrain") base.push(`<polygon points="${points}" fill="${fill(feature.tile)}" fill-rule="evenodd"/>`);
-        else base.push(`<polyline points="${points}" fill="none" stroke="${fill(feature.tile)}" stroke-width="${feature.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        const center = illustrated && feature.kind === "route" ? .5 : 0;
+        const points = terrainOutline(feature).map(point => `${point.x + offset + center},${point.y + center}`).join(" ");
+        const version = pins.get(feature.tile.artwork)?.version;
+        if (feature.kind === "terrain") {
+          const kind = illustrated && version !== undefined ? terrainIllustrationFor(feature.tile, version, feature) : undefined;
+          const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
+          if (edges) for (const edge of edges) base.push(`<polygon points="${points}" fill="none" stroke="${edge.color}" stroke-width="${edge.pixels * unit}" stroke-linejoin="round"/>`);
+          base.push(`<polygon points="${points}" fill="${fill(feature.tile, kind)}" fill-rule="evenodd"/>`);
+        } else {
+          const route = illustrated && version !== undefined && illustratedRoute(feature.tile, version, feature.classification);
+          const width = route ? Math.max(feature.width, route.minimumPixels * unit) : feature.width;
+          const path = (color: string, weight: number) => `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
+          if (route) base.push(path(route.outline, width + 1.15 * unit));
+          base.push(path(route ? route.center : fill(feature.tile), width));
+        }
       }
       for (const span of reader.overviewSpans?.(layer.id, { x0: area.x, y0: area.y, x1: area.x + area.width, y1: area.y + area.height }) ?? []) {
         if (span.clear) cutouts.push(rect(span.x, span.y, span.width, span.height, "#000000", span.opacity));
@@ -86,9 +116,11 @@ function paint(source: Source, options: PixelMapExportOptions, area: PixelExport
     }
     for (const feature of features) for (const offset of wrap) {
       if (feature.kind === "boundary") {
+        if (reader.hideGeographicBoundaries) continue;
         const points = terrainOutline(feature, reader.sky).map(point => `${point.x + offset},${point.y}`).join(" ");
         const tag = feature.closed ? "polygon" : "polyline";
-        drawings.push(`<${tag} points="${points}" fill="none" stroke="${feature.color}" stroke-width="${unit * feature.width}"/>`);
+        const weight = reader.geographicPresentation === "political" ? 1.55 : 1;
+        drawings.push(`<${tag} points="${points}" fill="none" stroke="${feature.color}" stroke-width="${unit * feature.width * weight}"/>`);
       }
       if (feature.kind === "marker") drawings.push(tileStamp(feature.tile, feature.point.x + offset - feature.size * unit / 2, feature.point.y - feature.size * unit / 2, feature.size * unit, feature.size * unit));
       if (options.labels && (feature.kind === "label" || feature.kind === "marker" && feature.showName)) {
@@ -107,7 +139,8 @@ function paint(source: Source, options: PixelMapExportOptions, area: PixelExport
     for (let n = 0; n <= area.height; n++) grid += `M${area.x} ${area.y + n}H${area.x + area.width}`;
     grid = `<path d="${grid}" stroke="#687887" stroke-opacity=".74" stroke-width="${unit * .7}"/>`;
   }
-  return `${svgOpen(size, view)}<defs>${[...defs.values()].join("")}</defs>${rect(area.x, area.y, area.width, area.height, background)}${layers.join("")}${grid}</svg>`;
+  const terrain = await Promise.all(terrainDefs.values());
+  return `${svgOpen(size, view)}<defs>${[...defs.values(), ...terrain].join("")}</defs>${rect(area.x, area.y, area.width, area.height, background)}${layers.join("")}${grid}</svg>`;
 }
 
 function linesFor(source: Source, options: PixelMapExportOptions) {
@@ -146,7 +179,7 @@ async function toPng(svg: string) {
 
 async function raster(source: Source, options: PixelMapExportOptions, area = options.area) {
   const size = pixelExportSize(area, options.longEdge);
-  return { size, bytes: await toPng(paint(source, options, area, size)) };
+  return { size, bytes: await toPng(await paint(source, options, area, size)) };
 }
 
 export async function renderPixelMapOutput(source: Source, options: PixelMapExportOptions) {

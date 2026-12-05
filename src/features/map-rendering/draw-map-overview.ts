@@ -1,4 +1,6 @@
 import { bundledOverviewColor } from "./bundled-artwork";
+import { illustratedAreaEdge, illustratedRoute, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
+import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
 import { featureBounds, terrainOutline, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
 import { starterOverviewColor } from "./starter-artwork";
@@ -20,6 +22,8 @@ export async function drawMapOverview(
   layerCanvas.width = width;
   layerCanvas.height = height;
   const ctx = layerCanvas.getContext("2d")!;
+  const illustrated = reader.geographicPresentation === "illustrated";
+  const wrapWidth = reader.wrapEastWest ? reader.width : undefined;
   const offsets = reader.wrapEastWest ? [-reader.width, 0, reader.width] : [0];
   const sections = offsets.map(offset => ({
     offset,
@@ -34,15 +38,31 @@ export async function drawMapOverview(
     }
     target.clearRect(0, 0, width, height);
   }
-  // The drawing context supplies the view scale and origin. A pattern repeats
-  // every logical cell regardless of where the viewport starts.
   const stamps = new Map<string, CanvasPattern | string>();
-  function stamp(tile: MapTile) {
-    const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`;
+  function terrainStamp(kind: TerrainIllustration) {
+    const key = `terrain:${kind}`;
     if (stamps.has(key)) return stamps.get(key);
+    const texture = illustratedTerrainTexture(kind);
+    const canvas = document.createElement("canvas");
+    canvas.width = texture.width;
+    canvas.height = texture.height;
+    canvas.getContext("2d")!.putImageData(new ImageData(texture.pixels, texture.width, texture.height), 0, 0);
+    const repeat = textureRepeat(unit, texture, wrapWidth);
+    const pattern = ctx.createPattern(canvas, "repeat")!;
+    pattern.setTransform(new DOMMatrix().scale(repeat.width / texture.width, repeat.height / texture.height));
+    stamps.set(key, pattern);
+    return pattern;
+  }
+  function stamp(tile: MapTile, kind?: TerrainIllustration) {
+    const key = `${tile.artwork}:${tile.frame}:${tile.turn ?? 0}:${!!tile.mirrorX}:${!!tile.mirrorY}`;
     const art = artwork.get(tile.artwork);
     if (!art) return;
-    const color = reader.cartographic && (tile.artwork === "starter"
+    if (illustrated) {
+      const material = kind ?? terrainIllustrationFor(tile, art.definition.version);
+      if (material) return terrainStamp(material);
+    }
+    if (stamps.has(key)) return stamps.get(key);
+    const color = !illustrated && reader.cartographic && (tile.artwork === "starter"
       ? starterOverviewColor(art.definition.version, tile.frame)
       : bundledOverviewColor(tile.artwork, art.definition.version, tile.frame));
     if (color) {
@@ -50,8 +70,9 @@ export async function drawMapOverview(
       return color;
     }
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = Math.max(1, Math.ceil(unit));
+    canvas.width = canvas.height = illustrated ? 24 : Math.max(1, Math.ceil(unit));
     const c = canvas.getContext("2d")!;
+    if (illustrated) c.imageSmoothingEnabled = false;
     c.translate(canvas.width / 2, canvas.height / 2);
     c.rotate((tile.turn ?? 0) * Math.PI / 2);
     c.scale(tile.mirrorX ? -1 : 1, tile.mirrorY ? -1 : 1);
@@ -59,7 +80,8 @@ export async function drawMapOverview(
     c.drawImage(art.image, tile.frame % art.definition.columns * pixels, Math.floor(tile.frame / art.definition.columns) * pixels,
       pixels, pixels, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
     const pattern = ctx.createPattern(canvas, "repeat")!;
-    pattern.setTransform(new DOMMatrix().scale(1 / canvas.width));
+    const repeat = illustrated ? textureRepeat(unit, canvas, wrapWidth) : { width: 1, height: 1 };
+    pattern.setTransform(new DOMMatrix().scale(repeat.width / canvas.width, repeat.height / canvas.height));
     stamps.set(key, pattern);
     return pattern;
   }
@@ -92,22 +114,47 @@ export async function drawMapOverview(
       }
       for (const feature of reader.geography ?? []) {
         if (!feature.visible || feature.layer !== layer.id || (feature.kind !== "terrain" && feature.kind !== "route")) continue;
-        const box = featureBounds(feature);
-        if (box.y1 + 1 < bounds.y0 || box.y0 > bounds.y1) continue;
-        const pattern = stamp(feature.tile as MapTile);
+        const box = featureBounds(feature), margin = illustrated ? 5 / unit : 1;
+        if (box.y1 + margin < bounds.y0 || box.y0 - margin > bounds.y1) continue;
+        const version = artwork.get(feature.tile.artwork)?.definition.version;
+        const kind = illustrated && feature.kind === "terrain" && version !== undefined
+          ? terrainIllustrationFor(feature.tile as MapTile, version, feature) : undefined;
+        const pattern = stamp(feature.tile as MapTile, kind);
         if (!pattern) continue;
-        ctx.fillStyle = ctx.strokeStyle = pattern;
+        const edges = illustrated && illustratedAreaEdge(kind, feature.classification);
+        const route = illustrated && feature.kind === "route" && version !== undefined && illustratedRoute(feature.tile as MapTile, version, feature.classification);
+        const points = terrainOutline(feature);
         for (const shift of offsets) {
-          if (box.x1 + shift + 1 < bounds.x0 || box.x0 + shift > bounds.x1) continue;
+          if (box.x1 + shift + margin < bounds.x0 || box.x0 + shift - margin > bounds.x1) continue;
           const center = feature.kind === "route" ? .5 : 0;
           ctx.beginPath();
-          for (const [n, point] of terrainOutline(feature).entries()) {
+          for (const [n, point] of points.entries()) {
             const x = point.x + shift + center, y = point.y + center;
             if (n) ctx.lineTo(x, y);
             else ctx.moveTo(x, y);
           }
-          if (feature.kind === "terrain") { ctx.closePath(); ctx.fill("evenodd"); }
-          else { ctx.lineWidth = feature.width; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(); }
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          if (feature.kind === "terrain") {
+            ctx.closePath();
+            if (edges) for (const edge of edges) {
+              ctx.strokeStyle = edge.color;
+              ctx.lineWidth = edge.pixels / unit;
+              ctx.stroke();
+            }
+            ctx.fillStyle = pattern;
+            ctx.fill("evenodd");
+          } else {
+            const width = route ? Math.max(feature.width, route.minimumPixels / unit) : feature.width;
+            if (route) {
+              ctx.strokeStyle = route.outline;
+              ctx.lineWidth = width + 1.15 / unit;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = route ? route.center : pattern;
+            ctx.lineWidth = width;
+            ctx.stroke();
+          }
         }
         if (performance.now() > deadline) { await nextFrame(); if (!isCurrent()) return false; }
       }

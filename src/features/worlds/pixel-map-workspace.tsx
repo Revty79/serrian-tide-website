@@ -34,6 +34,8 @@ import { pixelExportViewBounds } from "@/features/map-rendering/pixel-map-export
 import { PixelMapPackageExport, PixelMapPackageImport } from "./pixel-map-package-tools";
 import { reviewProtectedConstruction } from "@/features/map-rendering/map-edit-protection";
 import {PixelMapAdvanced} from "./pixel-map-advanced";
+import { PixelDetailedMap } from "./pixel-detailed-map";
+import { TerrainIllustrationPicker } from "./pixel-geographic-style";
 import {PixelMapLayers} from "./pixel-map-layers";
 import {PixelMapLevelTools,type LevelChoice,type NewMapLevel} from "./pixel-map-level-tools";
 import {PixelMapTransitionTools} from "./pixel-map-transition-tools";
@@ -41,14 +43,15 @@ import {PixelStructureRelocation} from "./pixel-structure-relocation";
 import {PixelBundledArtwork} from "./pixel-bundled-artwork";
 import {bundledArtwork,bundledArtworkById,bundledArtworkImage,bundledArtworkPin,type BundledArtworkPack} from "@/features/map-rendering/bundled-artwork";
 import {levelReferenceOutlines,supportsMapLevels} from "@/features/map-rendering/map-levels";
-import type {MapAnchor} from "@/features/map-rendering/map-connections";
+import {anchorFootprint,connectedMapAt,regionAt,type MapAnchor,type MapFootprint} from "@/features/map-rendering/map-connections";
 import styles from "./pixel-map-workspace.module.css";
 import {PixelArtworkLibrary} from "./pixel-artwork-library";
 import type {PackageAsset} from "@/features/map-rendering/artwork-package";
 import {PixelMapSelectionTools} from "./pixel-map-selection-tools";
 import {MapBodyCache,missingAreaWindows,type MapCellArea} from "@/features/map-rendering/map-body-cache";
 import type {MapChunkOverview} from "@/features/map-rendering/map-overview";
-import {isCelestialFamily,isGeographicOverview,MAP_FAMILIES,MAP_FAMILY_BOUNDS,MAP_FAMILY_LABELS} from "@/features/map-rendering/map-family";
+import {hasGeographicTerrain,isCelestialFamily,isGeographicOverview,MAP_FAMILIES,MAP_FAMILY_BOUNDS,MAP_FAMILY_LABELS} from "@/features/map-rendering/map-family";
+import { starterTerrainTile, type GeographicPresentation, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
 import {wrappedMapAreas} from "@/features/map-rendering/map-wrap";
 import {useAtlasWorkspace} from "./use-atlas-workspace";
 import {starterFrame,starterFrameIsObject,starterRoads,starterNetworkRoads} from "@/features/map-rendering/starter-artwork";
@@ -58,7 +61,7 @@ type CalibrationUnit=NonNullable<MapDocument["calibration"]>["unit"];
 type MapRecord = { id: string; worldId: string; name: string; description: string; geographyId: string | null; revision: number; archived: boolean; protected: boolean; creatorId: string; authorId: string; document: MapDocument; bodies: Record<string, MapChunk>; windowed?:boolean;overviews?:Record<string,MapChunkOverview>;locationId?:string;appearanceReadOnly?:boolean };
 type MapIndex = { ready: boolean; appearances?:boolean;largeMaps?:boolean;construction?:boolean;structures?:boolean;connections?:boolean;floorPlans?:boolean;levels?:boolean;entrances?:boolean;celestial?:boolean;bundled?:boolean;bundledArtwork?:string[]; records: { id: string; name: string; revision: number; width: number; height: number; family: string }[]; hasMore: boolean };
 const tools = ["brush", "erase", "fill", "line", "rectangle", "outline", "sample", "object", "move-object", "remove-object", "select", "select-rectangle", "select-polygon", "paste", "move-selection", "reset", "structure", "place-kit", "open-map"] as const;
-type Tool = typeof tools[number]|ConstructionTool|FloorPlanTool;
+type Tool = typeof tools[number]|ConstructionTool|FloorPlanTool|"select-region";
 const button = "st-button";
 
 export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, canEdit, review, ordinary, timeline, historyOptions, onDirty }: { worldId: string; worldName: string; contextLabel: string; actorId: string; canEdit: boolean; review: boolean; ordinary: boolean; timeline: { id: string; archived: boolean }; historyOptions: { id: string; kind: "era" | "entry"; label: string }[]; onDirty: (dirty: boolean) => void }) {
@@ -70,7 +73,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const [kit,setKit]=useState<{definition:ConstructionDefinition;pin:ConstructionPin}>();
  const [mapSearch,setMapSearch]=useState("");
  type Connection={id:string;name:string;bounds:{x0:number;y0:number;x1:number;y1:number}};
- type MapConnections={ancestors:Connection[];children:(Connection&{anchor:MapAnchor})[];levels:LevelChoice[];hasMore:boolean};
+ type MapConnections={ancestors:Connection[];children:(Connection&{anchor:MapAnchor;footprint:MapFootprint})[];levels:LevelChoice[];hasMore:boolean};
  const [connections,setConnections]=useState<MapConnections>(),[connectionOffset,setConnectionOffset]=useState(0);
  const [levelOverlay,setLevelOverlay]=useState<{id:string;document:MapDocument}>();
  const [origins,setOrigins]=useState<{id:string;name:string;camera:MapCamera}[]>([]);const pendingCamera=useRef<MapCamera|null>(null);
@@ -101,6 +104,9 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const terrainPointDrag = useRef<{ sketch: MapConstructionSketch; index: number; start: MapPoint } | null>(null);
  const terrainSketch = draft?.sketch?.kind === "terrain" && !draft.sketch.floorPlan ? draft.sketch : undefined;
  const geographicSketch = draft?.sketch && draft.sketch.kind !== "terrain" && !draft.sketch.floorPlan ? draft.sketch : undefined;
+ const [closeNewBoundary,setCloseNewBoundary]=useState(false);
+ const drawingRegion=tool==="construct-boundary"&&(geographicSketch?.kind==="boundary"?!!geographicSketch.closed:closeNewBoundary);
+ const editableOutline=tool==="construct-terrain"?terrainSketch:drawingRegion?geographicSketch:undefined;
  const geographicTool = tool === "construct-route" || tool === "construct-boundary" || tool === "construct-label" || tool === "construct-marker";
  const geographicPath = geographicSketch ? geographicSketch.kind === "route" || geographicSketch.kind === "boundary" : tool === "construct-route" || tool === "construct-boundary";
  const geographicLayer = geographicSketch && draft?.document.layers.find(entry => entry.id === geographicSketch.layer);
@@ -123,7 +129,9 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const [artMetadata,setArtMetadata]=useState<Record<string,PackageAsset>>({}),[palettePage,setPalettePage]=useState(0),[paletteSearch,setPaletteSearch]=useState(""),[paletteCategory,setPaletteCategory]=useState(""),[autoTerrain,setAutoTerrain]=useState(true);
  const [browsingArtwork,setBrowsingArtwork]=useState<string>();
  const [planPreview,setPlanPreview]=useState<{start?:MapPoint;end:MapPoint}>();
+ const [terrainBrush, setTerrainBrush] = useState<{ mapId?: string; illustration?: TerrainIllustration }>({});
  const[selectedFeature,setSelectedFeature]=useState<string>(),[routeWidth,setRouteWidth]=useState(3),[snapRoutes,setSnapRoutes]=useState(true);
+ const chosenRegion=tool==="select-region"&&draft?.document.geography?.find(feature=>feature.id===selectedFeature&&feature.kind==="boundary"&&feature.closed&&feature.visible);
  const[newUnit,setNewUnit]=useState<"none"|CalibrationUnit>("none"),[newPhysicalWidth,setNewPhysicalWidth]=useState(1000000),[newPhysicalHeight,setNewPhysicalHeight]=useState(1000000),[newWrap,setNewWrap]=useState(false),[newBackground,setNewBackground]=useState("blank");
  const[hiddenLabels,setHiddenLabels]=useState(0);
  const [minimap,setMinimap]=useState<string|null>(null);
@@ -140,12 +148,28 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  useEffect(() => { if (!dirty) return; const leave = (event: BeforeUnloadEvent) => { event.preventDefault(); }; const navigation = (event: Event) => { const e = event as CustomEvent<{ name: string; proceed: () => void }>; e.preventDefault(); if (window.confirm(`${e.detail.name}? This map has unsaved changes.`)) e.detail.proceed(); }; window.addEventListener("beforeunload", leave); window.addEventListener("atlas:request-navigation", navigation); return () => { window.removeEventListener("beforeunload", leave); window.removeEventListener("atlas:request-navigation", navigation); }; }, [dirty]);
  useEffect(() => { const timer = window.setInterval(() => { if (surface.current) {setZoom(surface.current.stats().camera.zoom);setHiddenLabels(surface.current.stats().declutteredLabels??0);setMinimap(surface.current.overviewImage?.()??null);} }, 300); return () => clearInterval(timer); }, []);
  useEffect(()=>{if(!saved||!index?.connections)return;let live=true;void mapApi<MapConnections>(`${api}?connections=1&id=${saved.id}&offset=${connectionOffset}&${suffix}`).then(r=>{if(live)setConnections(r);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[api,saved,index?.connections,connectionOffset,suffix,mapApi]);
+ const linkedChildren=useMemo(()=>{
+  if(!draft)return [];
+  return (connections?.children??[]).flatMap(child=>{
+   if(!dirty)return [child];
+   const footprint=anchorFootprint(draft.document,child.anchor);
+   return footprint?[{...child,footprint}]:[];
+  });
+ },[connections,draft,dirty]);
  const baseReader = useMemo(() => {
   if(!draft)return;
   const rendered = editPreview?.document === draft.document ? editPreview.draft : draft;
   const revision = rendered === draft ? String(drawingVersion) : `${drawingVersion}-preview`;
   const reader={...mapReader(rendered.document,rendered.bodies,revision,(id,version)=>`/api/worlds/${worldId}/pixel-artwork?id=${id}&version=${version}&mapId=${saved?.id}&${suffix}`,saved?.overviews,!!rendered.baseChunks)};
-  if(connections?.children.length){const overlayLayer=draft.document.layers.find(l=>l.visible)?.id;if(overlayLayer)reader.geography=[...reader.geography??[],...connections.children.flatMap(child=>{const b=child.bounds,common={id:child.id,layer:overlayLayer,name:child.name,classification:"Connected map",geographyId:null,visible:true,protected:false,minZoom:.00001,maxZoom:8};return [{...common,kind:"boundary" as const,closed:true,color:"#f2d27b",width:2,points:[{x:b.x0,y:b.y0},{x:b.x1,y:b.y0},{x:b.x1,y:b.y1},{x:b.x0,y:b.y1}]},{...common,id:`label-${child.id}`,kind:"label" as const,point:{x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2},color:"#fff0a6",size:14}];})];}
+  if(linkedChildren.length&&!reader.hideGeographicBoundaries){
+   const overlayLayer=draft.document.layers.find(l=>l.visible)?.id;
+   if(overlayLayer)reader.geography=[...reader.geography??[],...linkedChildren.flatMap(child=>{
+    const {bounds,points,closed}=child.footprint;
+    const common={id:child.id,layer:overlayLayer,name:child.name,classification:"Connected map",geographyId:null,visible:true,protected:false,minZoom:.00001,maxZoom:8};
+    const label={...common,id:`label-${child.id}`,kind:"label" as const,point:{x:(bounds.x0+bounds.x1)/2,y:(bounds.y0+bounds.y1)/2},color:"#fff0a6",size:14};
+    return points.length<2?[label]:[{...common,kind:"boundary" as const,closed,color:"#f2d27b",width:2,points:[...points]},label];
+   })];
+  }
   if (protectionOutlines && draft.document.protectedAreas?.length) {
    reader.geography = [...reader.geography ?? [], ...draft.document.protectedAreas.map(area => ({
     id: area.id, kind: "boundary" as const, layer: area.layer, name: area.name,
@@ -168,13 +192,17 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   }
   if(levelOverlay&&levelOverlay.id===saved?.id)reader.geography=[...reader.geography??[],...levelReferenceOutlines(levelOverlay.document,draft.document)];
   return reader;
- },[draft,worldId,saved?.id,saved?.overviews,drawingVersion,suffix,connections,levelOverlay,groupPreview,protectionOutlines,editPreview]);
+ },[draft,worldId,saved?.id,saved?.overviews,drawingVersion,suffix,linkedChildren,levelOverlay,groupPreview,protectionOutlines,editPreview]);
  const reader = useMemo(() => {
   if(!draft||!baseReader)return baseReader;
   const sketch=draft.sketch,role=floorPlanRoleFor(tool),end=planPreview?.end;
-  if (sketch?.kind === "terrain" && !sketch.floorPlan) {
+  if (sketch?.kind === "terrain" && !sketch.floorPlan || sketch?.closed) {
    return draft.document.layers.some(layer => layer.id === sketch.layer && layer.visible)
     ? {...baseReader,terrainOutlinePoints:sketch.points} : baseReader;
+  }
+  if(!sketch&&chosenRegion&&draft.document.layers.some(layer=>layer.id===chosenRegion.layer&&layer.visible)){
+   const points=anchorFootprint(draft.document,{kind:"feature",id:chosenRegion.id})?.points;
+   if(points)return {...baseReader,terrainOutlinePoints:points};
   }
   const start=sketch?.points[0]??planPreview?.start;
   let points=sketch?.points;
@@ -185,7 +213,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   }
   if(!points||points.length<2)return baseReader;
   return {...baseReader,geography:[...baseReader.geography??[],{id:"00000000-0000-4000-8000-000000000000",kind:"boundary" as const,layer:sketch?.layer??layer,name:"Unfinished outline",classification:"",geographyId:null,visible:true,protected:true,minZoom:.00001,maxZoom:8,points,closed:role==="room"||role==="opening",color:"#f2d27b",width:2}]};
- },[baseReader,draft,layer,tool,planPreview]);
+ },[baseReader,chosenRegion,draft,layer,tool,planPreview]);
  const hydrateArea=useCallback(async(value:MapDraft,area:MapCellArea,signal?:AbortSignal):Promise<MapDraft>=>{
   signal?.throwIfAborted();if(!saved?.windowed)return value;
   const areas=value.document.wrapEastWest?wrappedMapAreas(value.document.width,area):[area];
@@ -342,7 +370,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    const result = finishFeature(draft);
    recordEdit(result.draft, action);
    setSelectedFeature(result.id);
-   setTool("select-feature");
+   setTool(draft.sketch.closed?"select-region":"select-feature");
    setError("");
   } catch (error) { setError((error as Error).message); }
  }
@@ -355,16 +383,28 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    const start=stroke.current[0];
    setPlanPreview(previous=>within?(previous?.end.x===point.x&&previous.end.y===point.y&&previous.start===start?previous:{start,end:point}):undefined);
   }
-  if(tool==="open-map"&&event.phase==="up"){const tolerance=12/(64*zoom),child=connections?.children.find(c=>{const b=c.bounds;return (draft?.document.wrapEastWest?[-draft.document.width,0,draft.document.width]:[0]).some(offset=>event.point.x>=b.x0+offset-tolerance&&event.point.x<=b.x1+offset+tolerance&&event.point.y>=b.y0-tolerance&&event.point.y<=b.y1+tolerance);});if(child)await open(child.id);return;}if(event.phase==="cancel"){setPlanPreview(undefined);stroke.current=[];structureDragStart.current=null;terrainPointDrag.current=null;surface.current?.preview?.(null);surface.current?.previewTerrainOutline?.(null);setPlacementNotice("");return;}if(!draft||!editable||busy||originalRequest.current)return;
+  if(tool==="open-map"&&event.phase==="up"){
+   const child=connectedMapAt(linkedChildren,event.precise??event.point,12/(64*zoom),draft?.document.wrapEastWest?draft.document.width:undefined);
+   if(child)await open(child.id);
+   else setNotice("Click inside a connected region, or choose a map from Connected maps in Properties.");
+   return;
+  }
+  if(tool==="select-region"&&event.phase==="up"&&draft&&editable&&!busy&&!originalRequest.current){
+   const region=regionAt(draft.document,event.precise??event.point);
+   setSelectedFeature(region?.id);
+   setError("");
+   return;
+  }
+  if(event.phase==="cancel"){setPlanPreview(undefined);stroke.current=[];structureDragStart.current=null;terrainPointDrag.current=null;surface.current?.preview?.(null);surface.current?.previewTerrainOutline?.(null);setPlacementNotice("");return;}if(!draft||!editable||busy||originalRequest.current)return;
   if(tool==="structure"&&index?.structures){try{const object=structurePrototype(event.precise??event.point),check=structurePlacement(draft.document,object);surface.current?.preview?.(object as MapRenderObject,check.outside||!!check.overlaps.length);setPlacementNotice(check.outside?"Footprint outside map":check.overlaps.length?`Overlaps ${check.overlaps.length} structure(s)`:"Structure footprint ready");}catch(e){setError((e as Error).message);}}
   if(event.phase==="down") {
    const position=event.precise??event.point;
    structureDragStart.current=position;
    terrainPointDrag.current=null;
-   if (!addOutlinePointsOnly && !event.shiftKey && tool === "construct-terrain" && terrainSketch?.layer === layer
+   if ((!addOutlinePointsOnly || drawingRegion) && !event.shiftKey && editableOutline?.layer === layer
     && draft.document.layers.some(entry => entry.id === layer && entry.visible && !entry.locked)) {
-    const index = terrainOutlinePointAt(terrainSketch,position,12/(64*zoom),draft.document.wrapEastWest?draft.document.width:undefined);
-    if (index !== undefined) terrainPointDrag.current={ sketch: terrainSketch, index, start: position };
+    const index = terrainOutlinePointAt(editableOutline,position,12/(64*zoom),draft.document.wrapEastWest?draft.document.width:undefined);
+    if (index !== undefined) terrainPointDrag.current={ sketch: editableOutline, index, start: position };
    }
   }
   const pointDrag=terrainPointDrag.current;
@@ -373,9 +413,9 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    let dx=position.x-pointDrag.start.x;
    if (draft.document.wrapEastWest) dx-=Math.round(dx/draft.document.width)*draft.document.width;
    const isDrag=Math.hypot(dx,position.y-pointDrag.start.y)*64*zoom >= 4;
-   const canMove=tool === "construct-terrain" && terrainSketch === pointDrag.sketch && layer === terrainSketch.layer
+   const canMove=editableOutline === pointDrag.sketch && layer === editableOutline.layer
     && draft.document.layers.some(entry => entry.id === layer && entry.visible && !entry.locked);
-   const sketch=canMove && isDrag ? moveTerrainOutlinePoint(pointDrag.sketch,pointDrag.index,event.point,draft.document) : pointDrag.sketch;
+   const sketch=canMove && isDrag ? moveTerrainOutlinePoint(pointDrag.sketch,pointDrag.index,drawingRegion?position:event.point,draft.document) : pointDrag.sketch;
    if (event.phase === "move") surface.current?.previewTerrainOutline?.(canMove ? sketch.points : null);
    else {
     terrainPointDrag.current=null;
@@ -418,7 +458,12 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    return;
   }
   if(constructionTools.includes(tool as ConstructionTool)){
-   try{if(!index?.construction)throw Error("The geographic construction database update is required.");const result=featurePointer(draft,tool as ConstructionTool,layer,points,{artwork,frame},selectedFeature,12/(64*zoom),{routeWidth,snapRoutes,roundTerrain:geographicOverview,terrainProjection:event.projected,transition:autoTerrain?(artwork==="starter"&&draft.document.artwork.find(a=>a.id===artwork)?.version===2&&starterRoads.frames.includes(frame)?starterNetworkRoads:(bundledArtworkById(artwork)?.asset??artMetadata[`${artwork}:${draft.document.artwork.find(a=>a.id===artwork)?.version}`])?.autotiles.find(r=>r.frames.includes(frame))):undefined});setSelectedFeature(result.selected);recordEdit(result.draft,"Geographic outline");setError("");}catch(e){setError((e as Error).message);}return;
+   try{if(!index?.construction)throw Error("The geographic construction database update is required.");
+    const illustration=terrainBrush.mapId===saved?.id?terrainBrush.illustration:undefined;
+    const starterVersion=draft.document.artwork.find(pin=>pin.id==="starter")?.version;
+    const ground=tool==="construct-terrain"&&illustration&&starterVersion?starterTerrainTile(illustration,starterVersion):undefined;
+    const geographicPoints=drawingRegion||tool==="select-feature"?[...points.slice(0,-1),event.precise??event.point]:points;
+    const result=featurePointer(draft,tool as ConstructionTool,layer,geographicPoints,ground??{artwork,frame},selectedFeature,12/(64*zoom),{routeWidth,snapRoutes,roundTerrain:geographicOverview,closedBoundary:drawingRegion,illustration,terrainProjection:event.projected,transition:autoTerrain?(artwork==="starter"&&draft.document.artwork.find(a=>a.id===artwork)?.version===2&&starterRoads.frames.includes(frame)?starterNetworkRoads:(bundledArtworkById(artwork)?.asset??artMetadata[`${artwork}:${draft.document.artwork.find(a=>a.id===artwork)?.version}`])?.autotiles.find(r=>r.frames.includes(frame))):undefined});setSelectedFeature(result.selected);recordEdit(result.draft,"Geographic outline");setError("");}catch(e){setError((e as Error).message);}return;
   }
   if(draft.document.wrapEastWest&&["brush","erase","reset","line"].includes(tool))for(let n=1;n<points.length;n++)points[n]={...points[n],x:points[n].x+Math.round((points[n-1].x-points[n].x)/draft.document.width)*draft.document.width};
   setBusy(true); setError("");
@@ -489,7 +534,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  function transformObject(action:"rotate"|"mirrorX"|"mirrorY"|"remove"){if(!draft||!selectedObject)return;try{const doc=structuredClone(draft.document),object=doc.objects.find(o=>o.id===selectedObject);if(!object||doc.layers.find(l=>l.id===object.layer)?.locked)throw Error("Choose an object on an unlocked layer");if(action==="rotate")object.turn=(object.turn+1)%4;else if(action==="remove")doc.objects=doc.objects.filter(o=>o.id!==object.id);else object[action]=!object[action];if(object.structure&&action!=="remove")structureOverlap(object);change({...draft,document:mapDocument.parse(doc)},"Transform structure or object");}catch(e){setError((e as Error).message);}}
 
  function objectField(key:"x"|"y"|"width"|"height"|"anchorX"|"anchorY",value:number){if(!draft||!selectedObject)return;try{const doc=structuredClone(draft.document),obj=doc.objects.find(o=>o.id===selectedObject);if(!obj||doc.layers.find(l=>l.id===obj.layer)?.locked)throw Error("Choose an object on an unlocked layer");obj[key]=value;if(obj.structure)structureOverlap(obj);change({...draft,document:mapDocument.parse(doc)},"Object properties");}catch(e){setError((e as Error).message);}}
- function newMapDocument(){const document=emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight);if(index?.construction)document.constructionVersion=2;if(newFamily==="settlement"&&index?.structures){document.structuresVersion=1;document.settlementType=newSettlementType;}if(newFamily!=="tactical"&&newUnit!=="none")document.calibration={unit:newUnit,x:newPhysicalWidth/newWidth,y:newPhysicalHeight/newHeight};if(newFamily==="world"&&newWrap)document.wrapEastWest=true;if(newBackground!=="blank"&&index?.largeMaps)document.layers[0].background={artwork:"starter",frame:Number(newBackground)};if(newCelestial&&index?.bundled){const sky=bundledArtwork.find(pack=>pack.slug==="celestial")!,terrain=bundledArtwork.find(pack=>pack.slug==="terrain")!;document.artwork=[bundledArtworkPin(sky),bundledArtworkPin(terrain)];document.layers[0].background={artwork:terrain.asset.id,frame:15};}return mapDocument.parse(document);}
+ function newMapDocument(){const document=emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight);if(hasGeographicTerrain(newFamily))document.geographicView={presentation:"illustrated"};if(index?.construction)document.constructionVersion=2;if(newFamily==="settlement"&&index?.structures){document.structuresVersion=1;document.settlementType=newSettlementType;}if(newFamily!=="tactical"&&newUnit!=="none")document.calibration={unit:newUnit,x:newPhysicalWidth/newWidth,y:newPhysicalHeight/newHeight};if(newFamily==="world"&&newWrap)document.wrapEastWest=true;if(newBackground!=="blank"&&index?.largeMaps)document.layers[0].background={artwork:"starter",frame:Number(newBackground)};if(newCelestial&&index?.bundled){const sky=bundledArtwork.find(pack=>pack.slug==="celestial")!,terrain=bundledArtwork.find(pack=>pack.slug==="terrain")!;document.artwork=[bundledArtworkPin(sky),bundledArtworkPin(terrain)];document.layers[0].background={artwork:terrain.asset.id,frame:15};}return mapDocument.parse(document);}
  function rememberTile(id:string,version:number,frame:number,name:string){
   setRecentTiles(previous=>[{artwork:id,version,frame,name},...previous.filter(value=>value.artwork!==id||value.version!==version||value.frame!==frame)].slice(0,8));
  }
@@ -584,6 +629,11 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const creationBounds=index?.largeMaps?MAP_FAMILY_BOUNDS[newFamily]:{width:1024,height:1024};
  const blockedMapFamilies = MAP_FAMILIES.filter(family => (family === "continental" && !index?.largeMaps) || (isCelestialFamily(family) && !index?.celestial));
  const availableMapFamilies = MAP_FAMILIES.filter(family => !blockedMapFamilies.includes(family));
+ const mapHasTerrain = hasGeographicTerrain(draft?.document.family);
+ const detailFeature = saved?.document.geography?.find(feature => feature.id === selectedFeature && feature.visible && !feature.floorPlan);
+ const areaSelection = detailFeature ? undefined : exportSelectionArea();
+ const detailAnchor: MapAnchor | undefined = detailFeature ? { kind: "feature", id: detailFeature.id }
+  : areaSelection ? { kind: "area", ...areaSelection } : undefined;
  const selectedArt = draft?.document.artwork.find(a => a.id === artwork), object = draft?.document.objects.find(o => o.id === selectedObject);
  const activeLayer = draft?.document.layers.find(entry => entry.id === layer);
  const collectionId=browsingArtwork??artwork;
@@ -607,7 +657,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const pointFillTool = index?.construction && <button type="button" className={button} aria-pressed={tool === "construct-terrain"}
    disabled={!canChooseDrawingTool} onClick={() => chooseDrawingTool("construct-terrain")}>Fill by points</button>;
  const featureTools = index?.construction && <div className={styles.toolGroup} role="group" aria-label="Draw paths and features">
-   {constructionTools.filter(value => value !== "construct-terrain").map(value => <button key={value} className={button} aria-pressed={tool===value} disabled={!canChooseDrawingTool} onClick={()=>chooseDrawingTool(value)}>{value.replace("construct-","Draw ").replaceAll("-"," ")}</button>)}
+   {constructionTools.filter(value => value !== "construct-terrain").map(value => <button key={value} className={button} aria-pressed={tool===value&&(value!=="construct-boundary"||!drawingRegion)} disabled={!canChooseDrawingTool||value==="construct-boundary"&&!!geographicSketch?.closed} onClick={()=>{if(value==="construct-boundary")setCloseNewBoundary(false);chooseDrawingTool(value);}}>{value.replace("construct-","Draw ").replaceAll("-"," ")}</button>)}
  </div>;
  return <section ref={workspaceRef} className={`${styles.workspace} space-y-4`} data-expanded={workspaceExpanded || undefined} role={workspaceExpanded?"dialog":undefined} aria-modal={workspaceExpanded?true:undefined} aria-label="Atlas V2 mapmaker" onKeyDownCapture={event=>{const target=event.target instanceof Element?event.target.closest('[role="region"]'):null;if(!target?.getAttribute("aria-label")?.startsWith("Map canvas:"))return;if(event.key==="Escape"){setSelection(undefined);setPolygon([]);setSelectedObject(undefined);return;}if(!(event.ctrlKey||event.metaKey))return;const key=event.key.toLowerCase();if(!["z","y","s","c","x","v","a"].includes(key))return;event.preventDefault();event.stopPropagation();if(key==="s")void save().catch(e=>setError(e.message));else if(key==="v")setTool("paste");else void advanced(key==="z"?event.shiftKey?"redo":"undo":key==="y"?"redo":key==="c"?"copy":key==="x"?"cut":"all");}}>
   <CardPanel className={`${styles.introduction} ${styles.library}`}>
@@ -695,14 +745,18 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     <PixelMapHelp topic="drawing and map tools">
       <p>Pick artwork, then use <strong>Brush</strong> to draw, <strong>Erase</strong> to remove paint, or <strong>Object</strong> to place a tree, building, or furnishing. <strong>Fill</strong> replaces a connected area of matching tiles. Review the preview, then apply it. On a large layer with uniform terrain, Fill changes the layer background.</p>
       <p>Use <strong>Fill by points</strong> to draw a coastline, forest, or other area. Pick the artwork first. Click at least three points around the edge, drag any point to adjust it, then choose <strong>Fill outlined area</strong>. Use <strong>Add points only</strong> or Shift-click to place a point beside an existing corner. Use <strong>Move vertex</strong> to adjust a finished area.</p>
+      {mapHasTerrain&&<p>Use <strong>Draw region</strong> to mark a state, county, or territory, one point at a time. Save the border, then use <strong>Create a detailed map</strong> in Properties, or link an existing map from its <strong>Parent map and footprint</strong> settings. Choose <strong>Open connected map</strong> and click inside the border to visit it.</p>}
       <p><strong>Browse tools</strong> shows the full list. Use <strong>Fit map</strong> to see the whole map. Roll to zoom, or hold Space and drag to move around.</p>
       <p><strong>Full Screen</strong> gives you more space. Use <strong>Artwork and layers</strong> and <strong>Properties panel</strong> to show or hide each side.</p>
     </PixelMapHelp>
   </div><div id={`atlas-map-tools-${saved.id}`} className={toolsExpanded?`${styles.toolstrip} ${styles.toolsExpanded}`:styles.toolstrip} role="toolbar" aria-label="Map tools">
     {geographicOverview && pointFillTool}
+    {!celestial&&index?.construction&&<><button type="button" className={button} aria-pressed={drawingRegion} disabled={!canChooseDrawingTool||!!draft.sketch&&!draft.sketch.closed} onClick={()=>{setCloseNewBoundary(true);chooseDrawingTool("construct-boundary");}}>Draw region</button><button type="button" className={button} aria-pressed={tool==="select-region"} disabled={!canChooseDrawingTool||!!draft.sketch} onClick={()=>chooseDrawingTool("select-region")}>Select region</button></>}
+    {mapHasTerrain&&!!connections?.children.length&&<button type="button" className={button} aria-pressed={tool==="open-map"} disabled={busy} onClick={()=>chooseDrawingTool("open-map")}>Open connected map</button>}
     <div className={styles.toolGroup} role="group" aria-label="Draw and edit tiles and objects">
       {tools.filter(value => (value !== "reset" || draft.document.constructionVersion === 2)
-        && (value !== "structure" || index?.structures) && (value !== "place-kit" || kit)).map(value => (
+        && (value !== "structure" || index?.structures) && (value !== "place-kit" || kit)
+        && (value !== "open-map" || !mapHasTerrain || !connections?.children.length)).map(value => (
         <Fragment key={value}><button className={button} aria-pressed={tool === value} disabled={value === "open-map" ? busy : !canChooseDrawingTool} onClick={() => chooseDrawingTool(value)}>
           {value === "place-kit" ? "Place kit" : value === "open-map" ? "Open connected map" : value === "structure" ? "Place structure" : value === "reset" ? "Reset to base terrain" : value.replaceAll("-", " ")}
         </button>{value === "fill" && !geographicOverview && pointFillTool}</Fragment>
@@ -711,11 +765,24 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     {featureTools}
   </div> </div>
 <div className={styles.commands} role="toolbar" aria-label="Map view and history"><strong className={styles.saveStatus} role="status" aria-live="polite">{busy?"Working…":retainedRequest?"Original save retained · retry required":dirty?"Unsaved changes":`Saved · revision ${saved.revision}`}</strong><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.past.length} onClick={()=>{void advanced("undo");}}>Undo ({undoHistory.past.length})</button><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.future.length} onClick={()=>{void advanced("redo");}}>Redo ({undoHistory.future.length})</button><button className="st-button is-primary" disabled={!editable||busy||retainedRequest||!dirty} onClick={()=>{void save().catch(e=>setError(e.message));}}>Save changes</button><button className={button} onClick={()=>surface.current?.zoom(.8)}>Zoom out</button><button className={button} onClick={()=>surface.current?.zoom(1.25)}>Zoom in</button><button className={button} onClick={()=>surface.current?.fit()}>Fit map</button><button className={button} onClick={()=>surface.current?.center()}>Center map</button><label><input type="checkbox" checked={grid} onChange={e=>{setGridSetting({mapId:saved.id,enabled:e.target.checked});surface.current?.grid(e.target.checked);}}/> Grid</label><PixelMapSelectionTools disabled={!editable||busy||retainedRequest} count={selection?.cells.length??0} polygon={polygon.length} clipboard={!!clipboard} additive={addSelection} onAdditive={setAddSelection} onAction={action=>{void advanced(action);}}/><label>Brush size<input aria-label="Brush size" className="st-control" type="number" min={1} max={256} value={size} onChange={e=>setSize(Number(e.target.value))}/></label></div>
-{(terrainSketch || tool === "construct-terrain" && !draft.sketch) && <section className={styles.editReview} aria-label="Outline fill controls">
+ {mapHasTerrain && <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Geographic presentation">
+   <label>Map style<select aria-label="Map style" className="st-control" value={draft.document.geographicView?.presentation ?? "cartographic"} disabled={!editable || busy || retainedRequest} onChange={event=>change({ ...draft, document: { ...draft.document, geographicView: { ...draft.document.geographicView, presentation: event.target.value as GeographicPresentation } } }, "Change geographic map style")}>
+     <option value="illustrated">Illustrated terrain</option><option value="cartographic">Simple terrain</option><option value="political">Political map</option>
+   </select></label>
+   <label><input type="checkbox" checked={!draft.document.geographicView?.hideBoundaries} disabled={!editable || busy || retainedRequest} onChange={event=>change({ ...draft, document: { ...draft.document, geographicView: { presentation: draft.document.geographicView?.presentation ?? "cartographic", hideBoundaries: !event.target.checked } } }, "Show or hide boundaries")}/> Show boundaries</label>
+   <PixelMapHelp topic="geographic presentation"><p>Illustrated terrain shows recognizable trees, ridges, waves and other terrain as you zoom. Simple terrain makes regions easier to scan. Political map emphasizes the boundaries you have drawn.</p><p>Show boundaries controls outlines separately. Use Layers for other artwork and labels. Save changes to keep your presentation with this map.</p><p><a href="/atlas-v2/packages/illustrated-geographic-terrain-v1.zip" download>Download illustrated terrain artwork</a> to import the original terrain as a collection in the Artwork Library.</p></PixelMapHelp>
+ </div>}
+ {(terrainSketch || tool === "construct-terrain" && !draft.sketch) && <section className={styles.editReview} aria-label="Outline fill controls">
   <p aria-live="polite">{terrainSketch
    ? `${terrainSketch.points.length} ${terrainSketch.points.length === 1 ? "point" : "points"} placed. ${terrainSketch.layer !== layer ? `This outline is on ${terrainLayer?.name ?? "its original layer"}.` : tool === "construct-terrain" ? addOutlinePointsOnly ? "Click to add points beside existing corners." : "Drag points to adjust the shape." : "Select Fill by points to add or move points."}`
    : "Pick terrain artwork, then click at least three points around the area you want to fill."}</p>
   <div>
+     {mapHasTerrain && !draft.sketch?.floorPlan && <TerrainIllustrationPicker label="Terrain to draw" value={terrainSketch ? terrainSketch.illustration : terrainBrush.mapId === saved.id ? terrainBrush.illustration : undefined} disabled={!editable || busy || retainedRequest} onChange={illustration => {
+       setTerrainBrush({ mapId: saved.id, illustration });
+       const version=draft.document.artwork.find(pin=>pin.id==="starter")?.version;
+       const tile=illustration&&version?starterTerrainTile(illustration,version):undefined;
+       if (terrainSketch) change({ ...draft, sketch: { ...terrainSketch, illustration, tile:tile??terrainSketch.tile } }, "Change unfinished terrain artwork");
+     }}/>}
     {tool === "construct-terrain" && <label className="self-center"><input type="checkbox" checked={addOutlinePointsOnly} onChange={event=>setAddOutlinePointsOnly(event.target.checked)}/> Add points only</label>}
     <button type="button" className="st-button is-primary" disabled={!editable || busy || retainedRequest || !terrainSketch || terrainSketch.points.length < 3 || !terrainLayer?.visible || terrainLayer.locked} onClick={()=>finishGeographicOutline("Fill outlined area")}>Fill outlined area</button>
     <button type="button" className={button} disabled={!editable || busy || retainedRequest || !terrainSketch || terrainSketch.points.length < 2} onClick={() => {if(terrainSketch)change({...draft, sketch: {...terrainSketch, points: terrainSketch.points.slice(0, -1)}},"Remove outline point");}}>Remove last point</button>
@@ -724,10 +791,10 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
 </section>}
 {(geographicSketch || geographicTool && !draft.sketch) && <section className={styles.editReview} aria-label="Geographic outline controls">
   <p aria-live="polite">{geographicSketch
-   ? <><span>{geographicSketch.points.length} {geographicSketch.points.length === 1 ? "point" : "points"} placed.</span> {geographicSketch.layer !== layer ? `This outline is on ${geographicLayer?.name ?? "its original layer"}.` : "Finish the outline, then name it in Properties."}</>
-   : geographicPath ? "Click at least two points along the route or boundary." : "Click the map where the label or marker belongs."}</p>
+   ? <><span>{geographicSketch.points.length} {geographicSketch.points.length === 1 ? "point" : "points"} placed.</span> {geographicSketch.layer !== layer ? `This outline is on ${geographicLayer?.name ?? "its original layer"}.` : geographicSketch.closed?"Drag points to adjust the border. Finish the region, then name it in Properties.":"Finish the outline, then name it in Properties."}</>
+   : drawingRegion?"Click at least three points around the region. Atlas will join the last point to the first.":geographicPath ? "Click at least two points along the route or boundary." : "Click the map where the label or marker belongs."}</p>
   <div>
-    <button type="button" className="st-button is-primary" disabled={!editable || busy || retainedRequest || !geographicSketch || geographicSketch.points.length < (geographicPath ? 2 : 1) || !geographicLayer?.visible || geographicLayer.locked} onClick={()=>finishGeographicOutline("Finish geographic outline")}>Finish outline</button>
+    <button type="button" className="st-button is-primary" disabled={!editable || busy || retainedRequest || !geographicSketch || geographicSketch.points.length < (geographicSketch.closed ? 3 : geographicPath ? 2 : 1) || !geographicLayer?.visible || geographicLayer.locked} onClick={()=>finishGeographicOutline("Finish geographic outline")}>{geographicSketch?.closed||drawingRegion?"Finish region":"Finish outline"}</button>
     <button type="button" className={button} disabled={!editable || busy || retainedRequest || !geographicSketch || geographicSketch.points.length < 2} onClick={()=>{if(geographicSketch)change({...draft,sketch:{...geographicSketch,points:geographicSketch.points.slice(0,-1)}},"Remove outline corner");}}>Remove last corner</button>
     <button type="button" className={button} disabled={!editable || busy || retainedRequest || !geographicSketch} onClick={()=>{const next={...draft};delete next.sketch;change(next,"Cancel geographic outline");}}>Cancel outline</button>
   </div>
@@ -737,6 +804,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  <div><button type="button" className="st-button" disabled={!editable||retainedRequest} onClick={()=>finishEditPreview(true)}>Apply {editPreview.action.toLowerCase()}</button>
  <button type="button" className={button} onClick={()=>finishEditPreview(false)}>Cancel edit preview</button></div>
 </section>}
+{tool==="select-region"&&<p className={styles.editReview} role="status">{chosenRegion?`${chosenRegion.name||"Unnamed region"} selected. Open Properties to edit it or create a linked map.`:"Click inside a drawn region to select it."}</p>}
 {progress&&<div className={styles.editReview}><p role="status">{progress}</p><button type="button" className={button} onClick={()=>operation.current?.abort()}>Cancel edit</button></div>}
 {editable && activeLayer && (!activeLayer.visible || activeLayer.locked) && <p className={styles.editReview} role="status">
   {activeLayer.visible ? "Unlock" : activeLayer.locked ? "Show and unlock" : "Show"} {activeLayer.name} in Artwork and layers before drawing.
@@ -804,6 +872,10 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     <fieldset className={styles.mapIdentity} disabled={!editable || busy || retainedRequest}><label>Name<input className="st-control" maxLength={160} value={name} onChange={e => { setName(e.target.value); setDirty(true); }}/></label><label>Description<textarea className="st-control" maxLength={12000} value={description} onChange={e => { setDescription(e.target.value); setDirty(true); }}/></label></fieldset>
 <details className="mt-4"><summary>Map size and resize</summary> <PixelMapAdvanced key={saved.id} draft={draft} disabled={!editable||busy||retainedRequest} onResize={resize}/>
 </details>
+ {mayCreate && index?.connections && !saved.locationId && (mapHasTerrain || ["settlement", "local"].includes(saved.document.family)) && <PixelDetailedMap
+   key={`${saved.id}:${detailFeature?.id ?? JSON.stringify(areaSelection)}`} parent={saved} document={saved.document} anchor={detailAnchor} feature={detailFeature}
+   worldId={worldId} suffix={suffix} api={mapApi} availableFamilies={availableMapFamilies} dirty={dirty} disabled={!editable || busy || retainedRequest}
+   onCreate={(name, geographyId, document)=>{void send({ action: "create", requestId: crypto.randomUUID(), mapId: crypto.randomUUID(), name, description: "", geographyId, protected: true, document, bodies: {} }, true);}}/>}
 {index?.levels&&!saved.locationId&&supportsMapLevels(draft.document.family)&&<PixelMapLevelTools key={`level-tools-${saved.id}`} mapId={saved.id} document={draft.document} levels={connections?.levels??[]} disabled={!editable||busy||retainedRequest} dirty={dirty} referenceShown={levelOverlay?.id===saved.id} onChange={level=>change({...draft,document:mapDocument.parse({...draft.document,level})},"Edit structure level")} onCreate={createLevel} onOpen={id=>{void open(id);}} onReference={id=>{void showPreviousLevel(id);}}/>}{index?.entrances&&<PixelMapTransitionTools key={`entrances-${saved.id}`} map={{id:saved.locationId??saved.id,name:saved.name,width:saved.document.width,height:saved.document.height}} url={`${api}?${suffix}`} request={mapApi} editable={editable&&!saved.locationId&&!busy&&!retainedRequest} canHide={!!permission?.canCreateWorld} currentPoint={coordinates} onOpen={point=>{const center={x:point.x+.5,y:point.y+.5};if(point.mapId===(saved.locationId??saved.id))surface.current?.center(center);else void open(point.mapId,false,{...center,zoom:.35});}}/>}
 {index?.floorPlans&&supportsFloorPlans(draft.document.family)&&<PixelFloorPlanTools tool={tool} onTool={setTool} canHide={!!permission?.canCreateWorld} disabled={!editable||busy||retainedRequest} sketch={draft.sketch}
  onFinish={()=>{try{const result=finishFeature(draft);change(result.draft,"Finish floor-plan path");setSelectedFeature(result.id);setTool("select-feature");setError("");}catch(error){setError((error as Error).message);}}}

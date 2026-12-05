@@ -93,6 +93,14 @@ The Regions page still said Atlas was coming soon and offered no map link for No
 
 The national map also reached the existing eight-layer limit. Add layer had been disabled without explaining why. The layer panel now reports the limit and directs the creator to an existing layer. State and city names can share a label layer. The same eight-layer limit remains enforced by the document, renderer and database.
 
+### Illustrated Earth and precise regions
+
+The native owner session reopened the single 32,768 by 16,384 planetary overview in Illustrated terrain at revision 48. North America is at revision 19, South America 8, Europe 7, Africa 7, Asia 8, Australia and Oceania 7, and Antarctica 7. The lower 48 and D.C. are at revision 72, Alaska 5, and Hawaiʻi 11. Utah is at revision 53 and Sevier County 22 after synchronizing their land-surface presentation with their original boundary corners. Richfield reopened at revision 24 using its detailed settlement artwork. The terrain change uses explicit native saves on the original maps. Previous revisions and the stable hierarchy remain available.
+
+Utah was already attached to the state outline in the national map. The Sevier child already referenced the county outline on Utah. The old connected-map overlay drew and selected their enclosing rectangles. The corrected browser opened Utah from its 11-point national outline and Sevier from its 40-point county outline. A click inside each old rectangle but outside the respective outline stayed on its parent map. The source boundaries and World associations required no replacements.
+
+The reopened globe, Utah, Sevier, Richfield, and the full illustrated globe PNG were captured from the live local interface. The evidence is stored privately in `artifacts/atlas-v2-geographic-correction/`. Additional imagery and complete coverage across the earlier Worlds and Atlas tasks remain subject to review. See the [Major Pass 5 register](atlas-v2-major-pass-5.md#illustrated-geographic-terrain-and-matching-region-borders).
+
 ### Utah, Sevier County, and the town-to-interior walkthrough
 
 Alaska and Hawaiʻi are authored as separate calibrated maps linked from the lower 48. Utah retains its 29 named county boundaries and World region links, the Great Salt Lake and Utah Lake, regional terrain, representative settlements, highways and the Sevier River. The Sevier County map has the valley and plateau, riverside farming, transport, a crossing and six settlements. The Richfield and Salina maps retain 17 named structures, roads and public spaces. Civic, commercial and residential locations are illustrative. [U.S. Census Bureau cartographic boundary files](https://www.census.gov/geographies/mapping-files/2025/geo/carto-boundary-file.html) · [Utah's Online Public Library on Sevier County geography](https://onlinelibrary.utah.gov/utah/counties/sevier-county/)

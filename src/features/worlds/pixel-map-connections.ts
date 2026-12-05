@@ -2,7 +2,7 @@ import "server-only";
 import {sql} from "drizzle-orm";
 import {db} from "@/db";
 import {mapDocument,type MapDocument} from "@/features/map-rendering/map-document";
-import {anchorBounds,type MapParent} from "@/features/map-rendering/map-connections";
+import {anchorBounds,anchorFootprint,type MapParent} from "@/features/map-rendering/map-connections";
 import {MAP_LEVEL_LIMIT,type MapLevel} from "@/features/map-rendering/map-levels";
 import type {WorldConnection} from "./world-access-service";
 import {worldOrdinaryContent} from "./world-access-service";
@@ -80,7 +80,11 @@ export async function pixelMapConnections(userId:string,worldId:string,mapId:str
   ancestors.unshift({id:parent.id,name:parent.name,bounds});seen.add(parent.id);child=parent;
  }
  const records=(await db.execute<{id:string;name:string;parent:MapParent}>(sql`select id,name,document->'parent' parent from world_pixel_map m where world_id=${worldId} and document->'parent'->>'mapId'=${locationId} and archived_at is null ${await pixelMapAppearancesAvailable()?sql`and ${stablePixelMap()}`:sql``} ${ordinary?sql`and not protected`:sql``} order by name,id limit 51 offset ${offset}`)).rows;
- const children=records.slice(0,50).flatMap(row=>{const bounds=anchorBounds(mapDocument.parse(current.document),row.parent.anchor,ordinary);return bounds?[{id:row.id,name:row.name,bounds,anchor:row.parent.anchor}]:[];});
+ const currentDocument=mapDocument.parse(current.document);
+ const children=records.slice(0,50).flatMap(row=>{
+  const footprint=anchorFootprint(currentDocument,row.parent.anchor,ordinary);
+  return footprint?[{id:row.id,name:row.name,bounds:footprint.bounds,footprint,anchor:row.parent.anchor}]:[];
+ });
  const level=ordinary?(await projectMapParent(db,worldId,location.document,true)).level:location.document.level;
  const levels=level?await mapLevels(db,worldId,level.rootId,ordinary):[];
  return{ancestors,children,levels,hasMore:records.length>50};

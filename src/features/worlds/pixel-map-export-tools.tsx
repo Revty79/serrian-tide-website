@@ -103,13 +103,13 @@ export function PixelMapExportTools(props: Props) {
         <option value="player">Player-safe</option><option value="referee">G.O.D. referee</option>
       </select></label>}
       <label>Map detail<select aria-label="Map detail" className="st-control" value={options.rendering} onChange={event => update("rendering", event.target.value as PixelMapExportOptions["rendering"])}>
-        <option value="detail" disabled={!pixelExportDetailFits(options.area)}>Detailed cells</option><option value="overview">Cartographic overview</option>
+        <option value="detail" disabled={!pixelExportDetailFits(options.area)}>Detailed cells</option><option value="overview">{props.document.geographicView?.presentation==="illustrated"?"Illustrated overview":"Cartographic overview"}</option>
       </select></label>
       {mode === "custom" && cellFields}
       {mode === "view" && <button type="button" className="st-button is-secondary" onClick={() => chooseArea("view")}>Capture canvas view again</button>}
     </fieldset>
     {mode === "view" && <p>Captured {options.area.width} by {options.area.height} cells starting at column {options.area.x}, row {options.area.y}.</p>}
-    {options.rendering === "overview" && <p>Overview draws simplified terrain. {pixelExportDetailFits(options.area) ? "Choose Detailed cells to keep the tile textures." : "Choose a smaller area to export exact cells."}</p>}
+    {options.rendering === "overview" && <p>{props.document.geographicView?.presentation==="illustrated"?"Overview uses this map's illustrated terrain.":"Overview draws simplified terrain."} {pixelExportDetailFits(options.area) ? "Choose Detailed cells to keep the individual tiles." : "Choose a smaller area to export exact cells."}</p>}
     <details className="mt-2">
       <summary>Export settings</summary>
       <fieldset className="flex flex-wrap items-end gap-2" disabled={busy}>

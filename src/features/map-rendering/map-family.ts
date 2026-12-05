@@ -28,8 +28,12 @@ export function isCelestialFamily(family:MapFamily|undefined){
   return family==="galaxy"||family==="star-system"||family==="constellation"||family==="sky-chart";
 }
 
+export function hasGeographicTerrain(family: MapFamily | undefined) {
+  return family === "world" || family === "continental" || family === "regional";
+}
+
 export function isGeographicOverview(family: MapFamily | undefined) {
-  return family === "world" || family === "continental" || family === "regional" || isCelestialFamily(family);
+  return hasGeographicTerrain(family) || isCelestialFamily(family);
 }
 
 export function assertMapDimensions(family: MapFamily, width: number, height: number) {
