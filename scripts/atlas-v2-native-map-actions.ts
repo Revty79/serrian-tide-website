@@ -27,7 +27,7 @@ export async function createMap(page: Page, name: string, family: string, backgr
   const create = page.getByText("Create a map", { exact: true });
   if (!(await create.evaluate(node=>node.closest("details")!.open))) await create.click();
   await page.getByLabel("New map name", { exact: true }).fill(name);
-  await page.getByLabel("Map family", { exact: true }).selectOption(family);
+  await page.getByLabel("Map type", { exact: true }).selectOption(family);
   await page.getByLabel("Width in cells", { exact: true }).fill(String(size[0]));
   await page.getByLabel("Height in cells", { exact: true }).fill(String(size[1]));
   if (settlement) await page.getByLabel("Settlement type", { exact: true }).fill(settlement);

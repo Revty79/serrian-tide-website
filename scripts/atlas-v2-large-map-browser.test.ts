@@ -34,7 +34,7 @@ async function main(){
     for(const[family,width,height]of families){
      await Promise.all(pending);const transferOffset=transfers.length;
      const create=page.getByText("Create a map",{exact:true});if(!await create.evaluate(el=>(el.parentElement as HTMLDetailsElement).open))await create.click();
-     await page.getByLabel("New map name",{exact:true}).fill(`Native ${family}`);await page.getByLabel("Map family",{exact:true}).selectOption(family);await page.getByLabel("Width in cells",{exact:true}).fill(String(width));await page.getByLabel("Height in cells",{exact:true}).fill(String(height));
+     await page.getByLabel("New map name",{exact:true}).fill(`Native ${family}`);await page.getByLabel("Map type",{exact:true}).selectOption(family);await page.getByLabel("Width in cells",{exact:true}).fill(String(width));await page.getByLabel("Height in cells",{exact:true}).fill(String(height));
      const createStart=performance.now();await page.getByRole("button",{name:"Create map",exact:true}).click();await ready(page);const createThroughFirstRenderMs=Math.round(performance.now()-createStart),overviewEdits:number[]=[];
      const canvas=page.locator("canvas");await canvas.scrollIntoViewIfNeeded();
      await page.getByRole("button",{name:"Deep water",exact:true}).click();await page.getByRole("button",{name:"Set background terrain",exact:true}).click();

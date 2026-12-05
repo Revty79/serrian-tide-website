@@ -1,4 +1,5 @@
 "use client";
+import { PixelMapHelp } from "./pixel-map-help";
 
 import { useState } from "react";
 import type { MapChunk, MapDocument } from "@/features/map-rendering/map-document";
@@ -85,6 +86,10 @@ export function PixelMapAppearanceTools(props: Props) {
     if (!event.currentTarget.open) setCompared(undefined);
   }}>
     <summary>Map appearances</summary>
+    <PixelMapHelp topic="map appearances">
+      <p>Make another version of the same place, such as a town before a flood or a station at night. Each version has its own saved edits.</p>
+      <p>Compare versions side by side. Choose <strong>Make this the active appearance</strong> to decide which version opens from the map list for this timeline.</p>
+    </PixelMapHelp>
     <p>Open this location in a different era or condition. Each appearance has its own saved revisions.</p>
     {error && <p role="alert">{error}</p>}
     {pending && <p role="status">Working on map appearances…</p>}

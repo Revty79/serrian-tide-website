@@ -45,6 +45,7 @@ export function useAtlasWorkspace(root: RefObject<HTMLElement | null>) {
       for (const sibling of branch.parentElement.children) if (sibling !== branch && sibling instanceof HTMLElement) { inactive.push({ element: sibling, inert: sibling.inert }); sibling.setAttribute("inert", ""); }
     }
     const keyboard = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
       if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); void exit(); return; }
       if (event.key !== "Tab") return;
       const focusable = [...element.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, canvas, [tabindex="0"]')].filter(item => !item.closest('[inert]') && !item.matches(':disabled') && item.getClientRects().length);

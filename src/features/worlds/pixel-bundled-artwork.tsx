@@ -71,7 +71,7 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
   return <div className="my-2">
     <label>Search all built-in artwork<input className="st-control" type="search" maxLength={100} value={search} aria-controls={resultsId}
       onChange={event=>{setSearch(event.target.value);setPage(0);if(details.current)details.current.open=true;}}/></label>
-    <p className="my-1 text-sm">{frames.length} built-in frames</p>
+    <p className="my-1 text-sm">{frames.length} built-in pieces</p>
     <details ref={details} className="my-2" onToggle={event=>setExpanded(event.currentTarget.open)}>
       <summary>Built-in starter artwork</summary>
       <details className="my-1">
@@ -88,7 +88,7 @@ export function PixelBundledArtwork({ family, starterVersion, activeArtwork, act
       </details>
       <div id={resultsId} aria-label="Built-in artwork results">
         {expanded&&<>
-          <p role="status" className="my-1 text-sm">{matches.length>1?`Showing ${first+1}–${Math.min(first+pageSize,matches.length)} of ${matches.length} frames` : matches.length===1?"1 frame":"No frames match these filters."}</p>
+          <p role="status" className="my-1 text-sm">{matches.length>1?`Showing ${first+1}–${Math.min(first+pageSize,matches.length)} of ${matches.length} pieces` : matches.length===1?"1 piece":"No artwork matches these filters."}</p>
           <ul className="grid grid-cols-2 gap-1">
             {matches.slice(first,first+pageSize).map(frame=><li key={`${frame.collectionId}:${frame.index}`} className="min-w-0">
               <button type="button" className="st-button is-secondary h-full w-full min-w-0 flex-col p-2 text-center aria-pressed:border-amber-300" disabled={disabled}

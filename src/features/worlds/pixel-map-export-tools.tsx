@@ -1,4 +1,5 @@
 "use client";
+import { PixelMapHelp } from "./pixel-map-help";
 
 import { useEffect, useRef, useState } from "react";
 import { defaultPixelExportRendering, pixelExportDetailFits, pixelExportSize, pixelMapExportOptions, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
@@ -85,6 +86,10 @@ export function PixelMapExportTools(props: Props) {
   </label>);
   return <details className="mt-2">
     <summary>Export or print map</summary>
+    <PixelMapHelp topic="exporting or printing">
+      <p>Choose who will see the map, then choose how much to include. Use an image for a handout or a PDF to print.</p>
+      <p>Choose the player view to omit protected details. If you need drawn squares to print at a specific size, choose tiled PDF and print the pages at 100 percent.</p>
+    </PixelMapHelp>
     <p>Export saved revision {props.revision}.{props.dirty ? " Save your changes first to include them." : ""}</p>
     {props.mapProtected && options.audience === "player" && <p>A protected location is available for authorized referee export. Player exports require a location that players can open.</p>}
     <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">

@@ -3,8 +3,10 @@
 import { useId, useState } from "react";
 import { MAP_LIMITS, type MapDocument } from "@/features/map-rendering/map-document";
 import type { changeLayer } from "@/features/map-rendering/map-operations";
+import { PixelMapHelp } from "./pixel-map-help";
+import styles from "./pixel-map-workspace.module.css";
 
-const secondary = "st-button is-secondary";
+const secondary = "st-button";
 
 export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange }: {
   layers: MapDocument["layers"];
@@ -21,7 +23,14 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
   const entered = name.trim();
 
   return <section className="mb-4 border-b border-current/25 pb-3" aria-labelledby={heading}>
-    <h4 id={heading} className="font-semibold">Layers</h4>
+    <div className={styles.panelHeading}>
+      <h4 id={heading}>Layers</h4>
+      <PixelMapHelp topic="layers">
+        <p>Layers are like transparent sheets over the same map. Pick the sheet you want to edit under <strong>Active layer</strong>.</p>
+        <p>Use <strong>Add layer</strong> for something you may want to move or hide later. Rename or manage layer gives it a name. Use <strong>Move up</strong> or <strong>Move down</strong> to change what draws on top.</p>
+        <p>If a dungeon is covering your world map, select the dungeon’s layer and choose <strong>Move down</strong>. Hide a layer to take it out of view, or lock it to keep it safe from edits.</p>
+      </PixelMapHelp>
+    </div>
     <label>Active layer
       <select aria-label="Active layer" title={active?.name} className="st-control" value={activeId} onChange={event => { setName(""); onSelect(event.target.value); }}>
         {layers.slice().reverse().map(layer => <option key={layer.id} value={layer.id}>{layer.name}{layer.locked ? " · locked" : ""}{layer.visible ? "" : " · hidden"}</option>)}

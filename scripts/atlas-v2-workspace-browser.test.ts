@@ -22,11 +22,41 @@ async function main() {
    page.on("pageerror",error=>errors.push(error.message));
    try {
     assert.equal((await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}})).status(),200);
+    const mapIndex = `${base}/api/worlds/${worldId}/pixel-maps?*`;
+    await page.route(mapIndex, async route => {
+      const response = await route.fetch();
+      await route.fulfill({response,json:{...await response.json(),largeMaps:false,celestial:false}});
+    });
+    await page.goto(`${base}/worlds/${worldId}?tab=atlas`);
+    await page.getByText("Create a map",{exact:true}).click();
+    const familyPicker = page.getByLabel("Map type",{exact:true});
+    const unavailable = familyPicker.locator('option:is([value="galaxy"],[value="star-system"],[value="constellation"],[value="sky-chart"],[value="continental"])');
+    const explanation = page.getByText("Ask the server owner to update Atlas to add",{exact:false});
+    await explanation.waitFor();
+    assert.equal(await familyPicker.getAttribute("aria-describedby"),await explanation.getAttribute("id"));
+    assert.match(await explanation.innerText(), /Galaxy, Star system, Constellation, Sky chart, Continent/);
+    assert.equal(await unavailable.count(),0);
+    assert.equal(await familyPicker.locator('option').count(),9);
+    assert.equal(await familyPicker.locator('option:disabled').count(),0);
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-map-family-availability.png"});
+    await page.unroute(mapIndex);
     await page.goto(`${base}/worlds/${worldId}?tab=atlas`);
     await page.getByText("You are editing",{exact:true}).waitFor();
     await page.getByText("Create a map",{exact:true}).click();
+    assert.equal(await unavailable.count(),5);
+    assert.equal(await explanation.count(),0);
+    assert.equal(await familyPicker.locator('option:not(:disabled)').count(),14);
+    results.push("only usable map types appear in the picker; an older schema explains what the update adds, and the updated database offers all 14 types");
+    const mapTypeHelp=page.getByRole("button",{name:"Help with map types",exact:true});
+    await mapTypeHelp.focus();await page.keyboard.press("Enter");
+    const typeDialog=page.getByRole("dialog",{name:"map types",exact:true});
+    await typeDialog.waitFor();
+    assert.match(await typeDialog.innerText(),/Underground.*dungeon/);
+    await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-map-type-help.png"});
+    await page.keyboard.press("Escape");await typeDialog.waitFor({state:"hidden"});
+    assert.equal(await mapTypeHelp.evaluate(el=>document.activeElement===el),true);
     await page.getByLabel("New map name",{exact:true}).fill("Workspace village");
-    await page.getByLabel("Map family",{exact:true}).selectOption("tactical");
+    await familyPicker.selectOption("tactical");
     await page.getByRole("button",{name:"Create map",exact:true}).click();
     const workspace=page.getByRole("region",{name:"Atlas V2 mapmaker",exact:true}),canvas=page.locator("canvas");
     const artworkPanel=page.locator('[id^="atlas-palette-"]'),propertiesPanel=page.locator('[id^="atlas-properties-"]');
@@ -98,6 +128,14 @@ async function main() {
     await page.getByRole("button",{name:"Full Screen",exact:true}).click();await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).waitFor();await idle();
     assert.equal(await page.evaluate(()=>!!document.querySelector('[aria-label="Atlas V2 mapmaker"]:popover-open')),true);
     assert.equal(await page.evaluate(el=>el===document.querySelector("canvas"),identity),true);
+    const layerHelp=page.getByRole("button",{name:"Help with layers",exact:true});
+    await layerHelp.click();
+    const layerDialog=page.getByRole("dialog",{name:"layers",exact:true});
+    await layerDialog.waitFor();
+    assert.match(await layerDialog.innerText(),/dungeon.*Move down/);
+    await page.keyboard.press("Escape");await layerDialog.waitFor({state:"hidden"});
+    await page.getByRole("dialog",{name:"Atlas V2 mapmaker",exact:true}).waitFor();
+    assert.equal(await layerHelp.evaluate(el=>document.activeElement===el),true);
     const y=await page.evaluate(()=>window.scrollY),c=await box();
     await page.mouse.move(c.x+c.width/2,c.y+c.height/2);await page.mouse.wheel(0,-300);await idle();
     assert.equal(await page.evaluate(()=>window.scrollY),y,"Canvas wheel zoom is locally contained");
@@ -138,7 +176,7 @@ async function main() {
     await page.setViewportSize({width:1680,height:1100});
     await page.getByRole("button",{name:"Full Screen",exact:true}).click();await idle();
     const artworkSearch=page.getByLabel("Search all built-in artwork",{exact:true});
-    await page.getByText("223 built-in frames",{exact:true}).waitFor();
+    await page.getByText("223 built-in pieces",{exact:true}).waitFor();
     await artworkSearch.fill("nebula");
     await page.getByRole("button",{name:"Select Nebula from Stars, planets and galaxies",exact:true}).waitFor();
     await artworkSearch.fill("train seat");
@@ -174,6 +212,15 @@ async function main() {
       await other.waitFor({state:"hidden"});
       assert.equal((await box()).width,small.width,"Phone panels overlay the canvas without shrinking it");
       await page.screenshot({path:`artifacts/atlas-v2-major-pass-3/workspace-phone-${name}.png`});
+      if(name==="artwork"){
+        await page.getByRole("button",{name:"Help with finding artwork",exact:true}).click();
+        const artDialog=page.getByRole("dialog",{name:"finding artwork",exact:true});
+        await artDialog.waitFor();
+        const helpBounds=await artDialog.boundingBox();
+        assert.ok(helpBounds&&helpBounds.x>=0&&helpBounds.x+helpBounds.width<=390&&helpBounds.height<844);
+        await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-phone-artwork-help.png"});
+        await artDialog.getByRole("button",{name:"Close help",exact:true}).click();
+      }
       await toggle.click();await panel.waitFor({state:"hidden"});
     }
     await page.keyboard.press("Escape");await workspace.waitFor();await idle();
@@ -183,6 +230,7 @@ async function main() {
     results.push("resize, full-screen save/readback/reopen, phone viewport, restored body scroll and zero canvases after leaving Atlas");
     results.push("wider full-screen artwork and properties panels, independently reclaimable desktop canvas space, and bounded phone overlays");
     results.push("accurate directly available artwork count, search across map families, exact frame selection and preserved artwork pin after save");
+    results.push("contextual question-mark help opens with keyboard and pointer, explains the action, returns focus, and stays inside the phone viewport");
    }catch(error){await page.screenshot({path:"artifacts/atlas-v2-major-pass-3/workspace-failure.png",fullPage:true}).catch(()=>{});await writeFile("artifacts/atlas-v2-major-pass-3/workspace-failure.json",JSON.stringify({url:page.url(),errors,body:await page.locator("body").innerText()},null,2));throw error;}
    finally{await context.close();}
   });
