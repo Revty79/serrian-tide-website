@@ -20,7 +20,7 @@ export function PixelGeographicConstruction({draft,onChange,disabled,canReadFloo
   const next=floorBelowWalls(draft,feature,tile);onChange(next.draft,"Lay floor under closed walls");onSelect(next.id);
  })}>Lay floor inside walls</button>;
  const encloseRoom=feature&&roomWallOutline(feature)&&draft.document.artwork.some(art=>art.id==="starter"&&art.version===2)&&<div>
-  <p className="text-sm">Add a continuous wall around this room. You can add doors and windows afterwards.</p>
+  <p className="text-sm">Add a continuous wall around this room. When a neighboring wall already spans a side, the rooms can share it. Place a door in that wall to connect the rooms.</p>
   <label>Room wall material<select aria-label="Room wall material" className="st-control" value={roomWallMaterial} onChange={event=>setRoomWallMaterial(event.target.value)}>
    <option value="stone">Stone</option><option value="timber">Timber</option>
   </select></label>

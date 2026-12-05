@@ -1,6 +1,6 @@
 import { bundledOverviewColor } from "./bundled-artwork";
 import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
-import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, routeSurfaceWidth, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
 import { featureBounds, terrainOutline, wideRoadSurface, type GeographicBounds } from "./map-geography";
 import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } from "./model";
@@ -207,7 +207,7 @@ export async function drawMapOverview(
               ctx.fill(path,"evenodd");
             }
           } else {
-            const width = route ? Math.max(feature.width, route.minimumPixels / unit) : feature.width;
+            const width = routeSurfaceWidth(feature.width,unit,route);
             if (route) {
               ctx.strokeStyle = route.outline;
               ctx.lineWidth = width + 1.15 / unit;

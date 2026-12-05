@@ -102,13 +102,20 @@ export function planWaterSurface(tile:Pick<MapTile,"artwork"|"frame">,version?:n
 
 export const planWaterRepeat={width:16,height:12};
 
-export function planRouteSurface(tile: Pick<MapTile, "artwork">) {
+type RouteSurface = { outline: string; center: string; minimumPixels: number; widthScale?: number };
+
+export function planRouteSurface(tile: Pick<MapTile, "artwork">): RouteSurface | undefined {
   if (bundledArtworkById(tile.artwork)?.slug === "utility-pipes") {
-    return { outline: "#244448", center: "#75a4a0", minimumPixels: 1.8 };
+    // The opaque pipe occupies 18 pixels of a 64-pixel straight tile.
+    return { outline: "#244448", center: "#75a4a0", minimumPixels: 1.8, widthScale: 18 / 64 };
   }
 }
 
-export function illustratedRoute(tile: Pick<MapTile, "artwork" | "frame">, version: number, classification: string) {
+export function routeSurfaceWidth(width: number, pixelsPerCell: number, surface?: RouteSurface | false) {
+  return surface ? Math.max(width * (surface.widthScale ?? 1), surface.minimumPixels / pixelsPerCell) : width;
+}
+
+export function illustratedRoute(tile: Pick<MapTile, "artwork" | "frame">, version: number, classification: string): RouteSurface | undefined {
   const kind = terrainIllustrationFor(tile, version);
   if (kind === "lake" || kind === "shallows" || kind === "ocean" || /\b(?:river|canal|stream|waterway)\b/i.test(classification)) {
     return { outline: "#204a61", center: "#70cfe0", minimumPixels: 1.9 };

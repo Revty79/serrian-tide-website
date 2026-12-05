@@ -4,6 +4,7 @@ import {featurePoints,featureBounds,terrainOutline,moveGeographicFeature,polygon
 import type {MapDraft,MapAutotile} from "./map-edit";
 import type {MapPoint} from "./model";
 import {extendFloorPath,floorPlanName,floorRectangle,openingRectangle,supportsFloorPlans,type FloorPlanRole} from "./floor-plan";
+import {stockWallMaterial} from "./floor-plan-walls";
 import {isCelestialFamily} from "./map-family";
 import type { TerrainIllustration } from "./geographic-presentation";
 
@@ -113,11 +114,11 @@ export function finishFeature(draft:MapDraft):{draft:MapDraft;id:string}{
 
 const floorDrawOrder:Record<FloorPlanRole,number>={room:0,corridor:0,wall:1,door:2,window:2,opening:2,stairs:2};
 
-function insertFloorFeature(document:MapDraft["document"],feature:MapGeographicFeature){
+function insertFloorFeature(document:MapDraft["document"],feature:MapGeographicFeature,additional:readonly MapGeographicFeature[]=[]){
  const features=[...document.geography??[]];
  const order=floorDrawOrder[feature.floorPlan!.role];
  const above=features.findIndex(other=>other.layer===feature.layer&&other.floorPlan&&floorDrawOrder[other.floorPlan.role]>order);
- features.splice(above<0?features.length:above,0,feature);
+ features.splice(above<0?features.length:above,0,feature,...additional);
  return features;
 }
 
@@ -149,20 +150,93 @@ export function roomWallOutline(room:MapGeographicFeature):MapPoint[]|undefined{
 }
 
 export function wallsAroundRoom(draft:MapDraft,room:MapGeographicFeature,tile:MapTileValue):{draft:MapDraft;id:string}{
- const points=roomWallOutline(room);
- if(!points)throw Error("Choose a rectangular room to add walls around it.");
+ const outline=roomWallOutline(room);
+ if(!outline)throw Error("Choose a rectangular room to add walls around it.");
  const {document}=draft,layer=document.layers.find(layer=>layer.id===room.layer);
  if(!room.visible||!layer?.visible||layer.locked)throw Error("Show the room and unlock its layer before adding walls.");
- if(!document.geography?.some(feature=>feature.id===room.id))throw Error("The selected room is no longer on this map.");
- const alreadyEnclosed=document.geography.some(feature=>feature.kind==="route"&&feature.floorPlan?.role==="wall"&&
-  feature.layer===room.layer&&feature.visible&&feature.protected===room.protected&&feature.points.length===5&&
-  points.slice(0,-1).every(point=>feature.points.some(other=>point.x===other.x&&point.y===other.y))&&
-  feature.points[0].x===feature.points[4].x&&feature.points[0].y===feature.points[4].y);
- if(alreadyEnclosed)throw Error("This room already has a closed wall around it.");
- const id=crypto.randomUUID();
- const feature:MapGeographicFeature={id,layer:room.layer,kind:"route",name:`Walls around ${room.name}`.slice(0,160),classification:"",geographyId:null,
-  visible:true,protected:room.protected,minZoom:room.minZoom,maxZoom:room.maxZoom,points,tile,width:1,floorPlan:{role:"wall"}};
- return {id,draft:{...draft,document:mapDocument.parse({...document,geography:insertFloorFeature(document,feature)})}};
+ const geography=document.geography??[];
+ if(!geography.some(feature=>feature.id===room.id))throw Error("The selected room is no longer on this map.");
+ const starterVersion=document.artwork.find(art=>art.id==="starter")?.version;
+ const paths=roomWallGaps(outline,geography,room,starterVersion);
+ if(!paths.length)throw Error("This room already has a closed wall around it.");
+ const features:MapGeographicFeature[]=paths.map(points=>({id:crypto.randomUUID(),layer:room.layer,kind:"route",name:`Walls around ${room.name}`.slice(0,160),classification:"",geographyId:null,
+  visible:true,protected:room.protected,minZoom:room.minZoom,maxZoom:room.maxZoom,points,tile,width:1,floorPlan:{role:"wall"}}));
+ const updated=insertFloorFeature(document,features[0],features.slice(1));
+ return {id:features[0].id,draft:{...draft,document:mapDocument.parse({...document,geography:updated})}};
+}
+
+function roomWallGaps(outline:MapPoint[],geography:readonly MapGeographicFeature[],room:MapGeographicFeature,starterVersion?:number){
+ type Range=[number,number];
+ type Axis="x"|"y";
+ const lines=new Map<string,[low:number,high:number,stock:boolean][]>();
+ for(const wall of geography){
+  if(wall.kind!=="route"||wall.floorPlan?.role!=="wall"||wall.layer!==room.layer||!wall.visible||wall.width!==1||
+   wall.protected!==room.protected||wall.minZoom!==room.minZoom||wall.maxZoom!==room.maxZoom)continue;
+  const stock=!!stockWallMaterial(wall.tile,starterVersion);
+  for(let i=1;i<wall.points.length;i++){
+   const start=wall.points[i-1],end=wall.points[i];
+   const axis=start.x===end.x?"x":"y";
+   const along=axis==="x"?"y":"x";
+   if(start[axis]!==end[axis]||![start.x,start.y,end.x,end.y].every(Number.isInteger))continue;
+   const key=`${axis}:${start[axis]}`;
+   const ranges=lines.get(key)??[];
+   ranges.push([Math.min(start[along],end[along]),Math.max(start[along],end[along]),stock]);
+   lines.set(key,ranges);
+  }
+ }
+ for(const ranges of lines.values())ranges.sort((a,b)=>a[0]-b[0]);
+ function gaps(axis:Axis,line:number,start:number,end:number,stockOnly=false){
+  let covered=Math.min(start,end);
+  const limit=Math.max(start,end);
+  const missing:Range[]=[];
+  for(const [low,high,stock] of lines.get(`${axis}:${line}`)??[]){
+   if(high<=covered||stockOnly&&!stock)continue;
+   if(low>=limit)break;
+   if(low>covered)missing.push([covered,low]);
+   covered=Math.max(covered,high);
+  }
+  if(covered<limit)missing.push([covered,limit]);
+  return missing;
+ }
+
+ // If an existing wall covers an entire neighboring side, extend that side to
+ // the shared partition. The two authored room floors keep their own bounds.
+ const [topLeft,,bottomRight]=outline;
+ let {x:left,y:top}=topLeft;
+ let {x:right,y:bottom}=bottomRight;
+ function sharedLine(axis:Axis,line:number,outside:number,start:number,end:number){
+  const unbuilt=gaps(axis,line,start,end);
+  if(unbuilt.length!==1||unbuilt[0][0]!==start||unbuilt[0][1]!==end)return line;
+  return !gaps(axis,line+outside,start,end,true).length?line+outside:line;
+ }
+ if(starterVersion===2){
+  // Compare against the original bounds so the result is independent of side order.
+  left=sharedLine("x",left,-1,topLeft.y,bottomRight.y);
+  right=sharedLine("x",right,1,topLeft.y,bottomRight.y);
+  top=sharedLine("y",top,-1,topLeft.x,bottomRight.x);
+  bottom=sharedLine("y",bottom,1,topLeft.x,bottomRight.x);
+ }
+ const corners=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom},{x:left,y:top}];
+ const paths:MapPoint[][]=[];
+ const samePoint=(a:MapPoint,b:MapPoint)=>a.x===b.x&&a.y===b.y;
+ for(let i=1;i<corners.length;i++){
+  const a=corners[i-1],b=corners[i],fixed=a.x===b.x?"x":"y",along=fixed==="x"?"y":"x";
+  const ranges=gaps(fixed,a[fixed],a[along],b[along]);
+  if(a[along]>b[along])ranges.reverse();
+  for(const [low,high] of ranges){
+   const cell=(value:number):MapPoint=>fixed==="x"?{x:a.x,y:value}:{x:value,y:a.y};
+   const [start,end]=a[along]<b[along]?[cell(low),cell(high)]:[cell(high),cell(low)];
+   const previous=paths.at(-1);
+   if(previous&&samePoint(previous.at(-1)!,start))previous.push(end);
+   else paths.push([start,end]);
+  }
+ }
+ const first=paths[0],last=paths.at(-1);
+ if(paths.length>1&&last&&samePoint(last.at(-1)!,first[0])){
+  paths[0]=[...last,...first.slice(1)];
+  paths.pop();
+ }
+ return paths;
 }
 
 function enclosedWallOutline(wall: Extract<MapGeographicFeature,{kind:"route"}>, geography:readonly MapGeographicFeature[]) {

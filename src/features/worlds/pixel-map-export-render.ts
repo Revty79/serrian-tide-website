@@ -8,7 +8,7 @@ import { sameTile } from "@/features/map-rendering/map-edit";
 import { formatMapDistance } from "@/features/map-rendering/map-scale";
 import { starterOverviewColor } from "@/features/map-rendering/starter-artwork";
 import { bundledOverviewColor } from "@/features/map-rendering/bundled-artwork";
-import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
+import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, routeSurfaceWidth, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "@/features/map-rendering/geographic-presentation";
 import { illustratedTerrainTexture } from "@/features/map-rendering/illustrated-terrain-v1";
 import { floorPlanWallArtwork, floorPlanWallPixels, stockWallMaterial } from "@/features/map-rendering/floor-plan-walls";
 import { PIXEL_EXPORT_MAX_BYTES, pixelExportSize, planPixelMapPrint, type PixelExportBounds, type PixelMapExportOptions } from "@/features/map-rendering/pixel-map-export";
@@ -127,7 +127,7 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
         } else {
           const route = illustrated && version !== undefined && illustratedRoute(feature.tile, version, feature.classification)
             || reader.planOverview && !planDetail && planRouteSurface(feature.tile);
-          const width = route ? Math.max(feature.width, route.minimumPixels * unit) : feature.width;
+          const width = routeSurfaceWidth(feature.width,1/unit,route);
           const path = (color: string, weight: number) => `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
           if (route) base.push(path(route.outline, width + 1.15 * unit));
           base.push(path(route ? route.center : fill(wideRoadSurface(feature,version)??feature.tile), width));

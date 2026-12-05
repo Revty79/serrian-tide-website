@@ -5,8 +5,20 @@ import { editFeature, floorBelowWalls, floorPlanPointer, finishFeature, wallsAro
 import { emptyMap, mapReader } from "./map-document";
 import type { MapDraft } from "./map-edit";
 import { floorPlanWallArtwork, floorPlanWallPixels } from "./floor-plan-walls";
+import { bundledArtwork } from "./bundled-artwork";
+import { planRouteSurface, routeSurfaceWidth } from "./geographic-presentation";
 
 const tile=(frame:number)=>({artwork:"starter",frame});
+
+test("the pipe overview follows the drawn tube thickness before detailed tiles load",()=>{
+ const pipe=bundledArtwork.find(pack=>pack.slug==="utility-pipes");
+ assert.ok(pipe);
+ const surface=planRouteSurface({artwork:pipe.asset.id});
+ assert.ok(surface);
+ assert.equal(routeSurfaceWidth(1,16,surface)*16,4.5);
+ assert.equal(routeSurfaceWidth(1,2,surface)*2,1.8);
+ assert.equal(routeSurfaceWidth(3,16),3);
+});
 
 test("room flooring, the connected perimeter, and an anchored window share a renderable plan",()=>{
  const layer=randomUUID(),document=emptyMap(layer,"interior",32,32);
@@ -120,4 +132,34 @@ test("adding walls around a room preserves its floor and places each corner on i
  const reader=mapReader(draft.document,draft.bodies,"room",()=>"");
  assert.deepEqual(reader.tileAt(layer,21,15),tile(15));
  assert.deepEqual(reader.tileAt(layer,22,16),{artwork:floorPlanWallArtwork.id,frame:25});
+});
+
+test("adjoining rooms share a partition and keep their floor artwork and matching door", () => {
+ const layer=randomUUID();
+ const initial:MapDraft={document:emptyMap(layer,"interior",32,32),bodies:{}};
+ const first=floorPlanPointer(initial,"room",layer,{x:4,y:5},{x:15,y:17},tile(15),1);
+ const enclosed=wallsAroundRoom(first.draft,first.draft.document.geography![0],tile(39));
+ const second=floorPlanPointer(enclosed.draft,"room",layer,{x:16,y:7},{x:24,y:14},tile(13),1);
+ const secondFloor=second.draft.document.geography!.find(feature=>feature.id===second.id)!;
+ const revised=wallsAroundRoom(second.draft,secondFloor,tile(36));
+ const parts=revised.draft.document.geography!;
+ assert.deepEqual(parts.find(feature=>feature.id===enclosed.id),enclosed.draft.document.geography!.at(-1));
+ assert.deepEqual(parts.find(feature=>feature.id===second.id),secondFloor);
+ const newWall=parts.find(feature=>feature.id===revised.id);
+ assert.ok(newWall?.kind==="route");
+ assert.deepEqual(newWall.points,[{x:15,y:7},{x:24,y:7},{x:24,y:14},{x:15,y:14}]);
+ assert.throws(()=>wallsAroundRoom(revised.draft,secondFloor,tile(36)),/already has a closed wall/);
+ const door=floorPlanPointer(revised.draft,"door",layer,{x:15,y:10},{x:15,y:10},tile(43),1);
+ const reader=mapReader(door.draft.document,door.draft.bodies,"shared-room",()=>"");
+ assert.deepEqual(reader.tileAt(layer,15,10),{artwork:floorPlanWallArtwork.id,frame:37,turn:1});
+ assert.deepEqual(reader.tileAt(layer,16,10),tile(13));
+ assert.deepEqual(reader.tileAt(layer,14,10),tile(15));
+ assert.deepEqual(reader.tileAt(layer,15,7),{artwork:floorPlanWallArtwork.id,frame:7});
+
+ const hidden=structuredClone(second.draft);
+ hidden.document.geography!.find(feature=>feature.id===enclosed.id)!.protected=true;
+ const separate=wallsAroundRoom(hidden,secondFloor,tile(36));
+ const separateWall=separate.draft.document.geography!.find(feature=>feature.id===separate.id);
+ assert.ok(separateWall?.kind==="route");
+ assert.equal(separateWall.points[0].x,16);
 });
