@@ -74,7 +74,23 @@ await withAtlasV2Database(async fixture=>{
    await shape("Crown Range","Stone",[[6800,3600],[8300,3000],[10900,6000],[10100,7200],[8200,5700]],"Mountains");await shape("Velwood","Moss",[[4500,6500],[6500,5600],[9000,7400],[10300,9700],[8000,11300],[5000,9600]],"Forest");await shape("Southern sands","Sand",[[9000,11300],[11700,10400],[13100,11900],[11200,13800]],"Desert");await shape("Pale Reach","Snow",[[5600,2400],[8600,2100],[10700,2900],[8500,3500],[6500,3200]],"Tundra");
    await shape("East island","Grass",[[23000,5300],[25500,4800],[27300,6300],[26000,8500],[24000,7900]],"Island");
    const broad = await shape("Southern shelf","Grass",[[5100,15100],[23400,14900],[25100,15100],[16100,15700],[6200,15600]],"Landmass");
-   await page.getByRole("button",{name:"Draw label",exact:true}).click();await at(8500,8000);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("VEYRA");await ready(page);await page.getByRole("button",{name:"Draw boundary",exact:true}).click();for(const p of [[7500,3400],[9300,5400],[9500,8000],[8500,10700]]as const)await at(p[0],p[1]);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("Highland border");
+   const properties=page.getByRole("button",{name:"Properties panel",exact:true});
+   const outline=page.getByRole("region",{name:"Geographic outline controls",exact:true});
+   const finish=outline.getByRole("button",{name:"Finish outline",exact:true});
+   await page.getByRole("button",{name:"Draw label",exact:true}).click();
+   assert.equal(await finish.isEnabled(),false);
+   await properties.click();
+   await at(8500,8000);
+   await outline.getByText("1 point placed.",{exact:true}).waitFor();
+   await finish.click();
+   await properties.click();
+   await page.getByLabel("Feature name",{exact:true}).fill("VEYRA");
+   await ready(page);
+   await page.getByRole("button",{name:"Draw boundary",exact:true}).click();
+   for(const p of [[7500,3400],[9300,5400],[9500,8000],[8500,10700]]as const)await at(p[0],p[1]);
+   await outline.getByText("4 points placed.",{exact:true}).waitFor();
+   await finish.click();
+   await page.getByLabel("Feature name",{exact:true}).fill("Highland border");
    await page.getByLabel("Find tiles",{exact:true}).fill("Well");await page.getByRole("button",{name:"Well",exact:true}).click();await page.getByRole("button",{name:"Draw marker",exact:true}).click();await at(11000,9200);await page.getByRole("button",{name:"Finish outline",exact:true}).click();await page.getByLabel("Feature name",{exact:true}).fill("Port Vey");await ready(page);
    console.log("Native geographic features complete");
    // Refine the geographic base using the actual native brush at close zoom.

@@ -80,3 +80,7 @@ At fit zoom on the authored planet, comparable distances appeared as `2,000 km h
 ### E2 continental navigation
 
 North America, South America, Europe, Africa, Asia, Australia and Oceania, and Antarctica each have a distinct World geography definition and calibrated continental map. The overview opened North America through the footprint on the canvas and each of the other six through the Connected maps panel. The overview breadcrumb returned from every map. The reopened North American map retained 14 features. Each of the other six retained four or five features. These maps use generalized coastlines and selected terrain areas. Additional local labeling and the full connected regional walkthrough remain open.
+
+### E3 geographic outline controls
+
+While drawing the first U.S. boundaries, the point count, finish, remove and cancel controls were below the fold in Properties. Creators lost access to them with that panel hidden. Routes, boundaries, labels and markers now offer those controls in the toolbar beside the canvas, with instructions and a live point count. The original layer's visibility and lock still apply. An owned browser finished a label with Properties hidden, reopened Properties to name it, then completed and saved a four-point boundary. The owner World exercised the new controls during national boundary work.
