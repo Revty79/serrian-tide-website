@@ -27,7 +27,8 @@ async function main(){const report:Record<string,unknown>={};await withAtlasV2Da
  const bin=process.env.SERRIAN_TEST_POSTGRES_BIN??(process.platform==="win32"?"C:/Program Files/PostgreSQL/18/bin":""),exe=(name:string)=>bin?path.join(bin,name+(process.platform==="win32"?".exe":"")):name,dump=path.join(root,"pre-0168-owned.dump");execFileSync(exe("pg_dump"),["--dbname",databaseUrl,"--format=custom","--file",dump],{stdio:"pipe",windowsHide:true});assert.deepEqual(await tableDigests(pool),before);
  await migrateCurrent();const upgraded=await tableDigests(pool);for(const[key,value]of Object.entries(before))if(key!=="drizzle.__drizzle_migrations")assert.deepEqual(upgraded[key],value,`Old table bytes changed: ${key}`);
  const addedTables=Object.keys(upgraded).filter(key=>!(key in before));
- assert.equal(addedTables.length,33);
+ assert.equal(addedTables.length,37);
+ assert.deepEqual(addedTables.filter(key=>key.startsWith("public.sprite_")),["public.sprite_appearance_pin","public.sprite_appearance_target","public.sprite_appearance_version","public.sprite_bundled_asset"]);
  assert.deepEqual(addedTables.filter(key=>key.startsWith("public.world_pixel_appearance")),["public.world_pixel_appearance","public.world_pixel_appearance_choice"]);
  assert.deepEqual((await pool.query("select * from drizzle.__drizzle_migrations order by id limit 168")).rows,ledger);
  assert.equal((await pool.query("select continuity_entrance,place_id from town_shop_membership where shop_id=$1",[runtime.shop])).rows[0].continuity_entrance,false);assert.equal((await pool.query("select count(*)::int n from world_campaign_continuity")).rows[0].n,0);assert.equal((await pool.query("select count(*)::int n from world_campaign_context where id=$1",[contextId])).rows[0].n,1);
