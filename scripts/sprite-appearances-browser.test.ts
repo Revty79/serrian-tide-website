@@ -14,7 +14,8 @@ import officialWardrobe from "../data/sprites/movement-v1/wardrobe.json";
 import compactWardrobe from "../data/sprites/movement-v1/compact-wardrobe.json";
 import historicalSprites from "../data/sprites/starter-v1/manifest.json";
 
-const evidence = "artifacts/sprite-appearances";
+const mobile = process.env.SERRIAN_SPRITE_REVIEW_MOBILE === "1";
+const evidence = mobile ? "artifacts/sprite-appearances/corrective-mobile" : "artifacts/sprite-appearances";
 const password = "Owned-Sprite-Qualification-Only!";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
@@ -149,7 +150,10 @@ async function main() {
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const contexts: BrowserContext[] = [];
       for (const [username] of actors) {
-        const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+        const context = await browser.newContext({
+          viewport: mobile ? { width: 412, height: 915 } : { width: 1440, height: 1000 },
+          hasTouch: mobile, isMobile: mobile, acceptDownloads: true,
+        });
         const login = await context.request.post(`${base}/api/auth/sign-in/username`, { headers:{Origin:base}, data:{username,password} });
         assert.equal(login.status(),200,await login.text());
         contexts.push(context);
@@ -326,6 +330,9 @@ async function main() {
         await button(god,"Validate and preview").click();
         await button(god,"Import collection").click({timeout:90000});
         await god.getByText("Collection imported.",{exact:false}).waitFor();
+        god.once("dialog",dialog=>{void dialog.accept();});
+        await button(god,"Review rights for sharing").click();
+        await god.getByText(/^Artwork rights reviewed\./).waitFor();
         const equipmentLibrary = await godContext.newPage();
         await equipmentLibrary.goto(`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`);
         await choose(equipmentLibrary,privateShield.name,"Assign equipment artwork");
@@ -345,9 +352,6 @@ async function main() {
         await tab(player,"Equipment").click();
         await equipmentLayer(player,"male-guard-shield",false);
         await player.getByText("Equipped items without visible artwork (2)",{exact:true}).waitFor();
-        god.once("dialog",dialog=>{void dialog.accept();});
-        await button(god,"Review rights for sharing").click();
-        await god.getByText(/^Artwork rights reviewed\./).waitFor();
         await god.getByText("Share an exact version",{exact:true}).click();
         await god.getByLabel("Share with username").fill("spriteplayer");
         await god.getByLabel("Recipient access",{exact:true}).selectOption("use");
@@ -507,7 +511,7 @@ async function main() {
         }))).sort((a,b) => a.asset_id.localeCompare(b.asset_id));
         const savedAssets = (await pool.query("select asset_id,version,collection_id,collection_version,sha256,bytes from sprite_bundled_asset order by asset_id,version")).rows;
         assert.deepEqual(savedAssets,registered);
-        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, retainedLedger:188, updatedLedger:192, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateByDefault:true, nativeMeasurements },null,2)+"\n");
+        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, touchEmulated:mobile, retainedLedger:188, updatedLedger:192, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateEquipmentAccessVerified:true, privateByDefault:true, nativeMeasurements },null,2)+"\n");
       } catch (error) {
         await player.screenshot({path:path.join(evidence,"browser-player-failure.png")}).catch(()=>{});
         await god.screenshot({path:path.join(evidence,"browser-god-failure.png")}).catch(()=>{});
