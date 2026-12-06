@@ -95,6 +95,7 @@ async function snapshotCampaignGraph(campaignId: number): Promise<CampaignGraphS
   const predicates: Record<CampaignDeleteScope, string> = {
     campaign: "campaign_id = $1",
     character: "character_id in (select id from campaign_character where campaign_id = $1)",
+    "character-appearance": "target_id in (select a.id from sprite_appearance_target a join campaign_character c on c.id=a.character_id where c.campaign_id=$1)",
     encounter: "encounter_id in (select id from campaign_session_encounter where campaign_id = $1)",
     "chat-room": "room_id in (select id from chat_room where campaign_id = $1)",
     "source-use-request": "request_id in (select id from tabletop_source_use_request where campaign_id = $1)",
@@ -426,6 +427,15 @@ test("all lifecycle root SQL executes and Campaign deletion is scoped and atomic
     characterId: sentinelCharacter.id,
     backstory: "sentinel graph state",
   });
+  const sprite = (await pool.query("select asset_id, version, collection_id, collection_version from sprite_bundled_asset order by asset_id limit 1")).rows[0];
+  assert.ok(sprite);
+  const spriteRef = { assetId: sprite.asset_id, assetVersion: sprite.version, collectionId: sprite.collection_id, collectionVersion: sprite.collection_version };
+  for (const characterId of [raceNpc.id, sentinelCharacter.id]) {
+    const targetId = randomUUID();
+    await pool.query("insert into sprite_appearance_target(id,character_id,revision) values($1,$2,1)", [targetId,characterId]);
+    await pool.query("insert into sprite_appearance_version(target_id,revision,document,author_id) values($1,1,$2,$3)", [targetId,{ version:1, primary:{ kind:"complete", artwork:spriteRef }, forms:[] },actorId]);
+    await pool.query("insert into sprite_appearance_pin(target_id,revision,collection_id,collection_version,asset_id,asset_version,bundled_asset_id) values($1,1,$2,$3,$4,$5,$4)", [targetId,spriteRef.collectionId,spriteRef.collectionVersion,spriteRef.assetId,spriteRef.assetVersion]);
+  }
   const [sentinelCurrency] = await db.insert(campaignDerivedCurrency).values({
     campaignId: sentinelCampaignId,
     name: `${marker}-sentinel-coin`,
@@ -755,6 +765,7 @@ test("all lifecycle root SQL executes and Campaign deletion is scoped and atomic
     campaignPreview.dependencies.find(({ label }) => label === "Sessions")?.count,
     1,
   );
+  assert.equal(campaignPreview.dependencies.find(({ label }) => label === "Character sprite appearance history and artwork references")?.count,3);
   await assert.rejects(
     permanentlyDeleteLifecycleEntityForActor(
       { entityKind: "campaign", entityId: campaignId },
@@ -769,6 +780,7 @@ test("all lifecycle root SQL executes and Campaign deletion is scoped and atomic
     campaignName,
   );
   campaignIds.splice(campaignIds.findIndex(({ id }) => id === campaignId), 1);
+  assert.equal((await pool.query("select count(*)::int n from sprite_appearance_target where character_id=$1",[raceNpc.id])).rows[0].n,0);
 
   assert.deepEqual(
     await snapshotCampaignGraph(sentinelCampaignId),
