@@ -1317,6 +1317,13 @@
       "when": 1796472600000,
       "tag": "0187_atlas_household_fixtures",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796577600000,
+      "tag": "0188_sprite_appearances",
+      "breakpoints": true
     }
   ]
 }

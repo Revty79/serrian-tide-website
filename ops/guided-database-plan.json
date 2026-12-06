@@ -121,6 +121,12 @@
       "tag": "0187_atlas_household_fixtures",
       "when": 1796472600000,
       "sha256": "b8406f8383ad39d93a504222b4d2de26d69acbbd958bb18cfb66f8c1336503f7"
+    },
+    {
+      "idx": 188,
+      "tag": "0188_sprite_appearances",
+      "when": 1796577600000,
+      "sha256": "361bda411b01b6b5d57794b8bf23a515a8da1a195cf5e9321d204fac3c3ae6ca"
     }
   ]
 }
