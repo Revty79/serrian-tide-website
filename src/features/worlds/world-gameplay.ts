@@ -9,4 +9,4 @@ export const gameplayApplySchema=z.object({requestId:id,previewId:id,confirm:z.l
 export type GameplayConfig=z.infer<typeof gameplayConfigSchema>;
 export type GameplayFamily="town"|"place"|"shop"|"offering"|"npc";
 export type GameplayCandidate={id:string;family:GameplayFamily;name:string;body:Record<string,unknown>;hash:string;runtimeId:number|null};
-export type GameplayPreview={id:string;revision:number;fingerprint:string;items:{id:string;family:GameplayFamily;name:string;runtimeId:number|null}[];issues:string[];entrances:string[];newShopFunds:{name:string;balanceCredits:number}[];newStock:{name:string;quantity:number|null;unlimited:boolean}[]};
+export type GameplayPreview={id:string;revision:number;fingerprint:string;items:{id:string;family:GameplayFamily;name:string;runtimeId:number|null;existingNpc?:{id:number;name:string}}[];issues:string[];entrances:string[];newShopFunds:{name:string;balanceCredits:number}[];newStock:{name:string;quantity:number|null;unlimited:boolean}[]};
