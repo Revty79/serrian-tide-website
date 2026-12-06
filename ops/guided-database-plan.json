@@ -127,6 +127,12 @@
       "tag": "0188_sprite_appearances",
       "when": 1796577600000,
       "sha256": "361bda411b01b6b5d57794b8bf23a515a8da1a195cf5e9321d204fac3c3ae6ca"
+    },
+    {
+      "idx": 189,
+      "tag": "0189_sprite_collection_integrity",
+      "when": 1796577600001,
+      "sha256": "64bc006fa4c8fd0c49bb96afec1375e66bc4c0fdb17bed918495be7b5eaebee0"
     }
   ]
 }
