@@ -1,4 +1,5 @@
-.preview { display: grid; justify-items: start; gap: .55rem; }
+.preview { display: grid; justify-items: start; gap: .55rem; width: 100%; min-width: 0; }
+.preview[data-thumbnail] { width: 3.5rem; }
 
 .frame {
   position: relative;

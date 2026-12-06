@@ -2,6 +2,7 @@ export type CampaignDeleteScope =
   | "campaign"
   | "encounter"
   | "character"
+  | "character-appearance"
   | "chat-room"
   | "source-use-request"
   | "shop-request"
@@ -22,6 +23,9 @@ export const CAMPAIGN_RETAINED_WORLD_TABLES = ["world_campaign_context", "world_
  * conscious deletion-policy decision and a matching test update.
  */
 export const CAMPAIGN_GRAPH_DELETE_STEPS = [
+  { tableName: "sprite_appearance_pin", scope: "character-appearance" },
+  { tableName: "sprite_appearance_version", scope: "character-appearance" },
+  { tableName: "sprite_appearance_target", scope: "character" },
   { tableName: "form_use_reset_event", scope: "campaign" },
   { tableName: "campaign_character_active_form", scope: "character" },
   { tableName: "form_transition_event", scope: "campaign" },

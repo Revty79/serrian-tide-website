@@ -18,6 +18,7 @@ import { skill } from "@/db/skill-schema";
 import {
   CAMPAIGN_GRAPH_DELETE_STEPS,
   CAMPAIGN_GRAPH_SELF_REFERENCE_BREAKS,
+  type CampaignDeleteScope,
 } from "./campaign-delete-plan";
 import { referencesFrameworkSkill } from "./skill-semantic-reference";
 import {
@@ -256,6 +257,17 @@ async function countSerializedFrameworkSkillReferences(
 
 function campaignDependencySpecs(campaignId: number): DependencySpec[] {
   return [
+    { label: "Character sprite appearance history and artwork references", blocking: false, loadCount: async tx => {
+      const [state] = (await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_appearance_target') is not null available`)).rows;
+      if (!state.available) return 0;
+      const [counts] = (await tx.execute<CountRow>(sql`
+        with targets as (select a.id from sprite_appearance_target a join campaign_character c on c.id=a.character_id where c.campaign_id=${campaignId})
+        select ((select count(*) from targets) +
+          (select count(*) from sprite_appearance_version where target_id in (select id from targets)) +
+          (select count(*) from sprite_appearance_pin where target_id in (select id from targets)))::int value
+      `)).rows;
+      return Number(counts?.value ?? 0);
+    } },
     { label: "Retained Campaign World source reviews (archive this Campaign to preserve them)", blocking: true, query: sql<CountRow>`select count(*)::int as value from world_continuity_preview where campaign_id = ${campaignId}` },
     { label: "Retained private World and timeline associations (archive this Campaign to preserve them)", blocking: true, query: sql<CountRow>`select count(*)::int as value from world_campaign_context where campaign_id = ${campaignId}` },
     { label: "Campaign Skill exclusions", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_skill_exclusion where campaign_id = ${campaignId}` },
@@ -746,13 +758,16 @@ async function updateRootArchiveState(
 }
 
 function scopedCampaignPredicate(
-  scope: "campaign" | "encounter" | "character" | "chat-room" | "shop-request" | "shop-transaction" | "source-use-request",
+  scope: CampaignDeleteScope,
   campaignId: number,
 ): SQL {
   if (scope === "campaign") return sql`campaign_id = ${campaignId}`;
   if (scope === "encounter") return sql`encounter_id in (select id from campaign_session_encounter where campaign_id = ${campaignId})`;
   if (scope === "character") {
     return sql`character_id in (select id from campaign_character where campaign_id = ${campaignId})`;
+  }
+  if (scope === "character-appearance") {
+    return sql`target_id in (select a.id from sprite_appearance_target a join campaign_character c on c.id=a.character_id where c.campaign_id=${campaignId})`;
   }
   if (scope === "chat-room") {
     return sql`room_id in (select id from chat_room where campaign_id = ${campaignId})`;
@@ -784,7 +799,9 @@ async function deleteCampaignGraph(
     `);
   }
 
+  const [sprites] = (await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_appearance_target') is not null available`)).rows;
   for (const step of CAMPAIGN_GRAPH_DELETE_STEPS) {
+    if (!sprites.available && (step.tableName === "sprite_appearance_target" || step.scope === "character-appearance")) continue;
     await tx.execute(sql`
       delete from ${sql.identifier(step.tableName)}
       where ${scopedCampaignPredicate(step.scope, campaignId)}

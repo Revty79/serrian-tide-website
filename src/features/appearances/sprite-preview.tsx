@@ -27,7 +27,7 @@ export function SpritePreview({ layers, label, controls = false, thumbnail = fal
   const directions = spriteDirections.filter(value => base.sprite.clips.some(clip => clip.direction === value));
   const canMove = base.sprite.clips.some(clip => clip.direction === direction && clip.motion === "move" && clip.frames.length > 1);
   const unavailable = layers.some(layer => layer.imageUrl === failed);
-  return <div className={styles.preview}>
+  return <div className={styles.preview} data-thumbnail={thumbnail || undefined}>
     <div className={styles.frame} data-thumbnail={thumbnail || undefined} role={label && !unavailable ? "img" : undefined} aria-label={unavailable ? undefined : label || undefined}>
       {unavailable ? <p>Sprite image unavailable</p> : layers.map(part => {
         const clip = spriteClip(part.sprite, direction, moving ? "move" : "idle");

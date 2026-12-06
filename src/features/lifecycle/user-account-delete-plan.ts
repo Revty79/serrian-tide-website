@@ -195,7 +195,8 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_source_use_event", columnName: "actor_user_id", constraintName: "tabletop_source_use_event_actor_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Tabletop Spell and Item event history" },
   { tableName: "tabletop_source_use_request", columnName: "requested_by_user_id", constraintName: "tabletop_source_use_request_requested_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Tabletop Spell and Item requests" },
   { tableName: "tabletop_source_use_request", columnName: "ruled_by_user_id", constraintName: "tabletop_source_use_request_ruled_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Tabletop Spell and Item rulings" },
+  { tableName: "sprite_appearance_version", columnName: "author_id", constraintName: "sprite_appearance_version_author_id_fkey", onDelete: "set null", disposition: "block", label: "Saved sprite appearance authorship" },
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 178;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 179;

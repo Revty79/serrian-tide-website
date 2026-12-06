@@ -86,6 +86,8 @@ test("delete scopes match a trusted Campaign predicate", () => {
       assert.ok(table.columns.campaign_id, `${step.tableName} lacks campaign_id`);
     } else if (step.scope === "character") {
       assert.ok(table.columns.character_id, `${step.tableName} lacks character_id`);
+    } else if (step.scope === "character-appearance") {
+      assert.ok(table.columns.target_id, `${step.tableName} lacks target_id`);
     } else if (step.scope === "chat-room") {
       assert.ok(table.columns.room_id, `${step.tableName} lacks room_id`);
     } else if (step.scope === "shop-request" || step.scope === "source-use-request") {

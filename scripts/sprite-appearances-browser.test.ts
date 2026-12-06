@@ -33,6 +33,10 @@ async function choose(page: Page, name: string, action = "Choose a sprite") {
   await button(page, "Search").click();
   const choice = page.getByRole("button", { name, exact: true });
   await choice.waitFor({ timeout: 90000 });
+  const thumbnail = choice.locator("img");
+  await thumbnail.waitFor({ timeout: 90000 });
+  await thumbnail.scrollIntoViewIfNeeded();
+  await thumbnail.evaluate((element: HTMLImageElement) => element.decode());
   await choice.click();
   assert.equal(await chooser.count(), 0);
 }

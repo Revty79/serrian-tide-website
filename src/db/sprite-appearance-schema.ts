@@ -16,31 +16,36 @@ export const spriteBundledAsset = pgTable("sprite_bundled_asset", {
   sha256: text("sha256").notNull(),
   bytes: integer("bytes").notNull(),
 }, table => [
-  primaryKey({ columns: [table.assetId, table.version] }),
+  primaryKey({ name: "sprite_bundled_asset_pkey", columns: [table.assetId, table.version] }),
   check("sprite_bundle_valid", sql`${table.version} > 0 AND ${table.collectionVersion} > 0 AND ${table.sha256} ~ '^[0-9a-f]{64}$' AND ${table.bytes} BETWEEN 12 AND 8388608`),
 ]);
 
 export const spriteAppearanceTarget = pgTable("sprite_appearance_target", {
   id: text("id").primaryKey(),
-  raceId: integer("race_id").references(() => race.id, { onDelete: "cascade" }),
-  characterId: integer("character_id").references(() => campaignCharacter.id, { onDelete: "cascade" }),
-  creatureId: integer("creature_id").references(() => creature.id, { onDelete: "cascade" }),
+  raceId: integer("race_id"),
+  characterId: integer("character_id"),
+  creatureId: integer("creature_id"),
   revision: integer("revision").notNull(),
 }, table => [
   unique("sprite_target_race_uq").on(table.raceId),
   unique("sprite_target_character_uq").on(table.characterId),
   unique("sprite_target_creature_uq").on(table.creatureId),
+  foreignKey({ name: "sprite_appearance_target_race_id_fkey", columns: [table.raceId], foreignColumns: [race.id] }).onDelete("cascade"),
+  foreignKey({ name: "sprite_appearance_target_character_id_fkey", columns: [table.characterId], foreignColumns: [campaignCharacter.id] }).onDelete("cascade"),
+  foreignKey({ name: "sprite_appearance_target_creature_id_fkey", columns: [table.creatureId], foreignColumns: [creature.id] }).onDelete("cascade"),
   check("sprite_target_valid", sql`num_nonnulls(${table.raceId}, ${table.characterId}, ${table.creatureId}) = 1 AND ${table.revision} > 0`),
 ]);
 
 export const spriteAppearanceVersion = pgTable("sprite_appearance_version", {
-  targetId: text("target_id").notNull().references(() => spriteAppearanceTarget.id, { onDelete: "cascade" }),
+  targetId: text("target_id").notNull(),
   revision: integer("revision").notNull(),
   document: jsonb("document").$type<SpriteAppearanceSet | RaceSpriteFoundation | null>(),
-  authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+  authorId: text("author_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, table => [
-  primaryKey({ columns: [table.targetId, table.revision] }),
+  primaryKey({ name: "sprite_appearance_version_pkey", columns: [table.targetId, table.revision] }),
+  foreignKey({ name: "sprite_appearance_version_target_id_fkey", columns: [table.targetId], foreignColumns: [spriteAppearanceTarget.id] }).onDelete("cascade"),
+  foreignKey({ name: "sprite_appearance_version_author_id_fkey", columns: [table.authorId], foreignColumns: [user.id] }).onDelete("set null"),
   check("sprite_version_valid", sql`${table.revision} > 0 AND (${table.document} IS NULL OR (jsonb_typeof(${table.document}) = 'object' AND ${table.document}->>'version' IS NOT DISTINCT FROM '1' AND octet_length(${table.document}::text) <= 65536))`),
 ]);
 
@@ -54,7 +59,7 @@ export const spriteAppearancePin = pgTable("sprite_appearance_pin", {
   libraryAssetId: text("library_asset_id"),
   bundledAssetId: text("bundled_asset_id"),
 }, table => [
-  primaryKey({ columns: [table.targetId, table.revision, table.collectionId, table.collectionVersion, table.assetId, table.assetVersion] }),
+  primaryKey({ name: "sprite_appearance_pin_pkey", columns: [table.targetId, table.revision, table.collectionId, table.collectionVersion, table.assetId, table.assetVersion] }),
   foreignKey({ name: "sprite_pin_appearance_fk", columns: [table.targetId, table.revision], foreignColumns: [spriteAppearanceVersion.targetId, spriteAppearanceVersion.revision] }).onDelete("cascade"),
   foreignKey({ name: "sprite_pin_collection_fk", columns: [table.collectionId, table.collectionVersion, table.libraryAssetId], foreignColumns: [artworkCollectionAsset.collectionId, artworkCollectionAsset.collectionVersion, artworkCollectionAsset.assetId] }).onDelete("restrict"),
   foreignKey({ name: "sprite_pin_version_fk", columns: [table.libraryAssetId, table.assetVersion], foreignColumns: [atlasAssetVersion.assetId, atlasAssetVersion.version] }).onDelete("restrict"),

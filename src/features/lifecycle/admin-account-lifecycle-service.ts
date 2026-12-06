@@ -106,11 +106,12 @@ async function collectForeignKeyDependencies(
   tx: AdminAccountLifecycleTransaction,
   targetUserId: string,
 ): Promise<AdminAccountDeletionDependency[]> {
-  const countStatements = USER_ACCOUNT_FOREIGN_KEY_PLAN.map((entry, index) => sql`
+  const [sprites] = (await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_appearance_version') is not null available`)).rows;
+  const countStatements = USER_ACCOUNT_FOREIGN_KEY_PLAN.flatMap((entry, index) => entry.tableName === "sprite_appearance_version" && !sprites.available ? [] : [sql`
     select ${index}::integer as plan_index, count(*)::integer as value
     from ${trustedIdentifier(entry.tableName)}
     where ${trustedIdentifier(entry.columnName)} = ${targetUserId}
-  `);
+  `]);
   const query = sql<ReferenceCountRow>`${sql.join(
     countStatements,
     sql.raw(" union all "),

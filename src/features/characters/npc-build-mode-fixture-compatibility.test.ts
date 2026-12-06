@@ -108,10 +108,12 @@ test("raw SQL NPC fixtures include npc_build_mode in the same insert", () => {
       assert.notEqual(buildModeIndex, -1, `${path} inserts is_npc without npc_build_mode.`);
       const values = splitSqlValues(match[2]!);
       if (values[isNpcIndex]?.toLowerCase() === "true") {
+        // This case deliberately exercises the Simple NPC appearance surface.
+        const expectedMode = path === "scripts/sprite-appearances-browser.test.ts" && values[columns.indexOf("name")] === "'Market NPC'" ? "'simple'" : "'detailed'";
         assert.equal(
           values[buildModeIndex]?.toLowerCase(),
-          "'detailed'",
-          `${path} must pair a true is_npc value with detailed npc_build_mode.`,
+          expectedMode,
+          `${path} must pair a true is_npc value with ${expectedMode} npc_build_mode.`,
         );
       }
     }

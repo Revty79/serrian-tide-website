@@ -30,7 +30,7 @@ export function bundledSpriteAsset(ref: SpriteReference) {
 }
 
 export function bundledSpriteImage(asset: typeof edition.assets[number]) {
-  return `${prefix}${asset.render!.path.slice("images/".length)}`;
+  return `${prefix}${asset.id}-v${asset.version}-render.png`;
 }
 
 export async function installedBundledSprites(tx: WorldConnection) {
@@ -46,6 +46,8 @@ export async function installedBundledSprites(tx: WorldConnection) {
 export async function readBundledSpriteImage(ref: SpriteReference) {
   const asset = bundledSpriteAsset(ref);
   if (!asset?.render) throw new WorldError("This built-in sprite version is unavailable.", 404);
+  // Only sealed public assets have a path here. Private sheets use the artwork store.
+  if (asset.render.path !== `images/${asset.id}-v${asset.version}-render.png`) throw new WorldError("The installed sprite file does not match its registered identity.", 503);
   const bytes = await readFile(path.join(process.cwd(), "public", bundledSpriteImage(asset).slice(1)));
   if (bytes.length !== asset.render.bytes || createHash("sha256").update(bytes).digest("hex") !== asset.render.sha256) {
     throw new WorldError("The built-in sprite did not match the installed artwork version.", 503);
