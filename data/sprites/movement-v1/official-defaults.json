@@ -1,0 +1,27 @@
+{
+  "creatures": {
+    "CR-BLACK-BEAR": "bear-form",
+    "CR-RATTLESNAKE": "rattlesnake",
+    "CR-WOLF": "wolf"
+  },
+  "equipment": {
+    "ITEM-0033": ["warden-armor", "male-guard-armor", "draconic-woman-mail", "draconic-man-mail"],
+    "ITEM-0077": ["warden-axe", "male-guard-axe"],
+    "ITEM-0104": ["warden-sword", "male-guard-sword"],
+    "ITEM-0165": ["warden-helmet", "male-guard-helmet"]
+  },
+  "raceForms": {
+    "39dc0719389e2bd0c95baa876ef5592f": "cat-form",
+    "6d9a690df81bcc1d40fe0d3b9975863d": "feline-hybrid",
+    "8189570514318e3362334860be75113f": "feline-beast-upright",
+    "530f7cfff8167a1255b7146683dfab91": "wolf",
+    "b101b984042d7fb273a0fc85184d76e8": "lupine-hybrid",
+    "f7ffe3f9ce84dfbe05565edc5cf521be": "lupine-beast-upright",
+    "bb9ce503c2cddee48b335668e728c5f3": "bear-form",
+    "3e08515349b66e4f4d6d489601446237": "ursine-hybrid",
+    "ae507254fbe7bed991bc778698e640b8": "ursine-beast-upright",
+    "80fc7e8786d96022fd781c8ab53640bf": "fox-form",
+    "e7f7ea87d9c780cc6493661a96551de0": "vulpine-hybrid",
+    "9287a4b388ef2a09b89b01f650a06497": "vulpine-beast-upright"
+  }
+}

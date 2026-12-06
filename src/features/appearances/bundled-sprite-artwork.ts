@@ -3,43 +3,58 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { spriteBundledAsset } from "@/db/sprite-appearance-schema";
 import { artworkPackageV3 } from "@/features/map-rendering/artwork-package";
 import { WorldError } from "@/features/worlds/world-errors";
 import type { WorldConnection } from "@/features/worlds/world-access-service";
-import manifest from "../../../data/sprites/starter-v1/manifest.json";
+import starterManifest from "../../../data/sprites/starter-v1/manifest.json";
+import movementManifest from "../../../data/sprites/movement-v1/manifest.json";
+import movementParts from "../../../data/sprites/movement-v1/components.json";
+import movementWardrobe from "../../../data/sprites/movement-v1/wardrobe.json";
+import compactWardrobe from "../../../data/sprites/movement-v1/compact-wardrobe.json";
 import type { SpriteReference } from "./sprite-appearance";
 
-const edition = artworkPackageV3.parse(manifest);
-const prefix = "/sprites/starter-v1/";
-const byId = new Map(edition.assets.map(asset => [asset.id, asset]));
-export const bundledSpriteCollection = edition.collection;
-export const bundledSpriteAssets = edition.assets;
+const editions = [
+  { directory: "starter-v1", ...artworkPackageV3.parse(starterManifest) },
+  { directory: "movement-v1", ...artworkPackageV3.parse(movementManifest) },
+  { directory: "movement-v1", ...artworkPackageV3.parse(movementParts) },
+  { directory: "movement-v1", ...artworkPackageV3.parse(movementWardrobe) },
+  { directory: "movement-v1", ...artworkPackageV3.parse(compactWardrobe) },
+];
+type BundledAsset = (typeof editions)[number]["assets"][number];
+const byId = new Map(editions.flatMap(edition => edition.assets.map(asset => [asset.id, { asset, edition }] as const)));
+const collectionIds = editions.map(edition => edition.collection.id);
+export const bundledSpriteAssets = editions.flatMap(edition => edition.assets);
 
-export function reservedSpriteArtworkId(id: string) { return byId.has(id) || id === bundledSpriteCollection.id; }
+export function reservedSpriteArtworkId(id: string) { return byId.has(id) || collectionIds.includes(id); }
 
-export function bundledSpriteReference(asset: typeof edition.assets[number]): SpriteReference {
+export function bundledSpriteReference(asset: BundledAsset): SpriteReference {
+  const { edition } = byId.get(asset.id)!;
   return { collectionId: edition.collection.id, collectionVersion: edition.collection.version, assetId: asset.id, assetVersion: asset.version };
 }
 
 export function bundledSpriteAsset(ref: SpriteReference) {
+  const item = byId.get(ref.assetId);
+  if (!item) return undefined;
+  const { asset, edition } = item;
   if (ref.collectionId !== edition.collection.id || ref.collectionVersion !== edition.collection.version) return undefined;
-  const asset = byId.get(ref.assetId);
-  return asset?.version === ref.assetVersion ? asset : undefined;
+  return asset.version === ref.assetVersion ? asset : undefined;
 }
 
-export function bundledSpriteImage(asset: typeof edition.assets[number]) {
-  return `${prefix}${asset.id}-v${asset.version}-render.png`;
+export function bundledSpriteImage(asset: BundledAsset) {
+  return `/sprites/${byId.get(asset.id)!.edition.directory}/${asset.id}-v${asset.version}-render.png`;
 }
 
 export async function installedBundledSprites(tx: WorldConnection) {
   if (!(await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_bundled_asset') is not null available`)).rows[0]?.available) return [];
-  const rows = await tx.select().from(spriteBundledAsset).where(and(eq(spriteBundledAsset.collectionId, edition.collection.id), eq(spriteBundledAsset.collectionVersion, edition.collection.version)));
+  const rows = await tx.select().from(spriteBundledAsset).where(inArray(spriteBundledAsset.collectionId, collectionIds));
   const byVersion = new Map(rows.map(row => [`${row.assetId}:${row.version}`, row]));
-  return edition.assets.filter(asset => {
+  return bundledSpriteAssets.filter(asset => {
     const installed = byVersion.get(`${asset.id}:${asset.version}`);
-    return asset.render && installed?.sha256 === asset.render.sha256 && installed.bytes === asset.render.bytes;
+    const { collectionId, collectionVersion } = bundledSpriteReference(asset);
+    return asset.render && installed?.collectionId === collectionId && installed.collectionVersion === collectionVersion
+      && installed.sha256 === asset.render.sha256 && installed.bytes === asset.render.bytes;
   });
 }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { spriteBodyFamily, spriteClip, spriteDisplayName, spriteLayerOrder, spriteRegistration, type SpriteArtwork, type SpriteDirection, type SpriteMotion, type SpriteSheetLayout } from "./sprite-artwork";
+import { spriteBodyFamily, spriteClip, spriteDisplayName, spriteLayerOrder, spriteLayersForDirection, spriteRegistration, type SpriteArtwork, type SpriteDirection, type SpriteMotion, type SpriteSheetLayout } from "./sprite-artwork";
 
 const version = z.number().int().min(1).max(1000000);
 export const spriteReference = z.strictObject({
@@ -36,15 +36,29 @@ export type SpriteAppearanceSet = z.infer<typeof spriteAppearanceSet>;
 export const appearanceDraftCommand = z.strictObject({ revision: z.number().int().min(0).max(2147483646), document: spriteAppearanceSet.nullable() });
 export type AppearanceDraftCommand = z.infer<typeof appearanceDraftCommand>;
 
+export const equipmentSpriteAppearance = z.strictObject({
+  version: z.literal(1),
+  variants: z.array(spriteReference).max(32),
+}).superRefine(({ variants }, context) => {
+  if (new Set(variants.map(spriteReferenceKey)).size !== variants.length) {
+    context.addIssue({ code: "custom", path: ["variants"], message: "Choose each equipment sprite once." });
+  }
+});
+export type EquipmentSpriteAppearance = z.infer<typeof equipmentSpriteAppearance>;
+
 export const raceSpriteFoundation = z.strictObject({
   version: z.literal(1),
   bodyFamily: spriteBodyFamily,
   defaultBody: spriteReference.nullable(),
+  defaultComponents: z.array(spriteReference).max(spriteLayerOrder.length).optional(),
   optionalComponents: z.array(z.enum(spriteLayerOrder)).max(spriteLayerOrder.length),
   forms: z.array(z.strictObject({ formKey: z.string().min(1).max(120), bodyFamily: spriteBodyFamily })).max(24),
 }).superRefine((foundation, context) => {
   if (new Set(foundation.optionalComponents).size !== foundation.optionalComponents.length || new Set(foundation.forms.map(form => form.formKey)).size !== foundation.forms.length) {
     context.addIssue({ code: "custom", message: "List each appearance category and form only once." });
+  }
+  if (!foundation.defaultBody && foundation.defaultComponents?.length) {
+    context.addIssue({ code: "custom", message: "Choose a body before choosing default appearance parts." });
   }
 });
 export type RaceSpriteFoundation = z.infer<typeof raceSpriteFoundation>;
@@ -80,6 +94,7 @@ export function resolveSpriteComposition(appearance: SpriteAppearance, artworks:
   const ordered = components.map(asset => {
     const { sprite } = asset;
     if (sprite.kind !== "layer" || spriteRegistration(sprite, asset) !== registration) throw new Error("That component does not match the body's frames and alignment.");
+    if (sprite.equipment) throw new Error("Equip this item in Inventory to show it on your sprite.");
     if (selected.has(sprite.component) || (rules && !rules.optionalComponents.includes(sprite.component))) throw new Error("Choose one permitted option for each appearance category.");
     selected.add(sprite.component);
     return { asset, index: spriteLayerOrder.indexOf(sprite.component) };
@@ -90,7 +105,7 @@ export function resolveSpriteComposition(appearance: SpriteAppearance, artworks:
 }
 
 export function spriteFrame(layers: readonly ResolvedSpriteArtwork[], direction: SpriteDirection, motion: SpriteMotion, elapsedMs: number) {
-  return layers.map(({ ref, sprite, slicing, frames }) => {
+  return spriteLayersForDirection(layers, direction).map(({ ref, sprite, slicing, frames }) => {
     const clip = spriteClip(sprite, direction, motion);
     const frame = clip.frames[Math.floor(Math.max(0, elapsedMs) / clip.milliseconds) % clip.frames.length];
     const pixels = slicing.framePixels;

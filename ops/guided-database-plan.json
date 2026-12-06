@@ -133,6 +133,18 @@
       "tag": "0189_sprite_collection_integrity",
       "when": 1796577600001,
       "sha256": "64bc006fa4c8fd0c49bb96afec1375e66bc4c0fdb17bed918495be7b5eaebee0"
+    },
+    {
+      "idx": 190,
+      "tag": "0190_equipment_sprite_appearances",
+      "when": 1796596386555,
+      "sha256": "c1276110ff96ac244589aafc7ccef473c62233db254180135eb2546920e5383b"
+    },
+    {
+      "idx": 191,
+      "tag": "0191_directional_sprite_artwork",
+      "when": 1796597652781,
+      "sha256": "9da862acbc10256f63c1d116aabe538f5a567e752e6ab8b533e9045e9107277d"
     }
   ]
 }

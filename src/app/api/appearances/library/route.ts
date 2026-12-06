@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { spriteBodyFamily } from "@/features/appearances/sprite-artwork";
+import { spriteBodyFamily, spriteLayerOrder } from "@/features/appearances/sprite-artwork";
 import { spriteReference } from "@/features/appearances/sprite-appearance";
 import { listSpriteArtwork, readAssignableSprite } from "@/features/appearances/sprite-library-service";
 import { worldRequest } from "@/features/worlds/http";
@@ -18,7 +18,10 @@ export async function GET(request: Request) {
     }
     return listSpriteArtwork(userId, {
       family: spriteBodyFamily.optional().parse(query.get("family") ?? undefined),
-      kind: z.enum(["body", "layer", "figure"]).optional().parse(query.get("kind") ?? undefined),
+      kind: z.enum(["body", "layer", "figure", "complete"]).optional().parse(query.get("kind") ?? undefined),
+      alignment: spriteBodyFamily.optional().parse(query.get("alignment") ?? undefined),
+      component: z.enum(spriteLayerOrder).optional().parse(query.get("component") ?? undefined),
+      gear: z.enum(["yes", "no"]).transform(value => value === "yes").optional().parse(query.get("gear") ?? undefined),
       search: z.string().max(120).parse(query.get("search") ?? ""),
       offset: z.coerce.number().int().min(0).max(10000).parse(query.get("offset") ?? 0),
     });

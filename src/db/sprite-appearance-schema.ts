@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
-import type { RaceSpriteFoundation, SpriteAppearanceSet } from "@/features/appearances/sprite-appearance";
+import type { EquipmentSpriteAppearance, RaceSpriteFoundation, SpriteAppearanceSet } from "@/features/appearances/sprite-appearance";
 import { artworkCollectionAsset } from "./artwork-library-schema";
 import { user } from "./auth-schema";
 import { creature } from "./creature-schema";
+import { item } from "./item-schema";
 import { race } from "./race-schema";
 import { campaignCharacter } from "./realm-schema";
 import { atlasAssetVersion } from "./world-asset-schema";
@@ -25,21 +26,24 @@ export const spriteAppearanceTarget = pgTable("sprite_appearance_target", {
   raceId: integer("race_id"),
   characterId: integer("character_id"),
   creatureId: integer("creature_id"),
+  itemId: integer("item_id"),
   revision: integer("revision").notNull(),
 }, table => [
   unique("sprite_target_race_uq").on(table.raceId),
   unique("sprite_target_character_uq").on(table.characterId),
   unique("sprite_target_creature_uq").on(table.creatureId),
+  unique("sprite_target_item_uq").on(table.itemId),
   foreignKey({ name: "sprite_appearance_target_race_id_fkey", columns: [table.raceId], foreignColumns: [race.id] }).onDelete("cascade"),
   foreignKey({ name: "sprite_appearance_target_character_id_fkey", columns: [table.characterId], foreignColumns: [campaignCharacter.id] }).onDelete("cascade"),
   foreignKey({ name: "sprite_appearance_target_creature_id_fkey", columns: [table.creatureId], foreignColumns: [creature.id] }).onDelete("cascade"),
-  check("sprite_target_valid", sql`num_nonnulls(${table.raceId}, ${table.characterId}, ${table.creatureId}) = 1 AND ${table.revision} > 0`),
+  foreignKey({ name: "sprite_appearance_target_item_id_fkey", columns: [table.itemId], foreignColumns: [item.id] }).onDelete("cascade"),
+  check("sprite_target_valid", sql`num_nonnulls(${table.raceId}, ${table.characterId}, ${table.creatureId}, ${table.itemId}) = 1 AND ${table.revision} > 0`),
 ]);
 
 export const spriteAppearanceVersion = pgTable("sprite_appearance_version", {
   targetId: text("target_id").notNull(),
   revision: integer("revision").notNull(),
-  document: jsonb("document").$type<SpriteAppearanceSet | RaceSpriteFoundation | null>(),
+  document: jsonb("document").$type<SpriteAppearanceSet | RaceSpriteFoundation | EquipmentSpriteAppearance | null>(),
   authorId: text("author_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, table => [

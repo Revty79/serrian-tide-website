@@ -48,7 +48,7 @@ async function main(){
     assert.equal(originalLedger.length,182);
     await fixture.migrateCurrent();
     const ledger=(await pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
-    assert.equal(ledger.length,190);
+    assert.equal(ledger.length,192);
     assert.deepEqual(ledger.slice(0,182),originalLedger);
     assert.deepEqual((await pool.query("select * from world_pixel_map_version order by map_id,revision")).rows,originalHistory);
     const created=await entrances.changeMapTransition(owner,worldId,stairs);
@@ -74,7 +74,7 @@ async function main(){
     await entrances.changeMapTransition(owner,worldId,{...archive,action:"restore",revision:3,requestId:randomUUID()});
     const versions=(await pool.query("select revision,snapshot->>'target_x' x,snapshot->>'archived_at' archived from world_pixel_transition_version where transition_id=$1 order by revision",[stairs.id])).rows;
     assert.deepEqual(versions.map(row=>[row.revision,row.x,!!row.archived]),[[1,"12",false],[2,"16",false],[3,"16",true],[4,"16",false]]);
-    receipts.push("The 182-to-190 upgrade preserves existing map history. Two-way and one-way travel loops use exact endpoints. Forged positions/Worlds, duplicate level order, immutable history edits and unsafe map archive are rejected. Entrance archive and restore preserve both maps.");
+    receipts.push("The 182-to-192 upgrade preserves existing map history. Two-way and one-way travel loops use exact endpoints. Forged positions/Worlds, duplicate level order, immutable history edits and unsafe map archive are rejected. Entrance archive and restore preserve both maps.");
 
     const releases=await import("../src/features/worlds/world-source-release-service");
     const usage=await import("../src/features/worlds/world-usage-service");

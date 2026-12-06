@@ -99,14 +99,14 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     require(code == 0 and not op.inspect(previous["Id"])["State"]["Running"] and ledger() == 173 and "Live SQL was not requested" in text, "GUIDED_SECOND_DECLINE_CHANGED_SQL")
     # Normal command discovers the active operation before LIVE_CONTAINER.
     code, text, _ = invoke(entry, arguments, "guided-commit-interrupted", "y")
-    require(code == 137 and ledger() == 190 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_COMMITTED_INTERRUPTION_NOT_REPRODUCED")
+    require(code == 137 and ledger() == 192 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_COMMITTED_INTERRUPTION_NOT_REPRODUCED")
     code, text, _ = invoke(entry, arguments, "guided-create-interrupted", "y")
-    require(code == 137 and ledger() == 190 and not op.inspect("serriantide")["State"]["Running"], "GUIDED_PARTIAL_CANDIDATE_NOT_REPRODUCED")
+    require(code == 137 and ledger() == 192 and not op.inspect("serriantide")["State"]["Running"], "GUIDED_PARTIAL_CANDIDATE_NOT_REPRODUCED")
     candidate_before = op.inspect("serriantide")["Id"]
     code, text, _ = invoke(entry, [*arguments, "--status"], "guided-partial-status")
     require(code == 0 and '"partialCandidate"' in text and op.inspect("serriantide")["Id"] == candidate_before and not op.inspect(candidate_before)["State"]["Running"], "GUIDED_PARTIAL_STATUS_CHANGED_WEBSITE")
     code, text, _ = invoke(entry, arguments, "guided-startup-failure", ["y", "y"])
-    require(code != 0 and "UNSAFE_ROLLBACK" in text and ledger() == 190 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_INCOMPATIBLE_OLD_RESTARTED")
+    require(code != 0 and "UNSAFE_ROLLBACK" in text and ledger() == 192 and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_INCOMPATIBLE_OLD_RESTARTED")
     # Accepted post-migration data invalidates the old full equality point.
     # This deliberate OWNED fixture write must survive a newly approved
     # current-schema paired restore/rehearsal without any old SQL replay.
@@ -134,6 +134,23 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
                     f"GUIDED_BUNDLED_STARTER_SHEET {pack['slug']} {pixels}px")
     sheet_count = sum(len(pack["output"]) for pack in source_index["collections"])
     print(f"PASS PREBUILT all {len(shipped)} built-in environment artwork versions and {sheet_count} served sprite sheets match the exact source", flush=True)
+    sprites_db = db_code.replace("select asset_id,version,columns,rows,images from atlas_pixel_bundled_artwork order by asset_id,version",
+                                 "select asset_id,version,collection_id,collection_version,sha256,bytes from sprite_bundled_asset order by asset_id,version")
+    sprite_registry = json.loads(op.docker("exec", database, "node", "-e", sprites_db).stdout)
+    sprite_expected = []
+    for folder, manifest in (("starter-v1", "manifest.json"), ("movement-v1", "manifest.json"), ("movement-v1", "components.json"),
+                             ("movement-v1", "wardrobe.json"), ("movement-v1", "compact-wardrobe.json")):
+        edition = json.loads(subprocess.check_output(["git", "show", f"{commit}:data/sprites/{folder}/{manifest}"], cwd=repo))
+        for sprite in edition["assets"]:
+            metadata = sprite["render"]
+            sprite_expected.append({"asset_id": sprite["id"], "version": sprite["version"], "collection_id": edition["collection"]["id"],
+                                    "collection_version": edition["collection"]["version"], "sha256": metadata["sha256"], "bytes": metadata["bytes"]})
+            with client.open(f"http://127.0.0.1:3003/sprites/{folder}/{sprite['id']}-v{sprite['version']}-render.png", timeout=20) as response:
+                sheet = response.read(metadata["bytes"] + 1)
+            require(len(sheet) == metadata["bytes"] and hashlib.sha256(sheet).hexdigest() == metadata["sha256"],
+                    f"GUIDED_DIRECTIONAL_SPRITE_SHEET {folder} {sprite['id']}")
+    require(sprite_registry == sorted(sprite_expected, key=lambda row: (row["asset_id"], row["version"])), "GUIDED_DIRECTIONAL_SPRITE_REGISTRY")
+    print(f"PASS PREBUILT all {len(sprite_expected)} registered Character, NPC, Creature and equipment sprite sheets match the exact source", flush=True)
     # The source worker verified full actual before/after equality to the signed
     # offline rehearsal, including all original rows, sessions and private files.
     private_root = Path.home() / ".local/share/serrian-update/guided"
@@ -152,4 +169,4 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     code, text, _ = invoke(entry, arguments, "guided-repeat")
     require(code == 0 and "Already deployed and healthy" in text and op.inspect("serriantide")["Id"] == current["Id"], "GUIDED_REPEAT_CHANGED_WEBSITE")
     require(json.loads(op.docker("exec", database, "node", "-e", db_code).stdout) == shipped, "GUIDED_BUNDLED_STARTER_REPEAT")
-    print("PASS PREBUILT installed guided 173-to-190, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)
+    print("PASS PREBUILT installed guided 173-to-192, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)

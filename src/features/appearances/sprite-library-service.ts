@@ -9,7 +9,7 @@ import { artworkLibraryAvailable, collectionAccess } from "@/features/worlds/art
 import { assetRightsId, assertSourceUse } from "@/features/worlds/source-rights-store";
 import { currentWorldUsageActor } from "@/features/worlds/world-usage-service";
 import type { WorldConnection } from "@/features/worlds/world-access-service";
-import { spriteArtwork } from "./sprite-artwork";
+import { spriteArtwork, type SpriteComponent } from "./sprite-artwork";
 import { type ResolvedSpriteArtwork, type SpriteReference } from "./sprite-appearance";
 import { bundledSpriteAsset, bundledSpriteReference, installedBundledSprites, reservedSpriteArtworkId } from "./bundled-sprite-artwork";
 
@@ -40,14 +40,17 @@ export async function readAssignableSprite(userId: string, ref: SpriteReference)
   return { ...await resolveSpriteArtwork(db, userId, ref, "assign"), canUse: true };
 }
 
-export async function listSpriteArtwork(userId: string, filter: { family?: string; kind?: "body" | "layer" | "figure"; search: string; offset: number }) {
+export async function listSpriteArtwork(userId: string, filter: { family?: string; kind?: "body" | "layer" | "figure" | "complete"; alignment?: string; component?: SpriteComponent; gear?: boolean; search: string; offset: number }) {
   await currentWorldUsageActor(db, userId);
   if (!await artworkLibraryAvailable()) return { assets: [], hasMore: false };
   const match = filter.search.trim().toLowerCase();
   const kind = filter.kind === "figure" ? ["body", "complete"] : filter.kind ? [filter.kind] : ["body", "layer", "complete"];
   const bundled = (await installedBundledSprites(db)).filter(asset => kind.includes(asset.sprite.kind) && (!filter.family || asset.sprite.bodyFamily === filter.family)
+    && (!filter.alignment || asset.sprite.alignment === filter.alignment)
+    && (!filter.component || asset.sprite.kind === "layer" && asset.sprite.component === filter.component)
+    && (filter.gear === undefined || (asset.sprite.kind === "layer" && !!asset.sprite.equipment) === filter.gear)
     && (!match || [asset.name, asset.sprite.bodyFamily, ...asset.tags, ...asset.genres, asset.sprite.kind === "complete" ? asset.sprite.creatureType : ""].join(" ").toLowerCase().includes(match)))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => Number(!!b.sprite.movementStandard) - Number(!!a.sprite.movementStandard) || a.name.localeCompare(b.name));
   const first = bundled.slice(filter.offset, filter.offset + 24).map(asset => ({
     ref: bundledSpriteReference(asset), name: asset.name, canUse: true, sprite: asset.sprite, width: asset.width, height: asset.height, slicing: asset.slicing, frames: asset.frames,
   }));
@@ -70,6 +73,9 @@ export async function listSpriteArtwork(userId: string, filter: { family?: strin
     where edition.manifest->>'version'='3' and p.manifest ? 'sprite'
     and p.manifest->'sprite'->>'kind' in (${sql.join(kind.map(value => sql`${value}`), sql`, `)})
     and ${filter.family ? sql`p.manifest->'sprite'->>'bodyFamily'=${filter.family}` : sql`true`}
+    and ${filter.alignment ? sql`p.manifest->'sprite'->>'alignment'=${filter.alignment}` : sql`true`}
+    and ${filter.component ? sql`p.manifest->'sprite'->>'component'=${filter.component}` : sql`true`}
+    and ${filter.gear === undefined ? sql`true` : filter.gear ? sql`p.manifest->'sprite' ? 'equipment'` : sql`not (p.manifest->'sprite' ? 'equipment')`}
     and ${match ? sql`position(${match} in lower(concat_ws(' ', p.manifest->>'name', p.manifest->>'tags', p.manifest->>'genres', p.manifest->'sprite'->>'bodyFamily', p.manifest->'sprite'->>'creatureType')))>0` : sql`true`}
     order by lower(p.manifest->>'name'),v.id,a.asset_id limit ${remaining + 1} offset ${Math.max(0, filter.offset - bundled.length)}
   `)).rows;

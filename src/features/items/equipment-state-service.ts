@@ -209,6 +209,30 @@ async function loadOwnedEquipmentInTransaction(
   };
 }
 
+/** Read only physically available choices already activated by Equipment State. */
+export async function readEquippedVisualItemsInTransaction(tx: EquipmentStateTransaction, characterId: number) {
+  const owned = await loadOwnedEquipmentInTransaction(tx, characterId);
+  const items = new Map<number, { itemId: number; itemName: string; states: ActiveEquipmentState[] }>();
+  function add(itemId: number, itemName: string, state: ActiveEquipmentState) {
+    const existing = items.get(itemId);
+    if (!existing) items.set(itemId, { itemId, itemName, states: [state] });
+    else if (!existing.states.includes(state)) existing.states.push(state);
+  }
+  const stacks = owned.stacks.filter(({ itemId }) => getActiveStackQuantity(owned.activeStackQuantities.get(itemId) ?? {}) > 0);
+  if (stacks.length === 0 && owned.instances.every(({ state }) => state === "inactive")) return [];
+  const inventory = await readInventoryAccessInTransaction(tx, characterId);
+  const availableStacks = new Set(inventory.stacks.filter(row => row.looseQuantity > 0).map(row => row.itemId));
+  for (const { itemId, itemName } of stacks) {
+    if (!availableStacks.has(itemId)) continue;
+    const active = owned.activeStackQuantities.get(itemId)!;
+    for (const state of ACTIVE_EQUIPMENT_STATES) if ((active[state] ?? 0) > 0) add(itemId, itemName, state);
+  }
+  for (const { itemId, itemName, instanceId, state } of owned.instances) {
+    if (state !== "inactive" && resolveInventoryAvailability(inventory, { instanceId }).usable) add(itemId, itemName, state);
+  }
+  return [...items.values()];
+}
+
 async function loadPassiveEffectsInTransaction(
   tx: EquipmentStateTransaction,
   itemIds: readonly number[],

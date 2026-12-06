@@ -28,9 +28,10 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
   return (
     <ItemWorkspace
       canManageCanon={roles.includes("admin")}
+      actorId={session.user.id}
       scope="equipment"
       initialItem={initialItem}
-      initialTab={initialItem && query.tab === "weapon" ? "weapon" : "overview"}
+      initialTab={initialItem && (query.tab === "weapon" || query.tab === "appearance") ? query.tab : "overview"}
       initialLibrary={initialLibrary}
       initialFacets={initialFacets}
       initialReferences={initialReferences}

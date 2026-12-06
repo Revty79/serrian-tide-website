@@ -50,6 +50,7 @@ import { ActiveHealthPanel } from "./active-health-panel";
 import { ActiveManaPanel } from "./active-mana-panel";
 import { ActiveEffectsPanel } from "./active-effects-panel";
 import { CharacterHitLocationChart } from "./character-hit-location-chart";
+import { SavedAppearance } from "@/features/appearances/appearance-panel";
 import { resolveRaceHealthAnatomy } from "@/features/active-state/anatomy";
 import { OwnedEquipmentList } from "./owned-equipment-list";
 import { FirearmSetupPanel } from "./firearm-setup-panel";
@@ -114,6 +115,7 @@ function displayEncumbrance(
 }
 
 export function CharacterSheet({ viewerUserId, onInventoryVersionChange, aggregate, draft, selectedRace, section, showAttributeTable = true, showSkillTable = true, activeHealth, onActiveHealthChange, activeMana, onActiveManaChange, activeManaDisabled, itemUseDisabled, itemUseDisabledReason, onItemUseComplete, onDerivedAbilityChange, activeEffects, onActiveEffectsChange, equipmentState, onEquipmentStateChange, equipmentStateDisabled, chargeState, onChargeStateChange, chargeStateDisabled, godMode, canOperateRuntime }: Props) {
+  const equipmentVersion = JSON.stringify([aggregate.profile.commerceVersion, equipmentState.stacks, equipmentState.instances]);
   const [companionRevision, setCompanionRevision] = useState(0);
   async function refreshAfterItemUse() {
     await onItemUseComplete();
@@ -341,7 +343,7 @@ export function CharacterSheet({ viewerUserId, onInventoryVersionChange, aggrega
         </> : null}
           <section className="character-sheet__section character-sheet__health">
             <div className="character-sheet__section-heading"><p>BODY TARGET</p><h3>Health & Hit Locations</h3></div>
-            <CharacterHitLocationChart totalHp={hp} anatomy={resolveRaceHealthAnatomy(draft.attributes.CON, draft.profile.hpMultiplierSteps, selectedRace?.race.anatomy)} subject={{ actorId: viewerUserId, characterId: aggregate.character.id }} />
+            <CharacterHitLocationChart totalHp={hp} anatomy={resolveRaceHealthAnatomy(draft.attributes.CON, draft.profile.hpMultiplierSteps, selectedRace?.race.anatomy)} subject={{ actorId: viewerUserId, characterId: aggregate.character.id, equipmentVersion }} />
           </section>
 
       </> : null}
@@ -384,6 +386,7 @@ export function CharacterSheet({ viewerUserId, onInventoryVersionChange, aggrega
       </> : null}
       {section === "equipment" ? <>
         <OwnedCreatures equipmentDisabled={equipmentStateDisabled || !canOperateRuntime} characterId={aggregate.character.id} revision={`${aggregate.profile.commerceVersion}:${companionRevision}`} onInventoryChange={refreshAfterItemUse} />
+        <SavedAppearance actorId={viewerUserId} subject={{ kind: "character", id: aggregate.character.id }} equipmentVersion={equipmentVersion} controls />
         <OwnedEquipmentList locations={locations} ownerDisabled={equipmentStateDisabled || aggregate.character.archivedAt !== null} aggregate={aggregate} draft={draft} equipment={equipmentState} disabled={equipmentStateDisabled || !canOperateRuntime} useDisabled={itemUseDisabled || !canOperateRuntime} useDisabledReason={itemUseDisabledReason} includeEffectHistory={godMode} onEquipmentChange={onEquipmentStateChange} onEffectsChange={onActiveEffectsChange} onUseComplete={refreshAfterItemUse} />
         {draft.itemInstances.some(owned => aggregate.authorizedItems.some(item => item.id === owned.itemId && (item.isFirearm || item.isMagazine))) ? <details className="character-equipment-disclosure"><summary>Magazine & Firearm Setup</summary>
           <MagazinePanel characterId={aggregate.character.id} revision={String(aggregate.profile.commerceVersion)} disabled={equipmentStateDisabled || !canOperateRuntime} onChange={onItemUseComplete} />

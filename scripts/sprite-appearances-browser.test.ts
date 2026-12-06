@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import type { BrowserContext, Page } from "playwright-core";
 import { artworkPackage } from "../src/features/map-rendering/artwork-package";
-import { readArtworkZip } from "../src/features/worlds/artwork-zip";
+import { readArtworkZip, writeArtworkZip } from "../src/features/worlds/artwork-zip";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
+import officialParts from "../data/sprites/movement-v1/components.json";
+import officialFigures from "../data/sprites/movement-v1/manifest.json";
+import officialWardrobe from "../data/sprites/movement-v1/wardrobe.json";
+import compactWardrobe from "../data/sprites/movement-v1/compact-wardrobe.json";
+import historicalSprites from "../data/sprites/starter-v1/manifest.json";
 
 const evidence = "artifacts/sprite-appearances";
 const password = "Owned-Sprite-Qualification-Only!";
@@ -38,7 +44,31 @@ async function choose(page: Page, name: string, action = "Choose a sprite") {
   await thumbnail.scrollIntoViewIfNeeded();
   await thumbnail.evaluate((element: HTMLImageElement) => element.decode());
   await choice.click();
-  assert.equal(await chooser.count(), 0);
+  await chooser.waitFor({ state: "hidden" });
+}
+
+async function equipmentLayer(page: Page, key: string, visible: boolean) {
+  const asset = officialParts.assets.find(candidate => candidate.file.path === `images/${key}.png`)!;
+  const layer = page.getByRole("img", { name: "Saved character sprite", exact: true }).locator(`img[src*="asset=${asset.id}"]`);
+  await layer.waitFor({ state: visible ? "visible" : "hidden", timeout: 30000 });
+  if (visible) await layer.evaluate((image: HTMLImageElement) => image.decode());
+}
+
+async function equipmentState(page: Page, name: string, state: string) {
+  const selector = page.getByLabel(`Equipment state for ${name}`, { exact: true });
+  await selector.selectOption(state);
+  await page.waitForFunction(({ name, state }) => {
+    const control = Array.from(document.querySelectorAll("select")).find(el => el.getAttribute("aria-label") === `Equipment state for ${name}`);
+    return control?.value === state && !control.disabled;
+  }, { name, state });
+}
+
+async function buyEquipment(page: Page, names: string[]) {
+  await tab(page, "Equipment").click();
+  for (const name of names) {
+    const card = page.locator(".character-equipment-list article").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await card.getByRole("button", { name: "Buy One", exact: true }).click();
+  }
 }
 
 async function upload(page: Page, file: string) {
@@ -79,6 +109,30 @@ async function main() {
     const { rows:[trailsItem] } = await pool.query("insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits) values('SPRITE-COMPASS','Workshop Compass','equipment','general','Item','Travel','Travel','unit',0) returning id");
     await pool.query("insert into campaign_inventory_item(campaign_id,item_id) values($1,$2)",[campaign.id,trailsItem.id]);
     await pool.query("insert into campaign_character_item(character_id,item_id,quantity,unit_cost_credits) values($1,$2,1,0)",[existing.id,trailsItem.id]);
+    const fixtureEquipment = [["ITEM-0033", "Chain Shirt", "armor"], ["ITEM-0077", "Hand Axe", "weapon"], ["ITEM-0104", "Longsword", "weapon"], ["ITEM-0165", "Steel Helmet", "armor"]];
+    for (const [sortOrder, [key, name, group]] of fixtureEquipment.entries()) {
+      const { rows: [entry] } = await pool.query(`
+        insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits,is_system_canon,canon_marked_by_user_id,canon_marked_at)
+        values($1,$2,'equipment',$3,'Item','Workshop','Workshop','unit',0,true,'spritegod',now()) returning id
+      `, [key, name, group]);
+      await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,$3)", [campaign.id, entry.id, sortOrder + 1]);
+    }
+    const { rows: [buckler] } = await pool.query(`
+      insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits,created_by_user_id)
+      values('SPRITE-BUCKLER','Workshop buckler','equipment','general','Item','Workshop','Workshop','unit',0,'spritegod') returning id
+    `);
+    await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,$3)", [campaign.id, buckler.id, fixtureEquipment.length + 1]);
+    const { rows: [sentinel] } = await pool.query("insert into campaign_character(campaign_id,player_user_id,name) values($1,'spriteplayer','Workshop sentinel') returning id",[campaign.id]);
+    await pool.query(`
+      insert into campaign_character_profile(character_id,race_id,age,sex,height_feet,height_inches,weight,skin_color,eye_color,hair_color,deity,defining_marks,personality,goals,secrets,backstory,motivations,fate_points,credits_remaining)
+      values($1,$2,32,'Male',6,1,190,'Umber','Brown','Black','None','None','Curious','Patrol','None','From the harbour','Guard the docks',3,100)
+    `,[sentinel.id,human.id]);
+    for (const key of ["STR","DEX","CON","INT","WIS","CHR"]) await pool.query("insert into campaign_character_attribute(character_id,attribute_key,value) values($1,$2,30)",[sentinel.id,key]);
+    await pool.query("insert into campaign_character_skill_allocation(character_id,skill_id,points) values($1,$2,20)",[sentinel.id,navigation.id]);
+    const { rows: [canonSnake] } = await pool.query(`
+      insert into creatures(canonical_id,canonical_name,creature_type,family,size,is_system_canon,canon_marked_by_user_id,canon_marked_at)
+      values('CR-RATTLESNAKE','Rattlesnake','Animal','Snake','Small',true,'spritegod',now()) returning id
+    `);
 
     const mechanics = async () => (await pool.query("select to_jsonb(p) as profile, to_jsonb(c) as core, (select jsonb_agg(to_jsonb(i) order by i.item_id) from campaign_character_item i where i.character_id=c.id) equipment, (select jsonb_agg(to_jsonb(a) order by a.attribute_key) from campaign_character_attribute a where a.character_id=c.id) attributes from campaign_character c join campaign_character_profile p on p.character_id=c.id where c.id=$1",[existing.id])).rows;
     const before = await mechanics();
@@ -86,9 +140,11 @@ async function main() {
     assert.equal(oldLedger.length,188);
     await fixture.migrateCurrent();
     const ledger = (await pool.query("select hash,created_at from drizzle.__drizzle_migrations order by created_at")).rows;
-    assert.equal(ledger.length,190);
-    assert.deepEqual(ledger.slice(0,-2),oldLedger);
+    assert.equal(ledger.length,192);
+    assert.deepEqual(ledger.slice(0,oldLedger.length),oldLedger);
     assert.deepEqual(await mechanics(),before);
+    assert.equal((await pool.query("select count(*)::int n from sprite_appearance_target where item_id is not null")).rows[0].n,fixtureEquipment.length);
+    assert.equal((await pool.query("select count(*)::int n from sprite_appearance_target where creature_id=$1",[canonSnake.id])).rows[0].n,1);
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const contexts: BrowserContext[] = [];
@@ -115,7 +171,7 @@ async function main() {
 
         await player.goto(`${base}/realms/characters/${existing.id}`);
         await tab(player,"Appearance").click();
-        await choose(player,"Copper complexion");
+        await choose(player,"Copper complexion","Choose a body type");
         await button(player,"Customize parts").click();
         await player.getByRole("button",{ name:"Blue road tunic",exact:true }).click();
         await button(player,"Customize parts").click();
@@ -144,7 +200,7 @@ async function main() {
         await player.getByLabel("Race · Required",{exact:true}).selectOption(String(dragon.id));
         await tab(player,"Appearance").click();
         const started = performance.now();
-        await choose(player,"Bronze draconic wayfarer");
+        await choose(player,"Bronze draconic wayfarer","Choose a body type");
         await waitForImage(player,"Bronze draconic wayfarer");
         nativeMeasurements.searchAndFirstDecodedPreviewMs = Math.round(performance.now() - started);
         await player.getByLabel("Facing").selectOption("west");
@@ -164,8 +220,7 @@ async function main() {
         await tab(player,"Identity").click();
         await tab(player,"Appearance").click();
         await waitForImage(player,"Bronze draconic wayfarer");
-        await tab(player,"Equipment").click();
-        await button(player,"Buy One").click();
+        await buyEquipment(player,["Workshop Compass","Chain Shirt"]);
         await button(player,"Save Character").click();
         await player.getByText("Character draft saved.",{exact:true}).waitFor({timeout:90000});
         await button(player,"Complete Character").click();
@@ -182,30 +237,170 @@ async function main() {
         assert.equal(savedDraft.document.forms[0].name,"Woodland form");
         await player.screenshot({path:path.join(evidence,"character-form.png")});
 
+        await player.getByLabel("Preview appearance",{exact:true}).selectOption("");
+        await choose(player,"Draconic • feminine, athletic","Change body type");
+        await button(player,"Save appearance").click();
+        await player.getByText("Appearance saved.",{exact:true}).waitFor();
+        await tab(player,"Equipment").click();
+        await equipmentLayer(player,"draconic-woman-mail",false);
+        await equipmentState(player,"Chain Shirt","worn");
+        await equipmentLayer(player,"draconic-woman-mail",true);
+        await player.screenshot({path:path.join(evidence,"moving-draconic-mail.png")});
+        await equipmentState(player,"Chain Shirt","inactive");
+        await equipmentLayer(player,"draconic-woman-mail",false);
+
+        await god.goto(`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`);
+        await choose(god,"Painted field shield • broad","Assign equipment artwork");
+        await god.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+        await god.reload();
+        await waitForImage(god,"Painted field shield • broad");
+        const sentinelUrl = `${base}/realms/characters/${sentinel.id}`;
+        await player.goto(sentinelUrl);
+        await tab(player,"Appearance").click();
+        await choose(player,"Masculine, broad","Choose a body type");
+        await button(player,"Customize parts").click();
+        await button(player,"Copper topknot • broad").click();
+        await button(player,"Customize parts").click();
+        await button(player,"Moss trail jacket • broad").click();
+        const chosen = ["Longsword","Hand Axe","Steel Helmet","Chain Shirt","Workshop buckler","Workshop Compass"];
+        await buyEquipment(player,chosen);
+        await button(player,"Save Character").click();
+        await player.getByText("Character draft saved.",{exact:true}).waitFor({timeout:90000});
+        await button(player,"Complete Character").click();
+        await player.getByRole("alertdialog").getByRole("button",{name:"Complete Character",exact:true}).click();
+        await player.getByText("Character creation is complete. The Player creation record is now permanently locked.",{exact:true}).waitFor();
+        await player.goto(sentinelUrl);
+        await tab(player,"Equipment").click();
+        await waitForImage(player,"Saved character sprite");
+        await equipmentLayer(player,"male-guard-sword",false);
+        await equipmentLayer(player,"male-guard-copper-topknot",true);
+        await player.screenshot({path:path.join(evidence,"equipment-carried.png")});
+        await equipmentState(player,"Longsword","wielded");
+        await equipmentLayer(player,"male-guard-sword",true);
+        await equipmentState(player,"Steel Helmet","worn");
+        await equipmentLayer(player,"male-guard-helmet",true);
+        await equipmentLayer(player,"male-guard-copper-topknot",false);
+        await equipmentState(player,"Chain Shirt","worn");
+        await equipmentLayer(player,"male-guard-armor",true);
+        await equipmentState(player,"Workshop buckler","wielded");
+        await equipmentLayer(player,"male-guard-shield",true);
+        await equipmentState(player,"Workshop Compass","equipped");
+        await player.getByText("Equipped items without visible artwork (1)",{exact:true}).waitFor();
+        for (const direction of ["south","west","east","north"]) {
+          await player.getByLabel("Facing",{exact:true}).selectOption(direction);
+          const main = player.getByRole("img",{name:"Saved character sprite",exact:true});
+          await button(player,"Play movement").click();
+          const idle = await main.locator("img").first().evaluate((image: HTMLImageElement)=>image.style.left);
+          await player.waitForFunction(prior => document.querySelector<HTMLImageElement>('[aria-label="Saved character sprite"] img')?.style.left !== prior, idle);
+          await player.screenshot({path:path.join(evidence,`equipment-walk-${direction}.png`)});
+          await button(player,"Pause movement").click();
+        }
+        await equipmentState(player,"Longsword","inactive");
+        await equipmentState(player,"Hand Axe","wielded");
+        await equipmentLayer(player,"male-guard-sword",false);
+        await equipmentLayer(player,"male-guard-axe",true);
+        await player.reload();
+        await tab(player,"Equipment").click();
+        await equipmentLayer(player,"male-guard-axe",true);
+        await equipmentState(player,"Hand Axe","inactive");
+        await equipmentState(player,"Steel Helmet","inactive");
+        await equipmentLayer(player,"male-guard-axe",false);
+        await equipmentLayer(player,"male-guard-copper-topknot",true);
+
+        const sourceShield = officialParts.assets.find(asset => asset.file.path === "images/male-guard-shield.png")!;
+        const privateShield = { ...sourceShield, id:randomUUID(), name:"Workshop private shield" };
+        const privateEdition = {
+          ...officialParts,
+          collection:{...officialParts.collection,id:randomUUID(),name:"Private movement proof"},
+          assets:[privateShield],
+        };
+        const officialArchive = readArtworkZip(await readFile("public/sprites/serrian-directional-parts-v1.zip"));
+        const privateArchive = path.resolve(evidence,"owned-private-shield.zip");
+        await writeFile(privateArchive,writeArtworkZip(new Map([
+          ["manifest.json",Buffer.from(JSON.stringify(privateEdition))],
+          [privateShield.file.path,officialArchive.get(privateShield.file.path)!],
+          [privateShield.render.path,officialArchive.get(privateShield.render.path)!],
+        ])));
+        await god.goto(`${base}/artwork`);
+        await upload(god,privateArchive);
+        await button(god,"Validate and preview").click();
+        await button(god,"Import collection").click({timeout:90000});
+        await god.getByText("Collection imported.",{exact:false}).waitFor();
+        const equipmentLibrary = await godContext.newPage();
+        await equipmentLibrary.goto(`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`);
+        await choose(equipmentLibrary,privateShield.name,"Assign equipment artwork");
+        await equipmentLibrary.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+        await equipmentLibrary.close();
+        const shieldRequest = `${base}/api/artwork/image?collection=${privateEdition.collection.id}&collectionVersion=1&asset=${privateShield.id}&version=1`;
+        const shieldOnCharacter = `${base}/api/appearances?kind=character&id=${sentinel.id}`;
+        async function characterHasPrivateShield() {
+          const response = await playerContext.request.get(shieldOnCharacter);
+          assert.equal(response.status(),200);
+          const character = await response.json() as { equipped: Array<{ artwork: Array<{ ref: { assetId: string } }> }> };
+          return character.equipped.some(entry=>entry.artwork.some(asset=>asset.ref.assetId===privateShield.id));
+        }
+        assert.equal((await playerContext.request.get(shieldRequest)).status(),404);
+        assert.equal(await characterHasPrivateShield(),false);
+        await player.reload();
+        await tab(player,"Equipment").click();
+        await equipmentLayer(player,"male-guard-shield",false);
+        await player.getByText("Equipped items without visible artwork (2)",{exact:true}).waitFor();
+        god.once("dialog",dialog=>{void dialog.accept();});
+        await button(god,"Review rights for sharing").click();
+        await god.getByText(/^Artwork rights reviewed\./).waitFor();
+        await god.getByText("Share an exact version",{exact:true}).click();
+        await god.getByLabel("Share with username").fill("spriteplayer");
+        await god.getByLabel("Recipient access",{exact:true}).selectOption("use");
+        await button(god,"Update recipient access").click();
+        await god.getByText(/^Collection updated\./).waitFor();
+        assert.equal(await characterHasPrivateShield(),true);
+        assert.equal((await playerContext.request.get(shieldRequest)).status(),200);
+        assert.equal((await guestContext.request.get(shieldRequest)).status(),404);
+        const privateExport = `${base}/api/artwork/collections?id=${privateEdition.collection.id}&version=1&export=1`;
+        assert.equal((await playerContext.request.get(privateExport)).status(),403);
+        await player.reload();
+        await tab(player,"Equipment").click();
+        const shieldLayer = player.getByRole("img",{name:"Saved character sprite",exact:true}).locator(`img[src*="asset=${privateShield.id}"]`);
+        await shieldLayer.waitFor();
+        await shieldLayer.evaluate((image:HTMLImageElement)=>image.decode());
+        await player.screenshot({path:path.join(evidence,"equipped-private-art.png")});
+        await god.getByLabel("Recipient access",{exact:true}).selectOption("revoked");
+        await button(god,"Update recipient access").click();
+        await god.getByText(/^Collection updated\./).waitFor();
+        assert.equal(await characterHasPrivateShield(),false);
+        assert.equal((await playerContext.request.get(shieldRequest)).status(),404);
+        assert.equal((await pool.query("select state from campaign_character_item_equipment_state where character_id=$1 and item_id=$2",[sentinel.id,buckler.id])).rows[0].state,"wielded");
+
         await god.goto(`${base}/heavens/creatures`);
+        await god.getByRole("button",{name:/Rattlesnake/}).first().click();
+        await button(god,"Appearance").click();
+        await waitForImage(god,"Rattlesnake");
+        await god.getByLabel("Facing",{exact:true}).selectOption("east");
+        await button(god,"Play movement").click();
+        await god.screenshot({path:path.join(evidence,"canon-rattlesnake-appearance.png")});
         await god.getByRole("button",{ name:/Workshop wolf/ }).first().click();
         await button(god,"Appearance").click();
-        await choose(god,"Wolf");
+        await choose(god,"Grey wolf");
         await button(god,"Add a form appearance").click();
         await god.getByLabel("Form appearance name").fill("Iron carapace");
-        await choose(god,"Compasscarab","Change sprite");
+        await choose(god,"Tapestrix","Change sprite");
         await button(god,"Save appearance").click();
         await god.getByText("Appearance saved.",{exact:true}).waitFor();
         await god.getByLabel("Preview appearance",{exact:true}).selectOption({label:"Iron carapace"});
-        await waitForImage(god,"Compasscarab");
+        await waitForImage(god,"Tapestrix");
         await god.screenshot({path:path.join(evidence,"creature-form.png")});
         const current = (await pool.query("select size, creature_type from creatures where id=$1", [wolf.id])).rows[0];
         assert.deepEqual(current, { size:"Medium", creature_type:"Animal" });
 
         await god.goto(`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`);
         await button(god,"Choose a sprite").waitFor({timeout:90000});
-        await choose(god,"Market merchant");
+        await choose(god,"Station guard");
         await button(god,"Save appearance").click();
         await god.getByText("Appearance saved.",{exact:true}).waitFor();
-        await waitForImage(god,"Market merchant");
+        await waitForImage(god,"Station guard");
         await god.screenshot({path:path.join(evidence,"npc-preset.png")});
         await god.reload();
-        await waitForImage(god,"Market merchant");
+        await waitForImage(god,"Station guard");
         await choose(god,"Copper complexion","Change sprite");
         await button(god,"Customize parts").click();
         await button(god,"Blue road tunic").click();
@@ -305,9 +500,14 @@ async function main() {
         nativeMeasurements.decodedSpriteNetworkBytes = await player.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(entry => entry.name.includes("/api/artwork/image")).reduce((bytes,entry) => bytes + entry.transferSize,0));
         const memory = await player.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0);
         if (memory) nativeMeasurements.browserUsedHeapBytes = memory;
-        const qualifiedManifest = JSON.parse(await readFile("data/sprites/starter-v1/manifest.json","utf8"));
-        assert.equal((await pool.query("select count(*)::int n from sprite_bundled_asset")).rows[0].n,qualifiedManifest.assets.length);
-        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, retainedLedger:188, updatedLedger:190, spriteCount:qualifiedManifest.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, privateByDefault:true, nativeMeasurements },null,2)+"\n");
+        const animatedEditions = [officialFigures, officialParts, officialWardrobe, compactWardrobe];
+        const registered = [historicalSprites, ...animatedEditions].flatMap(edition => edition.assets.map(asset => ({
+          asset_id: asset.id, version: asset.version, collection_id: edition.collection.id, collection_version: edition.collection.version,
+          sha256: asset.render.sha256, bytes: asset.render.bytes,
+        }))).sort((a,b) => a.asset_id.localeCompare(b.asset_id));
+        const savedAssets = (await pool.query("select asset_id,version,collection_id,collection_version,sha256,bytes from sprite_bundled_asset order by asset_id,version")).rows;
+        assert.deepEqual(savedAssets,registered);
+        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, retainedLedger:188, updatedLedger:192, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateByDefault:true, nativeMeasurements },null,2)+"\n");
       } catch (error) {
         await player.screenshot({path:path.join(evidence,"browser-player-failure.png")}).catch(()=>{});
         await god.screenshot({path:path.join(evidence,"browser-god-failure.png")}).catch(()=>{});

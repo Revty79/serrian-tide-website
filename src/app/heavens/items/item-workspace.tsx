@@ -94,8 +94,9 @@ import type {
 } from "@/features/items/weapon-skill-governance-service";
 import { createItemWorkspaceOperationGuard, type ItemWorkspaceOperation, type ItemWorkspaceOperationKind } from "@/features/items/item-workspace-operation";
 import { shouldApplyGovernanceRead } from "@/features/items/weapon-governance-draft";
+import { EquipmentAppearancePanel } from "@/features/appearances/appearance-panel";
 
-type Tab = "overview" | "properties" | "abilities" | "magazine" | "weapon" | "armor" | "tags" | "variants" | "preview";
+type Tab = "overview" | "properties" | "abilities" | "magazine" | "weapon" | "armor" | "appearance" | "tags" | "variants" | "preview";
 
 type GovernanceDraftState = Readonly<{
   itemId: number;
@@ -122,6 +123,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "weapon", label: "Weapon / Ammunition" },
   { id: "magazine", label: "Magazine" },
   { id: "armor", label: "Armor" },
+  { id: "appearance", label: "Appearance" },
   { id: "tags", label: "Tags" },
   { id: "variants", label: "Variants" },
   { id: "preview", label: "Preview" },
@@ -248,6 +250,7 @@ export function ItemWorkspace({
   initialItem = null,
   initialTab = "overview",
   username,
+  actorId,
 }: {
   canManageCanon?: boolean;
   scope: ItemCatalogScope;
@@ -257,6 +260,7 @@ export function ItemWorkspace({
   initialItem?: ItemAggregate | null;
   initialTab?: Tab;
   username: string;
+  actorId?: string;
 }) {
   const label = titleFor(scope);
   const [filters, setFilters] = useState<ItemLibraryFilters>({ catalogScope: scope, page: 1, pageSize: 40 });
@@ -588,7 +592,7 @@ export function ItemWorkspace({
         }} /> : null}{draft.id ? <LifecycleControls target={{ entityKind: "item", entityId: draft.id }} archived={isArchived} disabled={workspaceBusy || hasUnsavedWork} onCompleted={lifecycleCompleted} /> : null}<button className="skills-primary-button" type="button" disabled={workspaceBusy || isArchived} onClick={() => void persist()}>{itemSaving ? "Saving…" : "Save Item"}</button></div></header>
         {feedback ? <p className={`skill-editor__feedback is-${feedback.kind}`}>{feedback.message}</p> : null}
         {activeOperation?.kind === "tag-create" ? <p className="skill-editor__feedback" role="status">Creating tag… Item editing and saving will be available when it finishes.</p> : null}
-        <nav className="skill-editor__tabs">{TABS.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? "is-active" : ""} onClick={() => void preserveScroll(() => setActiveTab(tab.id))}>{tab.label}</button>)}</nav>
+        <nav className="skill-editor__tabs">{TABS.filter(tab => tab.id !== "appearance" || scope === "equipment").map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? "is-active" : ""} onClick={() => void preserveScroll(() => setActiveTab(tab.id))}>{tab.label}</button>)}</nav>
         <fieldset className="skill-editor__content item-editor__content lifecycle-editor-fields" disabled={isArchived || workspaceBusy}>
           {activeTab === "overview" ? <Overview draft={draft} references={references} onCreateTag={createSharedTag} onChange={change} /> : null}
           {activeTab === "properties" ? <Properties draft={draft} onChange={change} /> : null}
@@ -596,6 +600,9 @@ export function ItemWorkspace({
           {activeTab === "weapon" ? <Weapon draft={draft} references={references} itemDirty={dirty} workspaceBusy={workspaceBusy} governanceProfileKey={governanceProfileKey} governanceDraft={governanceDraft} governanceRefreshToken={governanceRefreshToken} beginOperation={beginOperation} isCurrentOperation={isCurrentOperation} finishOperation={finishOperation} onGovernanceHydrated={(profileKey, itemId, mappings) => setGovernanceDraft((current) => current?.profileKey === profileKey && current.dirty ? current : { itemId, profileKey, mappings, scope: current?.profileKey === profileKey ? current.scope : "weapon", dirty: false, saving: false, saveError: null, saveMessage: null })} onGovernanceChanged={(profileKey, itemId, mappings) => { if (!operationBlocked()) setGovernanceDraft((current) => ({ itemId, profileKey, mappings, scope: current?.profileKey === profileKey ? current.scope : "weapon", dirty: true, saving: false, saveError: null, saveMessage: null })); }} onGovernanceScopeChanged={(profileKey, scope) => { if (!operationBlocked()) setGovernanceDraft((current) => current?.profileKey === profileKey ? { ...current, scope } : current); }} onGovernanceSaveStarted={(profileKey, operation) => { if (isCurrentOperation(operation)) setGovernanceDraft((current) => current?.profileKey === profileKey ? { ...current, saving: true, saveError: null, saveMessage: null } : current); }} onGovernanceSaveFailed={(profileKey, message, operation) => { if (isCurrentOperation(operation)) setGovernanceDraft((current) => current?.profileKey === profileKey ? { ...current, saving: false, saveError: message, saveMessage: null, dirty: true } : current); }} onGovernanceSaved={(profileKey, itemId, mappings, operation) => { if (isCurrentOperation(operation)) setGovernanceDraft((current) => current?.profileKey === profileKey ? { ...current, itemId, mappings, dirty: false, saving: false, saveError: null, saveMessage: "Canonical Governing Skill Paths were saved." } : current); }} onChange={change} /> : null}
           {activeTab === "magazine" ? <Magazine draft={draft} onChange={change} /> : null}
           {activeTab === "armor" ? <Armor draft={draft} references={references} onChange={change} /> : null}
+          {activeTab === "appearance" && actorId && (draft.id
+            ? <EquipmentAppearancePanel key={draft.id} actorId={actorId} itemId={draft.id} disabled={isArchived || workspaceBusy || hasUnsavedWork} />
+            : <p>Save this equipment before assigning artwork.</p>)}
           {activeTab === "tags" ? <Tags draft={draft} references={references} onCreateTag={createSharedTag} onChange={change} /> : null}
           {activeTab === "variants" ? <Variants draft={draft} creating={activeOperation?.kind === "variant-create"} onOpen={requestVariantOpen} onCreate={requestVariantCreation} /> : null}
           {activeTab === "preview" ? <Preview draft={draft} /> : null}

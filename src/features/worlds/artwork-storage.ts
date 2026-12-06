@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import type {OverlayOptions} from "sharp";
 import type { PackageAsset } from "@/features/map-rendering/artwork-package";
+import { spriteImageIssue } from "@/features/appearances/sprite-image-validation";
 import { assetDigest, decodeAsset, readAssetObject, stageAssetObjects } from "./atlas-asset-storage";
 import type { AssetObject } from "./atlas-assets";
 import { WorldError } from "./world-errors";
@@ -69,20 +70,9 @@ export async function preparePixelImage(asset: PackageAsset, raw: Buffer, suppli
   }
   if (normalized.length > 8 * 1024 * 1024) throw new WorldError("The normalized sheet exceeds 8 MiB. Split the collection into smaller sheets.", 413);
   if (asset.sprite) {
-    const rgba = await sharp(normalized).ensureAlpha().raw().toBuffer();
-    const used = new Set(asset.sprite.clips.flatMap(clip => clip.frames));
-    for (const frame of used) {
-      const left = (frame % s.columns) * s.framePixels, top = Math.floor(frame / s.columns) * s.framePixels;
-      let hasSprite = false, hasBackground = false;
-      for (let y = top; y < top + s.framePixels && !(hasSprite && hasBackground); y++) {
-        for (let x = left; x < left + s.framePixels; x++) {
-          const alpha = rgba[(y * width + x) * 4 + 3];
-          hasSprite ||= alpha > 0;
-          hasBackground ||= alpha === 0;
-        }
-      }
-      if (!hasSprite || !hasBackground) throw new WorldError(`Sprite frame ${frame + 1} needs visible artwork and a transparent background. Check the sheet slicing and animation frames.`, 400);
-    }
+    const rgba = await sharp(normalized).toColourspace("srgb").ensureAlpha().raw().toBuffer();
+    const issue = spriteImageIssue(asset.sprite, asset, rgba);
+    if (issue) throw new WorldError(issue, 400);
   }
   const objects:{type:AssetObject["type"];data:Buffer}[]=[{ type: "original", data: raw }, { type: "pixel", data: normalized }];
   return { objects, format: decoded.format, render: { path: `images/${asset.id}-v${asset.version}-render.png`, sha256: assetDigest(normalized), bytes: normalized.length } };

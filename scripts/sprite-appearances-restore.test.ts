@@ -63,7 +63,7 @@ async function main() {
     const snapshot = path.join(operator,"snapshot"), isolated = path.join(operator,"isolated");
     const target = profileSchema.parse({...source,environmentId:"owned-sprite-restored",purpose:"dev",environmentDirectory:isolated,database:{...source.database,urlEnv:"SERRIAN_INFRA_SPRITE_BACKUP_TARGET",expectedName:restoredName},roots:{terrain:path.join(isolated,"terrain"),artwork:path.join(isolated,"artwork"),raster:path.join(isolated,"raster")}});
     const backup = await backupEnvironment(source,snapshot,key,"Owned sprite reimport and restore","ALL_APPLICATION_JOB_IMPORT_AND_DIRECT_WRITERS_STOPPED");
-    assert.equal(backup.migrations,190);
+    assert.equal(backup.migrations,192);
     assert.ok(backup.files>=2);
     assert.equal((await restoreEnvironment(target,snapshot,key,`${target.environmentId}/${restoredName}`)).restored,true);
     assert.equal((await checkRestored(target)).verified,true);

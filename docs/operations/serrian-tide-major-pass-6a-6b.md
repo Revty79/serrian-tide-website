@@ -1,5 +1,26 @@
 # Serrian Tide Major Pass 6A–6B
 
+## Owner correction register
+
+The owner reopened this pass after native testing. Read the [complete owner corrections](../architecture/serrian-tide-major-pass-6a-6b-corrections.md) and the [movement standard](../architecture/serrian-tide-sprite-movement.md) alongside the original assignment. Preserve the previously qualified source `bb000f16db3c805021c197d70ecd8381d5741bc0` and digest `sha256:5d648792af35942cdb092f9c328d85d4eea83e7811357ed79f2cb538967e890d`. That receipt covers the original delivery. [Installed updater receipt](https://github.com/Revty79/serrian-tide-website/actions/runs/47701206117/attempts/1)
+
+The corrective read-only DEV audit verified ledger 190, 42 active races, 15 race forms, 169 active creatures, no creature forms, 214 creature movement entries and 690 active Equipment records. It found zero saved race or creature appearance targets. Inspect visible assignments and missing artwork separately from the artwork inventory. The audit reviewed the actual racial physical descriptions. Naga Orang includes the parent race and seven scaled humanoid lineages. Féarai Elf, Gnome, Goblin, Smallfolk and mixed ancestry need specifically evaluated foundations.
+
+The corrected catalog registers 174 directional sheets in four portable packages. These include 22 distinct body foundations in 11 families, wardens and guards, compatible layers, separate creature anatomies and 12 specific racial forms. The three generic Shift-Folk forms take their anatomy from the selected animal identity. Their artwork remains an individual choice. Official migration defaults cover Wolf, Rattlesnake and Black Bear, plus Chain Shirt, Hand Axe, Longsword and Steel Helmet. Matching identities and unassigned canon records are checked before inserting defaults. The existing 30 legacy pins remain registered.
+
+Migration `0190_equipment_sprite_appearances` adds the equipment target to the existing versioned appearance records. Migration `0191_directional_sprite_artwork` registers the reviewed image hashes and default pins. The owner DEV target needs these two migrations to reach ledger 192. The owned PostgreSQL 18 legacy preservation exercise restored an independent copy, replayed the exact upgrade from ledger 168 and matched 409 original table witnesses.
+
+| Corrective requirement | Verification still required |
+| --- | --- |
+| Player-first body and component customization with sensible defaults, selectable physique, coloration and race-specific parts | Save and reopen two different modular Characters of the same race and demonstrate a different anatomy. Verify compatibility and race change behavior. |
+| Complete race, creature and Equipment production inventories | Record every actual definition, separate assigned and usable artwork, and enumerate missing content. |
+| Anatomy-appropriate movement and modular registration | Validate four cardinal idle and movement cycles for each new official mobile sprite. Inspect rendered directions and transitions for all supported body frameworks and forms. |
+| Automatic actual equipment appearance, rights and attachment order | Assign variants through existing Equipment authoring. Exercise purchase, carried, equipped, replaced and removed states through the existing inventory interface, including incompatible anatomy and private artwork. |
+| NPC preset choice and modular editing, creature assignment and real forms | Save and reopen through the native workspaces. Verify defaults, user overrides, fallback, permissions, and mechanical preservation. |
+| Owner expansion and artwork quality | Provide transparent masters, actual rendered comparisons, example packages, clear authoring controls and evaluated animation at gameplay scale. |
+| Data preservation and exact release qualification | Verify every migration and both paired recovery and native production-image workflows. Qualify guided installed updater, signature and independent selection on the final exact source. |
+| Owner acceptance | Deliver reviewed DEV migration instructions and the consolidated report. Keep Major Pass 6C closed. |
+
 The [owner assignment](../architecture/serrian-tide-major-pass-6a-6b-assignment.md) authorizes the sprite foundation and race, Character, NPC and Creature appearance. The accepted Major Pass 5 baseline is `ad8cfbf126a54a3f22fc7b53035f63f53056d134`. Its independently selected signed immutable digest is `sha256:84de93e7a198356710a03ec4cf2398046c7e1c9317996bd29d0c20abd7953b5f`. Preserve that release and the earlier receipts. [Installed-command evidence](https://github.com/Revty79/serrian-tide-website/actions/runs/47625930906/attempts/1)
 
 ## Comparison register

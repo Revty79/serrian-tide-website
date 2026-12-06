@@ -155,6 +155,21 @@ if(Buffer.byteLength(JSON.stringify(manifest))>ARTWORK_LIMITS.manifestBytes)thro
   if (files.size !== expected.size || [...files.keys()].some(name => !expected.has(name))) throw new WorldError("The archive must contain exactly the manifest's declared images.", 400);
   const inputHash = worldContentHash({ manifest, official, importOriginal }), [previous] = await db.select().from(artworkOperation).where(eq(artworkOperation.id, requestId));
   if (previous) { if(!previous.stage)throw new WorldError("This import is preparing or was interrupted. Review retained imports, discard its reservation if necessary, then validate the original file again.",409);if (previous.actorId !== userId || previous.inputHash !== inputHash) throw new WorldError("This import request has different original details.", 409); return { id: previous.id, stage: previous.stage, completed: !!previous.result }; }
+  if (official && manifest.version === 3) {
+    for (const asset of manifest.assets) {
+      if (asset.sprite?.movementStandard) continue;
+      const retained = (await db.execute<{ retained: boolean }>(sql`
+        select exists(
+          select 1 from artwork_collection c
+          join artwork_collection_asset a on a.collection_id=c.id
+          join atlas_pixel_artwork p on p.asset_id=a.asset_id and p.version=a.asset_version
+          where c.id=${manifest.collection.id} and c.official
+            and p.asset_id=${asset.id} and p.version=${asset.version} and p.manifest=${JSON.stringify(asset)}::jsonb
+        ) retained
+      `)).rows[0]?.retained;
+      if (!retained) throw new WorldError(`${asset.name} needs complete directional idle and movement frames for official sprite publication.`, 400);
+    }
+  }
   const reservation=manifest.assets.reduce((n,a)=>n+a.file.bytes+(a.render?.bytes??Math.min(8*1024*1024,a.slicing.columns*a.slicing.rows*a.slicing.framePixels**2*4+65536)),0);
   await db.transaction(async tx=>{const a=await lockWriter(tx,userId,privateSprite);if(official&&!a.admin)throw new WorldError("Administrator authority changed.",403);await quota(tx,userId,reservation,true);await tx.insert(artworkOperation).values({id:requestId,actorId:userId,inputHash,reservedBytes:reservation});});
   const stage: ArtworkStage = { manifest: structuredClone(manifest), files: {}, official, importOriginal },prepared:{type:import("./atlas-assets").AssetObject["type"];data:Buffer}[]=[],portableFiles=new Map<string,Buffer>();

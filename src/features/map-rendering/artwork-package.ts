@@ -2,7 +2,7 @@ import { MAP_FAMILIES } from "./map-family";
 import { z } from "zod";
 import {constructionDefinition} from "./map-construction-library";
 import {matchesBundledArtwork} from "./bundled-artwork";
-import {spriteArtwork} from "../appearances/sprite-artwork";
+import { spriteArtwork, standardSpriteClips, standardSpriteColumns } from "../appearances/sprite-artwork";
 
 export const ARTWORK_LIMITS = Object.freeze({ packageBytes: 64 * 1024 * 1024, manifestBytes: 2 * 1024 * 1024, files: 129, assets: 64, imageBytes: 8 * 1024 * 1024, pixels: 16777216, frameCount: 4096, ownerBytes: 256 * 1024 * 1024,ownerMetadataBytes:64*1024*1024,ownerOperations:4096 });
 const label = z.string().trim().min(1).max(160).regex(/^[^\u0000-\u001f]*$/), note = z.string().max(12000).regex(/^[^\u0000]*$/), tags = z.array(label).max(64), version = z.number().int().min(1).max(1000000), hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -52,6 +52,17 @@ export const packageSprite = packageAssetBase.extend({
   }
   if (!/\.(png|webp)$/.test(asset.file.path)) {
     context.addIssue({ code: "custom", message: "Use a transparent PNG or WebP for a sprite.", path: ["file"] });
+  }
+  if (asset.sprite.movementStandard) {
+    const { columns, rows, width, height, margin, spacing } = asset.slicing;
+    if (columns !== standardSpriteColumns || rows !== standardSpriteClips(asset.sprite.movementStandard).length / 2
+      || width !== height || margin || spacing || width * columns !== asset.width || height * rows !== asset.height) {
+      context.addIssue({ code: "custom", message: "Use a tightly packed sheet of square poses with six columns and one row per direction.", path: ["slicing"] });
+    }
+    const [first] = asset.frames;
+    if (asset.frames.length !== count || asset.frames.some(({ anchor }) => anchor[0] !== first.anchor[0] || anchor[1] !== first.anchor[1])) {
+      context.addIssue({ code: "custom", message: "Use the same ground anchor for every pose in the movement sheet.", path: ["frames"] });
+    }
   }
 });
 export const artworkPackageV3 = z.strictObject({

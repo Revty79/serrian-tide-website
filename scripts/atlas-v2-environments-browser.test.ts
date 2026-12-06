@@ -137,7 +137,7 @@ async function main(){
     await verifyBuiltInImportDoesNotReservePrivateArtwork();
     await fixture.migrateCurrent();
     const nextLedger=await ledger();
-    assert.equal(nextLedger.length,190);
+    assert.equal(nextLedger.length,192);
     assert.deepEqual(nextLedger.slice(0,oldLedger.length),oldLedger);
     const nextBuiltIns=await readBuiltIns();
     assert.deepEqual(nextBuiltIns.filter(row=>row.asset_id!==householdPack.asset.id),oldBuiltIns);
