@@ -6,7 +6,7 @@ import sharp from "sharp";
 import type { PixelMapExportOptions } from "../src/features/map-rendering/pixel-map-export";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
-import { chooseTile, clickCell, createMap, saveMap } from "./atlas-v2-native-map-actions";
+import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
 
 const evidence="artifacts/atlas-v2-major-pass-5";
 const password="Owned-Private-Artwork-Browser-Only!";
@@ -168,11 +168,50 @@ async function main(){
         const retained=await recipientContext.request.get(exact);
         assert.equal(retained.status(),200);assert.match(retained.headers()["cache-control"],/no-store/);
         assert.equal((await visitorContext.request.get(exact)).status(),404);
+
+        const [externalChooser]=await Promise.all([manager.waitForEvent("filechooser"),manager.getByRole("button",{name:"Browse files",exact:true}).click()]);
+        await externalChooser.setFiles(input);
+        await manager.getByLabel("Collection name",{exact:true}).fill("External workshop collection");
+        await manager.getByLabel("Asset name",{exact:true}).fill("External workshop tile");
+        await manager.getByLabel("Artwork kind",{exact:true}).selectOption("tile-sheet");
+        for(const [field,value]of Object.entries({creator:"Independent fixture workshop",copyright:"Synthetic workshop image",name:"Workshop display terms",url:"https://example.invalid/license",source:"Independent synthetic fixture",credits:"Fixture workshop",terms:"Display is permitted after the source review."})){
+          await manager.getByLabel(`License ${field}`,{exact:true}).fill(value);
+        }
+        await manager.getByLabel("Artwork acquisition",{exact:true}).selectOption("no-cost");
+        await manager.getByLabel("License permits display",{exact:true}).check();
+        await manager.getByLabel("License permits modify",{exact:true}).check();
+        await manager.getByLabel("I created all uploaded artwork",{exact:false}).uncheck();
+        await manager.getByRole("button",{name:"Validate and preview",exact:true}).click();
+        await manager.getByRole("button",{name:"Import collection",exact:true}).click();
+        await manager.getByRole("status").filter({hasText:"Review the rights for this edition"}).waitFor();
+        const held=await ownerContext.newPage();
+        await held.goto(`${base}/worlds/${ownerWorld}?tab=atlas`);
+        const reclaim=held.getByRole("button",{name:"Reclaim control",exact:true});
+        if(await reclaim.isVisible())await reclaim.click();
+        await held.getByText("You are editing",{exact:true}).waitFor();
+        const heldMap=await createMap(held,"Room with artwork on hold","interior");
+        await held.getByRole("button",{name:"Full Screen",exact:true}).click();
+        await held.locator("summary").filter({hasText:/^Artwork library$/}).click();
+        await held.getByLabel("Artwork collection",{exact:true}).selectOption({label:"External workshop collection"});
+        await held.getByRole("button",{name:/^External workshop tile .*v1$/}).click();
+        await held.getByRole("alert").filter({hasText:"Source licensing hold"}).waitFor();
+        assert.equal(await held.getByLabel("Map artwork collection",{exact:true}).inputValue(),"starter");
+        await ready(held);
+        await chooseTile(held,"Stone floor");
+        const brush=held.getByRole("button",{name:"brush",exact:true});
+        if(!await brush.isVisible())await held.getByRole("button",{name:"Browse tools",exact:true}).click();
+        await brush.click();
+        await clickCell(held,31,24);
+        await saveMap(held,2);
+        const heldDocument=(await fixture.pool.query("select document from world_pixel_map where id=$1",[heldMap])).rows[0].document;
+        assert.deepEqual(heldDocument.artwork.map((pin:{id:string})=>pin.id),["starter"]);
+        assert.equal(Object.keys(heldDocument.chunks).length,1);
+        await held.screenshot({path:`${evidence}/5e-artwork-hold-keeps-canvas.png`});
       }catch(error){await manager.screenshot({path:`${evidence}/5e-private-artwork-native-failure.png`}).catch(()=>{});throw error;}
       finally{await Promise.all(contexts.map(context=>context.close()));}
     },{artworkWrites:true});
   },183);
-  console.log("PASS native private file chooser, drop, preview, import, immediate use, grant, export choice and revocation");
+  console.log("PASS native private file chooser, drop, preview, import, immediate use, licensing refusal with usable canvas, grant, export choice and revocation");
 }
 
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -297,9 +297,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     for (const [id, sprite] of sprites) if (!visibleObjects.has(id)) { sprite.destroy(); sprites.delete(id); }
   }
   function renderGrid() {
-    lines.clear(); if (!showGrid || overviewMode&&!composedDetail() || camera().zoom * cell < 10) return;
+    const zoom = camera().zoom;
+    const screenCell = zoom * cell;
+    lines.clear(); if (!showGrid || overviewMode&&!composedDetail() || screenCell < 10) return;
     const b = bounds();if((b.x1-b.x0)*(b.y1-b.y0)>LIMIT.detailCells)return;
-    lines.lineStyle(1 / camera().zoom, 0xe9dfbd, 0.32).setDepth(10000);
+    // Keep floor materials and small furnishings readable when the whole plan
+    // is framed. Close-up drawing retains the full-contrast grid.
+    const opacity = 0.32 * Math.min(1, Math.max(0, (screenCell - 10) / 30));
+    lines.lineStyle(1 / zoom, 0xe9dfbd, opacity).setDepth(10000);
     for (let x = b.x0; x <= b.x1; x++) lines.lineBetween(x * cell, b.y0 * cell, x * cell, b.y1 * cell);
     for (let y = b.y0; y <= b.y1; y++) lines.lineBetween(b.x0 * cell, y * cell, b.x1 * cell, y * cell);
   }

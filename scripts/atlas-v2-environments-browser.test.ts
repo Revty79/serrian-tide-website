@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { hashPassword } from "better-auth/crypto";
 import { PDFDocument } from "pdf-lib";
 import type { Locator, Page, Request } from "playwright-core";
@@ -112,12 +112,29 @@ async function main(){
   await mkdir(evidence,{recursive:true});
   await withAtlasV2Database(async fixture=>{
     const householdPack=bundledArtwork.find(pack=>pack.slug==="household")!;
+    const {pool}=fixture;
+    await pool.query('insert into "user"(id,name,email,username,display_username,email_verified) values($1,$1,$2,$3,$3,true)',[user,`${user}@example.invalid`,username]);
+    await pool.query("insert into user_role(user_id,role) values($1,'god'),($1,'player')",[user]);
+    await pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at) values('environment-password','local:credential',$1,'credential',$1,$2,now())",[user,await hashPassword(password)]);
+    const sessionId="environment-artwork-guard-session";
+    await pool.query("insert into session(id,token,user_id,expires_at,updated_at) values($1,$1,$2,(clock_timestamp() at time zone 'UTC')+interval '2 hours',now())",[sessionId,user]);
+    const {previewArtworkZip}=await import("../src/features/worlds/artwork-library-service");
+    const {withWorldRequestAuthority}=await import("../src/features/worlds/world-authorization-context");
+    const householdZip=await readFile(`public${bundledArtworkDownload(householdPack)}`);
+    async function verifyBuiltInImportDoesNotReservePrivateArtwork() {
+      const request=randomUUID();
+      const preview=withWorldRequestAuthority({userId:user,sessionId,proof:null,review:false,operationId:request,reads:new Map()},()=>previewArtworkZip(user,request,householdZip,false,false));
+      await assert.rejects(preview,/is a built-in collection/);
+      assert.equal((await pool.query("select 1 from artwork_operation where id=$1",[request])).rowCount,0);
+      assert.equal((await pool.query("select 1 from atlas_asset where id=$1",[householdPack.asset.id])).rowCount,0);
+    }
     const readBuiltIns=async()=>(await fixture.pool.query("select asset_id,version,columns,rows,images from atlas_pixel_bundled_artwork order by asset_id,version")).rows;
     const ledger=async()=>(await fixture.pool.query("select * from drizzle.__drizzle_migrations order by id")).rows;
     const oldLedger=await ledger();
     assert.equal(oldLedger.length,187);
     const oldBuiltIns=await readBuiltIns();
     assert.ok(oldBuiltIns.length>0&&!oldBuiltIns.some(row=>row.asset_id===householdPack.asset.id));
+    await verifyBuiltInImportDoesNotReservePrivateArtwork();
     await fixture.migrateCurrent();
     const nextLedger=await ledger();
     assert.equal(nextLedger.length,188);
@@ -127,10 +144,7 @@ async function main(){
     assert.deepEqual(nextBuiltIns.find(row=>row.asset_id===householdPack.asset.id),{
       asset_id:householdPack.asset.id,version:1,columns:4,rows:4,images:householdPack.output,
     });
-    const {pool}=fixture;
-    await pool.query('insert into "user"(id,name,email,username,display_username,email_verified) values($1,$1,$2,$3,$3,true)',[user,`${user}@example.invalid`,username]);
-    await pool.query("insert into user_role(user_id,role) values($1,'god'),($1,'player')",[user]);
-    await pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at) values('environment-password','local:credential',$1,'credential',$1,$2,now())",[user,await hashPassword(password)]);
+    await verifyBuiltInImportDoesNotReservePrivateArtwork();
     const {createWorld}=await import("../src/features/worlds/world-service");
     const maps=await import("../src/features/worlds/pixel-map-service");
     const worldId=await createWorld(user,{name:"Windward Reach qualification"});

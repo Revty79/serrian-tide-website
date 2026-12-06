@@ -10,7 +10,7 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
 
 /** Runs this main checkout's current inputs in an owned temporary runtime.
  * Never loads owner environment files, uses their .next, or restarts a service. */
-export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string, serverMemory:()=>Promise<{bytes:number;scope:string}>) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean}={}) {
+export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string, serverMemory:()=>Promise<{bytes:number;scope:string}>) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean;authSecret?:string}={}) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
   const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
   let checkout:string;
@@ -32,7 +32,7 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
   for (const file of inputs) { const target = path.resolve(checkout, file); assert.ok(target.startsWith(checkout + path.sep)); const bytes = await readFile(file); digest.update(file + "\0").update(bytes); if(!image){await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target);} }
   if(!image)await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
   const port = await atlasFreePort(), base = `http://127.0.0.1:${port}`, dist = ".next-atlas-v2-development";
-  const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "atlas-v2-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
+  const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: options.authSecret ?? "atlas-v2-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
   delete env.NODE_TEST_CONTEXT;
   const fonts = path.resolve("artifacts/regions-s42-build-error/cached-font-responses.cjs");
   if (existsSync(fonts)) env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fonts;

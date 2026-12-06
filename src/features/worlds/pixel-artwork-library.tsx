@@ -8,7 +8,7 @@ import { artworkApi } from "./artwork-client";
 
 type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean };
 export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstruction }: {
-  actorId:string; family:MapFamily; disabled:boolean; onAdd:(asset:PackageAsset)=>void;
+  actorId:string; family:MapFamily; disabled:boolean; onAdd:(asset:PackageAsset)=>Promise<void>;
   onConstruction?:(definition:ConstructionDefinition,pin:ConstructionPin)=>void;
 }) {
   const [collections,setCollections]=useState<Collection[]>([]);
@@ -83,7 +83,10 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
         <option value="">All categories</option>{categories.map(value=><option key={value}>{value}</option>)}
       </select></label>
       <label><input type="checkbox" checked={!allFamilies} onChange={event=>{setAllFamilies(!event.target.checked);setPage(0);}}/> Match this map family</label>
-      {assets.slice(page*12,(page+1)*12).map(asset=><button type="button" className="st-button is-secondary my-1" key={asset.id} disabled={disabled||!selected?.canUse} onClick={()=>onAdd(asset)}>{asset.name} · v{asset.version}</button>)}
+      {assets.slice(page*12,(page+1)*12).map(asset=><button type="button" className="st-button is-secondary my-1" key={asset.id} disabled={disabled||!selected?.canUse} onClick={()=>{
+        setError("");
+        void onAdd(asset).catch((failure:Error)=>setError(failure.message));
+      }}>{asset.name} · v{asset.version}</button>)}
       {!assets.length&&collection.assets.length>0&&<p>No artwork matches these filters.</p>}
       {collection.version===2&&collection.constructions.map(definition=><button type="button" className="st-button is-secondary my-1" key={definition.id}
         disabled={disabled||!selected?.canUse||!definition.display||!definition.modify}

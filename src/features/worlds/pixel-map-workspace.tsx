@@ -586,6 +586,23 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    setError("");
   }catch(failure){setError((failure as Error).message);}
  }
+ async function addLibraryArtwork(asset:PackageAsset){
+  if(!saved||busy||!canChooseArtwork(asset.id))return;
+  const scope=generation.current;
+  const check=new AbortController();
+  operation.current=check;
+  setBusy(true);
+  setProgress("Checking artwork access…");
+  try{
+   const verified=await mapApi<PackageAsset>(`/api/worlds/${worldId}/pixel-artwork?id=${asset.id}&version=${asset.version}&mapId=${saved.id}&metadata=1&${suffix}`,"GET",undefined,check.signal);
+   if(verified.id!==asset.id||verified.version!==asset.version)throw Error("Atlas could not verify the selected artwork version.");
+   if(generation.current===scope)selectArtworkAsset(verified);
+  }catch(error){
+   if(!check.signal.aborted&&generation.current===scope)throw error;
+  }finally{
+   if(operation.current===check){operation.current=null;setProgress("");setBusy(false);}
+  }
+ }
  function selectBuiltInFrame(index:number,pack?:BundledArtworkPack,keepCollection=false){
   if(pack){selectArtworkAsset(pack.asset,index,keepCollection);return;}
   if(!draft||!canChooseArtwork("starter"))return;
@@ -898,7 +915,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   </div>}
   {recentTiles.some(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version))&&<details><summary>Recent artwork</summary>{recentTiles.filter(tile=>draft.document.artwork.some(pin=>pin.id===tile.artwork&&pin.version===tile.version)).map(tile=><button key={`${tile.artwork}:${tile.version}:${tile.frame}`} className={button} type="button" disabled={!editable||busy||retainedRequest} onClick={()=>pickPinnedArtwork(tile.artwork,tile.frame)}>{tile.name}</button>)}</details>}
   <div className="my-2"><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{if(!window.confirm("Use the selected tile as repeated background terrain on this layer? Existing painted chunks keep their contents."))return;const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background={artwork,frame};change({...draft,document:mapDocument.parse(document)},"Set repeated terrain");}}>Set background terrain</button><button className={button} disabled={!index?.largeMaps||!editable||busy||retainedRequest||draft.document.layers.find(l=>l.id===layer)?.locked} onClick={()=>{const document=structuredClone(draft.document);document.layers.find(l=>l.id===layer)!.background=null;change({...draft,document:mapDocument.parse(document)},"Clear repeated terrain");}}>Clear background terrain</button></div>
-  <PixelArtworkLibrary actorId={actorId} family={draft.document.family} disabled={!editable||busy||retainedRequest} onAdd={selectArtworkAsset} onConstruction={(definition,pin)=>{if(!index?.connections){setError("The reviewed construction-library database update is required.");return;}if(definition.kind==="kit"){setKit({definition,pin});setTool("place-kit");setNotice(`Click the kit's top-left location on the active layer: ${definition.name}. Its artwork versions and this map's calibration stay exact.`);}else{const title=window.prompt("Name the new map",definition.name);if(!title)return;if((dirty||retainedRequest)&&!window.confirm("Retain the current unfinished map on this device and create an independent template map?"))return;try{const next=instantiateTemplate(definition,pin);void send({action:"create",requestId:crypto.randomUUID(),mapId:crypto.randomUUID(),name:title,description:definition.description,geographyId:null,protected:true,document:next.document,bodies:next.bodies},true);}catch(e){setError((e as Error).message);}}}}/>
+  <PixelArtworkLibrary actorId={actorId} family={draft.document.family} disabled={!editable||busy||retainedRequest} onAdd={addLibraryArtwork} onConstruction={(definition,pin)=>{if(!index?.connections){setError("The reviewed construction-library database update is required.");return;}if(definition.kind==="kit"){setKit({definition,pin});setTool("place-kit");setNotice(`Click the kit's top-left location on the active layer: ${definition.name}. Its artwork versions and this map's calibration stay exact.`);}else{const title=window.prompt("Name the new map",definition.name);if(!title)return;if((dirty||retainedRequest)&&!window.confirm("Retain the current unfinished map on this device and create an independent template map?"))return;try{const next=instantiateTemplate(definition,pin);void send({action:"create",requestId:crypto.randomUUID(),mapId:crypto.randomUUID(),name:title,description:definition.description,geographyId:null,protected:true,document:next.document,bodies:next.bodies},true);}catch(e){setError((e as Error).message);}}}}/>
  </div><details className="mt-4" open><summary>Navigator</summary>{minimap&&<button className="block w-full" aria-label="Map minimap" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();surface.current?.center({x:Math.min(draft.document.width-1,Math.max(0,Math.floor((event.clientX-box.left)/box.width*draft.document.width))),y:Math.min(draft.document.height-1,Math.max(0,Math.floor((event.clientY-box.top)/box.height*draft.document.height)))});}}><Image unoptimized width={256} height={Math.max(1,Math.round(256*draft.document.height/draft.document.width))} src={minimap} alt="Map overview. Click to navigate." className="w-full" style={{imageRendering:"pixelated"}}/></button>}<label>Column<input className="st-control" type="range" min={0} max={draft.document.width - 1} value={navigator.x} onChange={e => { const point = { ...navigator, x: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label><label>Row<input className="st-control" type="range" min={0} max={draft.document.height - 1} value={navigator.y} onChange={e => { const point = { ...navigator, y: Number(e.target.value) }; setNavigator(point); surface.current?.center(point); }}/></label></details></div></CardPanel>
  <div className={styles.canvas}>{kit&&tool==="place-kit"&&<div className="mb-2 flex flex-wrap items-center gap-2">
  <span>Place {kit.definition.name} ({kit.definition.document.width} by {kit.definition.document.height} cells)</span>

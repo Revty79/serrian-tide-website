@@ -124,7 +124,10 @@ async function main(){
         await fit(page);
         assert.equal(await page.getByLabel("Map style",{exact:true}).inputValue(),"illustrated");
         await fill(page,"land","Larkwater mainland",[[1060,1360],[1720,980],[2550,830],[3270,960],[3980,777],[5070,850],[5740,1170],[6270,1200],[6500,1670],[6940,2100],[6610,2790],[6150,2940],[5940,3350],[5350,3610],[4870,3360],[4590,3000],[4120,3310],[3800,3780],[3070,3830],[2380,3680],[1920,3240],[1450,3200],[1050,2750],[890,2120]]);
+        await fill(page,"shallows","Outer island shallows",[[6450,3270],[6720,2980],[7270,3000],[7630,3240],[7800,3550],[7640,3810],[7120,3900],[6710,3810]]);
         await fill(page,"land","Outer islands",[[6580,3260],[6820,3100],[7310,3170],[7580,3490],[7310,3720],[6960,3760],[6670,3610]]);
+        await fill(page,"jungle","Outer island canopy",[[6800,3340],[7030,3210],[7320,3310],[7420,3490],[7220,3600],[6950,3550]]);
+        await fill(page,"ice","North cape ice",[[1450,565],[1690,520],[1800,650],[1640,790],[1400,750]]);
         await fill(page,"mountains","North ridge",[[1650,1510],[2160,1210],[2730,1150],[3190,1250],[3880,1120],[4390,980],[4670,1160],[4510,1480],[3940,1640],[3330,1740],[2690,1680],[2160,1740]]);
         await fill(page,"snowy-peaks","High divide",[[2340,1295],[2720,1190],[3190,1320],[3830,1210],[4160,1110],[4400,1200],[4180,1400],[3770,1510],[3380,1450],[2900,1500],[2500,1460]]);
         await fill(page,"forest","Western broadleaf woods",[[1170,1950],[1680,1710],[2190,1810],[2660,1960],[2500,2330],[2790,2660],[2290,3090],[1820,2920],[1430,3020],[1250,2760]]);
@@ -133,6 +136,8 @@ async function main(){
         await fill(page,"lake","Lake Alder",[[2960,2140],[3220,1970],[3580,2010],[3800,2260],[3660,2460],[3510,2500],[3300,2430],[3040,2520],[2890,2380]]);
         await fill(page,"wetland","Alder estuary",[[3820,2910],[4170,2710],[4560,2770],[4740,3050],[4400,3240],[4110,3370],[3810,3300]]);
         await fill(page,"farmland","Valley farms",[[2650,2900],[2940,2630],[3260,2680],[3410,2870],[3220,3230],[2830,3210]]);
+        await fill(page,"cliffs","Southern sea cliffs",[[4970,3250],[5240,3300],[5510,3260],[5760,3170],[5650,3420],[5350,3520],[5100,3430]]);
+        await fill(page,"beach","Southwestern strand",[[1510,2980],[1830,3070],[2070,3240],[2200,3380],[1980,3310],[1800,3180],[1520,3140]]);
         await drawPath(page,"Shallow water","River Alder","River",[[3290,1620],[3250,1790],[3390,1860],[3350,2020],[3470,2390],[3630,2640],[3890,2740],[4140,2940],[4470,2940],[4610,3130]]);
         await drawPath(page,"Dirt","Westfell road","Road",[[2140,2130],[2630,2410],[2840,2530],[3200,2570],[3520,2610],[3820,2550],[4240,2460],[4700,2580],[5090,2740],[5660,2710]]);
         await page.screenshot({path:`${evidence}/01-world-illustrated.png`});
@@ -156,6 +161,12 @@ async function main(){
         await clickCell(page,2000,2750);
         assert.equal(await page.getByLabel("Geographic feature",{exact:true}).locator("option:checked").textContent(),"Westfell");
         await saveMap(page);
+        const worldMapId=await page.getByLabel("Open map",{exact:true}).inputValue();
+        const {rows:[savedWorld]}=await fixture.pool.query<{document:MapDocument}>("select document from world_pixel_map where id=$1",[worldMapId]);
+        const terrain=savedWorld.document.geography?.flatMap(feature=>feature.kind==="terrain"&&feature.illustration?[feature.illustration]:[])??[];
+        for(const kind of ["land","shallows","jungle","ice","mountains","snowy-peaks","forest","evergreen","dunes","lake","wetland","farmland","cliffs","beach"]){
+          assert.ok(terrain.some(feature=>feature===kind), `Saved terrain should include ${kind}.`);
+        }
         await openDisclosure(page,"Export or print map");
         await page.getByLabel("Map detail",{exact:true}).selectOption("overview");
         const [image]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download map image",exact:true}).click()]);
@@ -248,7 +259,7 @@ async function main(){
         assert.equal(converted.transition?.interiorFrame,undefined);
         assert.deepEqual(converted.points,originalLane.points);
         assert.deepEqual(errors,[]);
-        await writeFile(`${evidence}/native-receipt.json`,JSON.stringify({worldId,worldMap,regionalMap,localMap,worldDimensions:[8192,4608],outsideClicks:2,insideClicks:2,breadcrumbsAfterReload:true,roadMaterialAtFitAndDetail:true,pathArtworkRetainedPoints:true,sample,export:{format:metadata.format,width:metadata.width,height:metadata.height}},null,2));
+        await writeFile(`${evidence}/native-receipt.json`,JSON.stringify({worldId,worldMap,regionalMap,localMap,worldDimensions:[8192,4608],terrain:[...new Set(terrain)].sort(),outsideClicks:2,insideClicks:2,breadcrumbsAfterReload:true,roadMaterialAtFitAndDetail:true,pathArtworkRetainedPoints:true,sample,export:{format:metadata.format,width:metadata.width,height:metadata.height}},null,2));
       }catch(error){
         await page.screenshot({path:`${evidence}/native-failure.png`});
         await writeFile(`${evidence}/native-failure.txt`,`${error}\n${await page.locator("body").innerText()}`);

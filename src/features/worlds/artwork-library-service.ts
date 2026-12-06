@@ -127,19 +127,24 @@ export async function artworkRecipient(userId:string,collectionId:string,version
 
 /** Files are staged before a short database transaction. A failed transaction
  * cannot publish a half collection; unreferenced CAS files confer no authority. */
-function assertBundledArtworkNamespace(manifest: ArtworkPackage) {
+async function assertBundledArtworkNamespace(tx: WorldConnection, manifest: ArtworkPackage) {
   for(const art of manifest.assets){
     const bundled=bundledArtworkById(art.id);
-    if(bundled&&(!matchesBundledArtwork({id:art.id,version:art.version,...art.slicing})||art.file.sha256!==bundled.asset.file.sha256)){
+    if(!bundled) continue;
+    if(!matchesBundledArtwork({id:art.id,version:art.version,...art.slicing})||art.file.sha256!==bundled.asset.file.sha256){
       throw new WorldError("This asset ID belongs to built-in artwork. Use a distinct ID for different artwork or versions.",409);
     }
+    // A private record at a bundled ID can prevent a later database update
+    // from registering that ID. Keep any previously retained private record.
+    const [retained]=await tx.select({id:atlasAsset.id}).from(atlasAsset).where(eq(atlasAsset.id,art.id));
+    if(!retained) throw new WorldError(`${bundled.name} is a built-in collection. Choose it in Atlas when it is available on this server. A separate private package needs a different artwork ID.`,409);
   }
 }
 
 export async function previewArtworkImport(userId: string, requestId: string, manifestInput: unknown, files: ReadonlyMap<string, Buffer>, official: boolean, importOriginal: boolean) {
   z.uuid().parse(requestId); const preliminary = await actor(db, userId, true); await ready(db); if (official && !preliminary.admin) throw new WorldError("Only administrators can manage official artwork.", 403);
   const manifest = artworkPackage.parse(manifestInput);
-  assertBundledArtworkNamespace(manifest);
+  await assertBundledArtworkNamespace(db,manifest);
   if(manifest.version===2){if(!(await db.execute(sql`select 1 from pg_class where oid=to_regclass('public.world_pixel_construction_use')`)).rows.length)throw new WorldError("Construction libraries require the reviewed Atlas database update.",409);for(const d of manifest.constructions)for(const[hash,body]of Object.entries(d.bodies))if(worldContentHash(body)!==hash)throw new WorldError("A construction body failed its checksum.",400);}
 if(Buffer.byteLength(JSON.stringify(manifest))>ARTWORK_LIMITS.manifestBytes)throw new WorldError("Package metadata exceeds 2 MiB.",413);const expected = new Set(manifest.assets.flatMap(a => [a.file.path, ...(a.render ? [a.render.path] : [])]));
   if (files.size !== expected.size || [...files.keys()].some(name => !expected.has(name))) throw new WorldError("The archive must contain exactly the manifest's declared images.", 400);
@@ -191,7 +196,7 @@ async function licenseReview(tx: WorldTransaction, userId: string, asset: Packag
   await tx.insert(artworkLicenseReview).values({ assetId: asset.id, version: asset.version, sourceId, reviewRevision: revision, originalHash: asset.file.sha256, license: l });
 }
 async function installStage(tx: WorldTransaction, userId: string, stage: ArtworkStage, edited: ArtworkPackage, administrator:boolean) {
-  assertBundledArtworkNamespace(edited);
+  await assertBundledArtworkNamespace(tx,edited);
   const original = stage.manifest;
   if (edited.collection.id !== original.collection.id || edited.collection.version !== original.collection.version || edited.assets.length !== original.assets.length || worldContentHash(edited.dependencies) !== worldContentHash(original.dependencies)) throw new WorldError("Retain the preview's exact IDs, versions and dependencies. Prepare a new preview for changed image content.", 409);
   for (const a of edited.assets) { const p = original.assets.find(v => v.id === a.id); if (!p || worldContentHash({ file: a.file, render: a.render, width: a.width, height: a.height, slicing: a.slicing, version: a.version, kind:a.kind }) !== worldContentHash({ file: p.file, render: p.render, width: p.width, height: p.height, slicing: p.slicing, version: p.version, kind:p.kind })) throw new WorldError("Slicing or image content changed after preview. Validate a new preview before importing.", 409); }
