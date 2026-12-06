@@ -29,6 +29,7 @@ import { getCharacterEquipmentState } from "./equipment-state-actions";
 import { getCharacterItemChargeState } from "./item-charge-actions";
 import { CharacterFormPreviewViewer } from "./character-form-preview";
 import { CharacterSheet } from "./character-sheet";
+import { AppearancePanel } from "@/features/appearances/appearance-panel";
 import { CharacterPrintCenter } from "./character-print-center";
 import { useCharacterCreationRecovery } from "./use-character-creation-recovery";
 import type { StoredCreationAutosave } from "@/features/characters/character-creation-autosave";
@@ -443,6 +444,7 @@ export function CharacterEditor({
   const [equipmentState, setEquipmentState] = useState(initialEquipmentState);
   const [chargeState, setChargeState] = useState(initialChargeState);
   const [selectedRace, setSelectedRace] = useState(initialAggregate.selectedRace);
+  const [appearanceRaceNotice, setAppearanceRaceNotice] = useState(false);
 
   function acceptChargeState(next: CharacterItemChargeStateView) {
     const charges = new Map(next.instances.map((entry) => [entry.instanceId, entry.currentCharges]));
@@ -613,8 +615,10 @@ export function CharacterEditor({
     await preserveScroll(async () => {
       if (!value) {
         setSelectedRace(null);
+        if (draft.spriteAppearance?.document?.primary) setAppearanceRaceNotice(true);
         change((current) => ({
           ...current,
+          ...(current.spriteAppearance?.document ? { spriteAppearance: { ...current.spriteAppearance, document: { ...current.spriteAppearance.document, primary: null, forms: current.spriteAppearance.document.forms.map(form => ({ id: form.id, name: form.name, artwork: form.artwork })) } } } : {}),
           profile: { ...current.profile, raceId: null },
           skillAllocations: reconcileRacialSkillAnchors(current.skillAllocations, null, aggregate.skillRelationships, () => nextDraftId.current--, characterCampaignSkillAccess(aggregate)),
         }));
@@ -624,6 +628,8 @@ export function CharacterEditor({
       setFeedback(null);
       try {
         const race = await getAllowedRaceForCharacter(aggregate.character.id, Number(value), accessAsManager);
+        const changesBodyFamily = selectedRace?.spriteFoundation?.bodyFamily !== race.spriteFoundation?.bodyFamily;
+        if (changesBodyFamily && draft.spriteAppearance?.document?.primary) setAppearanceRaceNotice(true);
         setSelectedRace(race);
         change((current) => {
           const attributes = { ...current.attributes };
@@ -635,6 +641,7 @@ export function CharacterEditor({
             ...current,
             attributes,
             profile: { ...current.profile, raceId: race.race.id },
+            ...(current.spriteAppearance?.document && current.profile.raceId !== race.race.id ? { spriteAppearance: { ...current.spriteAppearance, document: { ...current.spriteAppearance.document, primary: changesBodyFamily ? null : current.spriteAppearance.document.primary, forms: current.spriteAppearance.document.forms.map(form => ({ id: form.id, name: form.name, artwork: form.artwork })) } } } : {}),
             skillAllocations: reconcileRacialSkillAnchors(current.skillAllocations, race, aggregate.skillRelationships, () => nextDraftId.current--, characterCampaignSkillAccess(aggregate)),
           };
         });
@@ -939,6 +946,11 @@ export function CharacterEditor({
         <section className="character-editor" role="tabpanel" id={`character-panel-${activeTab}`} aria-labelledby={`character-tab-${activeTab}`} tabIndex={0}>
           {godMode ? canOperateRuntime ? <aside className="character-admin-notice"><strong>G.O.D. administrative access is active.</strong><span>You may edit the full record even after Player creation is complete.</span></aside> : <aside className="character-admin-notice is-locked"><strong>Administrator record access is active.</strong><span>Live Campaign state is read-only. Only a G.O.D. who owns this Campaign can operate Health, Mana, effects, Equipment State, Item Charges, Items, or Abilities.</span></aside> : playerLocked ? <aside className="character-admin-notice is-locked"><strong>Character creation is complete.</strong><span>Identity, Attributes, starting Skills, Story, and starting Equipment are read-only.</span></aside> : null}
           {activeTab === "identity" ? <IdentityTab draft={draft} aggregate={aggregate} selectedRace={selectedRace} disabled={editorDisabled} godMode={godMode} raceLoading={raceLoading} onChange={change} onChooseRace={chooseRace} /> : null}
+          {activeTab === "appearance" && <>
+            {appearanceRaceNotice && <p role="status">The previous body doesn’t fit the new race. Choose a compatible sprite, or leave the appearance unassigned.</p>}
+            <AppearancePanel key={`${aggregate.character.id}:${aggregate.spriteAppearance?.revision ?? 0}`} actorId={viewerUserId} subject={{ kind: "character", id: aggregate.character.id }} disabled={saving || recoveryBusy || raceLoading || archivedNpc} draftFoundation={selectedRace?.spriteFoundation ?? null}
+              staged={playerLocked ? undefined : draft.spriteAppearance} onStage={playerLocked ? undefined : value => change(current => ({ ...current, spriteAppearance: value }))} />
+          </>}
           {activeTab === "attributes" && !playerLocked ? <AttributesTab draft={draft} aggregate={aggregate} race={selectedRace} disabled={editorDisabled} godMode={godMode} onSetAttribute={setAttribute} /> : null}
           {activeTab === "skills" && !playerLocked ? <SkillsTab draft={draft} aggregate={aggregate} race={selectedRace} disabled={editorDisabled} godMode={godMode} enforceCampaignTierLimits={enforceCampaignTierLimits} ranks={ranks} manaProfiles={manaProfiles} childrenByParent={childrenByParent} skillGroups={skillGroups} activeSkillGroup={activeSkillGroup} onSelectSkillGroup={(group) => void preserveScroll(() => setActiveSkillGroup(group))} onSetSkillPoints={setSkillPoints} onShowDescription={(skill) => void preserveScroll(() => setDescribedSkill(skill))} /> : null}
           {activeTab === "story" ? <StoryTab draft={draft} disabled={editorDisabled} onChange={change} /> : null}
@@ -948,7 +960,7 @@ export function CharacterEditor({
             <ActiveManaPanel mana={activeMana} disabled={dirty || saving || recoveryBusy || archivedNpc} onManaChange={setActiveMana} />
             <ActiveEffectsPanel state={activeEffects} godMode={canOperateRuntime} disabled={dirty || saving || recoveryBusy || archivedNpc} skillOptions={aggregate.skillCatalog.filter(({ archived }) => !archived).map(({ id, name }) => ({ id, name }))} movementModes={selectedRace?.movementModes.map(({ movementMode }) => movementMode) ?? []} onChange={setActiveEffects} />
           </> : null}
-          {activeTab === "attributes" || activeTab === "skills" || activeTab === "equipment" ? <CharacterSheet onInventoryVersionChange={(version) => { setAggregate(current => ({ ...current, profile: { ...current.profile, commerceVersion: version } })); setDraft(current => ({ ...current, expectedCommerceVersion: version })); }} section={activeTab} showAttributeTable={playerLocked} showSkillTable={playerLocked} aggregate={aggregate} draft={draft} selectedRace={selectedRace} activeHealth={activeHealth} onActiveHealthChange={setActiveHealth} activeMana={activeMana} onActiveManaChange={setActiveMana} activeManaDisabled={dirty || saving || recoveryBusy} itemUseDisabled={dirty || saving || recoveryBusy || itemUseTimingBlocked || !canOperateRuntime} itemUseDisabledReason={!canOperateRuntime ? "Live Campaign state is read-only for administrators who do not own this Campaign as a G.O.D." : itemUseTimingBlocked ? "G.O.D. TIMING RULING REQUIRED: direct Item use is unavailable while Initiative is active." : undefined} onItemUseComplete={refreshAfterRuntimeMutation} onDerivedAbilityChange={refreshAfterRuntimeMutation} activeEffects={activeEffects} onActiveEffectsChange={setActiveEffects} equipmentState={equipmentState} onEquipmentStateChange={setEquipmentState} equipmentStateDisabled={dirty || saving || recoveryBusy} chargeState={chargeState} onChargeStateChange={acceptChargeState} chargeStateDisabled={dirty || saving || recoveryBusy} godMode={godMode} canOperateRuntime={canOperateRuntime} /> : null}
+          {activeTab === "attributes" || activeTab === "skills" || activeTab === "equipment" ? <CharacterSheet viewerUserId={viewerUserId} onInventoryVersionChange={(version) => { setAggregate(current => ({ ...current, profile: { ...current.profile, commerceVersion: version } })); setDraft(current => ({ ...current, expectedCommerceVersion: version })); }} section={activeTab} showAttributeTable={playerLocked} showSkillTable={playerLocked} aggregate={aggregate} draft={draft} selectedRace={selectedRace} activeHealth={activeHealth} onActiveHealthChange={setActiveHealth} activeMana={activeMana} onActiveManaChange={setActiveMana} activeManaDisabled={dirty || saving || recoveryBusy} itemUseDisabled={dirty || saving || recoveryBusy || itemUseTimingBlocked || !canOperateRuntime} itemUseDisabledReason={!canOperateRuntime ? "Live Campaign state is read-only for administrators who do not own this Campaign as a G.O.D." : itemUseTimingBlocked ? "G.O.D. TIMING RULING REQUIRED: direct Item use is unavailable while Initiative is active." : undefined} onItemUseComplete={refreshAfterRuntimeMutation} onDerivedAbilityChange={refreshAfterRuntimeMutation} activeEffects={activeEffects} onActiveEffectsChange={setActiveEffects} equipmentState={equipmentState} onEquipmentStateChange={setEquipmentState} equipmentStateDisabled={dirty || saving || recoveryBusy} chargeState={chargeState} onChargeStateChange={acceptChargeState} chargeStateDisabled={dirty || saving || recoveryBusy} godMode={godMode} canOperateRuntime={canOperateRuntime} /> : null}
           {activeTab === "equipment" && equipmentContent ? <details className="character-equipment-disclosure"><summary>Weapon Checks</summary>{equipmentContent}</details> : null}
           {!godMode && !playerLocked && !readiness.ready && readiness.issues.length ? <aside className="character-issues"><h3>Before this Character is ready</h3><ul>{readiness.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></aside> : null}
         </section>
@@ -963,6 +975,7 @@ export function CharacterEditor({
 
 function tabStatus(tab: CharacterCreationTab, readiness: CharacterReadiness) {
   if (tab === "identity") return readiness.identityComplete && readiness.raceComplete;
+  if (tab === "appearance") return false;
   if (tab === "attributes") return readiness.attributesComplete;
   if (tab === "skills") return readiness.skillsComplete;
   if (tab === "story") return readiness.storyComplete;

@@ -16,7 +16,7 @@ export default async function CreatureNpcPage({
 }: {
   params: Promise<{ npcId: string }>;
 }) {
-  await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
+  const { session } = await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
   const { npcId } = await params;
   const id = Number(npcId);
   if (!Number.isInteger(id) || id <= 0) redirect("/heavens/npcs");
@@ -34,5 +34,5 @@ export default async function CreatureNpcPage({
     getCharacterItemChargeState(id).catch(() => null),
   ]);
   if (!activeHealth || !activeEffects || !equipmentState || !chargeState) redirect("/heavens/npcs");
-  return <CreatureNpcWorkspace initialDraft={draft} initialActiveHealth={activeHealth} initialActiveEffects={activeEffects} initialEquipmentState={equipmentState} initialChargeState={chargeState} canOperateRuntime={capabilities.canOperateRuntime} />;
+  return <CreatureNpcWorkspace actorId={session.user.id} initialDraft={draft} initialActiveHealth={activeHealth} initialActiveEffects={activeEffects} initialEquipmentState={equipmentState} initialChargeState={chargeState} canOperateRuntime={capabilities.canOperateRuntime} />;
 }

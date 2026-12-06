@@ -1,4 +1,5 @@
 "use client";
+import { AppearancePanel } from "@/features/appearances/appearance-panel";
 import { IndividualEvolutionHistory } from "../individual-evolution-history";
 
 import Link from "next/link";
@@ -69,9 +70,11 @@ function messageFrom(error: unknown, fallback: string): string {
 export function NpcWorkspace({
   campaigns,
   isAdmin,
+  actorId,
 }: {
   campaigns: NpcCampaignSummary[];
   isAdmin: boolean;
+  actorId: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -449,6 +452,7 @@ export function NpcWorkspace({
         <span>Upgrade is one-way. It preserves this record and opens the full editor.</span>
         <div><button type="button" disabled={busy || simpleDraft.status === "archived"} onClick={() => void saveSimple()}>{busy ? "Working…" : "Save Simple NPC"}</button><button type="button" disabled={busy || simpleDraft.status === "archived"} onClick={() => void upgradeSimple()}>Upgrade to Detailed</button></div>
       </footer>
+      <AppearancePanel key={simpleDraft.id} actorId={actorId} subject={{ kind: "character", id: simpleDraft.id }} disabled={busy || simpleDraft.status === "archived"} />
       {simpleDraft.npcKind === "creature" && simpleDraft.ownerCharacterId !== null ? <><CompanionDispositionEditor key={`${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /><CompanionProfileEditor key={`profile-${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /></> : simpleDraft.npcKind === "creature" ? <UnownedCompanionInspector key={simpleDraft.id} creatureCharacterId={simpleDraft.id} /> : null}
     </section> : null}
 

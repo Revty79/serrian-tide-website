@@ -1,0 +1,3 @@
+Built-in ImageGen edit. Alpha correction after the starter composition showed the old pale backdrop. Source SHA-256 510516dbbe42c0519cf989c04a0acb2adc3a73b84c77289b890205225c5dee5b.
+
+Prepare this existing three-cell pixel sprite sheet for transparent game use. Keep the complete orc and the two isolated facial-hair designs in their current positions and preserve their precise dark pixel edges and colors. Remove the pale backdrop entirely with true alpha=0, including the full spaces inside the beard outlines and between the moustache and chin pieces. No pavement, rings, glow, drop shadows, translucent white haze, checkerboard textures, text or added objects. The final result is the exact three original sprites as transparent hard-edged cutouts.

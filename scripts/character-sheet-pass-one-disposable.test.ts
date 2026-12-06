@@ -162,7 +162,7 @@ test("Shared character sheet: real actions, owner controls, player totals, print
       assert.deepEqual(errors, []);
       return;
     }
-    const tabs = ["Identity","Attributes","Skills & Abilities","Story & Personality","Equipment"];
+    const tabs = ["Identity","Appearance","Attributes","Skills & Abilities","Story & Personality","Equipment"];
     async function checkTabs(page: Page, owner: boolean) {
       assert.deepEqual(await page.getByRole("tab").allTextContents(), owner ? [...tabs,"G.O.D."] : tabs);
       assert.equal(await page.getByRole("tablist").count(),1);

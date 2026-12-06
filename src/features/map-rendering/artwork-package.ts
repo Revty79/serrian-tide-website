@@ -2,6 +2,7 @@ import { MAP_FAMILIES } from "./map-family";
 import { z } from "zod";
 import {constructionDefinition} from "./map-construction-library";
 import {matchesBundledArtwork} from "./bundled-artwork";
+import {spriteArtwork} from "../appearances/sprite-artwork";
 
 export const ARTWORK_LIMITS = Object.freeze({ packageBytes: 64 * 1024 * 1024, manifestBytes: 2 * 1024 * 1024, files: 129, assets: 64, imageBytes: 8 * 1024 * 1024, pixels: 16777216, frameCount: 4096, ownerBytes: 256 * 1024 * 1024,ownerMetadataBytes:64*1024*1024,ownerOperations:4096 });
 const label = z.string().trim().min(1).max(160).regex(/^[^\u0000-\u001f]*$/), note = z.string().max(12000).regex(/^[^\u0000]*$/), tags = z.array(label).max(64), version = z.number().int().min(1).max(1000000), hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -37,8 +38,38 @@ export const artworkPackageV2=z.object({format:z.literal("serrian-artwork-packag
  for(const d of p.constructions)for(const art of d.document.artwork)if(art.id!=="starter"&&!matchesBundledArtwork(art)&&!p.assets.some(a=>a.id===art.id&&a.version===art.version&&a.slicing.framePixels===art.framePixels&&a.slicing.columns===art.columns&&a.slicing.rows===art.rows))issue("Every construction pins built-in artwork or exact artwork included in this package.");
  for(const a of p.assets)if(a.autotiles.some(t=>t.interiorFrame!==undefined&&t.interiorFrame>=a.frames.length))issue("A transition interior must belong to its sheet.");
 });
-export const artworkPackage=z.union([artworkPackageV1,artworkPackageV2]);
-export type ArtworkPackage = (Omit<z.infer<typeof artworkPackageV1>,"assets"> & {assets:PackageAsset[]})|z.infer<typeof artworkPackageV2>;
-export type PackageAsset = z.infer<typeof packageAssetV2>;
+export const packageSprite = packageAssetBase.extend({
+  kind: z.literal("object-sheet"),
+  families: z.array(z.enum(MAP_FAMILIES)).min(1).max(MAP_FAMILIES.length),
+  autotiles: z.tuple([]),
+  animations: z.tuple([]),
+  sprite: spriteArtwork,
+}).superRefine((asset, context) => {
+  validateAsset(asset, context);
+  const count = asset.slicing.columns * asset.slicing.rows;
+  if (count > 64 || asset.sprite.clips.some(clip => clip.frames.some(frame => frame >= count))) {
+    context.addIssue({ code: "custom", message: "Use up to 64 frames and select animation frames inside the sheet.", path: ["sprite", "clips"] });
+  }
+  if (!/\.(png|webp)$/.test(asset.file.path)) {
+    context.addIssue({ code: "custom", message: "Use a transparent PNG or WebP for a sprite.", path: ["file"] });
+  }
+});
+export const artworkPackageV3 = z.strictObject({
+  format: z.literal("serrian-artwork-package"), version: z.literal(3), collection: artworkPackageV1.shape.collection,
+  assets: z.array(packageSprite).min(1).max(64), dependencies: artworkPackageV1.shape.dependencies,
+}).superRefine((p, context) => {
+  const paths = p.assets.flatMap(a => [a.file.path, ...(a.render ? [a.render.path] : [])]);
+  if (new Set(p.assets.map(a => a.id)).size !== p.assets.length || new Set(paths).size !== paths.length) {
+    context.addIssue({ code: "custom", message: "Use a distinct stable asset ID and filenames for every sprite." });
+  }
+  if (p.dependencies.some(d => !p.assets.some(a => a.id === d.assetId && a.version === d.version))) {
+    context.addIssue({ code: "custom", message: "Include each exact dependency with the portable sprite collection." });
+  }
+});
+export const artworkPackage=z.union([artworkPackageV1,artworkPackageV2,artworkPackageV3]);
+export type PackageAsset = z.infer<typeof packageAssetV2> & { sprite?: z.infer<typeof spriteArtwork> };
+export type ArtworkPackage = (
+  Omit<z.infer<typeof artworkPackageV1>,"assets"> | Omit<z.infer<typeof artworkPackageV2>,"assets"> | Omit<z.infer<typeof artworkPackageV3>,"assets">
+) & { assets: PackageAsset[] };
 export type ArtworkLicense = z.infer<typeof artworkLicense>;
-export const ARTWORK_PACKAGE_SPEC = { format: "serrian-artwork-package", version: 2, previousVersions: [1], constructionExample: "/atlas-v2/packages/construction-example-v2.zip", manifest: "manifest.json", images: "images/<name>.png, .webp or .jpg", limits: ARTWORK_LIMITS, capabilities: { kinds: ["tile-sheet", "object-sheet"], animation: "explicit sheet frame sequences", autotiles: "16 cardinal-neighbor masks in N=1,E=2,S=4,W=8 order", extensions: "Version 2 adds exact pinned constructions (kits/templates), continental artwork and explicit wide-path interiors. Version 1 remains byte exact; unknown fields fail closed." }, authority: "Packages never grant administrator status, official publication, asset ownership or recipient entitlements. Existing IDs require the same owner and exact immutable version bytes. Import preview and publication are separate authorized actions." };
+export const ARTWORK_PACKAGE_SPEC = { format: "serrian-artwork-package", version: 3, previousVersions: [1, 2], constructionExample: "/atlas-v2/packages/construction-example-v2.zip", manifest: "manifest.json", images: "images/<name>.png, .webp or .jpg", limits: ARTWORK_LIMITS, capabilities: { kinds: ["tile-sheet", "object-sheet"], animation: "explicit sheet frame sequences", autotiles: "16 cardinal-neighbor masks in N=1,E=2,S=4,W=8 order", extensions: "Version 2 supports pinned Atlas construction. Version 3 supports transparent sprites, independent directions and movement sequences, and compatible appearance layers. Historical packages retain their exact format." }, authority: "Packages never grant administrator status, official publication, asset ownership or recipient entitlements. Existing IDs require the same owner and exact immutable version bytes. Import preview and publication are separate authorized actions." };

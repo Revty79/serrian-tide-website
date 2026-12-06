@@ -1,0 +1,2946 @@
+{
+  "format": "serrian-artwork-package",
+  "version": 3,
+  "collection": {
+    "id": "66a86de5-3e79-4b9c-af56-85c97d33eb69",
+    "version": 1,
+    "name": "Serrian Tide starter sprites",
+    "description": "Original character, creature and modular appearance artwork from the Serrian Tide project.",
+    "genres": [
+      "fantasy",
+      "modern",
+      "science-fiction"
+    ],
+    "tags": [
+      "sprites",
+      "starter"
+    ]
+  },
+  "assets": [
+    {
+      "id": "bc0959b4-1813-400b-a4a1-1a74122d8c7d",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Indigo surveyor",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/indigo-surveyor.png",
+        "sha256": "111f98472ad6d9aa3a65802eebfbe67a7a1c46a6d253b1e36703758d52383f1b",
+        "bytes": 10595
+      },
+      "render": {
+        "path": "images/bc0959b4-1813-400b-a4a1-1a74122d8c7d-v1-render.png",
+        "sha256": "63372c4c6ada3c50b0edaa2fc9cd7ec61bf635ccba1f0bc0b3f46ee34d015067",
+        "bytes": 10593
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Indigo surveyor, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "indigo-surveyor-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.4923076923076923,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "02de5200-7ec5-4fe0-a27d-85df49cb45f4",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Silverbough wayfinder",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "elflike",
+        "original"
+      ],
+      "file": {
+        "path": "images/silverbough.png",
+        "sha256": "c8c7bc7fe5d18c1d7358c9e52ed49d078ede1a87a20304319bf9d87da4c8845b",
+        "bytes": 12731
+      },
+      "render": {
+        "path": "images/02de5200-7ec5-4fe0-a27d-85df49cb45f4-v1-render.png",
+        "sha256": "3d63cd33d4413a0f7c75914c55ffdeccc69e565b8be1c525bab528e3034f1a05",
+        "bytes": 12731
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Silverbough wayfinder, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "elflike",
+        "alignment": "silverbough-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.5384615384615385,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "db684115-eea7-4f09-a68c-e5c1555216ec",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Copper forgekeeper",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "stocky",
+        "original"
+      ],
+      "file": {
+        "path": "images/copper-forgekeeper.png",
+        "sha256": "c1a05a20a3a35b87657245e80134f360524f337ccb48c9e3578a358fbda51cd9",
+        "bytes": 11431
+      },
+      "render": {
+        "path": "images/db684115-eea7-4f09-a68c-e5c1555216ec-v1-render.png",
+        "sha256": "0246b433ffae50444c0a4bee794e531b62397ed720b7cc0a2d1b5a34961129d0",
+        "bytes": 11431
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Copper forgekeeper, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "stocky",
+        "alignment": "copper-forgekeeper-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.2461538461538462,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "22ed7f9c-62bd-4ee6-afc0-8f222c502548",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Lynx caravan scout",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "bestial",
+        "original"
+      ],
+      "file": {
+        "path": "images/lynx-scout.png",
+        "sha256": "13d4a793faa5b275ce04a3b6f13294034e4fcf771d45180a75854bf3909efaea",
+        "bytes": 11347
+      },
+      "render": {
+        "path": "images/22ed7f9c-62bd-4ee6-afc0-8f222c502548-v1-render.png",
+        "sha256": "6baa0b9ab4e2939ca6362caef02dacfd45328357b5cbacc6ae946771f05843d9",
+        "bytes": 11346
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Lynx caravan scout, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "bestial",
+        "alignment": "lynx-scout-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.5384615384615385,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "75d12510-af48-4303-a474-f18e7624a0d6",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Rivercoil traveler",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "serpentine",
+        "original"
+      ],
+      "file": {
+        "path": "images/rivercoil.png",
+        "sha256": "57cd4db916091a5eb86a7507814166fab73ddcf66424f42c4af5cd2da69b6418",
+        "bytes": 12253
+      },
+      "render": {
+        "path": "images/75d12510-af48-4303-a474-f18e7624a0d6-v1-render.png",
+        "sha256": "87bc89ca57d93574a2c3c041d6b5a45af3710d27890bb29efff3590c4b5fee31",
+        "bytes": 12253
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Rivercoil traveler, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "serpentine",
+        "alignment": "rivercoil-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.4461538461538461,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "652a309c-b501-4505-a41c-d99bb9eefdfd",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Amber primate surveyor",
+      "genres": [
+        "fantasy",
+        "travel"
+      ],
+      "tags": [
+        "primate",
+        "original"
+      ],
+      "file": {
+        "path": "images/amber-primate.png",
+        "sha256": "10a4462a8944382ac846e3b79bb5b19646745d490c637c8e1f029eb5a01059ad",
+        "bytes": 15309
+      },
+      "render": {
+        "path": "images/652a309c-b501-4505-a41c-d99bb9eefdfd-v1-render.png",
+        "sha256": "212c536cc85d59fe234c6fcb567f5277112678dd6202345c06fefa7132306e31",
+        "bytes": 15309
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Amber primate surveyor, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/body-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "primate",
+        "alignment": "amber-primate-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.2923076923076924,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "1650f920-5456-4caf-a5a3-2430f1deabe8",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Bronze draconic wayfarer",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "draconic",
+        "original"
+      ],
+      "file": {
+        "path": "images/bronze-draconic-walk.png",
+        "sha256": "1867b86da8656730f110f2d77f77d1f99d902abec3ed6de4becc4a29749089d2",
+        "bytes": 159979
+      },
+      "render": {
+        "path": "images/1650f920-5456-4caf-a5a3-2430f1deabe8-v1-render.png",
+        "sha256": "f543dba860c837221de53b76084bb5a35190c24fa64761e402b6a0494dff8a84",
+        "bytes": 160616
+      },
+      "width": 384,
+      "height": 512,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 3,
+        "rows": 4,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Bronze draconic wayfarer, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Bronze draconic wayfarer, pose 2",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Bronze draconic wayfarer, pose 3",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 3,
+          "name": "Bronze draconic wayfarer, pose 4",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Bronze draconic wayfarer, pose 5",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 5,
+          "name": "Bronze draconic wayfarer, pose 6",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 6,
+          "name": "Bronze draconic wayfarer, pose 7",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Bronze draconic wayfarer, pose 8",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 8,
+          "name": "Bronze draconic wayfarer, pose 9",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 9,
+          "name": "Bronze draconic wayfarer, pose 10",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 10,
+          "name": "Bronze draconic wayfarer, pose 11",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        },
+        {
+          "index": 11,
+          "name": "Bronze draconic wayfarer, pose 12",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/draconic-walk.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "draconic",
+        "alignment": "draconic-traveler-v1",
+        "locomotion": "walk",
+        "visualWidth": 1.2,
+        "visualHeight": 1.45,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          },
+          {
+            "direction": "south",
+            "motion": "move",
+            "frames": [
+              1,
+              0,
+              2,
+              0
+            ],
+            "milliseconds": 145
+          },
+          {
+            "direction": "west",
+            "motion": "idle",
+            "frames": [
+              3
+            ],
+            "milliseconds": 180
+          },
+          {
+            "direction": "west",
+            "motion": "move",
+            "frames": [
+              4,
+              3,
+              5,
+              3
+            ],
+            "milliseconds": 145
+          },
+          {
+            "direction": "east",
+            "motion": "idle",
+            "frames": [
+              6
+            ],
+            "milliseconds": 180
+          },
+          {
+            "direction": "east",
+            "motion": "move",
+            "frames": [
+              7,
+              6,
+              8,
+              6
+            ],
+            "milliseconds": 145
+          },
+          {
+            "direction": "north",
+            "motion": "idle",
+            "frames": [
+              9
+            ],
+            "milliseconds": 180
+          },
+          {
+            "direction": "north",
+            "motion": "move",
+            "frames": [
+              10,
+              9,
+              11,
+              9
+            ],
+            "milliseconds": 145
+          }
+        ],
+        "kind": "body"
+      }
+    },
+    {
+      "id": "ddb3815c-5811-46a8-ab2f-69b79d1c4873",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Wolf",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "quadruped",
+        "original"
+      ],
+      "file": {
+        "path": "images/wolf.png",
+        "sha256": "818fa37bef419291ebed20d41660aa94864f7f754f40ecf18b040ea0174fca39",
+        "bytes": 12067
+      },
+      "render": {
+        "path": "images/ddb3815c-5811-46a8-ab2f-69b79d1c4873-v1-render.png",
+        "sha256": "818fa37bef419291ebed20d41660aa94864f7f754f40ecf18b040ea0174fca39",
+        "bytes": 12067
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Wolf, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "quadruped",
+        "alignment": "wolf-v1",
+        "locomotion": "none",
+        "visualWidth": 1.35,
+        "visualHeight": 1.1,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Animal"
+      }
+    },
+    {
+      "id": "70922d4b-52f8-4d36-adba-2b6108dc0ce5",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Bandit lookout",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/bandit-lookout.png",
+        "sha256": "89216cf59ee1401f84ad4697d6f18163219785266186a1eceb5beae52e097817",
+        "bytes": 10539
+      },
+      "render": {
+        "path": "images/70922d4b-52f8-4d36-adba-2b6108dc0ce5-v1-render.png",
+        "sha256": "70c11a41b345e5593493bc5d7b71df48f7ed627a513b3da917c9fcb0031e46bb",
+        "bytes": 10539
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Bandit lookout, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "bandit-lookout-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Humanoid"
+      }
+    },
+    {
+      "id": "7a9d9d35-cbe4-43b9-ae37-b8b02872fa2b",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Grovehorn",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "quadruped",
+        "original"
+      ],
+      "file": {
+        "path": "images/grovehorn.png",
+        "sha256": "39b563dbe1e279cb09702762d80e2d3b5be9a400fd52a4c489b8dcd160d92c61",
+        "bytes": 27614
+      },
+      "render": {
+        "path": "images/7a9d9d35-cbe4-43b9-ae37-b8b02872fa2b-v1-render.png",
+        "sha256": "c9adbe54f7fef43248fcdb6ba3657d966ce73fbecc8f053fd0a7bf7d491b5e5b",
+        "bytes": 27614
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Grovehorn, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "quadruped",
+        "alignment": "grovehorn-v1",
+        "locomotion": "none",
+        "visualWidth": 2.5,
+        "visualHeight": 2.15,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Fantastic beast"
+      }
+    },
+    {
+      "id": "700aa3c7-2f52-4039-a4e7-7ebdb7a22e1c",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Smolderbat",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "flying",
+        "original"
+      ],
+      "file": {
+        "path": "images/smolderbat.png",
+        "sha256": "4e05af2d4b511b77993bb5e165792085fa014f5fc9553f3c60b73988dcb6af04",
+        "bytes": 15890
+      },
+      "render": {
+        "path": "images/700aa3c7-2f52-4039-a4e7-7ebdb7a22e1c-v1-render.png",
+        "sha256": "24cf6bfc3908c8da4490445b36ac3d8bc785c9d6744ea7f1db3b18ef82161ebc",
+        "bytes": 15890
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Smolderbat, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "flying",
+        "alignment": "smolderbat-v1",
+        "locomotion": "none",
+        "visualWidth": 1.95,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Fantastic beast"
+      }
+    },
+    {
+      "id": "ac10e981-a0ac-4b2a-a3a8-7196f3617765",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Cairncoil",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "quadruped",
+        "original"
+      ],
+      "file": {
+        "path": "images/cairncoil.png",
+        "sha256": "faa171ce9b1f0686e85ed25a1708e82bf19adc7de373a926d85336bbaff0953e",
+        "bytes": 22032
+      },
+      "render": {
+        "path": "images/ac10e981-a0ac-4b2a-a3a8-7196f3617765-v1-render.png",
+        "sha256": "cc6b6f3a873b0d7b1ec983dcb05e3046f1d05b80796157c8f7494e6d9794b033",
+        "bytes": 22033
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Cairncoil, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "quadruped",
+        "alignment": "cairncoil-v1",
+        "locomotion": "none",
+        "visualWidth": 1.55,
+        "visualHeight": 1.2,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Fantastic beast"
+      }
+    },
+    {
+      "id": "22045367-68da-4adb-ac81-8b1c7e5034a2",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Compasscarab",
+      "genres": [
+        "fantasy",
+        "modern"
+      ],
+      "tags": [
+        "unusual",
+        "original"
+      ],
+      "file": {
+        "path": "images/compasscarab.png",
+        "sha256": "e140ee615bcac125dbdce5da0e54105263a9dcaa8f44c8f6d67d85b4b81f52af",
+        "bytes": 11868
+      },
+      "render": {
+        "path": "images/22045367-68da-4adb-ac81-8b1c7e5034a2-v1-render.png",
+        "sha256": "361bee4da3a3b1d1cbf922447dd818078957d061fd1ea9693f1eb4b6278e8daa",
+        "bytes": 11869
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Compasscarab, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/creature-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "unusual",
+        "alignment": "compasscarab-v1",
+        "locomotion": "none",
+        "visualWidth": 1.3,
+        "visualHeight": 1.1,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete",
+        "creatureType": "Fantastic arthropod"
+      }
+    },
+    {
+      "id": "bd64d531-c170-41c7-a05e-d2d323ca6930",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Village gardener",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-gardener.png",
+        "sha256": "8b365c41c0a5f57f80f55cca2491695fd8f0bcf07a7566117709308aae413085",
+        "bytes": 11336
+      },
+      "render": {
+        "path": "images/bd64d531-c170-41c7-a05e-d2d323ca6930-v1-render.png",
+        "sha256": "9cba79cc620f03229f585865febb78e0e2266a2826d6f1a852fd836d27eb8983",
+        "bytes": 11336
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Village gardener, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-gardener-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "1c17b9b8-a350-4c7a-a2ea-553968260c91",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Market merchant",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-merchant.png",
+        "sha256": "2012323eb0bba8c944fb2053ae0a87e5e8651aa575b1e082fff630d99de193ad",
+        "bytes": 13339
+      },
+      "render": {
+        "path": "images/1c17b9b8-a350-4c7a-a2ea-553968260c91-v1-render.png",
+        "sha256": "41dbdd0a8076417db7f2132b70303cdb9fcbed1a3d2f45cd426bf1078092cf9c",
+        "bytes": 13339
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Market merchant, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-merchant-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "30b720ba-4cf8-4baf-a8b9-7307b1e78e20",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Gate guard",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-guard.png",
+        "sha256": "67e35404de27a200c835b671a7fa14a92ea4fd9f9241f7f4fd1c5bd8ebeffb7c",
+        "bytes": 11352
+      },
+      "render": {
+        "path": "images/30b720ba-4cf8-4baf-a8b9-7307b1e78e20-v1-render.png",
+        "sha256": "2896a22d0f4107b79ddd9806d0d6038b08cbad16ca4903dbf53559ad999c0395",
+        "bytes": 11352
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Gate guard, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-guard-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "fb8d91f4-9dc3-4d7e-a1ba-3ced6eb63a4f",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Coastal traveler",
+      "genres": [
+        "modern"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-traveler.png",
+        "sha256": "8ee10b80349ef35bae2ef1ce7f96d1fb6733663b7991d90f9049d61d301ec54a",
+        "bytes": 10828
+      },
+      "render": {
+        "path": "images/fb8d91f4-9dc3-4d7e-a1ba-3ced6eb63a4f-v1-render.png",
+        "sha256": "019a3b7a179e5689f564111e7c89e5456e639db5313416e3618096280b664134",
+        "bytes": 10828
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Coastal traveler, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-traveler-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "9d25e409-b5e6-4ac1-a42d-956b9cace911",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Station explorer",
+      "genres": [
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-explorer.png",
+        "sha256": "fbbd9473562ad7f0c1df5430ab7128af11808d4f069c4a697996bdcf8cc52218",
+        "bytes": 10547
+      },
+      "render": {
+        "path": "images/9d25e409-b5e6-4ac1-a42d-956b9cace911-v1-render.png",
+        "sha256": "1973f94823942727fefd41667bd7d4811c13c125d6078ea3f2dc2305f82593ff",
+        "bytes": 10545
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Station explorer, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-explorer-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "7b372561-2993-4671-a056-27f37197b5d4",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Civic official",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "humanoid",
+        "original",
+        "NPC preset"
+      ],
+      "file": {
+        "path": "images/npc-official.png",
+        "sha256": "4424242937bc9eec875a24d00293fdcf232b94ae74f856331da6cd0bcdafdb56",
+        "bytes": 10543
+      },
+      "render": {
+        "path": "images/7b372561-2993-4671-a056-27f37197b5d4-v1-render.png",
+        "sha256": "98cbf8bcb11ce4e031987961038fe28404d35375c1e0ca6a2d02391c94c33a7f",
+        "bytes": 10543
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Civic official, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/npc-study.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "npc-official-v1",
+        "locomotion": "none",
+        "visualWidth": 1.2,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "93e420c7-5f38-4a4c-aa66-8e81b3c75a9f",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Copper complexion",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Copper"
+      ],
+      "file": {
+        "path": "images/human-copper.png",
+        "sha256": "63fc6ef9875508c47fc50d63bc99093e7a5acefd5c01f920901cfa61a0adb8cf",
+        "bytes": 10713
+      },
+      "render": {
+        "path": "images/93e420c7-5f38-4a4c-aa66-8e81b3c75a9f-v1-render.png",
+        "sha256": "6ed7b2bc28967cd8592ae11637eb76e3a939f5cbf37d70fe11b96fc04a66d831",
+        "bytes": 10713
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Copper complexion, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Copper",
+        "kind": "body"
+      }
+    },
+    {
+      "id": "7396550a-08e4-44aa-ae53-20bc10d860b4",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Deep umber complexion",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Deep umber"
+      ],
+      "file": {
+        "path": "images/human-umber.png",
+        "sha256": "115b180d8c545cf01e60cf1c389e42cf545f0d1cfbad55b17b86788e0e74e580",
+        "bytes": 10416
+      },
+      "render": {
+        "path": "images/7396550a-08e4-44aa-ae53-20bc10d860b4-v1-render.png",
+        "sha256": "115b180d8c545cf01e60cf1c389e42cf545f0d1cfbad55b17b86788e0e74e580",
+        "bytes": 10416
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Deep umber complexion, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Deep umber",
+        "kind": "body"
+      }
+    },
+    {
+      "id": "5aecd64b-3265-406c-a6e0-33f12aaeed90",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Blue road tunic",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/human-blue-tunic.png",
+        "sha256": "7b7180e85de3aa43c71ebd620d1308199024a4eb12cea5c9f165382386538ee1",
+        "bytes": 4869
+      },
+      "render": {
+        "path": "images/5aecd64b-3265-406c-a6e0-33f12aaeed90-v1-render.png",
+        "sha256": "7b7180e85de3aa43c71ebd620d1308199024a4eb12cea5c9f165382386538ee1",
+        "bytes": 4869
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Blue road tunic, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "layer",
+        "component": "clothing"
+      }
+    },
+    {
+      "id": "69a7fdae-faef-4283-a5e0-cb5f89035040",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Olive bomber jacket",
+      "genres": [
+        "modern"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/human-bomber.png",
+        "sha256": "6e6070f6e0b708c7b4101be5a05ced4d77392242fbc997041dab8e478ff817aa",
+        "bytes": 4638
+      },
+      "render": {
+        "path": "images/69a7fdae-faef-4283-a5e0-cb5f89035040-v1-render.png",
+        "sha256": "6e6070f6e0b708c7b4101be5a05ced4d77392242fbc997041dab8e478ff817aa",
+        "bytes": 4638
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Olive bomber jacket, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "layer",
+        "component": "clothing"
+      }
+    },
+    {
+      "id": "5e658bf8-c60a-4c21-aaf9-92d401caba34",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Ivory expedition armor",
+      "genres": [
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/human-expedition-armor.png",
+        "sha256": "2806ea88a6c6eac6a96f15a89e41ea4dc317eb6540f5e052023dc18dca5cb303",
+        "bytes": 4367
+      },
+      "render": {
+        "path": "images/5e658bf8-c60a-4c21-aaf9-92d401caba34-v1-render.png",
+        "sha256": "0ff42247d2c4a2a65ede30c98314514507d04aff800dc993cfac7678c0b47b34",
+        "bytes": 4366
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Ivory expedition armor, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "layer",
+        "component": "armor"
+      }
+    },
+    {
+      "id": "abe5efcb-ba83-4df6-a244-fba68550b98d",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Copper swept hair",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Copper"
+      ],
+      "file": {
+        "path": "images/human-swept-hair.png",
+        "sha256": "abff4cf36e416753a595f2dfd3d40e1d04a3915de76772aea59315b92da89970",
+        "bytes": 1918
+      },
+      "render": {
+        "path": "images/abe5efcb-ba83-4df6-a244-fba68550b98d-v1-render.png",
+        "sha256": "abff4cf36e416753a595f2dfd3d40e1d04a3915de76772aea59315b92da89970",
+        "bytes": 1918
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Copper swept hair, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Copper",
+        "kind": "layer",
+        "component": "hair"
+      }
+    },
+    {
+      "id": "56446969-ab69-4b39-a2ed-49d8ad2d3afb",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Charcoal side braid",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Charcoal"
+      ],
+      "file": {
+        "path": "images/human-side-braid.png",
+        "sha256": "606d1dd274c307498396f6ee2da85e823e26fb6b3dead04fa6bdf9d1c35adb8b",
+        "bytes": 3810
+      },
+      "render": {
+        "path": "images/56446969-ab69-4b39-a2ed-49d8ad2d3afb-v1-render.png",
+        "sha256": "f7b35096eb3c982e2760b2cfb15224a44b442ece9e1cdb4a2afac2aa633ece8f",
+        "bytes": 3810
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Charcoal side braid, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Charcoal",
+        "kind": "layer",
+        "component": "hair"
+      }
+    },
+    {
+      "id": "41cd889f-316a-41e3-a076-3c647e673ef8",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Turquoise clasp",
+      "genres": [
+        "fantasy",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "original"
+      ],
+      "file": {
+        "path": "images/human-turquoise-clasp.png",
+        "sha256": "44eaa1c7327c7f19cb69e26f33886ca6a10878f768589ec23024100314c52be5",
+        "bytes": 816
+      },
+      "render": {
+        "path": "images/41cd889f-316a-41e3-a076-3c647e673ef8-v1-render.png",
+        "sha256": "44eaa1c7327c7f19cb69e26f33886ca6a10878f768589ec23024100314c52be5",
+        "bytes": 816
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Turquoise clasp, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/human-components-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "layer",
+        "component": "accessory"
+      }
+    },
+    {
+      "id": "608e12cb-3915-4bb9-a922-7ef3f3fab5ae",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Orc trail warden",
+      "genres": [
+        "fantasy"
+      ],
+      "tags": [
+        "orcish",
+        "original"
+      ],
+      "file": {
+        "path": "images/orc-trail-warden.png",
+        "sha256": "85cd1aac99883418a14ddcc264246a0b031d5e2b874ed00bffba9b6631ecb4c0",
+        "bytes": 13415
+      },
+      "render": {
+        "path": "images/608e12cb-3915-4bb9-a922-7ef3f3fab5ae-v1-render.png",
+        "sha256": "f19b214f16f7fd4062678590053c8bc051242468df8d45e8590ba76f3ab25d23",
+        "bytes": 13415
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Orc trail warden, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/orcs-and-facial-hair-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "orcish",
+        "alignment": "orc-trail-warden-v1",
+        "locomotion": "none",
+        "visualWidth": 1.25,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "kind": "complete"
+      }
+    },
+    {
+      "id": "cdceda2b-f125-474c-a974-fbc5eb916c69",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Close umber beard",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Umber"
+      ],
+      "file": {
+        "path": "images/human-umber-beard.png",
+        "sha256": "f1ef610c2342b12290acca26ed75ba260315c02704b7aeb44fa0234e3ac286ef",
+        "bytes": 781
+      },
+      "render": {
+        "path": "images/cdceda2b-f125-474c-a974-fbc5eb916c69-v1-render.png",
+        "sha256": "f1ef610c2342b12290acca26ed75ba260315c02704b7aeb44fa0234e3ac286ef",
+        "bytes": 781
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Close umber beard, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/orcs-and-facial-hair-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Umber",
+        "kind": "layer",
+        "component": "facial-hair"
+      }
+    },
+    {
+      "id": "df95a66c-13e1-4176-a386-155c0263081e",
+      "version": 1,
+      "kind": "object-sheet",
+      "name": "Copper moustache and beard",
+      "genres": [
+        "fantasy",
+        "modern",
+        "science-fiction"
+      ],
+      "tags": [
+        "humanoid",
+        "Copper"
+      ],
+      "file": {
+        "path": "images/human-copper-beard.png",
+        "sha256": "06848c715bd5606d10c610356f7dda5dd921f42d4bc1020c1f6a7080b4d315a5",
+        "bytes": 708
+      },
+      "render": {
+        "path": "images/df95a66c-13e1-4176-a386-155c0263081e-v1-render.png",
+        "sha256": "06848c715bd5606d10c610356f7dda5dd921f42d4bc1020c1f6a7080b4d315a5",
+        "bytes": 708
+      },
+      "width": 128,
+      "height": 128,
+      "slicing": {
+        "width": 128,
+        "height": 128,
+        "margin": 0,
+        "spacing": 0,
+        "columns": 1,
+        "rows": 1,
+        "framePixels": 128
+      },
+      "frames": [
+        {
+          "index": 0,
+          "name": "Copper moustache and beard, pose 1",
+          "category": "Sprites",
+          "subcategory": "Starter appearances",
+          "tags": [],
+          "footprint": [
+            1,
+            1
+          ],
+          "anchor": [
+            0.5,
+            0.875
+          ]
+        }
+      ],
+      "families": [
+        "tactical"
+      ],
+      "animations": [],
+      "autotiles": [],
+      "license": {
+        "creator": "Serrian Tide",
+        "copyright": "Serrian Tide project artwork",
+        "name": "Serrian Tide project artwork permission",
+        "url": "https://github.com/Revty79/serrian-tide-website",
+        "source": "Original ImageGen master and prompt retained in data/sprites/starter-v1/source/orcs-and-facial-hair-alpha.",
+        "cost": "no-cost",
+        "credits": "Original Serrian Tide production artwork. ImageGen master, transparent frames and portable metadata retained.",
+        "terms": "Approved for display, editing, player use and portable export within Serrian Tide projects. Reusable by the Serrian Tide project in other Serrian Tide products, including the standalone RPG Creator. The source and credit travel with an exported package.",
+        "display": true,
+        "modify": true,
+        "recipients": true,
+        "export": true
+      },
+      "sprite": {
+        "bodyFamily": "humanoid",
+        "alignment": "human-studio-front-v1",
+        "locomotion": "none",
+        "visualWidth": 1,
+        "visualHeight": 1.5,
+        "clips": [
+          {
+            "direction": "south",
+            "motion": "idle",
+            "frames": [
+              0
+            ],
+            "milliseconds": 180
+          }
+        ],
+        "palette": "Copper",
+        "kind": "layer",
+        "component": "facial-hair"
+      }
+    }
+  ],
+  "dependencies": []
+}

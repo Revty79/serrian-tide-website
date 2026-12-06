@@ -11,12 +11,15 @@ import {
   type PlayerCampaignSummary,
 } from "@/app/characters/actions";
 import { generateCompleteRandomCharacter } from "@/app/realms/characters/random-actions";
+import { SavedAppearance } from "@/features/appearances/appearance-panel";
 
 export function RealmsDashboard({
   initialCampaigns,
+  actorId,
   username,
 }: {
   initialCampaigns: PlayerCampaignSummary[];
+  actorId: string;
   username: string;
 }) {
   const router = useRouter();
@@ -131,6 +134,7 @@ export function RealmsDashboard({
             <label><span>Character</span><select value={characterId} disabled={!campaignId || loadingCharacters} onChange={(event) => { setCharacterId(event.target.value); setRandomChoiceOpen(false); }}><option value="">{!campaignId ? "Select a Campaign First" : loadingCharacters ? "Reading Characters…" : "No Character Selected"}</option>{characters.map((character) => <option key={character.id} value={character.id}>{character.name}{character.creationCompletedAt ? "" : " · Creation Incomplete"}</option>)}</select></label>
           </div>
           <div className="realms-character-create">
+            {selectedCharacter && <SavedAppearance key={selectedCharacter.id} actorId={actorId} subject={{ kind: "character", id: selectedCharacter.id }} thumbnail />}
             <div className="realms-character-create__buttons">
               <button type="button" disabled={!selectedCharacter} onClick={openSelectedCharacter}>Open Character Editor</button>
               <button

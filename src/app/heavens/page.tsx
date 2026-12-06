@@ -103,6 +103,7 @@ export default async function HeavensPage({
             </p>
           </div>
           <HeavensCampaignControl
+            actorId={session.user.id}
             campaigns={campaigns}
             initialCampaignId={initialCampaignId}
             initialPlayerUserId={query.player ?? null}

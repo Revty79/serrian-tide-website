@@ -59,6 +59,7 @@ import { DerivedAbilityPanel } from "./derived-ability-panel";
 import { CharacterSpecialAbilityReference } from "@/features/special-abilities/character-reference";
 
 type Props = {
+  viewerUserId: string;
   onInventoryVersionChange: (version: number) => void;
   aggregate: CharacterAggregate;
   draft: CharacterDraft;
@@ -112,7 +113,7 @@ function displayEncumbrance(
     : measured;
 }
 
-export function CharacterSheet({ onInventoryVersionChange, aggregate, draft, selectedRace, section, showAttributeTable = true, showSkillTable = true, activeHealth, onActiveHealthChange, activeMana, onActiveManaChange, activeManaDisabled, itemUseDisabled, itemUseDisabledReason, onItemUseComplete, onDerivedAbilityChange, activeEffects, onActiveEffectsChange, equipmentState, onEquipmentStateChange, equipmentStateDisabled, chargeState, onChargeStateChange, chargeStateDisabled, godMode, canOperateRuntime }: Props) {
+export function CharacterSheet({ viewerUserId, onInventoryVersionChange, aggregate, draft, selectedRace, section, showAttributeTable = true, showSkillTable = true, activeHealth, onActiveHealthChange, activeMana, onActiveManaChange, activeManaDisabled, itemUseDisabled, itemUseDisabledReason, onItemUseComplete, onDerivedAbilityChange, activeEffects, onActiveEffectsChange, equipmentState, onEquipmentStateChange, equipmentStateDisabled, chargeState, onChargeStateChange, chargeStateDisabled, godMode, canOperateRuntime }: Props) {
   const [companionRevision, setCompanionRevision] = useState(0);
   async function refreshAfterItemUse() {
     await onItemUseComplete();
@@ -340,7 +341,7 @@ export function CharacterSheet({ onInventoryVersionChange, aggregate, draft, sel
         </> : null}
           <section className="character-sheet__section character-sheet__health">
             <div className="character-sheet__section-heading"><p>BODY TARGET</p><h3>Health & Hit Locations</h3></div>
-            <CharacterHitLocationChart totalHp={hp} anatomy={resolveRaceHealthAnatomy(draft.attributes.CON, draft.profile.hpMultiplierSteps, selectedRace?.race.anatomy)} />
+            <CharacterHitLocationChart totalHp={hp} anatomy={resolveRaceHealthAnatomy(draft.attributes.CON, draft.profile.hpMultiplierSteps, selectedRace?.race.anatomy)} subject={{ actorId: viewerUserId, characterId: aggregate.character.id }} />
           </section>
 
       </> : null}

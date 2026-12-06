@@ -197,21 +197,26 @@ function drawTable(p: Painter, table: Table, box: Box, layout: TableLayout) {
   });
 }
 
-function drawBob(p: Painter, data: PaperCharacterData, box: Box, headingHeight: number) {
+function drawBob(p: Painter, data: PaperCharacterData, box: Box, headingHeight: number, portrait?: PDFImage) {
   p.region("Hit Locations", box); p.rect(box, PAPER); p.heading("Hit Locations", { ...box, height: headingHeight });
   const scale = Math.min((box.width * .57) / 420, (box.height - headingHeight - 20) / 610);
   const x = box.x + 2, top = box.top + headingHeight + 4;
   const circle = (cx: number, cy: number, radius: number, fill?: ReturnType<typeof rgb>) => p.page.drawCircle({ x: x + cx * scale, y: p.height - top - cy * scale, size: radius * scale, color: fill, borderColor: p.ink, borderWidth: .75 });
-  circle(210, 62, 46);
-  for (const path of BODY_SHOT_BOB_PATHS) p.page.drawSvgPath(path, { x, y: p.height - top, scale, borderColor: p.ink, borderWidth: 5 });
-  for (const [result, target] of Object.entries(BODY_SHOT_BOB_TARGETS)) {
-    circle(target.x, target.y, 25, p.paper);
-    const size = 36 * scale, textWidth = p.fonts.regular.widthOfTextAtSize(result, size);
-    p.page.drawText(result, { x: x + target.x * scale - textWidth / 2, y: p.height - top - (target.y + 12) * scale, size, font: p.fonts.regular, color: p.ink });
+  if (portrait) {
+    const size = portrait.scaleToFit(box.width * .57, box.height - headingHeight - 20);
+    p.page.drawImage(portrait, { x: x + (box.width * .57 - size.width) / 2, y: p.height - top - size.height, ...size });
+  } else {
+    circle(210, 62, 46);
+    for (const path of BODY_SHOT_BOB_PATHS) p.page.drawSvgPath(path, { x, y: p.height - top, scale, borderColor: p.ink, borderWidth: 5 });
+    for (const [result, target] of Object.entries(BODY_SHOT_BOB_TARGETS)) {
+      circle(target.x, target.y, 25, p.paper);
+      const size = 36 * scale, textWidth = p.fonts.regular.widthOfTextAtSize(result, size);
+      p.page.drawText(result, { x: x + target.x * scale - textWidth / 2, y: p.height - top - (target.y + 12) * scale, size, font: p.fonts.regular, color: p.ink });
+    }
   }
   const keyBox = { x: box.x + box.width * .59, top: top - 2, width: box.width * .41 - 2, height: box.height - headingHeight - 8 };
   p.text(data.health.anatomy.hitLocations.map(hit => `${hit.result} - ${hit.name}`).join("\n"), keyBox, 7.5, false, "left", 7.5);
-  p.text(data.health.anatomy.kind === "humanoid" ? "Body Shot Bob" : "Body Shot Bob\nHumanoid reference", { x, top: box.top + box.height - (data.health.anatomy.kind === "humanoid" ? 12 : 23), width: box.width * .59, height: 24 }, 7.5, false, "center", 7.5);
+  p.text(portrait ? "Saved appearance" : data.health.anatomy.kind === "humanoid" ? "Body Shot Bob" : "Body Shot Bob\nHumanoid reference", { x, top: box.top + box.height - (portrait || data.health.anatomy.kind === "humanoid" ? 12 : 23), width: box.width * .59, height: 24 }, 7.5, false, "center", 7.5);
 }
 
 /** Preserve the owner's 60-row front proportions as PDF sections, without spreadsheet cells. */
@@ -271,7 +276,7 @@ function drawEquipment(p: Painter, table: Table, box: Box, rowHeight: number) {
   return extra;
 }
 
-function drawFront(p: Painter, model: TabletopPdfPage, data: PaperCharacterData) {
+function drawFront(p: Painter, model: TabletopPdfPage, data: PaperCharacterData, portrait?: PDFImage) {
   const layout = tabletopPdfFrontGeometry(), r = layout.row;
   p.region("Identity", layout.identity);
   const weights = [[5 / 11, 6 / 11], [.36, .30, .14, .20], [.22, .18, .20, .20, .20], [.27, .20, .30, .23], [.18, .25, .28, .29], [4 / 11, 7 / 11]];
@@ -328,7 +333,7 @@ function drawFront(p: Painter, model: TabletopPdfPage, data: PaperCharacterData)
   });
   const extra = [...drawEquipment(p, model.tables[3], layout.weapons, r), ...drawEquipment(p, model.tables[4], layout.armor, r)];
   p.panel("Status Effects & Special Effects", layout.status, [...model.status, ...extra], 9, r);
-  drawBob(p, data, layout.bob, r);
+  drawBob(p, data, layout.bob, r, portrait);
   p.panel("Most Common Used Skills & Rolls", layout.quick, model.quick, 10, r);
 }
 
@@ -392,6 +397,7 @@ export async function createCharacterTabletopPdf(data: PaperCharacterData, reque
   if (appearance) { if (!bytes.serif) throw new Error("The paper style heading font could not be loaded. Retry printing."); fonts.serif = await document.embedFont(bytes.serif, { subset: true }); }
   if (appearance && appearance.theme !== "Plain" && !appearance.masthead) throw new Error("The selected paper style artwork could not be loaded. Retry printing or select Plain.");
   const masthead = appearance?.theme !== "Plain" && appearance?.masthead ? await document.embedPng(appearance.masthead) : undefined;
+  const portrait = data.spritePng && requested.includes("Character Front") ? await document.embedPng(data.spritePng) : undefined;
   document.setTitle(`${data.name} - Tabletop Character Sheets`);
   document.setAuthor("Serrian Tide"); document.setSubject("Saved Character tabletop reference");
   document.catalog.getOrCreateViewerPreferences().setPickTrayByPDFSize(true);
@@ -404,7 +410,7 @@ export async function createCharacterTabletopPdf(data: PaperCharacterData, reque
     p.region("Title", title);
     if (appearance) drawPaperMasthead(p, model.title === "Character Front" ? printPresentationHeading(appearance.theme, appearance.headings ?? "standard") : model.title, title, masthead);
     else { p.rect(title, BLUE); p.text(model.title === "Character Front" ? "Character Record Sheet" : model.title, title, 30, false, "center", 20, true); }
-    if (model.title === "Character Front") drawFront(p, model, data); else drawBack(p, model, data);
+    if (model.title === "Character Front") drawFront(p, model, data, portrait); else drawBack(p, model, data);
     const footer = { x: MARGIN, top: p.bottom, width: INNER, height: 11 };
     p.region("Footer", footer); p.rect(footer, PAPER);
     p.text(`${data.name} · ${model.title} · Saved ${data.recordedAt.replace("T", " ").replace(/\.\d+Z$/, " UTC")} · ${index + 1}/${models.length}`, footer, 7, false, "left", 7);

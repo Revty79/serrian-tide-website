@@ -1,5 +1,6 @@
 import {paperNumber as n, paperSigned, type PaperCharacterData} from "@/features/characters/paper-character";
 import {CharacterHitLocationSilhouette} from "./character-hit-location-chart";
+import Image from "next/image";
 import {Box, Lines, Table, Text, target} from "./paper-sheet-content";
 
 export function PaperSheetFront({data: d}: {data: PaperCharacterData}) {
@@ -14,7 +15,7 @@ export function PaperSheetFront({data: d}: {data: PaperCharacterData}) {
       <Box title="Health & hit locations"><div className="paper-health-grid"><Table headings={["HP pool / hit", "Current", "Max", "Damage", "Now"]}>
         <tr className="paper-total"><th>Total HP</th><td>{n(d.health.total.remainingHp)}</td><td>{n(d.health.total.maximumHp)}</td><td>{n(d.health.total.damage)}</td><td className="paper-write" /></tr>
         {d.health.tracks.map(track => <tr key={track.key}><th>{track.name}{track.orphaned ? " (old pool)" : ""}<small className="paper-hit-number">{d.health.anatomy.hitLocations.filter(location => location.poolKey === track.key).map(hit => hit.result).join(", ")}</small></th><td>{n(track.remainingHp)}</td><td>{n(track.maximumHp)}</td><td>{n(track.damage)}</td><td className="paper-write" /></tr>)}
-      </Table>{d.health.anatomy.kind === "humanoid" ? <CharacterHitLocationSilhouette className="paper-bob" title="Body Shot Bob — hit locations" /> : null}</div>
+      </Table>{d.spritePng ? <Image unoptimized loading="eager" className="paper-bob paper-sprite" src={d.spritePng} width={128} height={128} alt="Saved character appearance" /> : d.health.anatomy.kind === "humanoid" ? <CharacterHitLocationSilhouette className="paper-bob" title="Body Shot Bob — hit locations" /> : null}</div>
         <div className="paper-hit-key"><p>{d.health.anatomy.hitLocations.map(hit => `${hit.result} ${hit.name}`).join(" · ")}<br /><span className="paper-caption">Repeated hit results share one HP pool.</span></p></div>
         {d.health.anatomy.hitLocations.filter(hit => hit.locationEffect).map(hit => <Text key={hit.result}>{hit.result} {hit.name}: {hit.locationEffect}</Text>)}
       </Box>

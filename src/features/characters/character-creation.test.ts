@@ -109,6 +109,7 @@ test("Race Size does not scale caps or Mana, and Base Magic 3 multiplies Skill M
 test("Character Creation exposes the exact final tab sequence", () => {
   assert.deepEqual(CHARACTER_CREATION_TABS, [
     { id: "identity", label: "Identity" },
+    { id: "appearance", label: "Appearance" },
     { id: "attributes", label: "Attributes" },
     { id: "skills", label: "Skills & Abilities" },
     { id: "story", label: "Story & Personality" },
@@ -117,7 +118,7 @@ test("Character Creation exposes the exact final tab sequence", () => {
   ]);
   assert.deepEqual(
     getCharacterCreationTabs(false).map(({ label }) => label),
-    ["Identity", "Attributes", "Skills & Abilities", "Story & Personality", "Equipment"],
+    ["Identity", "Appearance", "Attributes", "Skills & Abilities", "Story & Personality", "Equipment"],
   );
   const labels: readonly string[] = getCharacterCreationTabs(false).map(({ label }) => label);
   assert.equal(labels.includes("Race") || labels.includes("Review"), false);

@@ -1,4 +1,5 @@
 "use client";
+import { AppearancePanel } from "@/features/appearances/appearance-panel";
 import type { CreatedEvolutionDestination } from "@/features/evolutions/evolution-destination";
 import { CanonDesignationControl } from "@/features/catalog-visibility/canon-designation-control";
 import { CatalogBrowseControl } from "@/features/catalog-visibility/catalog-browse-control";
@@ -42,10 +43,11 @@ import {
   type CreatureSummary,
 } from "./actions";
 
-type Tab = "overview" | "stats" | "hp" | "combat" | "special" | "cr" | "preview" | "forms" | "evolutions";
+type Tab = "overview" | "appearance" | "stats" | "hp" | "combat" | "special" | "cr" | "preview" | "forms" | "evolutions";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "appearance", label: "Appearance" },
   { id: "stats", label: "Stats & Movement" },
   { id: "hp", label: "Health & Protection" },
   { id: "combat", label: "Combat" },
@@ -101,12 +103,14 @@ export function CreatureWorkspace({
   initialLibrary,
   initialFacets,
   initialReferences,
+  actorId,
   username,
 }: {
   canManageCanon?: boolean;
   initialLibrary: CreatureLibraryResult;
   initialFacets: CreatureFacets;
   initialReferences: ChallengeRatingReference[];
+  actorId: string;
   username: string;
 }) {
   const [filters, setFilters] = useState<CreatureLibraryFilters>({ page: 1, pageSize: 40 });
@@ -339,6 +343,7 @@ export function CreatureWorkspace({
             <nav className="skill-editor__tabs">{TABS.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? "is-active" : ""} onClick={() => void preserveScroll(() => setActiveTab(tab.id))}>{tab.label}</button>)}</nav>
         <fieldset className="skill-editor__content creature-editor__content lifecycle-editor-fields" disabled={isArchived}>
           {activeTab === "overview" ? <Overview draft={draft} onChange={change} /> : null}
+          {activeTab === "appearance" && (draft.id ? <AppearancePanel key={draft.id} actorId={actorId} subject={{ kind: "creature", id: draft.id }} disabled={saving || isArchived} /> : <p>Save the creature to assign an optional sprite.</p>)}
           {activeTab === "stats" ? <Stats draft={draft} onChange={change} /> : null}
           {activeTab === "hp" ? <HpAndLocations draft={draft} onChange={change} /> : null}
           {activeTab === "combat" ? <Combat draft={draft} onChange={change} /> : null}

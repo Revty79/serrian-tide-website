@@ -49,6 +49,7 @@ export async function preparePixelImage(asset: PackageAsset, raw: Buffer, suppli
   if (decoded.width !== asset.width || decoded.height !== asset.height) throw new WorldError("Artwork dimensions do not match the slicing manifest.", 400);
   const metadata = await sharp(raw, { limitInputPixels: 16777216 }).metadata();
   if ((metadata.orientation ?? 1) !== 1) throw new WorldError("Pixel sheets must have ordinary orientation. Export an upright PNG before importing.", 400);
+  if (asset.sprite && !metadata.hasAlpha) throw new WorldError("Sprite artwork needs a transparent background. Export a PNG or WebP with transparency.", 400);
   const s = asset.slicing, width = s.columns * s.framePixels, height = s.rows * s.framePixels;
   let normalized: Buffer;
   if (suppliedRender) {
@@ -67,6 +68,22 @@ export async function preparePixelImage(asset: PackageAsset, raw: Buffer, suppli
     normalized = await sharp({ create: { width, height, channels: 4, background: "#00000000" } }).composite(tiles).png({ compressionLevel: 9, palette: false }).toBuffer();
   }
   if (normalized.length > 8 * 1024 * 1024) throw new WorldError("The normalized sheet exceeds 8 MiB. Split the collection into smaller sheets.", 413);
+  if (asset.sprite) {
+    const rgba = await sharp(normalized).ensureAlpha().raw().toBuffer();
+    const used = new Set(asset.sprite.clips.flatMap(clip => clip.frames));
+    for (const frame of used) {
+      const left = (frame % s.columns) * s.framePixels, top = Math.floor(frame / s.columns) * s.framePixels;
+      let hasSprite = false, hasBackground = false;
+      for (let y = top; y < top + s.framePixels && !(hasSprite && hasBackground); y++) {
+        for (let x = left; x < left + s.framePixels; x++) {
+          const alpha = rgba[(y * width + x) * 4 + 3];
+          hasSprite ||= alpha > 0;
+          hasBackground ||= alpha === 0;
+        }
+      }
+      if (!hasSprite || !hasBackground) throw new WorldError(`Sprite frame ${frame + 1} needs visible artwork and a transparent background. Check the sheet slicing and animation frames.`, 400);
+    }
+  }
   const objects:{type:AssetObject["type"];data:Buffer}[]=[{ type: "original", data: raw }, { type: "pixel", data: normalized }];
   return { objects, format: decoded.format, render: { path: `images/${asset.id}-v${asset.version}-render.png`, sha256: assetDigest(normalized), bytes: normalized.length } };
 }

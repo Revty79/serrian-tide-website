@@ -1,5 +1,6 @@
 export const CHARACTER_CREATION_TABS = [
   { id: "identity", label: "Identity" },
+  { id: "appearance", label: "Appearance" },
   { id: "attributes", label: "Attributes" },
   { id: "skills", label: "Skills & Abilities" },
   { id: "story", label: "Story & Personality" },

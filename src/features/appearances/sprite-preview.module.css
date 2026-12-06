@@ -1,0 +1,21 @@
+.preview { display: grid; justify-items: start; gap: .55rem; }
+
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 9rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--st-border-strong);
+  border-radius: .7rem;
+  background: repeating-conic-gradient(var(--st-surface) 0% 25%, var(--st-surface-raised) 0% 50%) 0 0 / 1.1rem 1.1rem;
+  color: var(--st-text-soft);
+  text-align: center;
+  font-size: .875rem;
+}
+
+.layer { position: absolute; image-rendering: pixelated; max-width: none; max-height: none; }
+.frame[data-thumbnail] { width: 3.5rem; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.controls label { display: inline-flex; align-items: center; gap: .45rem; }

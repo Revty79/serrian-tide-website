@@ -1,4 +1,5 @@
 "use client";
+import { AppearancePanel } from "@/features/appearances/appearance-panel";
 import { CurrentFormPanel } from "@/components/forms/current-form-panel";
 import { IndividualEvolutionPanel } from "@/app/heavens/individual-evolution-panel";
 import { VesselCompanionLookup } from "@/app/characters/companion-management-history";
@@ -88,7 +89,7 @@ function formatCreatureNumber(value: number | null) {
   return value === null ? "—" : Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
 }
 
-export function CreatureNpcWorkspace({ initialDraft, initialActiveHealth, initialActiveEffects, initialEquipmentState, initialChargeState, canOperateRuntime }: { initialDraft: CreatureNpcDraft; initialActiveHealth: ActiveHealthView; initialActiveEffects: ActiveEffectsView; initialEquipmentState: CharacterEquipmentStateView; initialChargeState: CharacterItemChargeStateView; canOperateRuntime: boolean }) {
+export function CreatureNpcWorkspace({ actorId, initialDraft, initialActiveHealth, initialActiveEffects, initialEquipmentState, initialChargeState, canOperateRuntime }: { actorId: string; initialDraft: CreatureNpcDraft; initialActiveHealth: ActiveHealthView; initialActiveEffects: ActiveEffectsView; initialEquipmentState: CharacterEquipmentStateView; initialChargeState: CharacterItemChargeStateView; canOperateRuntime: boolean }) {
   const preserveScroll = useInPlaceScrollPreservation();
   const [draft, setDraft] = useState(initialDraft);
   const [accessSnapshot, setAccessSnapshot] = useState(initialDraft.currentSnapshot);
@@ -219,6 +220,7 @@ export function CreatureNpcWorkspace({ initialDraft, initialActiveHealth, initia
       {tab === "inventory" ? <><Inventory draft={draft} onChange={change} disabled={dirty || saving} /><SavedInventoryLocations characterId={draft.characterId} disabled={dirty || saving || !canOperateRuntime} revision={JSON.stringify([draft.items, draft.itemInstances, equipmentState])} /><ActivatedCreatureItems draft={draft} disabled={dirty || saving || !canOperateRuntime} onComplete={refreshRuntimeState} /></> : null}
       {tab === "preview" ? <Preview draft={draft} /> : null}
     </section></div>
+    <AppearancePanel key={initialDraft.characterId} actorId={actorId} subject={{ kind: "character", id: initialDraft.characterId }} />
   </main>;
 }
 

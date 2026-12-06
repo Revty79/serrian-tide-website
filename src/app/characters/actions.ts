@@ -1,4 +1,6 @@
 "use server";
+import { readAuthorizedCharacterAppearance, readAuthorizedRaceSpriteFoundation, saveAppearance } from "@/features/appearances/appearance-service";
+import { appearanceDraftCommand } from "@/features/appearances/sprite-appearance";
 import { campaignSkillWhere, campaignDerivedAbilityWhere } from "@/features/catalog-visibility/campaign-catalog-access";
 import { assertSpecialAbilityAllocations } from "@/features/characters/character-special-ability-rules";
 import { specialAbilityPossession } from "@/features/special-abilities/score";
@@ -332,8 +334,10 @@ async function readRaceAggregate(raceId: number): Promise<CharacterRaceAggregate
       .orderBy(asc(raceSkillLink.sortOrder), asc(raceSkillLink.id)),
   ]);
 
-  const formPreview = await db.transaction(tx => readRaceFormPreviewInTransaction(tx, raceId));
-  return { race: raceRow, attributeCaps: caps, movementModes: movement, skillLinks: links, ...(formPreview ? { formPreview } : {}) };
+  const [formPreview, spriteFoundation] = await Promise.all([
+    db.transaction(tx => readRaceFormPreviewInTransaction(tx, raceId)), readAuthorizedRaceSpriteFoundation(raceId),
+  ]);
+  return { race: raceRow, attributeCaps: caps, movementModes: movement, skillLinks: links, ...(formPreview ? { formPreview } : {}), ...(spriteFoundation ? { spriteFoundation } : {}) };
 }
 
 function readSpellImportReference(dataJson: string) {
@@ -949,6 +953,7 @@ export async function getCharacter(characterId: number, godMode = false): Promis
   const aggregate: CharacterAggregate = {
     specialAbilityMechanics: await getCharacterSpecialAbilityMechanics(characterId),
     sheetAccess: { canAccessPrivateGod: canManageCharacterSheet(session.user.id, row.campaignOwnerUserId) },
+    spriteAppearance: await readAuthorizedCharacterAppearance(characterId),
     character: {
       id: core.id,
       campaignId: core.campaignId,
@@ -1649,6 +1654,10 @@ export async function saveCharacter(
 
     await tx.delete(campaignCharacterCurrencyHolding).where(eq(campaignCharacterCurrencyHolding.characterId, characterId));
     if (currencyHoldings.length) await tx.insert(campaignCharacterCurrencyHolding).values(currencyHoldings.map((entry) => ({ characterId, ...entry })));
+    if (draft.spriteAppearance && JSON.stringify(draft.spriteAppearance.document) !== JSON.stringify(aggregate.spriteAppearance?.document ?? null)) {
+      const appearance = appearanceDraftCommand.parse(draft.spriteAppearance);
+      await saveAppearance(tx, access.session.user.id, { kind: "character", id: characterId }, appearance.revision, appearance.document);
+    }
     await reconcileCharacterDerivedAbilityPassivesInTransaction(tx, characterId);
   });
 

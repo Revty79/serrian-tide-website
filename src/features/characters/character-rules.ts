@@ -709,6 +709,7 @@ export function characterAggregateToDraft(
     name: aggregate.character.name,
     npcRoleLabel: aggregate.character.npcRoleLabel ?? "",
     expectedCommerceVersion: aggregate.profile.commerceVersion ?? 0,
+    ...(aggregate.spriteAppearance ? { spriteAppearance: aggregate.spriteAppearance } : {}),
     profile,
     attributes,
     skillAllocations: aggregate.skillAllocations.map((allocation) => ({

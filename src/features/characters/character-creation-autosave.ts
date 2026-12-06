@@ -1,11 +1,13 @@
 import { z } from "zod";
 import type { CharacterDraft } from "./models";
 import { CHARACTER_CREATION_TABS } from "./character-creation";
+import { appearanceDraftCommand } from "../appearances/sprite-appearance";
 
 const numeric = z.number().finite(), nullable = numeric.nullable(), id = z.number().int().safe();
 /** Recovery validates shape; the existing save boundary still validates mechanics. */
 export const creationDraftSchema = z.object({
   name: z.string(), npcRoleLabel: z.string().optional(), expectedCommerceVersion: id.nonnegative().optional(),
+  spriteAppearance: appearanceDraftCommand.optional(),
   profile: z.object({
     raceId: id.positive().nullable(), age: nullable, sex: z.string(), heightFeet: nullable, heightInches: nullable, weight: nullable,
     skinColor: z.string(), eyeColor: z.string(), hairColor: z.string(), deity: z.string(), definingMarks: z.string(),
@@ -61,6 +63,7 @@ export function creationDraftContent(draft: CharacterDraft) {
   const parsed = creationDraftSchema.parse(draft);
   const paths = allocationPaths(parsed);
   return JSON.stringify({ name: parsed.name, profile: parsed.profile, attributes: parsed.attributes,
+    spriteAppearance: parsed.spriteAppearance?.document ?? null,
     skills: parsed.skillAllocations.map(row => ({ path: paths.get(row.draftId), points: row.points, granted: !!row.specialAbilityGranted })).sort((a, b) => a.path!.localeCompare(b.path!)),
     items: [...parsed.items].sort((a, b) => a.itemId - b.itemId),
     instances: parsed.itemInstances.map(row => ({ itemId: row.itemId, unitCostCredits: row.unitCostCredits })).sort((a, b) => a.itemId - b.itemId || a.unitCostCredits - b.unitCostCredits),

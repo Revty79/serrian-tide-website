@@ -93,6 +93,7 @@
   .paper-front-resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(150pt, 1fr)); gap: 8pt; align-items: start; }
   .paper-front-resources .paper-quick-rolls { grid-template-columns: 1fr; }
   .paper-bob { width: .95in; height: 1.4in; flex-shrink: 0; }
+  .paper-sprite { image-rendering: pixelated; object-fit: contain; }
   .paper-bob .character-hit-chart__silhouette > * { fill: #ddd; stroke: #444; stroke-width: 2; }
   .paper-bob .character-hit-chart__target circle { fill: #fff; stroke: #111; stroke-width: 2; }
   .paper-bob .character-hit-chart__target-number { fill: #111; font: 700 50px Arial, sans-serif; }

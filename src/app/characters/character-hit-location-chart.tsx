@@ -4,10 +4,12 @@ import {
 } from "@/features/characters/character-rules";
 import type { ActiveHealthAnatomy } from "@/features/active-state/models";
 import { BODY_SHOT_BOB_PATHS, BODY_SHOT_BOB_TARGETS } from "@/features/characters/body-shot-bob";
+import { SavedAppearance } from "@/features/appearances/appearance-panel";
 
 type Props = {
   totalHp: number;
   anatomy?: ActiveHealthAnatomy;
+  subject?: { actorId: string; characterId: number };
 };
 
 type CharacterHpPoolKey = ReturnType<
@@ -78,9 +80,10 @@ function poolClass(poolKey: CharacterHpPoolKey): string {
   )}`;
 }
 
-export function CharacterHitLocationChart({ totalHp, anatomy }: Props) {
+export function CharacterHitLocationChart({ totalHp, anatomy, subject }: Props) {
   if (anatomy && anatomy.kind !== "humanoid") return <div className="character-hit-chart">
     <header><div><p>0–9 BODY TARGET</p><h4>Race Hit Locations</h4></div><strong>{totalHp} Total HP</strong></header>
+    {subject && <SavedAppearance key={subject.characterId} actorId={subject.actorId} subject={{ kind: "character", id: subject.characterId }} />}
     <div className="character-hit-chart__records">
       <section aria-label="Hit point pools"><h5>HP Pools</h5><div className="character-hit-chart__pools">{anatomy.pools.map((pool) => <article key={pool.key}><span>{pool.name}</span><strong>{pool.maximumHp ?? "Unknown"} HP</strong><small>{pool.percentage ?? "Unassigned"}% of Total HP</small></article>)}</div></section>
       <section aria-label="Hit location results"><h5>Hit Result Key</h5><ol className="character-hit-chart__locations">{anatomy.hitLocations.map((location) => <li key={location.result}><strong>{location.result}</strong><span>{location.name}{location.locationEffect ? ` · ${location.locationEffect} (G.O.D. ruling)` : ""}</span><small>{location.poolName ? `Uses the one ${location.poolName} pool` : "No HP pool assigned"}</small></li>)}</ol></section>
@@ -97,6 +100,13 @@ export function CharacterHitLocationChart({ totalHp, anatomy }: Props) {
         .join(" + "),
     );
   }
+  const guide = <CharacterHitLocationSilhouette
+    description="Results zero through nine identify the Head, arms, upper and lower legs, Groin, Stomach, and Chest. Repeated regions share one HP pool."
+    targets={breakdown.locations.map(location => ({
+      result: location.result, name: location.name, className: poolClass(location.poolKey),
+      description: `Result ${location.result}: ${location.name}; ${location.hp} HP in the shared ${location.poolName} pool.`,
+    }))}
+  />;
 
   return (
     <div className="character-hit-chart">
@@ -110,15 +120,7 @@ export function CharacterHitLocationChart({ totalHp, anatomy }: Props) {
 
       <div className="character-hit-chart__layout">
         <figure>
-          <CharacterHitLocationSilhouette
-            description="Results zero through nine identify the Head, arms, upper and lower legs, Groin, Stomach, and Chest. Repeated regions share one HP pool."
-            targets={breakdown.locations.map((location) => ({
-              result: location.result,
-              name: location.name,
-              className: poolClass(location.poolKey),
-              description: `Result ${location.result}: ${location.name}; ${location.hp} HP in the shared ${location.poolName} pool.`,
-            }))}
-          />
+          {subject ? <SavedAppearance key={subject.characterId} actorId={subject.actorId} subject={{ kind: "character", id: subject.characterId }} fallback={guide} withArtwork={<details><summary>Show numbered hit-location diagram</summary>{guide}</details>} /> : guide}
           <figcaption>
             Character right appears on the viewer&apos;s left. Numbers identify hit
             results; HP is assigned once to each complete body region.

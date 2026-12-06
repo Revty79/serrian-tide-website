@@ -17,6 +17,7 @@ export default async function RacesPage() {
     <RaceWorkspace
       canManageCanon={roles.includes("admin")}
       initialLibrary={initialLibrary}
+      actorId={session.user.id}
       username={session.user.username ?? session.user.name ?? "G.O.D."}
     />
   );

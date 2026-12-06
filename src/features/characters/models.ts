@@ -182,6 +182,7 @@ export type CharacterCampaignRules = {
 export type CharacterRaceSummary = { id: number; name: string; archived?: boolean };
 
 export type CharacterRaceAggregate = {
+  spriteFoundation?: import("@/features/appearances/sprite-appearance").RaceSpriteFoundation;
   /** Read-only authoring catalog; never an effective/runtime Race override. */
   formPreview?: { forms: SavedRaceForm[]; naturalAttacks: RaceNaturalAttack[]; naturalProtections: RaceNaturalProtection[]; interactionRules: InteractionRuleProfile | null };
   race: {
@@ -290,6 +291,7 @@ export type CharacterAuthorizedItem = {
 };
 
 export type CharacterAggregate = {
+  spriteAppearance?: import("@/features/appearances/sprite-appearance").AppearanceDraftCommand;
   specialAbilityMechanics?: import("@/features/special-abilities/character-models").CharacterSpecialAbilityView;
   sheetAccess?: { canAccessPrivateGod: boolean };
   character: CharacterCore;
@@ -322,6 +324,7 @@ export type CharacterSkillAllocationDraft = {
 };
 
 export type CharacterDraft = {
+  spriteAppearance?: import("@/features/appearances/sprite-appearance").AppearanceDraftCommand;
   name: string;
   npcRoleLabel?: string;
   expectedCommerceVersion?: number;

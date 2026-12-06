@@ -60,6 +60,14 @@ export async function requireGodOrAdminAccessContext(): Promise<{
   return context;
 }
 
+export async function requireArtworkAccessContext() {
+  const context = await loadAccessContext();
+  if (!context.roles.some(role => role === "player" || role === "god" || role === "admin")) {
+    throw new Error("A player, G.O.D. or administrator account is required to open the artwork manager.");
+  }
+  return context;
+}
+
 /** Participation never grants the global right to create Worlds. */
 export async function requireWorldsAccessContext() {
   const context=await loadAccessContext();

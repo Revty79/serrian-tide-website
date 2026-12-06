@@ -25,6 +25,7 @@ export default async function CreaturesPage() {
       initialLibrary={initialLibrary}
       initialFacets={initialFacets}
       initialReferences={initialReferences}
+      actorId={session.user.id}
       username={session.user.username ?? session.user.name ?? "G.O.D."}
     />
   );

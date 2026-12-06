@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SavedAppearance } from "@/features/appearances/appearance-panel";
 import { useEffect, useState } from "react";
 
 import { createCharacterForPlayer } from "@/app/characters/actions";
@@ -24,10 +25,12 @@ const EMPTY_MEMBERS: CampaignMemberData = {
 };
 
 export function HeavensCampaignControl({
+  actorId,
   campaigns,
   initialCampaignId = null,
   initialPlayerUserId = null,
 }: {
+  actorId: string;
   campaigns: CampaignAdminSummary[];
   initialCampaignId?: number | null;
   initialPlayerUserId?: string | null;
@@ -206,6 +209,7 @@ export function HeavensCampaignControl({
           <button type="button" className={`min-h-10 rounded-full border px-4 text-sm ${characterView === "active" ? "border-amber-300/50 bg-amber-300/10 text-amber-100" : "border-white/15 text-slate-300"}`} disabled={!campaignId || loading} onClick={() => void changeCharacterView("active")}>Active</button>
           <button type="button" className={`min-h-10 rounded-full border px-4 text-sm ${characterView === "archived" ? "border-amber-300/50 bg-amber-300/10 text-amber-100" : "border-white/15 text-slate-300"}`} disabled={!campaignId || loading} onClick={() => void changeCharacterView("archived")}>Archived</button>
           <button type="button" disabled={!campaignId || !playerId || creating || characterView === "archived"} onClick={() => void newCharacter()} className="min-h-10 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 text-sm text-amber-100/80 disabled:opacity-40">{creating ? "Creating…" : "New Character"}</button>
+          {selectedCharacter && <SavedAppearance actorId={actorId} subject={{ kind: "character", id: selectedCharacter.id }} thumbnail />}
           {selectedCharacter ? <Link href={`/heavens/characters/${selectedCharacter.id}?source=heavens&campaign=${campaignId}&player=${encodeURIComponent(playerId)}`} className="min-h-10 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-sm text-amber-100/80">Edit Character</Link> : <span className="min-h-10 rounded-full border border-white/10 px-4 py-2.5 text-sm text-slate-400">Edit Character</span>}
           {selectedCharacter ? <LifecycleControls target={{ entityKind: "player-character", entityId: selectedCharacter.id }} archived={Boolean(selectedCharacter.archivedAt)} onCompleted={({ action }) => characterLifecycleCompleted(action)} /> : <span className="min-h-10 rounded-full border border-white/10 px-4 py-2.5 text-sm text-slate-400">Character lifecycle</span>}
         </div>

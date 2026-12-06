@@ -1,0 +1,259 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { campaign, campaignPlayer } from "@/db/campaign-schema";
+import { race, raceForm } from "@/db/race-schema";
+import { creature, creatureForm } from "@/db/creature-schema";
+import { campaignCharacter, campaignCharacterProfile, campaignCreatureNpcProfile } from "@/db/realm-schema";
+import { spriteAppearancePin, spriteAppearanceTarget, spriteAppearanceVersion } from "@/db/sprite-appearance-schema";
+import { resolveManagedCharacterAccess } from "@/features/authorization/managed-character-capability";
+import { canEditSharedLibraryRoot } from "@/features/authorization/shared-library-access";
+import { catalogReadWhere } from "@/features/catalog-visibility/catalog-access";
+import { parseCreatureNpcSnapshot } from "@/features/creatures/creature-npc-constructor-service";
+import { currentWorldUsageActor } from "@/features/worlds/world-usage-service";
+import { WorldError } from "@/features/worlds/world-errors";
+import { worldContentHash } from "@/features/worlds/world-continuity-codec";
+import { readPixelArtworkObject } from "@/features/worlds/artwork-library-service";
+import { assetRightsId, assertSourceUse } from "@/features/worlds/source-rights-store";
+import type { WorldConnection, WorldTransaction } from "@/features/worlds/world-access-service";
+import { reviewedRaceFormFamilies, reviewedRaceSpriteFoundation, type AppearanceTarget } from "./appearance-target";
+import { resolveSpriteArtwork } from "./sprite-library-service";
+import { bundledSpriteAsset, bundledSpriteReference, installedBundledSprites, readBundledSpriteImage } from "./bundled-sprite-artwork";
+import { raceSpriteFoundation, resolveSpriteComposition, spriteAppearanceReferences, spriteAppearanceSet, spriteFrame, spriteReferenceKey, type RaceSpriteFoundation, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference, type ResolvedSpriteArtwork } from "./sprite-appearance";
+
+function notAvailable(): never { throw new WorldError("This appearance is unavailable to your account.", 404); }
+
+function targetColumn(kind: AppearanceTarget["kind"]) {
+  switch (kind) {
+    case "race": return spriteAppearanceTarget.raceId;
+    case "creature": return spriteAppearanceTarget.creatureId;
+    case "character": return spriteAppearanceTarget.characterId;
+  }
+}
+
+export async function spriteAppearanceAvailable(tx: WorldConnection = db) {
+  return !!(await tx.execute<{ ready: boolean }>(sql`select to_regclass('public.sprite_appearance_pin') is not null and to_regprocedure('public.valid_sprite_collection_manifest(jsonb)') is not null ready`)).rows[0]?.ready;
+}
+
+type TargetAccess = { canEdit: boolean; raceId?: number | null; creatureId?: number | null; size?: string };
+
+async function targetAccess(tx: WorldConnection, userId: string, subject: AppearanceTarget): Promise<TargetAccess> {
+  const actor = await currentWorldUsageActor(tx, userId);
+  if (subject.kind === "character") {
+    const [row] = await tx.select({
+      raceId: campaignCharacterProfile.raceId, isNpc: campaignCharacter.isNpc, archivedAt: campaignCharacter.archivedAt,
+      playerUserId: campaignCharacter.playerUserId, campaignOwner: campaign.createdByUserId, membership: campaignPlayer.userId,
+      creatureId: campaignCreatureNpcProfile.creatureId,
+    }).from(campaignCharacter).innerJoin(campaign, eq(campaign.id, campaignCharacter.campaignId))
+      .leftJoin(campaignCharacterProfile, eq(campaignCharacterProfile.characterId, campaignCharacter.id))
+      .leftJoin(campaignPlayer, and(eq(campaignPlayer.campaignId, campaign.id), eq(campaignPlayer.userId, userId)))
+      .leftJoin(campaignCreatureNpcProfile, eq(campaignCreatureNpcProfile.characterId, campaignCharacter.id))
+      .where(eq(campaignCharacter.id, subject.id));
+    if (!row) notAvailable();
+    const manager = resolveManagedCharacterAccess({ actorUserId: userId, roles: actor.roles, campaignOwnerUserId: row.campaignOwner }).canManageRecord;
+    const owner = !row.isNpc && !row.archivedAt && row.membership === userId && row.playerUserId === userId && actor.roles.includes("player");
+    if (!manager && !owner) notAvailable();
+    return { canEdit: !row.archivedAt && (owner || manager), raceId: row.raceId, creatureId: row.creatureId };
+  }
+  if (!actor.canCreate) notAvailable();
+  const table = subject.kind === "race" ? race : creature;
+  const [row] = await tx.select({ createdByUserId: table.createdByUserId, isSystemCanon: table.isSystemCanon, sourceSystem: table.sourceSystem, archivedAt: table.archivedAt, size: table.size })
+    .from(table).where(and(eq(table.id, subject.id), catalogReadWhere(table, actor)));
+  if (!row) notAvailable();
+  const canEdit = !row.archivedAt && canEditSharedLibraryRoot(actor, row);
+  return { canEdit, size: row.size };
+}
+
+async function storedAppearance(tx: WorldConnection, subject: AppearanceTarget, revision?: number) {
+  const [row] = await tx.select({ targetId: spriteAppearanceTarget.id, revision: spriteAppearanceVersion.revision, document: spriteAppearanceVersion.document })
+    .from(spriteAppearanceTarget).innerJoin(spriteAppearanceVersion, and(eq(spriteAppearanceVersion.targetId, spriteAppearanceTarget.id),
+      revision === undefined ? eq(spriteAppearanceVersion.revision, spriteAppearanceTarget.revision) : eq(spriteAppearanceVersion.revision, revision)))
+    .where(eq(targetColumn(subject.kind), subject.id));
+  return row;
+}
+
+async function raceFoundation(tx: WorldConnection, raceId: number | null | undefined) {
+  if (!raceId) return null;
+  const record = await storedAppearance(tx, { kind: "race", id: raceId });
+  if (record) return record.document === null ? null : raceSpriteFoundation.parse(record.document);
+  const [identity] = await tx.select({ name: race.name, sourceSystem: race.sourceSystem, canon: race.isSystemCanon }).from(race).where(eq(race.id, raceId));
+  const suggestion = identity ? reviewedRaceSpriteFoundation(identity.name, identity.sourceSystem, identity.canon) : null;
+  if (!suggestion) return null;
+  const base = (await installedBundledSprites(tx)).find(asset => asset.sprite.kind === "body" && asset.sprite.bodyFamily === suggestion.bodyFamily);
+  const forms = await knownForms(tx, { kind: "race", id: raceId });
+  return { ...suggestion, defaultBody: base ? bundledSpriteReference(base) : null, forms: reviewedRaceFormFamilies(forms.map(form => form.key)) };
+}
+
+/** The Character reader already authorizes access to its exact saved or offered race. */
+export async function readAuthorizedRaceSpriteFoundation(raceId: number) {
+  return await spriteAppearanceAvailable() ? raceFoundation(db, raceId) : null;
+}
+
+export async function readAuthorizedCharacterAppearance(characterId: number) {
+  if (!await spriteAppearanceAvailable()) return undefined;
+  const record = await storedAppearance(db, { kind: "character", id: characterId });
+  if (!record) return undefined;
+  return { revision: record.revision, document: spriteAppearanceSet.nullable().parse(record.document) };
+}
+
+async function knownForms(tx: WorldConnection, subject: AppearanceTarget, raceId?: number | null) {
+  if (subject.kind === "creature") return tx.select({ key: creatureForm.key, name: creatureForm.name }).from(creatureForm).where(eq(creatureForm.creatureId, subject.id));
+  const origin = subject.kind === "race" ? subject.id : raceId;
+  if (origin) return tx.select({ key: raceForm.key, name: raceForm.name }).from(raceForm).where(eq(raceForm.raceId, origin));
+  if (subject.kind !== "character") return [];
+  const [npc] = await tx.select({ snapshot: campaignCreatureNpcProfile.currentSnapshotJson, hpAdjustment: campaignCreatureNpcProfile.hpAdjustment })
+    .from(campaignCreatureNpcProfile).where(eq(campaignCreatureNpcProfile.characterId, subject.id));
+  if (!npc) return [];
+  return parseCreatureNpcSnapshot(npc.snapshot, "Creature forms", npc.hpAdjustment).forms?.map(form => ({ key: form.key, name: form.name })) ?? [];
+}
+
+async function authorizedCreatureDefault(userId: string, creatureId: number | null | undefined): Promise<{ primary: SpriteAppearance; assets: ResolvedSpriteArtwork[] } | null> {
+  if (!creatureId) return null;
+  const source = await storedAppearance(db, { kind: "creature", id: creatureId });
+  const parsed = spriteAppearanceSet.safeParse(source?.document);
+  const primary = parsed.success ? parsed.data.primary : null;
+  if (!primary) return null;
+  try {
+    const assets = await Promise.all(spriteAppearanceReferences(primary).map(ref => resolveSpriteArtwork(db, userId, ref, "assign")));
+    return { primary, assets };
+  } catch (error) {
+    if (error instanceof WorldError && [404,409].includes(error.status)) return null;
+    throw error;
+  }
+}
+
+export async function readAppearance(userId: string, subject: AppearanceTarget) {
+  const access = await targetAccess(db, userId, subject);
+  const ready = await spriteAppearanceAvailable();
+  if (!ready) return { ready, canEdit: false, revision: 0, document: null, foundation: null, defaultArtwork: null, creatureDefault: null, assets: [], forms: [] };
+  const record = await storedAppearance(db, subject);
+  const pins = record ? await db.select().from(spriteAppearancePin).where(and(eq(spriteAppearancePin.targetId, record.targetId), eq(spriteAppearancePin.revision, record.revision))) : [];
+  const artworks = await Promise.all(pins.map(async ({ collectionId, collectionVersion, assetId, assetVersion }) => {
+    try { return await resolveSpriteArtwork(db, userId, { collectionId, collectionVersion, assetId, assetVersion }, "saved-view"); }
+    catch (error) {
+      if (error instanceof WorldError && [404,409].includes(error.status)) return null;
+      throw error;
+    }
+  }));
+  const foundation = await raceFoundation(db, subject.kind === "race" ? subject.id : access.raceId);
+  let defaultArtwork: ResolvedSpriteArtwork | null = null;
+  if (foundation?.defaultBody) {
+    try { defaultArtwork = await resolveSpriteArtwork(db, userId, foundation.defaultBody, "assign"); }
+    catch (error) { if (!(error instanceof WorldError) || ![404,409].includes(error.status)) throw error; }
+  }
+  await targetAccess(db, userId, subject);
+  return {
+    ready, canEdit: access.canEdit, revision: record?.revision ?? 0, document: record?.document ?? null,
+    foundation, defaultArtwork, creatureDefault: access.canEdit ? await authorizedCreatureDefault(userId, access.creatureId) : null,
+    forms: await knownForms(db, subject, access.raceId), assets: artworks.filter(artwork => artwork !== null),
+    mechanicalSize: access.size ?? null,
+  };
+}
+
+/** Server actions may use this in their existing transaction, after authenticating the actor. */
+export async function saveAppearance(tx: WorldTransaction, userId: string, subject: AppearanceTarget, revision: number, input: unknown) {
+  if (!await spriteAppearanceAvailable(tx)) throw new WorldError("Sprite appearances need the reviewed website update. Your existing character or creature is still available.", 409);
+  await targetAccess(tx, userId, subject);
+  if (subject.kind === "character") {
+    await tx.select({ id: campaignCharacter.id }).from(campaignCharacter).where(eq(campaignCharacter.id, subject.id)).for("update");
+    await tx.select({ id: campaignCharacterProfile.characterId }).from(campaignCharacterProfile).where(eq(campaignCharacterProfile.characterId, subject.id)).for("update");
+  } else {
+    const table = subject.kind === "race" ? race : creature;
+    await tx.select({ id: table.id }).from(table).where(eq(table.id, subject.id)).for("update");
+  }
+  const access = await targetAccess(tx, userId, subject);
+  if (!access.canEdit) throw new WorldError("You do not have permission to change this appearance.", 403);
+  const previous = await storedAppearance(tx, subject);
+  if ((previous?.revision ?? 0) !== revision) throw new WorldError("The appearance changed in another tab. Reload it before saving again.", 409);
+  const priorPins = previous ? await tx.select().from(spriteAppearancePin).where(and(eq(spriteAppearancePin.targetId, previous.targetId), eq(spriteAppearancePin.revision, previous.revision))) : [];
+  const retained = new Set(priorPins.map(spriteReferenceKey));
+  const artwork = new Map<string, ResolvedSpriteArtwork>();
+  async function pin(ref: SpriteReference) {
+    const key = spriteReferenceKey(ref);
+    if (!artwork.has(key)) artwork.set(key, await resolveSpriteArtwork(tx, userId, ref, retained.has(key) ? "saved-view" : "assign"));
+  }
+  const forms = new Set((await knownForms(tx, subject, access.raceId)).map(form => form.key));
+  let document: SpriteAppearanceSet | RaceSpriteFoundation | null = null;
+  if (input !== null && subject.kind === "race") {
+    const foundation = raceSpriteFoundation.parse(input);
+    if (foundation.forms.some(form => !forms.has(form.formKey))) throw new WorldError("Choose an existing form belonging to this race.", 409);
+    if (foundation.defaultBody) {
+      await pin(foundation.defaultBody);
+      const body = artwork.get(spriteReferenceKey(foundation.defaultBody))!;
+      if (body.sprite.kind !== "body" || body.sprite.bodyFamily !== foundation.bodyFamily) throw new WorldError("Choose a default body from the selected body family.", 409);
+    }
+    document = foundation;
+  } else if (input !== null) {
+    const definition = spriteAppearanceSet.parse(input);
+    const foundation = await raceFoundation(tx, access.raceId);
+    const validate = async (appearance: NonNullable<SpriteAppearanceSet["primary"]>, family: RaceSpriteFoundation | null) => {
+      for (const ref of spriteAppearanceReferences(appearance)) await pin(ref);
+      try { resolveSpriteComposition(appearance, artwork, family ?? undefined); }
+      catch (error) { throw new WorldError(error instanceof Error ? error.message : "This sprite combination is unavailable.", 409); }
+    };
+    if (definition.primary) {
+      if (access.raceId && !foundation) throw new WorldError("This race has no reviewed body family. Ask its creator to set one up before assigning a primary sprite.", 409);
+      await validate(definition.primary, foundation);
+    }
+    for (const form of definition.forms) {
+      if (form.formKey && !forms.has(form.formKey)) throw new WorldError("Choose a form belonging to this record.", 409);
+      const family = foundation?.forms.find(saved => saved.formKey === form.formKey)?.bodyFamily;
+      await validate(form.artwork, family && foundation ? { ...foundation, bodyFamily: family } : null);
+    }
+    document = definition;
+  }
+  if ((previous || subject.kind !== "race") && worldContentHash(previous?.document ?? null) === worldContentHash(document)) return revision;
+  if (!(await targetAccess(tx, userId, subject)).canEdit) notAvailable();
+  const next = revision + 1, id = previous?.targetId ?? randomUUID();
+  if (previous) await tx.update(spriteAppearanceTarget).set({ revision: next }).where(eq(spriteAppearanceTarget.id, id));
+  else await tx.insert(spriteAppearanceTarget).values({ id, revision: next, [`${subject.kind}Id`]: subject.id });
+  await tx.insert(spriteAppearanceVersion).values({ targetId: id, revision: next, authorId: userId, document });
+  if (artwork.size) await tx.insert(spriteAppearancePin).values([...artwork.values()].map(({ ref }) => {
+    const bundled = bundledSpriteAsset(ref);
+    return { ...ref, targetId: id, revision: next, libraryAssetId: bundled ? null : ref.assetId, bundledAssetId: bundled ? ref.assetId : null };
+  }));
+  return next;
+}
+
+export async function readAppearanceImage(userId: string, subject: AppearanceTarget, revision: number, ref: SpriteReference) {
+  await targetAccess(db, userId, subject);
+  if (!await spriteAppearanceAvailable()) notAvailable();
+  const stored = await storedAppearance(db, subject, revision);
+  if (!stored) notAvailable();
+  const [pin] = await db.select({ targetId: spriteAppearancePin.targetId }).from(spriteAppearancePin).where(and(
+    eq(spriteAppearancePin.targetId, stored.targetId), eq(spriteAppearancePin.revision, revision),
+    eq(spriteAppearancePin.collectionId, ref.collectionId), eq(spriteAppearancePin.collectionVersion, ref.collectionVersion),
+    eq(spriteAppearancePin.assetId, ref.assetId), eq(spriteAppearancePin.assetVersion, ref.assetVersion),
+  ));
+  if (!pin) notAvailable();
+  await resolveSpriteArtwork(db, userId, ref, "saved-view");
+  const image = bundledSpriteAsset(ref) ? await readBundledSpriteImage(ref) : await readPixelArtworkObject(ref.assetId, ref.assetVersion);
+  await targetAccess(db, userId, subject);
+  await resolveSpriteArtwork(db, userId, ref, "saved-view");
+  return image;
+}
+
+/** The print renderer receives one composed idle pose, separate from source sheet export. */
+export async function readPrintableSprite(userId: string, characterId: number) {
+  const subject = { kind: "character" as const, id: characterId };
+  const record = await readAppearance(userId, subject);
+  const document = record.document;
+  if (!document || !("primary" in document) || !document.primary) return null;
+  try {
+    const layers = resolveSpriteComposition(document.primary, new Map(record.assets.map(asset => [spriteReferenceKey(asset.ref), asset])), record.foundation ?? undefined);
+    const frames = spriteFrame(layers, "south", "idle", 0);
+    const pixels = frames[0].pixels;
+    const images = await Promise.all(frames.map(async frame => {
+      if (!bundledSpriteAsset(frame.ref)) await assertSourceUse(db, await assetRightsId(db, frame.ref.assetId, frame.ref.assetVersion), ["print"]);
+      const sheet = await readAppearanceImage(userId, subject, record.revision, frame.ref);
+      return { input: await sharp(sheet).extract({ left: frame.x, top: frame.y, width: pixels, height: pixels }).png().toBuffer() };
+    }));
+    return await sharp({ create: { width: pixels, height: pixels, channels: 4, background: "#00000000" } }).composite(images).png().toBuffer();
+  } catch (error) {
+    if (!(error instanceof WorldError) || [404,409,503].includes(error.status)) return null;
+    throw error;
+  }
+}

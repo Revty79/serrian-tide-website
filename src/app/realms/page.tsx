@@ -13,6 +13,7 @@ export default async function RealmsPage() {
   return (
     <RealmsDashboard
       initialCampaigns={campaigns}
+      actorId={session.user.id}
       username={session.user.username ?? session.user.name ?? "Player"}
     />
   );
