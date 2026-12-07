@@ -39,8 +39,10 @@ async function main(){
       try{
         await manager.goto(`${base}/artwork`);
         await manager.getByRole("heading",{name:"My artwork & tilesets",exact:true}).waitFor();
-        await manager.getByText("Advanced upload and portable ZIPs",{exact:true}).click();
-        const [chooser]=await Promise.all([manager.waitForEvent("filechooser"),manager.getByRole("button",{name:"Browse files",exact:true}).click()]);
+        const browse=manager.getByRole("button",{name:"Browse files",exact:true});
+        const advanced=manager.getByText("Advanced upload and portable ZIPs",{exact:true});
+        if(!await browse.isVisible())await advanced.click();
+        const [chooser]=await Promise.all([manager.waitForEvent("filechooser"),browse.click()]);
         await chooser.setFiles(input);
         await manager.getByRole("status").filter({hasText:"verified-private-yard-art.png"}).waitFor();
         const dropData=await manager.evaluateHandle(base64=>{
@@ -170,7 +172,8 @@ async function main(){
         assert.equal(retained.status(),200);assert.match(retained.headers()["cache-control"],/no-store/);
         assert.equal((await visitorContext.request.get(exact)).status(),404);
 
-        const [externalChooser]=await Promise.all([manager.waitForEvent("filechooser"),manager.getByRole("button",{name:"Browse files",exact:true}).click()]);
+        if(!await browse.isVisible())await advanced.click();
+        const [externalChooser]=await Promise.all([manager.waitForEvent("filechooser"),browse.click()]);
         await externalChooser.setFiles(input);
         await manager.getByLabel("Collection name",{exact:true}).fill("External workshop collection");
         await manager.getByLabel("Asset name",{exact:true}).fill("External workshop tile");
