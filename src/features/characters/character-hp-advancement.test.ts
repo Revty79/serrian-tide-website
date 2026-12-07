@@ -121,8 +121,16 @@ test("player, printable, advancement, and G.O.D. views use the persisted HP step
     path.resolve(process.cwd(), "src/app/characters/character-sheet.tsx"),
     "utf8",
   );
-  const printable = readFileSync(
-    path.resolve(process.cwd(), "src/app/characters/printable-character-sheet.tsx"),
+  const paperService = readFileSync(
+    path.resolve(process.cwd(), "src/features/characters/paper-character-service.ts"),
+    "utf8",
+  );
+  const activeHealth = readFileSync(
+    path.resolve(process.cwd(), "src/features/active-state/active-health-service.ts"),
+    "utf8",
+  );
+  const printFront = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/paper-sheet-front.tsx"),
     "utf8",
   );
   const advancement = readFileSync(
@@ -137,10 +145,12 @@ test("player, printable, advancement, and G.O.D. views use the persisted HP step
     "utf8",
   );
 
-  for (const source of [sheet, printable]) {
-    assert.match(source, /getCharacterHp\([\s\S]*?draft\.profile\.hpMultiplierSteps/);
-    assert.match(source, /HP Multiplier/);
-  }
+  assert.match(sheet, /getCharacterHp\([\s\S]*?draft\.profile\.hpMultiplierSteps/);
+  assert.match(sheet, /HP Multiplier/);
+  assert.match(paperService, /readActiveHealthInTransaction\(tx, characterId, aggregate\.character\.npcKind\)/);
+  assert.match(paperService, /health: health\.view/);
+  assert.match(activeHealth, /resolveRaceHealthAnatomy\(constitution\.value, profile\.hpMultiplierSteps, profile\.anatomy\)/);
+  assert.match(printFront, /Total HP[\s\S]*?d\.health\.total\.maximumHp/);
   assert.match(advancement, /Increase HP Multiplier/);
   assert.match(advancement, /HP_MULTIPLIER_QUINTESSENCE_COST/);
   assert.match(advancement, /maximumHpMultiplierQuantity/);

@@ -265,8 +265,12 @@ test("Character Sheet and print use the shared resolver and keep Derived Abiliti
     path.resolve(process.cwd(), "src/features/characters/character-print.ts"),
     "utf8",
   );
-  const printable = readFileSync(
-    path.resolve(process.cwd(), "src/app/characters/printable-character-sheet.tsx"),
+  const paper = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/paper-character-sheet.tsx"),
+    "utf8",
+  );
+  const paperContent = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/paper-sheet-content.tsx"),
     "utf8",
   );
   const panel = readFileSync(
@@ -280,8 +284,9 @@ test("Character Sheet and print use the shared resolver and keep Derived Abiliti
   assert.match(sheet, /skillSections\.map/);
   assert.match(printRules, /resolveCharacterDerivedAbilities/);
   assert.match(printRules, /aggregate\.campaign\.allowedSystems/);
-  assert.match(printable, /function SupplementalDerivedAbilities/);
-  assert.match(printable, /title="Derived Abilities"/);
+  assert.match(paper, /<DerivedAbilities data=\{data\} \/>/);
+  assert.match(paper, /<DerivedAbilities data=\{data\} detailed \/>/);
+  assert.match(paperContent, /function DerivedAbilities[\s\S]*?<Box title="Derived Abilities">/);
 });
 
 test("migration seeds exactly the six neutral canonical Attribute milestones", () => {

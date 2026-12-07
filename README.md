@@ -6,6 +6,8 @@ The conversion keeps STSTandAlone as the mechanical reference while using the vi
 
 All development occurs directly on synchronized `main`. Read [the permanent owner development, proportionate-testing and verified-release requirements](docs/operations/development-workflow.md) and [AGENTS.md](AGENTS.md) before work. A completed assignment requires a tested, signed, published release eligible for the owner's ordinary `serrian-update` command; Git push alone is insufficient. Deployment remains the owner's action.
 
+The [repository cleanup and retention inventory](docs/operations/repository-cleanup.md) lists removed code and explains why older editors, tests, data and release evidence are kept.
+
 ## Application Areas
 
 ### The Heavens — G.O.D. tools
@@ -49,13 +51,12 @@ Player Character records remain ownership-protected server-side. Completing Char
 
 The application reads its PostgreSQL connection and authentication settings from environment variables. Copy `.env.example` to `.env.local`, then set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`. For local development, `BETTER_AUTH_URL` is normally `http://localhost:3000`. Environment files and credentials must never be committed.
 
-Schema files are registered in `drizzle.config.ts`. The reset baseline intentionally has one migration, `drizzle/0000_serrian_tide_baseline.sql`, containing the complete schema and migration-owned canon through the current project checkpoint. It must be applied to a newly created empty database; do not run the squashed baseline against a database that recorded the superseded migration history.
+Schema files are registered in `drizzle.config.ts`. A new database applies the immutable `drizzle/0000_serrian_tide_baseline.sql` first and then all forward migrations in [journal order](drizzle/meta/_journal.json). An existing database follows the reviewed update procedure from its recorded ledger and exact schema. [Guided database updates](docs/architecture/guided-database-updates.md)
 
-After future schema changes, generate and review a new forward migration before applying it:
+Generate a forward migration for an authorized schema change, then review it in an isolated rehearsal:
 
 ```bash
 npx drizzle-kit generate
-npx drizzle-kit migrate
 ```
 
 Verify the complete baseline SQL in a transaction-isolated temporary schema with:
@@ -117,15 +118,6 @@ npm run dev
 
 The local site is normally available at `http://localhost:3000`.
 
-## Production Order
+## Production operation
 
-A production installation should be brought online in this order:
-
-1. Provision PostgreSQL and application environment variables.
-2. Install dependencies.
-3. Apply reviewed Drizzle migrations.
-4. Run `npm run db:import:canon` to bootstrap the full shared Serrian Tide library.
-5. Run TypeScript, lint, and production build validation.
-6. Start the Next.js production server behind the chosen HTTPS/reverse-proxy setup.
-
-Production secrets, Better Auth secrets, database credentials, and session data must remain outside the repository.
+Use the reviewed Ubuntu deployment instructions for a new installation. The owner uses `serrian-update` for normal updates to the managed website. [Deployment standard](docs/operations/pass-deployment-standard.md) · [Verified prebuilt updates](docs/operations/deployment-a5-prebuilt.md)

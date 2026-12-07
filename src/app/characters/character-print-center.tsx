@@ -8,7 +8,7 @@ import { DEFAULT_PRINT_SELECTION, PRINT_BACKS, PRINT_BOOKS, PRINT_REFERENCES, PR
 import { GuidedField } from "@/components/field-guidance";
 import { PaperCharacterSheet } from "./paper-character-sheet";
 import { getPaperCharacterSheet } from "./paper-character-actions";
-import "./printable-character-sheet.css";
+import "./character-print-center.css";
 import "./paper-character-sheet.css";
 import { FORM_ACCESS_LABELS } from "@/features/forms/form-access";
 import { selectedCharacterFormReferences } from "@/features/characters/character-form-print";

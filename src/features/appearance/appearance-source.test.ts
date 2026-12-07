@@ -18,7 +18,9 @@ function filesBelow(directory: string): string[] {
 // These files also contain screen UI, which must keep using semantic colors.
 function withoutCurrentPrintRules(path: string, css: string): string {
   const root = postcss.parse(css);
-  if (path === join("src", "app", "characters", "paper-character-sheet.css")) {
+  if (["character-print-center.css", "paper-character-sheet.css"].some(
+    (file) => path === join("src", "app", "characters", file),
+  )) {
     root.walkAtRules("media", (rule) => {
       if (rule.params.trim() === "print") rule.remove();
     });
@@ -39,10 +41,13 @@ function withoutCurrentPrintRules(path: string, css: string): string {
 
 test("fixed print ink exceptions retain screen rules and do not exempt other stylesheets", () => {
   const paperPath = join("src", "app", "characters", "paper-character-sheet.css");
+  const printCenterPath = join("src", "app", "characters", "character-print-center.css");
   const referencePath = join("src", "features", "special-abilities", "reference.css");
   const paperCss = ".paper-print-dialog { color: #123; } @media print { @page { @top-left { color: #456; } } .paper-character-sheet { color: #789; } }";
-  assert.match(withoutCurrentPrintRules(paperPath, paperCss), /#123/);
-  assert.doesNotMatch(withoutCurrentPrintRules(paperPath, paperCss), /#456|#789/);
+  for (const path of [paperPath, printCenterPath]) {
+    assert.match(withoutCurrentPrintRules(path, paperCss), /#123/);
+    assert.doesNotMatch(withoutCurrentPrintRules(path, paperCss), /#456|#789/);
+  }
   const referenceCss = ".special-ability-reference--print { color: #000; } .special-ability-reference { color: #123; } .special-ability-reference--printer { color: #456; } .special-ability-reference--print p, .screen { color: #789; } .special-ability-reference--print + .screen { color: #abc; }";
   const screened = withoutCurrentPrintRules(referencePath, referenceCss);
   assert.doesNotMatch(screened, /#000/);
@@ -110,7 +115,6 @@ test("screen styles contain no independent color palettes", () => {
   ]);
   const intentionalExceptions = new Set([
     join("src", "app", "globals.css"),
-    join("src", "app", "characters", "printable-character-sheet.css"),
   ]);
   for (const path of stylesheets) {
     if (structuralOnly.has(path) || intentionalExceptions.has(path)) continue;

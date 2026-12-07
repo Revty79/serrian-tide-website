@@ -190,51 +190,37 @@ test("dedicated print markup replaces browser-print styling of the dark web shee
     path.resolve(process.cwd(), "src/app/characters/character-editor.tsx"),
     "utf8",
   );
-  const printable = readFileSync(
-    path.resolve(
-      process.cwd(),
-      "src/app/characters/printable-character-sheet.tsx",
-    ),
+  const printCenter = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/character-print-center.tsx"),
+    "utf8",
+  );
+  const paper = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/paper-character-sheet.tsx"),
+    "utf8",
+  );
+  const front = readFileSync(
+    path.resolve(process.cwd(), "src/app/characters/paper-sheet-front.tsx"),
     "utf8",
   );
   const printCss = readFileSync(
-    path.resolve(
-      process.cwd(),
-      "src/app/characters/printable-character-sheet.css",
-    ),
+    path.resolve(process.cwd(), "src/app/characters/paper-character-sheet.css"),
     "utf8",
   );
 
   assert.match(sheet, /CharacterPrintCenter/);
-  assert.match(printable, /print-page--quick-one/);
-  assert.match(printable, /print-page--quick-two/);
-  assert.match(printable, /function BodyShotBob/);
-  assert.match(printable, /CharacterHitLocationSilhouette/);
-  const bodyShotBob = printable.slice(
-    printable.indexOf("function BodyShotBob"),
-    printable.indexOf("function MovementReference"),
-  );
-  assert.doesNotMatch(bodyShotBob, /Total HP|getCharacterHp/);
-  assert.match(printable, /function SupplementalFlow/);
-  assert.doesNotMatch(printable, /print-page--supplemental/);
-  assert.match(printCss, /\.printable-character-sheet\s*\{\s*display: none/);
+  assert.match(printCenter, /<PaperCharacterSheet data=\{currentPaper\}/);
+  assert.match(paper, /selection\.front[\s\S]*?<PaperSheetFront data=\{data\}/);
+  assert.match(paper, /selection\.backs[\s\S]*?<Back data=\{data\} back=\{back\}/);
+  assert.match(paper, /selection\.references[\s\S]*?<Reference data=\{data\} kind=\{reference\}/);
+  assert.match(front, /d\.health\.anatomy\.kind === "humanoid" \? <CharacterHitLocationSilhouette[^>]*title="Body Shot Bob/);
+  assert.match(front, /<th>Total HP<\/th>[\s\S]*d\.health\.total\.maximumHp/);
+  assert.match(printCss, /\.paper-character-sheet\s*\{\s*display: none/);
   assert.match(
     printCss,
-    /@media print[\s\S]*\.character-sheet,[\s\S]*display: none !important/,
+    /@media print[\s\S]*\.paper-character-sheet\s*\{[^}]*display: block/,
   );
-  assert.match(
-    printCss,
-    /@media print[\s\S]*\.printable-character-sheet\s*\{[\s\S]*display: block !important/,
-  );
-  assert.match(
-    printCss,
-    /\.print-page--quick-one\s*\{[\s\S]*break-after: page/,
-  );
-  assert.match(
-    printCss,
-    /\.print-supplemental-flow--after-quick\s*\{[\s\S]*break-before: page/,
-  );
-  assert.doesNotMatch(printCss, /\.print-page--supplemental/);
+  assert.match(printCss, /\.paper-page-section\s*\{[^}]*break-before: page/);
+  assert.match(printCss, /\.paper-page-section:first-of-type\s*\{[^}]*break-before: auto/);
 });
 
 test("print CSS removes authenticated website chrome without reserving print space", () => {
@@ -245,7 +231,7 @@ test("print CSS removes authenticated website chrome without reserving print spa
   const printCss = readFileSync(
     path.resolve(
       process.cwd(),
-      "src/app/characters/printable-character-sheet.css",
+      "src/app/characters/character-print-center.css",
     ),
     "utf8",
   );
@@ -253,6 +239,6 @@ test("print CSS removes authenticated website chrome without reserving print spa
   assert.match(navigation, /authenticated-navigation/);
   assert.match(
     printCss,
-    /@media print[\s\S]*\.authenticated-navigation,[\s\S]*display: none !important/,
+    /@media print[\s\S]*\.authenticated-navigation,[^}]*\.character-sheet,[^}]*display: none !important/,
   );
 });

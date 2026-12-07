@@ -36,7 +36,7 @@ test("the server locks, advances, and saves both permanent step counters in one 
 test("editor, sheet, print, mana, and spell access consumers use effective Character values", () => {
   const editor = source("src/app/characters/character-editor.tsx");
   const sheet = source("src/app/characters/character-sheet.tsx");
-  const printable = source("src/app/characters/printable-character-sheet.tsx");
+  const paper = source("src/features/characters/paper-character.ts");
   const rules = source("src/features/characters/character-rules.ts");
   const casting = source("src/features/characters/character-spell-casting.ts");
 
@@ -44,8 +44,8 @@ test("editor, sheet, print, mana, and spell access consumers use effective Chara
   assert.match(editor, /getCharacterBaseMagic\(race\.baseMagic, profile\.baseMagicSteps\)/);
   assert.match(sheet, /getCharacterMovementBaseValue\([\s\S]*?draft\.profile\.baseMovementSteps/);
   assert.match(sheet, /getCharacterBaseMagic\([\s\S]*?draft\.profile\.baseMagicSteps/);
-  assert.match(printable, /draft\.profile\.baseMovementSteps/);
-  assert.match(printable, /draft\.profile\.baseMagicSteps/);
+  assert.match(paper, /getCharacterMovementBaseValue\(mode\.baseValue, profile\.baseMovementSteps\)/);
+  assert.match(paper, /getCharacterBaseMagic\(aggregate\.selectedRace\?\.race\.baseMagic, profile\.baseMagicSteps\)/);
   assert.match(rules, /const manaPool = sourceSkillPoints \* baseMagic/);
   assert.match(casting, /aggregate\.profile\.baseMagicSteps/);
 });

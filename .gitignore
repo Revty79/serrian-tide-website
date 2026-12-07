@@ -25,19 +25,12 @@
 
 # next.js
 /.next/
-/.next-npc-lifecycle-browser/
-/.next-special-ability-authoring/
+/.next-*/
 /artifacts/npc-simple-editor/
-/.next-crossroads-navigation-browser/
-/.next-combat-screens-browser/
-/.next-player-tabletop-tabs-browser/
-/.next-tabletop-weapon-ready/
-/.next-realms-campaign-browser/
 /artifacts/player-tabletop-tabs/
 /artifacts/race-skill-cleanup/
 /artifacts/combat-screens/loaded-ready/
 /artifacts/combat-audit-2026-09-19/
-/.next-combat-audit-build/
 /artifacts/combat-screens/audit*-2026-09-19/
 /artifacts/combat-screens/**/*.log
 /artifacts/combat-screens/**/failure-*
@@ -67,23 +60,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-/.next-creature-authoring-browser/
-/.next-creature-ownership-browser/
-/.next-creature-ownership-build/
-/.next-companion-browser/
-/.next-companion-build/
 /artifacts/companion-*.log
-/.next-evolution-browser/
-/.next-evolution-build/
-/.next-creature-authoring-build/
 /artifacts/creature-authoring/
 /artifacts/creature-authoring-*.log
-/.next-race-authoring-browser/
-/.next-race-authoring-build/
 /artifacts/race-authoring/
 /artifacts/character-sheet-pass-one/
 /artifacts/guidance/
-/.next-container-physical-browser/
 /artifacts/container-pass-two/
 /artifacts/container-pass-three/
 /artifacts/container-pass-three-*.log
@@ -93,12 +75,7 @@ next-env.d.ts
 /artifacts/combat-screens/item-flow-2026-09-21/
 /artifacts/combat-screens/defeat-fame-2026-09-21/
 
-/.next-companion-profile-browser/
-/.next-companion-profile-build/
 
-/.next-companion-management-browser/
-/.next-companion-management-build/
-/.next-spell-damage-types/
 /storage/world-raster/
 /artifacts/campaign-skills-ui/
 /artifacts/campaign-skill-*-tests.log
