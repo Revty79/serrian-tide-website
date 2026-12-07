@@ -171,7 +171,7 @@ async function characterEquipmentArtwork(userId: string, characterId: number, ba
       const visible: ResolvedSpriteArtwork[] = [];
       for (const ref of definitions.get(itemId) ?? []) {
         try {
-          const asset = await resolveSpriteArtwork(tx, userId, ref, "assign");
+          const asset = await resolveSpriteArtwork(tx, userId, ref, "retained-equipment");
           const equipment = asset.sprite.kind === "layer" ? asset.sprite.equipment : undefined;
           if (!equipment || occupied.has(equipment.slot) || !states.some(state => stateSatisfiesEquipmentRequirement(state, equipment.state))
             || spriteRegistration(asset.sprite, asset) !== registration) continue;
@@ -267,7 +267,7 @@ export async function readAppearance(userId: string, subject: AppearanceTarget) 
     catch (error) { if (!(error instanceof WorldError) || ![404,409].includes(error.status)) throw error; }
   }
   const artworks = await Promise.all(pins.filter(pin => !artRef || spriteReferenceKey(pin) !== spriteReferenceKey(artRef)).map(async ({ collectionId, collectionVersion, assetId, assetVersion }) => {
-    try { return await resolveSpriteArtwork(db, userId, { collectionId, collectionVersion, assetId, assetVersion }, subject.kind === "item" ? "assign" : "saved-view"); }
+    try { return await resolveSpriteArtwork(db, userId, { collectionId, collectionVersion, assetId, assetVersion }, subject.kind === "item" ? "retained-equipment" : "saved-view"); }
     catch (error) {
       if (error instanceof WorldError && [404,409].includes(error.status)) return null;
       throw error;
@@ -434,7 +434,7 @@ export async function readAppearanceImage(userId: string, subject: AppearanceTar
     await resolveIllustration(db, userId, subject, ref, "view");
     return bytes;
   }
-  const purpose = subject.kind === "item" ? "assign" : "saved-view";
+  const purpose = subject.kind === "item" ? "retained-equipment" : "saved-view";
   await resolveSpriteArtwork(db, userId, ref, purpose);
   const image = bundledSpriteAsset(ref) ? await readBundledSpriteImage(ref) : await readPixelArtworkObject(ref.assetId, ref.assetVersion);
   await targetAccess(db, userId, subject);
@@ -458,7 +458,7 @@ export async function readPrintableSprite(userId: string, characterId: number) {
       const bundled = bundledSpriteAsset(frame.ref);
       try {
         if (!bundled) await assertSourceUse(db, await assetRightsId(db, frame.ref.assetId, frame.ref.assetVersion), ["print"]);
-        if (equipment) await resolveSpriteArtwork(db, userId, frame.ref, "assign");
+        if (equipment) await resolveSpriteArtwork(db, userId, frame.ref, "retained-equipment");
         const sheet = equipment
           ? await (bundled ? readBundledSpriteImage(frame.ref) : readPixelArtworkObject(frame.ref.assetId, frame.ref.assetVersion))
           : await readAppearanceImage(userId, subject, record.revision, frame.ref);

@@ -260,11 +260,67 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   const files=await readArtworkZip(await readFile(await (await download).path()));
   const exported=artworkPackage.parse(JSON.parse(files.get("manifest.json")!.toString()));
   assert.deepEqual(files.get(exported.assets[0].file.path),await readFile(guard));
+
+  const availability=async(name:string)=>{
+    await god.goto(`${base}/admin/artwork`);
+    await god.getByLabel("Find artwork",{exact:true}).fill(name);
+    await button(god,"Search collections").click();
+    await god.getByLabel("Manage collection",{exact:true}).selectOption({label:`${name} · v1`});
+    god.once("dialog",dialog=>{void dialog.accept();});
+    await button(god,"Delete sprite").click();
+    await god.getByRole("status").filter({hasText:`${name} was removed from the sprite choices`}).waitFor();
+    await button(god,"Restore sprite").waitFor();
+  };
+  const hairSearch=`${base}/api/appearances/library?kind=layer&component=hair&search=Direct%20ash%20hair`;
+  const beforeDelete=await (await player.request.get(hairSearch)).json();
+  const hairRef=beforeDelete.assets.find((asset:{name:string})=>asset.name==="Direct ash hair").ref;
+  const exactHair=new URLSearchParams({collection:hairRef.collectionId,collectionVersion:String(hairRef.collectionVersion),asset:hairRef.assetId,assetVersion:String(hairRef.assetVersion)});
+  const forbidden=await player.request.post(`${base}/api/artwork/collections`,{
+    headers:{Origin:base,"X-World-Actor":"spriteplayer"},
+    data:{action:"sprite-availability",requestId:randomUUID(),collectionId:hairRef.collectionId,revision:2,assetId:hairRef.assetId,available:false},
+  });
+  assert.equal(forbidden.status(),404);
+  assert.equal((await player.request.get(`${base}/api/appearances/library?${exactHair}`)).status(),200);
+  await availability("Direct ash hair");
+  assert.equal((await player.request.get(`${base}/api/appearances/library?${exactHair}`)).status(),404);
+  const afterDelete=await (await player.request.get(hairSearch)).json();
+  assert.equal(afterDelete.assets.length,0);
+  await player.goto(characterUrl);
+  await tab(player,"Appearance").click();
+  await player.getByText("Direct ash hair",{exact:true}).waitFor();
+  const savedHair=player.locator(`img[src*="asset=${hairRef.assetId}"]`).first();
+  await savedHair.evaluate((picture:HTMLImageElement)=>picture.decode());
+  await god.screenshot({path:path.join(folder,"restore-retired-sprite.png")});
+  await button(god,"Restore sprite").click();
+  await god.getByRole("status").filter({hasText:"Direct ash hair is available in the sprite library again."}).waitFor();
+  assert.equal((await player.request.get(`${base}/api/appearances/library?${exactHair}`)).status(),200);
+
+  await availability("Direct harbor shield");
+  const exactShield=verified.assets[0].ref;
+  const shieldQuery=new URLSearchParams({collection:exactShield.collectionId,collectionVersion:String(exactShield.collectionVersion),asset:exactShield.assetId,assetVersion:String(exactShield.assetVersion)});
+  assert.equal((await player.request.get(`${base}/api/appearances/library?${shieldQuery}`)).status(),404);
+  await tab(player,"Equipment").click();
+  await equipmentState(player,"Workshop buckler","wielded");
+  await gear.waitFor();
+  await gear.evaluate((picture:HTMLImageElement)=>picture.decode());
+  await equipmentState(player,"Workshop buckler","inactive");
+  await gear.waitFor({state:"hidden"});
+  await button(god,"Restore sprite").click();
+  await god.getByRole("status").filter({hasText:"Direct harbor shield is available in the sprite library again."}).waitFor();
+
+  await player.goto(`${base}/artwork`);
+  await player.getByLabel("Manage collection",{exact:true}).selectOption({label:"Private harbor coat · v1"});
+  player.once("dialog",dialog=>{void dialog.accept();});
+  await button(player,"Delete sprite").click();
+  await player.getByRole("status").filter({hasText:"Private harbor coat was removed from the sprite choices"}).waitFor();
+  await button(player,"Restore sprite").click();
+  await player.getByRole("status").filter({hasText:"Private harbor coat is available in the sprite library again."}).waitFor();
   await writeFile(path.join(folder,"qualification.json"),JSON.stringify({
     raceBodyAndHair:true, existingCharacterKeptDraft:true, privateCharacterComponent:true,
     creatureHasSeparateIllustrationAndSprite:true, inventoryImage:true, equippedArtworkWieldedAndRemoved:true, npcReopened:true,
     standardSheetInferredWithoutTechnicalSetup:true,safeAssignmentRetry:true,unsavedItemKept:true,libraryAssignmentAndSourceExport:true,
     ownedItemPictureHasCorrectLayout:true, itemPicturePublicationEnforced:true, matchingFrameGuide:[guideMetadata.width,guideMetadata.height],
+    retiredSpritesUnavailableForNewUse:true, retainedHairAndEquippedShieldStillRender:true, restoredSpritesAvailableAgain:true, playerCanRetireOwnArtwork:true,
   },null,2)+"\n");
 }
 
@@ -326,6 +382,21 @@ async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmen
     }
     await publish();
     published.push(key);
+    if (key==="body-foundations") {
+      const [kept,retired]=edition.assets;
+      const readFromOriginalEdition=(asset:typeof kept)=>player.request.get(`${base}/api/appearances/library?${new URLSearchParams({
+        collection:edition.collection.id,collectionVersion:String(edition.collection.version),asset:asset.id,assetVersion:String(asset.version),
+      })}`);
+      await button(god,retired.name).click();
+      god.once("dialog",dialog=>{void dialog.accept();});
+      await button(god,"Delete sprite").click();
+      await god.getByRole("status").filter({hasText:`${retired.name} was removed from the sprite choices`}).waitFor();
+      assert.equal((await readFromOriginalEdition(retired)).status(),404);
+      assert.equal((await readFromOriginalEdition(kept)).status(),200);
+      await button(god,"Restore sprite").click();
+      await god.getByRole("status").filter({hasText:`${retired.name} is available in the sprite library again.`}).waitFor();
+      assert.equal((await readFromOriginalEdition(retired)).status(),200);
+    }
 
     for (const asset of edition.assets) {
       const name = `Owner-added ${asset.name.toLowerCase().replace(/^workshop /,"")}`;
@@ -896,7 +967,7 @@ async function main() {
         assert.equal((await godContext.request.get(`${collectionUrl}&export=1`)).status(),404);
         assert.equal((await godContext.request.get(directImage)).status(),404);
         assert.equal((await godContext.request.get(pinned)).status(),200);
-        await button(god,"Clear this sprite").click();
+        await button(god,"Remove sprite from appearance").click();
         await button(god,"Save appearance").click();
         await god.getByText("Appearance saved.",{exact:true}).waitFor();
         assert.equal((await (await godContext.request.get(creatureUrl)).json()).document.primary,null);

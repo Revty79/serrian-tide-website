@@ -14,16 +14,19 @@ import { type ResolvedSpriteArtwork, type SpriteReference } from "./sprite-appea
 import { bundledSpriteAsset, bundledSpriteReference, installedBundledSprites, reservedSpriteArtworkId } from "./bundled-sprite-artwork";
 
 /** Retained asset metadata still needs source rights. The caller must first prove the exact entity pin. */
-export async function resolveSpriteArtwork(tx: WorldConnection, userId: string, ref: SpriteReference, purpose: "assign" | "saved-view") {
+export async function resolveSpriteArtwork(tx: WorldConnection, userId: string, ref: SpriteReference, purpose: "assign" | "saved-view" | "retained-equipment") {
   if (reservedSpriteArtworkId(ref.assetId) || reservedSpriteArtworkId(ref.collectionId)) {
     const asset = bundledSpriteAsset(ref);
     if (!asset || !(await installedBundledSprites(tx)).some(installed => installed.id === asset.id)) throw new WorldError("This built-in sprite requires the matching reviewed website release.", 409);
     return { ref, name: asset.name, sprite: asset.sprite, width: asset.width, height: asset.height, slicing: asset.slicing, frames: asset.frames } satisfies ResolvedSpriteArtwork;
   }
-  if (purpose === "assign") {
-    const { collection, saved, canUse } = await collectionAccess(tx, userId, ref.collectionId, ref.collectionVersion, true);
+  if (purpose !== "saved-view") {
+    const { collection, saved, canUse, retiredSpriteIds } = await collectionAccess(tx, userId, ref.collectionId, ref.collectionVersion, true, purpose === "assign");
     if (collection.archived || !canUse || saved.manifest.version !== 3 || !saved.manifest.assets.some(asset => asset.id === ref.assetId && asset.version === ref.assetVersion)) {
       throw new WorldError("This exact sprite version is unavailable for new appearances.", 404);
+    }
+    if (purpose === "assign" && retiredSpriteIds.includes(ref.assetId)) {
+      throw new WorldError("This sprite has been retired. Choose another sprite.",404);
     }
   }
   const [row] = await tx.select({ manifest: atlasPixelArtwork.manifest }).from(atlasPixelArtwork).where(and(eq(atlasPixelArtwork.assetId, ref.assetId), eq(atlasPixelArtwork.version, ref.assetVersion)));
@@ -31,7 +34,7 @@ export async function resolveSpriteArtwork(tx: WorldConnection, userId: string, 
   if (!parsed.success) throw new WorldError("This artwork version is unavailable as a sprite.", 404);
   const asset = parsed.data;
   const source = await assetRightsId(tx, ref.assetId, ref.assetVersion);
-  await assertSourceUse(tx, source, purpose === "assign" ? ["display", "modify"] : ["display"]);
+  await assertSourceUse(tx, source, purpose === "saved-view" ? ["display"] : ["display", "modify"]);
   return { ref, name: asset.name, sprite: asset.sprite, width: asset.width, height: asset.height, slicing: asset.slicing, frames: asset.frames } satisfies ResolvedSpriteArtwork;
 }
 
@@ -58,7 +61,7 @@ export async function listSpriteArtwork(userId: string, filter: { family?: strin
   const remaining = 24 - first.length;
   const rows = (await db.execute<{ collectionId: string; collectionVersion: number; assetId: string; assetVersion: number; name: string; canUse: boolean }>(sql`
     with visible as (
-      select c.id, case when c.owner_id=${userId} then c.head_version when c.official then c.published_version else grants.version end version,
+      select c.id, c.head_version, case when c.owner_id=${userId} then c.head_version when c.official then c.published_version else grants.version end version,
         (c.owner_id=${userId} or c.official or coalesce(grants.access in ('use','use-and-export'),false)) can_use
       from artwork_collection c
       left join lateral (
@@ -69,9 +72,11 @@ export async function listSpriteArtwork(userId: string, filter: { family?: strin
     )
     select v.id "collectionId",v.version "collectionVersion",a.asset_id "assetId",a.asset_version "assetVersion",p.manifest->>'name' name,v.can_use "canUse"
     from visible v join artwork_collection_version edition on edition.collection_id=v.id and edition.version=v.version
+    join artwork_collection_version head on head.collection_id=v.id and head.version=v.head_version
     join artwork_collection_asset a on a.collection_id=v.id and a.collection_version=v.version
     join atlas_pixel_artwork p on p.asset_id=a.asset_id and p.version=a.asset_version
     where edition.manifest->>'version'='3' and p.manifest ? 'sprite'
+    and not coalesce(head.manifest->'retiredSpriteIds' ? a.asset_id, false)
     and p.manifest->'sprite'->>'kind' in (${sql.join(kind.map(value => sql`${value}`), sql`, `)})
     and ${filter.family ? sql`p.manifest->'sprite'->>'bodyFamily'=${filter.family}` : sql`true`}
     and ${filter.alignment ? sql`p.manifest->'sprite'->>'alignment'=${filter.alignment}` : sql`true`}
@@ -83,7 +88,7 @@ export async function listSpriteArtwork(userId: string, filter: { family?: strin
   const assets = await Promise.all(rows.slice(0,remaining).map(async ({ canUse, name, ...ref }) => {
     try {
       const access = await collectionAccess(db, userId, ref.collectionId, ref.collectionVersion);
-      if (access.collection.archived || access.saved.manifest.version !== 3) return null;
+      if (access.collection.archived || access.saved.manifest.version !== 3 || access.retiredSpriteIds.includes(ref.assetId)) return null;
       const asset = access.saved.manifest.assets.find(asset => asset.id === ref.assetId && asset.version === ref.assetVersion);
       const sprite = spriteArtwork.safeParse(asset?.sprite);
       if (!asset || !sprite.success) return null;

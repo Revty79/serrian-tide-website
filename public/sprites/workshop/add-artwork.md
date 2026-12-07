@@ -27,4 +27,10 @@ For artwork you made, check **I created this artwork**. It starts in your privat
 
 Replacing art keeps the previous version in the library. If the website saved the file but could not add it to the record, the upload panel offers a retry. The library lets you inspect exact versions, review permissions, view saved assignments you can access, and export when the license allows it.
 
+## Remove a sprite
+
+Use **Remove sprite from appearance** and save when you only want to change the open record. For an equipment item, use **Remove equipped sprite** beside the version you want to clear.
+
+To take an uploaded sprite out of future choices, open **My artwork & tilesets** or **Admin → Official artwork & tilesets**. Select the collection and the sprite, then choose **Delete sprite**. Existing maps and appearances keep the version they use. The sprite stays in the collection's history, where **Restore sprite** makes it available again. The other sprites in the collection stay available.
+
 The [sprite production specification and importable examples](sprite-authoring-guide.md) cover frame sizes, pose order and source package details for artists.

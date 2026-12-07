@@ -80,6 +80,7 @@ export const packageSprite = packageAssetBase.extend({
 export const artworkPackageV3 = z.strictObject({
   format: z.literal("serrian-artwork-package"), version: z.literal(3), collection: artworkPackageV1.shape.collection,
   assets: z.array(packageSprite).min(1).max(64), dependencies: artworkPackageV1.shape.dependencies,
+  retiredSpriteIds: z.array(z.uuid()).max(512).optional(),
 }).superRefine((p, context) => {
   const paths = p.assets.flatMap(a => [a.file.path, ...(a.render ? [a.render.path] : [])]);
   if (new Set(p.assets.map(a => a.id)).size !== p.assets.length || new Set(paths).size !== paths.length) {
@@ -87,6 +88,9 @@ export const artworkPackageV3 = z.strictObject({
   }
   if (p.dependencies.some(d => !p.assets.some(a => a.id === d.assetId && a.version === d.version))) {
     context.addIssue({ code: "custom", message: "Include each exact dependency with the portable sprite collection." });
+  }
+  if (p.retiredSpriteIds && new Set(p.retiredSpriteIds).size !== p.retiredSpriteIds.length) {
+    context.addIssue({ code: "custom", message: "List each retired sprite once.", path: ["retiredSpriteIds"] });
   }
 });
 export const artworkPackage=z.union([artworkPackageV1,artworkPackageV2,artworkPackageV3]);

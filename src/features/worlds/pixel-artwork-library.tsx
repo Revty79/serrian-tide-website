@@ -9,7 +9,7 @@ import { ContextArtworkUpload } from "./context-artwork-upload";
 import { atlasArtworkCategories } from "./artwork-intake";
 import { AtlasPortableUpload } from "./atlas-portable-upload";
 
-type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean };
+type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean; retiredSpriteIds?: string[] };
 export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstruction }: {
   actorId:string; family:MapFamily; disabled:boolean; onAdd:(asset:PackageAsset,direct?:boolean)=>Promise<void>;
   onConstruction?:(definition:ConstructionDefinition,pin:ConstructionPin)=>void;
@@ -55,7 +55,7 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
   },[actorId,choice,completedRefresh,refresh]);
   const savedSelection=selected?`${selected.id}:${selected.manifest.collection.version}`:"";
   const collection=completedRefresh===refresh&&savedSelection===choice?selected?.manifest:undefined;
-  const allAssets=collection?.assets.filter(asset=>!asset.illustration)??[];
+  const allAssets=collection?.assets.filter(asset=>!asset.illustration&&!selected?.retiredSpriteIds?.includes(asset.id))??[];
   const genres=[...new Set(allAssets.flatMap(asset=>asset.genres))].sort();
   const categories=[...new Set(allAssets.flatMap(asset=>asset.frames.map(frame=>frame.category)))].sort();
   const assets=allAssets.filter(asset=>(allFamilies||asset.families.includes(family))&&(!genre||asset.genres.includes(genre))

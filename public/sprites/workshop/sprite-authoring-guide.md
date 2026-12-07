@@ -56,6 +56,8 @@ Each example ZIP is an importable artwork collection. Keep one unmodified to pra
 
 For a new asset, upload its PNG through the website and export the resulting collection to get a package with its own IDs and file hashes. Keep an exported collection and its original masters together. Update an existing collection through **Prepare collection update**, which preserves the versions used by saved appearances.
 
+Use **Delete sprite** in the artwork library to retire an uploaded sprite. This creates a new collection version with the optional `retiredSpriteIds` list. The IDs and files for earlier appearances stay intact. Use **Restore sprite** to return the artwork to the choices. Prepare later updates from the current version so they carry its retirement list forward.
+
 | Importable example | Compatible body or destination |
 | --- | --- |
 | [Body foundations](body-foundations.zip) | Both humanoid foundations, masculine broad and feminine athletic |

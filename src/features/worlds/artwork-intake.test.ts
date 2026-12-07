@@ -38,6 +38,16 @@ test("illustrations have their own purpose, retain aspect ratio and can be expor
   assert.equal(artwork.asset.license.export,true);
 });
 
+test("a sprite collection can keep retired choices alongside the exact saved artwork",()=>{
+  const {manifest}=buildContextArtwork({...base,purpose:{kind:"body",family:"humanoid",locomotion:"walk"}});
+  assert.equal("retiredSpriteIds" in artworkPackage.parse(manifest),false);
+  const retired=artworkPackage.parse({...manifest,retiredSpriteIds:[assetId]});
+  assert.equal(retired.version,3);
+  assert.deepEqual(retired.retiredSpriteIds,[assetId]);
+  assert.deepEqual(retired.assets,artworkPackage.parse(manifest).assets);
+  assert.equal(artworkPackage.safeParse({...manifest,retiredSpriteIds:[assetId,assetId]}).success,false);
+});
+
 test("suggestions follow actual equipment and creature traits",()=>{
   assert.deepEqual(suggestedEquippedArtwork("general","Harbor buckler"),{slot:"off-hand",state:"wielded"});
   assert.deepEqual(suggestedEquippedArtwork("armor","Chain shirt"),{slot:"torso",state:"worn"});

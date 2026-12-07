@@ -13,7 +13,7 @@ import {ArtworkAssignmentList} from "./artwork-assignment-list";
 import {artworkApi} from "./artwork-client";
 import {SpriteArtworkEditor,starterSpriteArtwork} from "@/features/appearances/sprite-artwork-editor";
 import {spriteWorkshopDirectory,spriteWorkshopExamples,spriteWorkshopGuide} from "@/features/appearances/sprite-workshop-examples";
-type Collection={id:string;revision:number;headVersion:number;publishedVersion:number|null;archived:boolean;official:boolean;ownerId:string;manifest:ArtworkPackage;canUse:boolean;versions:number[];hasMoreVersions:boolean};
+type Collection={id:string;revision:number;headVersion:number;publishedVersion:number|null;archived:boolean;official:boolean;ownerId:string;manifest:ArtworkPackage;canUse:boolean;retiredSpriteIds?:string[];versions:number[];hasMoreVersions:boolean};
 type Preview={id:string;stage:{manifest:ArtworkPackage;importOriginal:boolean}|null};
 const button="st-button is-secondary";
 const artworkUseLabels: Record<LibraryArtworkKind,string> = {
@@ -57,7 +57,7 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
    await chooseFile(chosen);
   },"upload");
  }
- async function select(id:string,version?:number,historyOffset=0){if(!id){setSelected(undefined);return;}const c=await artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&historyOffset=${historyOffset}${version?`&version=${version}`:""}`);setVersionOffset(historyOffset);setPreviewError("");setOriginal(false);setFile(undefined);if(uploadInput.current)uploadInput.current.value="";setSelected(c);setUpdating(undefined);setUpdateBase(undefined);setManifest(c.manifest);setPreview(undefined);setAssetIndex(0);setFramePage(0);setGalleryPage(0);}
+ async function select(id:string,version?:number,historyOffset=0,keepAsset?:string){if(!id){setSelected(undefined);return;}const c=await artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&historyOffset=${historyOffset}${version?`&version=${version}`:""}`);setVersionOffset(historyOffset);setPreviewError("");setOriginal(false);setFile(undefined);if(uploadInput.current)uploadInput.current.value="";setSelected(c);setUpdating(undefined);setUpdateBase(undefined);setManifest(c.manifest);setPreview(undefined);const index=Math.max(0,c.manifest.assets.findIndex(asset=>asset.id===keepAsset));setAssetIndex(index);setFramePage(0);setGalleryPage(Math.floor(index/24));}
  function editCollection(key:keyof ArtworkPackage["collection"],value:unknown){if(!manifest)return;setManifest({...manifest,collection:{...manifest.collection,[key]:value}});}
  const asset=manifest?.assets[assetIndex];
  function setSpriteFormat(enabled:boolean){
@@ -137,6 +137,16 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
  }
  async function commit(){if(!preview||!manifest)return;const needsReview=!preview.stage?.importOriginal;const r=await artworkApi<{id:string;repeated:boolean}>(actorId,"/api/artwork/collections","POST",{action:"commit",requestId:crypto.randomUUID(),previewId:preview.id,manifest:artworkPackage.parse(manifest)});await refresh();await select(r.id);setFile(undefined);setNotice(r.repeated?"This exact collection version was already imported.":"Collection imported. "+(official?"Review the license before publishing.":needsReview?"Review the rights for this edition before using it in Atlas.":manifest.version===3?"You can find these sprites in the appearance library.":"You can find your artwork in the Atlas library."));}
  async function command(action:string,extra:Record<string,unknown>={}){if(!selected)return;await artworkApi(actorId,"/api/artwork/collections","POST",{action,requestId:crypto.randomUUID(),collectionId:selected.id,...(action==="grant"?{}:{revision:selected.revision}),...extra});await refresh();await select(selected.id);setNotice(action==="publish"?(official?"Published. The matching artwork libraries can use this version immediately.":"Artwork rights reviewed. You can share this exact version with a recipient."):"Collection updated. Historical map versions are retained.");}
+ async function changeSpriteAvailability(asset:PackageAsset,available:boolean){
+   if(!selected)return;
+   await artworkApi(actorId,"/api/artwork/collections","POST",{
+     action:"sprite-availability",requestId:crypto.randomUUID(),collectionId:selected.id,revision:selected.revision,assetId:asset.id,available,
+   });
+   await refresh();
+   await select(selected.id,undefined,0,asset.id);
+   setNotice(available ? `${asset.name} is available in the sprite library again.` : `${asset.name} was removed from the sprite choices. Saved appearances keep their artwork.`);
+ }
+ const retired=!!asset&&!!selected?.retiredSpriteIds?.includes(asset.id);
  const feedback=<>{busy&&<p role="status">Preparing artwork…</p>}{notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</>;
  return <section className="space-y-5" aria-label={official?"Official artwork manager":"My artwork manager"}><CardPanel><h1 className="text-3xl">{official?"Official artwork & tilesets":"My artwork & tilesets"}</h1><p>{official?"Import, configure and publish reviewed artwork for maps and sprite appearances.":"Your uploads start private. Review the license and share an exact version when you want someone else to use it."}</p><p><a className={button} href="/api/artwork/specification">Download package specification</a> <a className={button} href="/sprites/sprite-workshop-example-v1.zip" download>Download sprite workshop example</a> {!privateSpritesOnly&&<><a className={button} href="/atlas-v2/packages/serrian-starter-v2.zip" download>Download example collection</a> <a className={button} href="/atlas-v2/packages/construction-example-v2.zip" download>Download construction examples</a></>}</p><form className="my-3 flex flex-wrap items-end gap-2" onSubmit={event=>{event.preventDefault();setOffset(0);setCollectionQuery(collectionSearch.trim());}}><label>Find artwork<input type="search" maxLength={120} className="st-control" value={collectionSearch} onChange={event=>setCollectionSearch(event.target.value)}/></label><button type="submit" className={button}>Search collections</button><label>Filter by use<select aria-label="Filter by use" className="st-control" value={collectionUse} onChange={event=>{setOffset(0);setCollectionUse(event.target.value as LibraryArtworkKind|"");}}><option value="">All artwork</option>{Object.entries(artworkUseLabels).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label></form><label>Manage collection<select aria-label="Manage collection" className="st-control" value={selected?.id??""} disabled={busy} onChange={e=>{void run(()=>select(e.target.value));}}><option value="">Select a collection</option>{collections.filter(c=>c.official===official).map(c=><option value={c.id} key={c.id}>{c.manifest.collection.name} · v{c.headVersion}{c.archived?" · archived":""}</option>)}</select></label><button className={button} disabled={!offset||busy} onClick={()=>setOffset(v=>Math.max(0,v-24))}>Previous collections</button><button className={button} disabled={!more||busy} onClick={()=>setOffset(v=>v+24)}>Next collections</button>{!ready&&<p role="status">The reviewed artwork database update is required before imports.</p>}</CardPanel>
  {canManage&&<CardPanel><ArtworkLibraryIntake actorId={actorId} official={official} appearanceOnly={privateSpritesOnly} disabled={busy||!ready||!!file||!!updating}
@@ -177,13 +187,22 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
      <button type="button" className="st-button is-secondary flex h-full w-full flex-col gap-2" aria-pressed={asset?.id===piece.id} onClick={()=>{setAssetIndex(galleryPage*24+index);setFramePage(0);}}>
        <Image unoptimized className="h-14 w-16 rounded object-contain" alt="" width={64} height={56}
         src={`/api/artwork/image?collection=${selected.id}&collectionVersion=${manifest.collection.version}&asset=${piece.id}&version=${piece.version}`}/>
-       <small>{piece.name}</small>
+       <small>{piece.name}{selected.retiredSpriteIds?.includes(piece.id) ? " · Retired" : ""}</small>
      </button>
    </li>)}</ul>
    {manifest.assets.length>24&&<div className="flex gap-2"><button type="button" className={button} disabled={!galleryPage} onClick={()=>setGalleryPage(value=>value-1)}>Previous pictures</button>
      <button type="button" className={button} disabled={(galleryPage+1)*24>=manifest.assets.length} onClick={()=>setGalleryPage(value=>value+1)}>More pictures</button></div>}
    {asset&&<ArtworkAssignmentList key={`${selected.id}:${manifest.collection.version}:${asset.id}:${asset.version}`} actorId={actorId}
      artwork={{collectionId:selected.id,collectionVersion:manifest.collection.version,assetId:asset.id,assetVersion:asset.version}}/>}
+   {canManage && asset?.sprite && manifest.collection.version===selected.headVersion && !selected.archived &&
+     <div className="grid justify-items-start gap-1">
+       <p className="text-sm">{retired ? "This sprite is retired. You can make it available again." : "Remove this sprite from new choices. Saved characters and maps keep the version they use."}</p>
+       <button type="button" className={button} disabled={busy} onClick={()=>{
+         if(retired || window.confirm(`Delete ${asset.name} from the sprite choices? Saved work keeps this artwork. You can restore it here.`)) {
+           void run(()=>changeSpriteAvailability(asset,retired));
+         }
+       }}>{retired ? "Restore sprite" : "Delete sprite"}</button>
+     </div>}
  </section>}
  {asset&&file&&!file.name.toLowerCase().endsWith(".zip")&&!updating&&!preview&&!privateSpritesOnly&&<label className="block my-3"><input type="checkbox" checked={manifest.version===3} onChange={event=>setSpriteFormat(event.target.checked)}/> Use this artwork for character or creature sprites</label>}
  {asset?.sprite&&<SpriteArtworkEditor key={asset.id} actorId={actorId} asset={{...asset,sprite:asset.sprite}} change={editAsset} frozen={busy||!!preview||!!selected} imageUrl={spriteImageUrl}/>}

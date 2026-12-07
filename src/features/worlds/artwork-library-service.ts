@@ -42,8 +42,9 @@ async function quota(tx: WorldConnection, userId: string, add = 0, creatingStage
     (select count(*) from artwork_operation where actor_id=${userId})::text operations`)).rows[0];
   if(Number(r.bytes)+Number(r.reserved)+add>ARTWORK_LIMITS.ownerBytes||Number(r.versions)>512||creatingStage&&Number(r.stages)>=32||Number(r.metadata)+addMetadata>ARTWORK_LIMITS.ownerMetadataBytes||Number(r.operations)>=ARTWORK_LIMITS.ownerOperations)throw new WorldError("The private artwork storage/history allowance is full. Retained versions and import files are preserved; review storage before preparing another collection.",413);
 }
-export async function collectionAccess(tx: WorldConnection, userId: string, collectionId: string, version?: number, use = false) {
-  const [c] = await tx.select().from(artworkCollection).where(eq(artworkCollection.id, collectionId)); if (!c) unavailable();
+export async function collectionAccess(tx: WorldConnection, userId: string, collectionId: string, version?: number, use = false, lockHead = false) {
+  const byId = tx.select().from(artworkCollection).where(eq(artworkCollection.id, collectionId));
+  const [c] = await (lockHead ? byId.for("share") : byId); if (!c) unavailable();
   const administrator=c.official&&(await actor(tx,userId)).admin;
   const latestGrant = version === undefined && c.ownerId !== userId && !administrator && !c.official
     ? (await tx.execute<{ version: number }>(sql`
@@ -57,8 +58,17 @@ export async function collectionAccess(tx: WorldConnection, userId: string, coll
   const grantedUse = grant?.access === "use" || grant?.access === "use-and-export";
   if (c.ownerId !== userId && !official && !(administrator&&!use) && !grantedUse && (use || grant?.access !== "view")) unavailable();
   const [saved] = await tx.select().from(artworkCollectionVersion).where(and(eq(artworkCollectionVersion.collectionId, c.id), eq(artworkCollectionVersion.version, v))); if (!saved) unavailable();
+  let retiredSpriteIds: string[] = [];
+  if (saved.manifest.version === 3) {
+    if (v === c.headVersion) retiredSpriteIds = saved.manifest.retiredSpriteIds ?? [];
+    else {
+      const [head] = await tx.select({ retired: sql<string[] | null>`${artworkCollectionVersion.manifest}->'retiredSpriteIds'` })
+        .from(artworkCollectionVersion).where(and(eq(artworkCollectionVersion.collectionId, c.id), eq(artworkCollectionVersion.version, c.headVersion)));
+      retiredSpriteIds = head?.retired ?? [];
+    }
+  }
   return {
-    collection: c, saved, canUse: c.ownerId === userId || official || grantedUse,
+    collection: c, saved, retiredSpriteIds, canUse: c.ownerId === userId || official || grantedUse,
     canExportSources: c.ownerId === userId || !c.archived && (official || grant?.access === "use-and-export"),
   };
 }
@@ -69,7 +79,7 @@ export async function pixelArtworkEntitled(tx: WorldConnection, userId: string, 
   const rows = (await tx.execute<{ id: string; version: number }>(sql`select member.collection_id id,member.collection_version version
     from artwork_collection_asset member join atlas_pixel_artwork p on p.asset_id=member.asset_id and p.version=member.asset_version
     where member.asset_id=${assetId} and member.asset_version=${version} and not (p.manifest ? 'illustration') limit 128`)).rows;
-  for (const r of rows) { try { const a = await collectionAccess(tx, userId, r.id, r.version, true); if (!a.collection.archived) return true;if(retainedWorldId&&(await tx.execute(sql`select 1 from world_pixel_asset_use u join world_pixel_map m on m.id=u.map_id where m.world_id=${retainedWorldId} and u.asset_id=${assetId} and u.asset_version=${version} limit 1`)).rows.length)return true; } catch (e) { if (!(e instanceof WorldError) || e.status !== 404) throw e; } }
+  for (const r of rows) { try { const a = await collectionAccess(tx, userId, r.id, r.version, true); if (!a.collection.archived && !a.retiredSpriteIds.includes(assetId)) return true;if(retainedWorldId&&(await tx.execute(sql`select 1 from world_pixel_asset_use u join world_pixel_map m on m.id=u.map_id where m.world_id=${retainedWorldId} and u.asset_id=${assetId} and u.asset_version=${version} limit 1`)).rows.length)return true; } catch (e) { if (!(e instanceof WorldError) || e.status !== 404) throw e; } }
   return false;
 }
 export async function pixelArtworkSourceExportEntitled(tx: WorldConnection, userId: string, assetId: string, version: number) {
@@ -143,7 +153,7 @@ export async function readArtworkCollection(userId:string,id:string,version?:num
  const current=await actor(db,userId);await ready(db);z.number().int().min(0).max(100000).parse(historyOffset);if(version!==undefined)z.number().int().positive().max(1000000).parse(version);
  const a=await collectionAccess(db,userId,z.uuid().parse(id),version),managed=a.collection.ownerId===userId||a.collection.official&&current.admin;
  const rows=(await db.execute<{version:number}>(sql`select v.version from artwork_collection_version v where v.collection_id=${id} and (${managed} or ${a.collection.official} and exists(select 1 from artwork_publication p where p.collection_id=v.collection_id and p.version=v.version) or exists(select 1 from artwork_grant g where g.collection_id=v.collection_id and g.version=v.version and g.recipient_id=${userId} and g.access in ('view','use','use-and-export'))) order by v.version desc limit 25 offset ${historyOffset}`)).rows;
- await actor(db,userId);return {...a.collection,manifest:a.saved.manifest,canUse:a.canUse,canExportSources:a.canExportSources,versions:rows.slice(0,24).map(r=>r.version),hasMoreVersions:rows.length>24};
+ await actor(db,userId);return {...a.collection,manifest:a.saved.manifest,retiredSpriteIds:a.retiredSpriteIds,canUse:a.canUse,canExportSources:a.canExportSources,versions:rows.slice(0,24).map(r=>r.version),hasMoreVersions:rows.length>24};
 }
 export async function artworkRecipient(userId:string,collectionId:string,version:number,username:string){const a=await actor(db,userId,true,true),access=await collectionAccess(db,userId,z.uuid().parse(collectionId),z.number().int().positive().parse(version));if(access.collection.ownerId!==userId&&!(access.collection.official&&a.admin)||!a.canCreate&&!isAppearanceCollection(access.saved.manifest))unavailable();const name=z.string().trim().min(1).max(64).parse(username),users=(await db.execute<{id:string;username:string}>(sql`select u.id,u.username from "user" u where lower(u.username)=lower(${name}) and exists(select 1 from user_role r where r.user_id=u.id and r.role in ('admin','god','player')) limit 2`)).rows;if(users.length!==1)throw new WorldError("Enter the exact username of an account eligible to use Worlds.",404);const recipient=users[0],[grant]=await db.select().from(artworkGrant).where(and(eq(artworkGrant.collectionId,collectionId),eq(artworkGrant.version,version),eq(artworkGrant.recipientId,recipient.id)));await actor(db,userId,true,isAppearanceCollection(access.saved.manifest)&&!access.collection.official);return {...recipient,revision:grant?.revision??0,access:grant?.access??null};}
 
@@ -234,6 +244,7 @@ const libraryCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("discard"), requestId: z.uuid(), previewId: z.uuid() }).strict(),
   z.object({ action: z.literal("publish"), requestId: z.uuid(), collectionId: z.uuid(), revision: z.number().int().positive(), version: z.number().int().positive(), reviewedLicense: z.literal(true) }).strict(),
   z.object({ action: z.literal("archive"), requestId: z.uuid(), collectionId: z.uuid(), revision: z.number().int().positive(), archived: z.boolean() }).strict(),
+  z.object({ action: z.literal("sprite-availability"), requestId: z.uuid(), collectionId: z.uuid(), revision: z.number().int().positive(), assetId: z.uuid(), available: z.boolean() }).strict(),
   z.object({ action: z.literal("grant"), requestId: z.uuid(), collectionId: z.uuid(), version: z.number().int().positive(), recipientId: z.string().min(1).max(255), revision: z.number().int().nonnegative(), access: z.enum(["view", "use", "use-and-export", "revoked"]) }).strict(),
 ]);
 async function licenseReview(tx: WorldTransaction, userId: string, asset: PackageAsset, requestId: string) {
@@ -244,6 +255,12 @@ async function licenseReview(tx: WorldTransaction, userId: string, asset: Packag
   await tx.insert(atlasSourceReview).values({ sourceId, revision, reviewerId: userId, requestId: randomUUID(), inputHash: worldContentHash({ requestId, asset, review }), review: { ...review, uses: [...review.uses] } });
   await tx.insert(artworkLicenseReview).values({ assetId: asset.id, version: asset.version, sourceId, reviewRevision: revision, originalHash: asset.file.sha256, license: l });
 }
+async function recordCollectionEdition(tx: WorldTransaction, userId: string, manifest: ArtworkPackage, hash: string) {
+  const { id: collectionId, version: collectionVersion } = manifest.collection;
+  await tx.insert(artworkCollectionVersion).values({ collectionId, version: collectionVersion, authorId:userId, manifest, contentHash:hash });
+  if (manifest.assets.length) await tx.insert(artworkCollectionAsset).values(manifest.assets.map(asset => ({ collectionId, collectionVersion, assetId:asset.id, assetVersion:asset.version })));
+}
+
 async function installStage(tx: WorldTransaction, userId: string, stage: ArtworkStage, edited: ArtworkPackage, administrator:boolean) {
   await assertBundledArtworkNamespace(tx,edited);
   const original = stage.manifest;
@@ -261,6 +278,13 @@ async function installStage(tx: WorldTransaction, userId: string, stage: Artwork
   }
   const hash = worldContentHash(edited), [prior] = await tx.select().from(artworkCollectionVersion).where(and(eq(artworkCollectionVersion.collectionId, edited.collection.id), eq(artworkCollectionVersion.version, edited.collection.version)));
   if (prior) { if (prior.contentHash !== hash) throw new WorldError("This immutable collection ID/version already contains different content. Increase the collection version; existing maps are preserved.", 409); return { id: edited.collection.id, version: edited.collection.version, repeated: true }; }
+  if (existing && edited.collection.version > existing.headVersion) {
+    const { retiredSpriteIds } = await collectionAccess(tx,userId,existing.id,existing.headVersion);
+    const nextRetired = edited.version === 3 ? edited.retiredSpriteIds ?? [] : [];
+    if (worldContentHash([...retiredSpriteIds].sort()) !== worldContentHash([...nextRetired].sort())) {
+      throw new WorldError("This update changes which sprites were retired. Prepare the update from the current collection. Use Restore sprite to make artwork available again.",409);
+    }
+  }
   await quota(tx,userId);
   const count=(await tx.execute<{n:string;metadata:string}>(sql`select (select count(*) from atlas_asset a join atlas_asset_version v on v.asset_id=a.id where a.owner_id=${userId})::text n,coalesce((select sum(octet_length(v.manifest::text)) from artwork_collection c join artwork_collection_version v on v.collection_id=c.id where c.owner_id=${userId}),0)::text metadata`)).rows[0];
   if(Number(count.n)>512||Number(count.metadata)+Buffer.byteLength(JSON.stringify(edited))>64*1024*1024)throw new WorldError("This import exceeds the owner's 512-version or 64 MiB collection-metadata allowance.",413);
@@ -280,8 +304,7 @@ async function installStage(tx: WorldTransaction, userId: string, stage: Artwork
     await tx.insert(atlasPixelArtwork).values({ assetId: asset.id, version: asset.version, framePixels: asset.slicing.framePixels, columns: asset.slicing.columns, rows: asset.slicing.rows, manifest: asset });
     await tx.insert(atlasSource).values({ id: randomUUID(), ownerId: userId, subjectKind: "asset", subjectId: asset.id, subjectVersion: String(asset.version), original: stage.importOriginal, evidence: { classification: stage.importOriginal ? "original" : "special-review", provider: asset.license.creator, dataset: asset.name, edition: String(asset.version), sourceUrl: asset.license.url, license: asset.license.name, licenseUrl: asset.license.url, fileSha256: asset.file.sha256, retrievedAt: new Date().toISOString(), termsEvidence: asset.license.terms || "Awaiting review", serviceTerms: asset.license.terms || "Awaiting review", upstream: asset.license.source || asset.license.creator, cost: asset.license.cost, requiredCredits: asset.license.credits, modifications: "Website-normalized inert PNG with exact recorded slicing and nearest-neighbor scaling.", exceptions: "No automatic entitlement; image-specific publication review required." } });
   }
-  await tx.insert(artworkCollectionVersion).values({ collectionId: edited.collection.id, version: edited.collection.version, authorId: userId, manifest: edited, contentHash: hash });
-  for (const a of edited.assets) await tx.insert(artworkCollectionAsset).values({ collectionId: edited.collection.id, collectionVersion: edited.collection.version, assetId: a.id, assetVersion: a.version });
+  await recordCollectionEdition(tx,userId,edited,hash);
   if (existing) await tx.update(artworkCollection).set({ revision: existing.revision + 1, headVersion: Math.max(existing.headVersion,edited.collection.version) }).where(eq(artworkCollection.id, existing.id));
   if(existing&&existing.ownerId!==userId)await quota(tx,existing.ownerId);
   return { id: edited.collection.id, version: edited.collection.version, repeated: false };
@@ -315,7 +338,20 @@ export async function changeArtwork(userId: string, input: unknown) {
         result = { id: head.id, grantRevision: c.revision + 1 };
       } else {
         if (head.revision !== c.revision) throw new WorldError("The collection changed. Reload before updating it.", 409);
-        if (c.action === "publish") {
+        if (c.action === "sprite-availability") {
+          const { saved, retiredSpriteIds } = await collectionAccess(tx,userId,head.id,head.headVersion);
+          if (head.archived || saved.manifest.version !== 3 || !saved.manifest.assets.some(asset => asset.id === c.assetId)) unavailable();
+          const next = retiredSpriteIds.filter(id=>id!==c.assetId);
+          if (!c.available) next.push(c.assetId);
+          const version = head.headVersion + 1;
+          const edition = { ...saved.manifest, collection:{ ...saved.manifest.collection,version } };
+          if (next.length) edition.retiredSpriteIds = next.sort();
+          else delete edition.retiredSpriteIds;
+          const updated = artworkPackage.parse(edition);
+          await recordCollectionEdition(tx,userId,updated,worldContentHash(updated));
+          await tx.update(artworkCollection).set({headVersion:version,revision:head.revision+1}).where(eq(artworkCollection.id,head.id));
+          if (head.ownerId !== userId) await quota(tx,head.ownerId);
+        } else if (c.action === "publish") {
           if (head.archived) throw new WorldError("Restore this collection before publishing a version.",409);
           const { saved } = await collectionAccess(tx, userId, head.id, c.version);
           if(saved.manifest.version===2&&saved.manifest.constructions.some(d=>!d.display||!d.modify||!d.recipients||!d.export))throw new WorldError("Publication requires explicit display, modification, recipient and export rights for each construction definition.",409);

@@ -144,7 +144,7 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
         : <button type="button" className="st-button is-secondary" onClick={() => setBrowsing(browsing === "sprite" ? null : "sprite")} aria-expanded={browsing === "sprite"}>{choice ? "Change sprite" : "Choose a sprite"}</button>}
       {base && draft?.kind === "modular" && <button type="button" className="st-button is-secondary" onClick={() => { setBrowsing(browsing === "component" ? null : "component"); setComponent(""); }} aria-expanded={browsing === "component"}>Customize parts</button>}
       {buildCharacter && <button type="button" className="st-button is-secondary" onClick={() => setBrowsing(browsing === "sprite" ? null : "sprite")} aria-expanded={browsing === "sprite"}>Browse complete sprites</button>}
-      {choice && <button type="button" className="st-button is-secondary" onClick={() => { change(null); setBrowsing(null); }}>Clear this sprite</button>}
+      {choice && <button type="button" className="st-button is-secondary" onClick={() => { change(null); setBrowsing(null); }}>Remove sprite from appearance</button>}
     </div>}
     {choice?.kind === "modular" && choice.components.length > 0 && <ul className="flex flex-wrap gap-2">
       {choice.components.map(ref => {
@@ -230,7 +230,7 @@ export function EquipmentAppearancePanel({ actorId, itemId, name, equipment, inv
       return <li key={key} className="grid gap-2">
         <strong>{asset?.name ?? "Saved artwork unavailable"}</strong>
         {asset && <SpritePreview layers={[{ ...asset, imageUrl: savedImage(subject, data!.revision, ref) }]} label={asset.name} controls />}
-        {enabled && <button type="button" className="st-button is-secondary justify-self-start" onClick={() => void save(variants.filter(candidate => key !== spriteReferenceKey(candidate)))}>Remove this artwork</button>}
+        {enabled && <button type="button" className="st-button is-secondary justify-self-start" aria-label={`Remove equipped sprite ${asset?.name ?? "from this item"}`} onClick={() => void save(variants.filter(candidate => key !== spriteReferenceKey(candidate)))}>Remove equipped sprite</button>}
       </li>;
     })}</ul>}
     {enabled && <button type="button" className="st-button is-primary justify-self-start" aria-expanded={choosing} onClick={() => setChoosing(value => !value)}>Assign equipment artwork</button>}
