@@ -39,6 +39,7 @@ async function main(){
       try{
         await manager.goto(`${base}/artwork`);
         await manager.getByRole("heading",{name:"My artwork & tilesets",exact:true}).waitFor();
+        await manager.getByText("Advanced upload and portable ZIPs",{exact:true}).click();
         const [chooser]=await Promise.all([manager.waitForEvent("filechooser"),manager.getByRole("button",{name:"Browse files",exact:true}).click()]);
         await chooser.setFiles(input);
         await manager.getByRole("status").filter({hasText:"verified-private-yard-art.png"}).waitFor();

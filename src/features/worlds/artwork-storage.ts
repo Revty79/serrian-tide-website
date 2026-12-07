@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import type {OverlayOptions} from "sharp";
-import type { PackageAsset } from "@/features/map-rendering/artwork-package";
+import { illustrationDimensions, type PackageAsset } from "@/features/map-rendering/artwork-package";
 import { spriteImageIssue } from "@/features/appearances/sprite-image-validation";
 import { assetDigest, decodeAsset, readAssetObject, stageAssetObjects } from "./atlas-asset-storage";
 import type { AssetObject } from "./atlas-assets";
@@ -51,7 +51,8 @@ export async function preparePixelImage(asset: PackageAsset, raw: Buffer, suppli
   const metadata = await sharp(raw, { limitInputPixels: 16777216 }).metadata();
   if ((metadata.orientation ?? 1) !== 1) throw new WorldError("Pixel sheets must have ordinary orientation. Export an upright PNG before importing.", 400);
   if (asset.sprite && !metadata.hasAlpha) throw new WorldError("Sprite artwork needs a transparent background. Export a PNG or WebP with transparency.", 400);
-  const s = asset.slicing, width = s.columns * s.framePixels, height = s.rows * s.framePixels;
+  const s = asset.slicing;
+  const { width, height } = asset.illustration ? illustrationDimensions(asset.width, asset.height) : { width: s.columns * s.framePixels, height: s.rows * s.framePixels };
   let normalized: Buffer;
   if (suppliedRender) {
     if (!asset.render || asset.render.bytes !== suppliedRender.length || asset.render.sha256 !== assetDigest(suppliedRender)) throw new WorldError("Normalized artwork checksum mismatch.", 400);
@@ -60,6 +61,8 @@ export async function preparePixelImage(asset: PackageAsset, raw: Buffer, suppli
     // Decode the entire rendering; preserve validated exported bytes, independent
     // of a different host's encoder version.
     await sharp(suppliedRender, { limitInputPixels: 15728640, failOn: "warning" }).raw().toBuffer(); normalized = suppliedRender;
+  } else if (asset.illustration) {
+    normalized = await sharp(raw, { limitInputPixels: 16777216, failOn: "warning" }).resize(width, height).toColourspace("srgb").png().toBuffer();
   } else {
     const tiles: OverlayOptions[] = [];
     for (let y = 0; y < s.rows; y++) for (let x = 0; x < s.columns; x++) {

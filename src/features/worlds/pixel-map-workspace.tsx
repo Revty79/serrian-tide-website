@@ -586,8 +586,11 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    setError("");
   }catch(failure){setError((failure as Error).message);}
  }
- async function addLibraryArtwork(asset:PackageAsset){
-  if(!saved||busy||!canChooseArtwork(asset.id))return;
+ async function addLibraryArtwork(asset:PackageAsset,direct=false){
+  if(!saved||busy||!canChooseArtwork(asset.id)){
+   if(direct)throw Error("Open this map for editing to add the saved artwork.");
+   return;
+  }
   const scope=generation.current;
   const check=new AbortController();
   operation.current=check;
@@ -596,7 +599,10 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   try{
    const verified=await mapApi<PackageAsset>(`/api/worlds/${worldId}/pixel-artwork?id=${asset.id}&version=${asset.version}&mapId=${saved.id}&metadata=1&${suffix}`,"GET",undefined,check.signal);
    if(verified.id!==asset.id||verified.version!==asset.version)throw Error("Atlas could not verify the selected artwork version.");
-   if(generation.current===scope)selectArtworkAsset(verified);
+   if(generation.current===scope){
+    selectArtworkAsset(verified,direct?verified.frames[0]?.index:undefined);
+    if(direct&&verified.kind==="tile-sheet")setTool("brush");
+   }
   }catch(error){
    if(!check.signal.aborted&&generation.current===scope)throw error;
   }finally{

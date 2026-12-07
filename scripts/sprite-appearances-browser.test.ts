@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
+import sharp from "sharp";
 import type { BrowserContext, Page } from "playwright-core";
 import { artworkPackage } from "../src/features/map-rendering/artwork-package";
 import { readArtworkZip, writeArtworkZip } from "../src/features/worlds/artwork-zip";
@@ -74,9 +75,167 @@ async function buyEquipment(page: Page, names: string[]) {
 }
 
 async function upload(page: Page, file: string) {
+  const advanced = page.getByText("Advanced upload and portable ZIPs",{exact:true});
+  if (!await button(page,"Browse files").isVisible()) await advanced.click();
   const picked = page.waitForEvent("filechooser");
   await button(page, "Browse files").click();
   await (await picked).setFiles(file);
+}
+
+async function qualifyDirectArtwork({ god, player, base, characterUrl, equipmentUrl, npcUrl }: {
+  god: Page; player: Page; base: string; characterUrl: string; equipmentUrl: string; npcUrl: string;
+}) {
+  const folder=path.join(evidence,"direct-upload");
+  await mkdir(folder,{recursive:true});
+  async function imageFrom(key:string,destination:string,index=0) {
+    const files=await readArtworkZip(await readFile(`public/sprites/workshop/${key}.zip`));
+    const manifest=artworkPackage.parse(JSON.parse(files.get("manifest.json")!.toString()));
+    const file=path.resolve(folder,`${destination}.png`);
+    await writeFile(file,files.get(manifest.assets[index].file.path)!);
+    return file;
+  }
+  const body=await imageFrom("body-foundations","Direct broad body");
+  const hair=await imageFrom("hairstyles","Direct ash hair");
+  const clothes=await imageFrom("clothing","Private harbor coat");
+  const shield=await imageFrom("equipment","Direct harbor shield");
+  const wolf=await imageFrom("creature","Direct wolf sprite");
+  const guard=await imageFrom("npc-preset","Direct guard sprite");
+  const portrait=path.resolve(folder,"Wolf illustration.png"), itemImage=path.resolve(folder,"Harbor inventory image.png");
+  await sharp(wolf).extract({left:128,top:128,width:64,height:64}).resize(256,256,{kernel:"nearest"}).png().toFile(portrait);
+  await sharp(shield).extract({left:0,top:0,width:64,height:64}).resize(128,128,{kernel:"nearest"}).png().toFile(itemImage);
+  const saved = (page:Page) => page.getByText("Appearance saved.",{exact:true}).waitFor();
+  async function start(page:Page,action:string,file:string,official=false) {
+    await button(page,action).click();
+    const more=(await page.getByRole("button",{name:"Choose image",exact:true}).count())-1;
+    const chooseImage=page.getByRole("button",{name:"Choose image",exact:true}).nth(more);
+    const chooser=page.waitForEvent("filechooser");
+    await chooseImage.click();
+    await (await chooser).setFiles(file);
+    const panel=page.locator("section[aria-labelledby]").filter({has:page.getByRole("button",{name:/^Choose (image|a different image)$/})}).last();
+    await panel.getByLabel("Artwork name",{exact:true}).waitFor();
+    if(page===player)assert.equal(await panel.getByLabel("Publish in the official library",{exact:true}).count(),0);
+    if(official) await panel.getByLabel("Publish in the official library",{exact:true}).check();
+    await panel.getByLabel(official?"I confirm this is original Serrian Tide artwork":"I created this artwork",{exact:true}).check();
+    return panel;
+  }
+  async function finish(page:Page,action:string,file:string,official=false,animated=true) {
+    const panel=await start(page,action,file,official);
+    if(animated) {
+      const animation=panel.getByRole("button",{name:"Play movement",exact:true});
+      await animation.click();
+      await panel.getByRole("button",{name:"Pause movement",exact:true}).waitFor();
+    }
+    await panel.screenshot({path:path.join(folder,`${path.basename(file,".png")}-preview.png`)});
+    await panel.getByRole("button",{name:official?"Publish and add artwork":"Save and add artwork",exact:true}).click();
+    await panel.waitFor({state:"hidden",timeout:90000});
+  }
+
+  await god.goto(`${base}/heavens/races`);
+  await god.getByRole("button",{name:/Workshop human/}).first().click();
+  await button(god,"Appearance").click();
+  await finish(god,"Add male body artwork",body,true);
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await god.getByLabel("Race artwork category",{exact:true}).selectOption("hair");
+  await choose(god,"Direct broad body","Choose the body this artwork fits");
+  await finish(god,"Upload hair",hair,true);
+  await button(god,"Save appearance").click();
+  await saved(god);
+
+  await player.goto(characterUrl);
+  await tab(player,"Appearance").click();
+  await choose(player,"Direct broad body","Change body type");
+  await button(player,"Customize parts").click();
+  await player.getByLabel("Appearance category",{exact:true}).selectOption("hair");
+  await button(player,"Direct ash hair").click();
+  await button(player,"Customize parts").click();
+  await player.getByLabel("Appearance category",{exact:true}).selectOption("clothing");
+  assert.equal(await player.getByLabel("Publish in the official library",{exact:true}).count(),0);
+  await finish(player,"Upload clothing",clothes);
+  await player.getByText("Direct ash hair",{exact:true}).waitFor();
+  await player.getByText("Private harbor coat",{exact:true}).waitFor();
+  await button(player,"Save appearance").click();
+  await saved(player);
+  await player.reload();
+  await tab(player,"Appearance").click();
+  await waitForImage(player,"Direct broad body");
+  await player.getByText("Direct ash hair",{exact:true}).waitFor();
+  await player.getByText("Private harbor coat",{exact:true}).waitFor();
+
+  await god.goto(`${base}/heavens/creatures`);
+  await god.getByRole("button",{name:/Workshop wolf/}).first().click();
+  await button(god,"Appearance").click();
+  await finish(god,"Upload illustration",portrait,false,false);
+  await finish(god,"Upload sprite",wolf);
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await god.reload();
+  await god.getByRole("button",{name:/Workshop wolf/}).first().click();
+  await button(god,"Appearance").click();
+  await god.getByRole("img",{name:"Wolf illustration",exact:true}).evaluate((image:HTMLImageElement)=>image.decode());
+  await waitForImage(god,"Direct wolf sprite");
+  await god.screenshot({path:path.join(folder,"reopened-creature-distinct-artwork.png")});
+
+  await god.goto(`${base}/heavens/inventory`);
+  await god.getByRole("button",{name:/Workshop ledger/}).first().click();
+  await god.getByLabel("Description",{exact:true}).fill("An unsaved note about the harbor.");
+  await button(god,"Appearance").click();
+  const inventoryUpload=await start(god,"Upload inventory image",itemImage);
+  const itemAssignment=(url:URL)=>url.pathname==="/api/appearances"&&url.searchParams.get("kind")==="item";
+  await god.route(itemAssignment,async route=>{
+    if(route.request().method()==="POST")await route.abort();
+    else await route.continue();
+  });
+  await inventoryUpload.getByRole("button",{name:"Save and add artwork",exact:true}).click();
+  await inventoryUpload.getByRole("alert").filter({hasText:"Your artwork is saved in the library."}).waitFor();
+  await god.unroute(itemAssignment);
+  await inventoryUpload.getByRole("button",{name:"Retry adding artwork",exact:true}).click();
+  await inventoryUpload.waitFor({state:"hidden"});
+  await god.getByText("Inventory image saved.",{exact:true}).waitFor();
+  await god.getByRole("img",{name:"Harbor inventory image",exact:true}).evaluate((image:HTMLImageElement)=>image.decode());
+  assert.equal(await button(god,"Upload equipped artwork").count(),0);
+  await button(god,"Overview").click();
+  assert.equal(await god.getByLabel("Description",{exact:true}).inputValue(),"An unsaved note about the harbor.");
+  await god.getByRole("img",{name:"Harbor inventory image",exact:true}).evaluate((image:HTMLImageElement)=>image.decode());
+
+  await god.goto(equipmentUrl);
+  await choose(god,"Direct broad body","Choose the body this artwork fits");
+  await finish(god,"Upload equipped artwork",shield,true);
+  await god.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+  const verified = await (await god.request.get(`${base}/api/appearances/library?kind=layer&gear=yes&search=Direct%20harbor%20shield`)).json();
+  await tab(player,"Equipment").click();
+  const gear=player.getByRole("img",{name:"Saved character sprite",exact:true}).locator(`img[src*="asset=${verified.assets[0].ref.assetId}"]`);
+  await equipmentState(player,"Workshop buckler","inactive");
+  await gear.waitFor({state:"hidden"});
+  await equipmentState(player,"Workshop buckler","wielded");
+  await gear.waitFor();
+  await gear.evaluate((image:HTMLImageElement)=>image.decode());
+  await equipmentState(player,"Workshop buckler","inactive");
+  await gear.waitFor({state:"hidden"});
+
+  await god.goto(npcUrl);
+  await finish(god,"Upload sprite",guard);
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await god.reload();
+  await waitForImage(god,"Direct guard sprite");
+  await god.goto(`${base}/artwork`);
+  await god.getByLabel("Find artwork",{exact:true}).fill("Direct guard sprite");
+  await button(god,"Search collections").click();
+  await god.getByLabel("Filter by use",{exact:true}).selectOption("npc");
+  await god.getByLabel("Manage collection",{exact:true}).selectOption({label:"Direct guard sprite · v1"});
+  await god.getByText("Where this artwork is used",{exact:true}).click();
+  await god.getByText("NPC · Market NPC",{exact:true}).waitFor();
+  const download=god.waitForEvent("download");
+  await god.getByRole("link",{name:"Export exact version",exact:true}).click();
+  const files=await readArtworkZip(await readFile(await (await download).path()));
+  const exported=artworkPackage.parse(JSON.parse(files.get("manifest.json")!.toString()));
+  assert.deepEqual(files.get(exported.assets[0].file.path),await readFile(guard));
+  await writeFile(path.join(folder,"qualification.json"),JSON.stringify({
+    raceBodyAndHair:true, existingCharacterKeptDraft:true, privateCharacterComponent:true,
+    creatureHasSeparateIllustrationAndSprite:true, inventoryImage:true, equippedArtworkWieldedAndRemoved:true, npcReopened:true,
+    standardSheetInferredWithoutTechnicalSetup:true,safeAssignmentRetry:true,unsavedItemKept:true,libraryAssignmentAndSourceExport:true,
+  },null,2)+"\n");
 }
 
 async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmentUrl, npcUrl, creatureSourceId }: {
@@ -324,6 +483,7 @@ async function main() {
     const { rows:[navigation] } = await pool.query("insert into skill(name,classification,tier,primary_attribute) values('Workshop navigation','standard',1,'WIS') returning id");
     await pool.query("insert into campaign_character_skill_allocation(character_id,skill_id,points) values($1,$2,20)",[newCharacter.id,navigation.id]);
     const { rows:[trailsItem] } = await pool.query("insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits) values('SPRITE-COMPASS','Workshop Compass','equipment','general','Item','Travel','Travel','unit',0) returning id");
+    await pool.query("insert into items(canonical_id,name,catalog_scope,record_type,family,category,price_basis,credits,created_by_user_id) values('ARTWORK-LEDGER','Workshop ledger','inventory','Item','Supplies','Books','unit',1,'spritegod')");
     await pool.query("insert into campaign_inventory_item(campaign_id,item_id) values($1,$2)",[campaign.id,trailsItem.id]);
     await pool.query("insert into campaign_character_item(character_id,item_id,quantity,unit_cost_credits) values($1,$2,1,0)",[existing.id,trailsItem.id]);
     const fixtureEquipment = [["ITEM-0033", "Chain Shirt", "armor"], ["ITEM-0077", "Hand Axe", "weapon"], ["ITEM-0104", "Longsword", "weapon"], ["ITEM-0165", "Steel Helmet", "armor"]];
@@ -384,7 +544,7 @@ async function main() {
         for (const [name, family] of [["Workshop human","humanoid"],["Workshop draconic","draconic"]]) {
           await god.getByRole("button", { name: new RegExp(name) }).first().click();
           await button(god,"Appearance").click();
-          await god.getByLabel("Body family", { exact:true }).fill(family);
+          await god.getByLabel("Body shape", { exact:true }).selectOption(family);
           await button(god,"Save appearance").click();
           await god.getByText("Appearance saved.",{exact:true}).waitFor();
         }
@@ -724,6 +884,10 @@ async function main() {
           equipmentUrl:`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`,
           npcUrl:`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`,
           creatureSourceId:creatureSource.id,
+        });
+        await qualifyDirectArtwork({ god, player, base, characterUrl:sentinelUrl,
+          equipmentUrl:`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`,
+          npcUrl:`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`,
         });
         const animatedEditions = [officialFigures, officialParts, officialWardrobe, compactWardrobe];
         const registered = [historicalSprites, ...animatedEditions].flatMap(edition => edition.assets.map(asset => ({

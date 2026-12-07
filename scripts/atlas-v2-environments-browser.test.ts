@@ -166,6 +166,7 @@ async function main(){
         const artwork=await context.newPage();
         await artwork.goto(`${base}/artwork`);
         const localImage=await sharp({create:{width:64,height:64,channels:4,background:"#8e673d"}}).png().toBuffer();
+        await artwork.getByText("Advanced upload and portable ZIPs",{exact:true}).click();
         const [chooser]=await Promise.all([artwork.waitForEvent("filechooser"),button(artwork,"Browse files").click()]);
         await chooser.setFiles({name:"windward-service-plate.png",mimeType:"image/png",buffer:localImage});
         await artwork.getByRole("status").filter({hasText:"windward-service-plate.png"}).waitFor();

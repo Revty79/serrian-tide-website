@@ -5,7 +5,7 @@ import { CatalogBrowseControl } from "@/features/catalog-visibility/catalog-brow
 import { CatalogSourceBadge } from "@/features/catalog-visibility/catalog-source-badge";
 
 import { GuidedField } from "@/components/field-guidance";
-import { AppearancePanel } from "@/features/appearances/appearance-panel";
+import { AppearancePanel, SavedIllustration } from "@/features/appearances/appearance-panel";
 import { fieldHelp } from "@/features/guidance/field-help";
 
 import { InteractionRulesEditor } from "@/app/heavens/interaction-rules-editor";
@@ -382,7 +382,8 @@ export function RaceWorkspace({
             {activeTab === "evolutions" ? <div className="skill-editor__content race-editor__content"><RaceEvolutionsEditor key={draft.id ?? "new"} sourceRaceId={draft.id} onDestinationCreated={openEvolutionDestination} dirty={dirty || busy} archived={isArchived} /></div> : null}
             <fieldset className="skill-editor__content race-editor__content lifecycle-editor-fields" disabled={isArchived || busy} hidden={activeTab === "variants" || activeTab === "evolutions"}>
               {activeTab === "overview" ? <Overview draft={draft} onChange={change} /> : null}
-              {activeTab === "appearance" && (draft.id ? <AppearancePanel key={draft.id} actorId={actorId} subject={{ kind: "race", id: draft.id }} disabled={busy || isArchived} /> : <p>Save the race to give it a sprite foundation.</p>)}
+              {activeTab === "overview" && draft.id && <SavedIllustration actorId={actorId} subject={{ kind:"race",id:draft.id }}/>}
+          {activeTab === "appearance" && (draft.id ? <AppearancePanel key={draft.id} actorId={actorId} subject={{ kind: "race", id: draft.id }} disabled={busy || isArchived} /> : <p>Save the race to give it a sprite foundation.</p>)}
               {activeTab === "mechanics" ? <Mechanics draft={draft} onChange={change} /> : null}
               {activeTab === "anatomy" ? <RaceAnatomyEditor value={draft.core.anatomy ?? null} onChange={(anatomy) => change({ ...draft, core: { ...draft.core, anatomy } })} /> : null}
               {activeTab === "attacks" ? <RaceNaturalAttacksEditor value={draft.naturalAttacks ?? []} anatomy={draft.core.anatomy ?? null} skillOptions={draft.skillLinks.map(row => ({ id: row.skillId, name: row.skillName }))} onChange={naturalAttacks => change({ ...draft, naturalAttacks })} /> : null}

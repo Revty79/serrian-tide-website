@@ -191,6 +191,8 @@ jobs:
         run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Native Admin individual, sheet, ZIP, historical-map and measured village workflow
         run: node --conditions=react-server --import tsx scripts/atlas-v2-artwork-browser.test.ts --village --scalability
+      - name: Direct Atlas artwork intake and library reuse with the production image
+        run: node --conditions=react-server --import tsx scripts/unified-atlas-artwork-browser.test.ts
       - name: Renderer loading, unavailable-image refusal, StrictMode and cleanup
         run: node --import tsx scripts/atlas-v2-renderer-browser.ts --lifecycle-only
       - name: Native expanded workspace, gesture interruptions and both fallback modes

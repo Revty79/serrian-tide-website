@@ -5,6 +5,13 @@ import {matchesBundledArtwork} from "./bundled-artwork";
 import { spriteArtwork, standardSpriteClips, standardSpriteColumns } from "../appearances/sprite-artwork";
 
 export const ARTWORK_LIMITS = Object.freeze({ packageBytes: 64 * 1024 * 1024, manifestBytes: 2 * 1024 * 1024, files: 129, assets: 64, imageBytes: 8 * 1024 * 1024, pixels: 16777216, frameCount: 4096, ownerBytes: 256 * 1024 * 1024,ownerMetadataBytes:64*1024*1024,ownerOperations:4096 });
+export const artworkIllustration = z.enum(["race", "creature", "character", "item"]);
+export const libraryArtworkKinds = ["race","creature-image","character-image","item-image","body","hair","facial-hair","physical","clothing","equipment","creature","npc","form","terrain","structures","objects","tiles","kits"] as const;
+export type LibraryArtworkKind = typeof libraryArtworkKinds[number];
+export function illustrationDimensions(width: number, height: number) {
+  const scale = Math.min(1, 768 / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
 const label = z.string().trim().min(1).max(160).regex(/^[^\u0000-\u001f]*$/), note = z.string().max(12000).regex(/^[^\u0000]*$/), tags = z.array(label).max(64), version = z.number().int().min(1).max(1000000), hash = z.string().regex(/^[a-f0-9]{64}$/);
 const file = z.object({ path: z.string().regex(/^images\/[a-zA-Z0-9_-]+\.(png|webp|jpg|jpeg)$/).max(180), sha256: hash, bytes: z.number().int().min(12).max(ARTWORK_LIMITS.imageBytes) }).strict();
 export const artworkLicense = z.object({ creator: label, copyright: note, name: label, url: z.url().max(2000).refine(s => { const u = new URL(s); return u.protocol === "https:" && !u.username && !u.password; }), source: note, cost: z.enum(["no-cost", "purchased", "unknown"]), credits: note, terms: note, display: z.boolean(), modify: z.boolean(), recipients: z.boolean(), export: z.boolean() }).strict();
@@ -12,6 +19,7 @@ const frame = z.object({ index: z.number().int().min(0).max(4095), name: label, 
 const packageAssetBase = z.object({ id: z.uuid(), version, kind: z.enum(["tile-sheet", "object-sheet"]), name: label, genres: tags, tags, file, render: file.optional(), width: z.number().int().min(1).max(8192), height: z.number().int().min(1).max(8192), slicing: z.object({ width: z.number().int().min(1).max(8192), height: z.number().int().min(1).max(8192), margin: z.number().int().min(0).max(256), spacing: z.number().int().min(0).max(256), columns: z.number().int().min(1).max(64), rows: z.number().int().min(1).max(64), framePixels: z.union([z.literal(32), z.literal(64), z.literal(128)]) }).strict(), frames: z.array(frame).min(1).max(4096), families: z.array(z.enum(["world", "regional", "settlement", "building", "interior", "underground", "mobile", "local", "tactical"])).min(1).max(9),
   // Version 1 preserves these capabilities explicitly; unsupported extensions
   // fail validation rather than disappearing during an import/export cycle.
+  illustration: artworkIllustration.optional(),
   animations: z.array(z.object({ id: label, frames: z.array(z.number().int().min(0).max(4095)).min(2).max(64), milliseconds: z.number().int().min(80).max(10000) }).strict()).max(64),
   autotiles: z.array(z.object({ id: label, neighbors: z.literal("cardinal-4"), frames: z.array(z.number().int().min(0).max(4095)).length(16),turns:z.array(z.number().int().min(0).max(3)).length(16).optional() }).strict()).max(64), license: artworkLicense,
 }).strict();
@@ -21,6 +29,9 @@ function validateAsset(a:Omit<z.infer<typeof packageAssetBase>,"families">,c:z.R
   if (a.frames.length !== count || new Set(a.frames.map(f => f.index)).size !== count || a.frames.some(f => f.index >= count)) c.addIssue({ code: "custom", message: "Describe every sliced frame exactly once." });
   if (a.animations.some(v => v.frames.some(n => n >= count)) || a.autotiles.some(v => v.frames.some(n => n >= count))) c.addIssue({ code: "custom", message: "Animation and autotile frames must belong to this sheet." });
   if (s.columns * s.rows * s.framePixels ** 2 * 4 > 60 * 1024 * 1024) c.addIssue({ code: "custom", message: "This sheet exceeds the renderer texture allowance." });
+  if (a.illustration && (a.kind !== "object-sheet" || count !== 1 || s.margin || s.spacing || s.width !== a.width || s.height !== a.height || a.animations.length || a.autotiles.length)) {
+    c.addIssue({ code: "custom", message: "Use one unsliced image for an illustration or inventory image.", path: ["illustration"] });
+  }
 }
 export const packageAsset=packageAssetBase.superRefine(validateAsset);
 export const artworkPackageV1 = z.object({ format: z.literal("serrian-artwork-package"), version: z.literal(1), collection: z.object({ id: z.uuid(), version, name: label, description: note, genres: tags, tags }).strict(), assets: z.array(packageAsset).min(1).max(64), dependencies: z.array(z.object({ assetId: z.uuid(), version }).strict()).max(64) }).strict().superRefine((p, c) => {
@@ -43,6 +54,7 @@ export const packageSprite = packageAssetBase.extend({
   families: z.array(z.enum(MAP_FAMILIES)).min(1).max(MAP_FAMILIES.length),
   autotiles: z.tuple([]),
   animations: z.tuple([]),
+  illustration: z.never().optional(),
   sprite: spriteArtwork,
 }).superRefine((asset, context) => {
   validateAsset(asset, context);

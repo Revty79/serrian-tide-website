@@ -1,19 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { CardPanel } from "@/components/cards";
 import { GuidedField } from "@/components/field-guidance";
 import { artworkApi } from "@/features/worlds/artwork-client";
+import { ContextArtworkUpload, type ContextArtworkResult } from "@/features/worlds/context-artwork-upload";
+import type { ArtworkPurpose } from "@/features/worlds/artwork-intake";
+import { illustrationDimensions } from "@/features/map-rendering/artwork-package";
 import type { AppearanceTarget } from "./appearance-target";
 import type { readAppearance } from "./appearance-service";
 import { spriteBodyFamilies } from "./sprite-artwork-editor";
-import { spriteLayerOrder, spriteRegistration } from "./sprite-artwork";
+import { spriteLayerOrder, spriteRegistration, type SpriteArtwork, type SpriteComponent } from "./sprite-artwork";
 import { resolveSpriteComposition, spriteAppearanceReferences, spriteReferenceKey, type AppearanceDraftCommand, type RaceSpriteFoundation, type ResolvedSpriteArtwork, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference } from "./sprite-appearance";
 import { SpritePreview } from "./sprite-preview";
 import { LibraryChooser, libraryImage, type LibraryAsset } from "./sprite-library-chooser";
+import { BodyMatchedUpload } from "./context-sprite-upload";
 
 type Resource = Awaited<ReturnType<typeof readAppearance>>;
 const empty: SpriteAppearanceSet = { version: 1, primary: null, forms: [] };
+
+function draftFor(resource: Resource, kind: AppearanceTarget["kind"]) {
+  if (kind === "race" && resource.foundation &&
+      (!resource.revision || resource.document && !("bodyFamily" in resource.document))) {
+    return { ...resource.foundation, illustration: resource.document?.illustration };
+  }
+  return resource.document;
+}
 
 const urlFor = ({ kind, id }: AppearanceTarget) => `/api/appearances?kind=${kind}&id=${id}`;
 function savedImage(subject: AppearanceTarget, revision: number, ref: SpriteReference) {
@@ -48,11 +61,36 @@ export function SavedAppearance({ actorId, subject, fallback = null, withArtwork
   </>;
 }
 
-function AppearanceChoice({ actorId, choice, change, family, assets, remember, image, disabled, buildCharacter, equipped }: {
+function importedSprite({asset,ref}:ContextArtworkResult): LibraryAsset {
+  if (!asset.sprite) throw Error("Choose sprite artwork for this appearance.");
+  return {...asset,sprite:asset.sprite,ref,canUse:true};
+}
+
+function Illustration({ art, src }: {
+  art: NonNullable<Resource["illustration"]>; src: string;
+}) {
+  return <Image unoptimized className="h-auto max-h-56 w-auto max-w-full rounded-md object-contain"
+    src={src} alt={art.name} width={art.width} height={art.height} />;
+}
+
+export function SavedIllustration({ actorId, subject }: {actorId:string;subject:AppearanceTarget}) {
+  const url=urlFor(subject);
+  const [loaded,setLoaded]=useState<{url:string; data:Resource}>();
+  useEffect(()=>{
+    let active=true;
+    void artworkApi<Resource>(actorId,url).then(data=>{if(active)setLoaded({url,data});},()=>{});
+    return()=>{active=false;};
+  },[actorId,url]);
+  const saved=loaded?.url===url?loaded.data:undefined;
+  return saved?.illustration ? <Illustration art={saved.illustration} src={savedImage(subject,saved.revision,saved.illustration.ref)}/> : null;
+}
+
+function AppearanceChoice({ actorId, choice, change, family, assets, remember, image, disabled, buildCharacter, equipped, directSprite, destination, allowOfficial }: {
   actorId: string; choice: SpriteAppearance | null; change: (choice: SpriteAppearance | null) => void; family?: RaceSpriteFoundation | null;
   assets: ReadonlyMap<string, ResolvedSpriteArtwork>; remember: (asset: LibraryAsset) => void;
   image: (ref: SpriteReference) => string; disabled: boolean; buildCharacter?: boolean;
   equipped: readonly ResolvedSpriteArtwork[];
+  directSprite?: ArtworkPurpose; destination: string; allowOfficial?: boolean;
 }) {
   const [browsing, setBrowsing] = useState<"sprite" | "body" | "component" | null>(null);
   const [component, setComponent] = useState("");
@@ -70,11 +108,36 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
   }
   const registration = base && spriteRegistration(base.sprite, base);
   const compatibleGear = equipped.filter(layer => spriteRegistration(layer.sprite, layer) === registration);
+  function choose(asset: LibraryAsset) {
+    remember(asset);
+    setBodyNotice("");
+    if (asset.sprite.kind === "layer" && draft?.kind === "modular") {
+      const category = asset.sprite.component;
+      const components = draft.components.filter(ref => {
+        const part = assets.get(spriteReferenceKey(ref))?.sprite;
+        return part?.kind !== "layer" || part.component !== category;
+      });
+      change({ ...draft, components: [...components, asset.ref] });
+    } else if (asset.sprite.kind === "body") {
+      const registration = spriteRegistration(asset.sprite, asset);
+      const previousComponents = draft?.kind === "modular" ? draft.components : [];
+      const components = previousComponents.filter(ref => {
+        const previous = assets.get(spriteReferenceKey(ref));
+        return previous && spriteRegistration(previous.sprite, previous) === registration;
+      });
+      if (components.length !== previousComponents.length) setBodyNotice("This body uses a different shape. Choose matching parts for any selections that cleared.");
+      if (family?.defaultBody && spriteReferenceKey(asset.ref) === spriteReferenceKey(family.defaultBody) && components.length === 0) components.push(...(family.defaultComponents ?? []));
+      change({ kind:"modular",body:asset.ref,components });
+    } else if (asset.sprite.kind === "complete") change({ kind:"complete",artwork:asset.ref });
+    setBrowsing(null);
+  }
   return <div className="grid gap-3">
     <SpritePreview key={baseRef && spriteReferenceKey(baseRef)} layers={[...layers.map(layer => ({ ...layer, imageUrl: image(layer.ref) })), ...compatibleGear.map(layer => ({ ...layer, imageUrl: libraryImage(layer.ref) }))]} label={base?.name ?? "Preview of this appearance"} controls />
     {!choice && draft && <small>Suggested body. Choose a body or part to add it to this character.</small>}
     {hold && <p role="status">{hold}</p>}
     {bodyNotice && <p role="status">{bodyNotice}</p>}
+    {!disabled && directSprite && <ContextArtworkUpload actorId={actorId} action={directSprite.kind==="body"?"Upload body artwork":"Upload sprite"}
+      destination={destination} purpose={directSprite} allowOfficial={allowOfficial} onUploaded={uploaded=>choose(importedSprite(uploaded))} />}
     {!disabled && <div className="flex flex-wrap gap-2">
       {buildCharacter
         ? <button type="button" className="st-button is-secondary" onClick={() => setBrowsing(browsing === "body" ? null : "body")} aria-expanded={browsing === "body"}>{choice ? "Change body type" : "Choose a body type"}</button>
@@ -92,38 +155,19 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
     {browsing === "component" && !disabled && <label>Appearance category <select aria-label="Appearance category" className="st-control" value={component} onChange={event => setComponent(event.target.value)}>
       <option value="">All compatible categories</option>{(family?.optionalComponents ?? spriteLayerOrder).filter(value => value !== "equipment").map(value => <option key={value} value={value}>{value === "coloration" ? "Skin, fur or scales" : value.replaceAll("-", " ")}</option>)}
     </select></label>}
+    {browsing === "component" && !disabled && component && base && <BodyMatchedUpload key={component} actorId={actorId} destination={destination}
+      component={component as SpriteComponent} body={base} allowOfficial={allowOfficial} onUploaded={uploaded=>choose(importedSprite(uploaded))}/>}
     {browsing && !disabled && <LibraryChooser key={`${browsing}:${family?.bodyFamily ?? base?.sprite.bodyFamily ?? "all"}:${component}`} actorId={actorId} kind={browsing === "component" ? "layer" : browsing === "body" ? "body" : buildCharacter ? "complete" : "figure"} family={family?.bodyFamily ?? (browsing === "component" ? base?.sprite.bodyFamily : undefined)} alignment={browsing === "component" ? base?.sprite.alignment : undefined} component={browsing === "component" ? component || undefined : undefined} gear={browsing === "component" ? false : undefined} filter={asset => {
       if (browsing !== "component") return asset.sprite.kind !== "layer";
       return !!base && asset.sprite.kind === "layer" && (!component || asset.sprite.component === component)
         && (!family || family.optionalComponents.includes(asset.sprite.component)) && spriteRegistration(base.sprite, base) === spriteRegistration(asset.sprite, asset);
-    }} choose={asset => {
-      remember(asset);
-      setBodyNotice("");
-      if (asset.sprite.kind === "layer" && draft?.kind === "modular") {
-        const category = asset.sprite.component;
-        const components = draft.components.filter(ref => {
-          const part = assets.get(spriteReferenceKey(ref))?.sprite;
-          return part?.kind !== "layer" || part.component !== category;
-        });
-        change({ ...draft, components: [...components, asset.ref] });
-      } else if (asset.sprite.kind === "body") {
-        const registration = spriteRegistration(asset.sprite, asset);
-        const previousComponents = draft?.kind === "modular" ? draft.components : [];
-        const components = previousComponents.filter(ref => {
-          const previous = assets.get(spriteReferenceKey(ref));
-          return previous && spriteRegistration(previous.sprite, previous) === registration;
-        });
-        if (components.length !== previousComponents.length) setBodyNotice("This body uses a different shape. Choose matching parts for any selections that cleared.");
-        if (family?.defaultBody && spriteReferenceKey(asset.ref) === spriteReferenceKey(family.defaultBody) && components.length === 0) components.push(...(family.defaultComponents ?? []));
-        change({ kind: "modular", body: asset.ref, components });
-      }
-      else if (asset.sprite.kind === "complete") change({ kind: "complete", artwork: asset.ref });
-      setBrowsing(null);
-    }} />}
+    }} choose={choose} />}
   </div>;
 }
 
-export function EquipmentAppearancePanel({ actorId, itemId, disabled }: { actorId: string; itemId: number; disabled?: boolean }) {
+export function EquipmentAppearancePanel({ actorId, itemId, name, equipment, inventoryOnly, disabled }: {
+  actorId: string; itemId: number; name?: string; equipment?: Extract<SpriteArtwork,{kind:"layer"}>["equipment"]; inventoryOnly?: boolean; disabled?: boolean;
+}) {
   const subject = { kind: "item" as const, id: itemId };
   const url = urlFor(subject);
   const [data, setData] = useState<Resource>();
@@ -138,22 +182,47 @@ export function EquipmentAppearancePanel({ actorId, itemId, disabled }: { actorI
   const document = data?.document;
   const variants = document && "variants" in document ? document.variants : [];
   const enabled = data?.ready && data.canEdit && !disabled && !saving;
-  async function save(next: SpriteReference[]) {
-    if (!data || !enabled) return;
+  async function save(next: SpriteReference[], illustration?: SpriteReference | null, retry = false) {
+    if (!data || !enabled) {
+      if (retry) throw Error("This item is no longer ready to change. Reopen it and try again.");
+      return;
+    }
     setSaving(true); setMessage("");
     try {
-      await artworkApi(actorId, url, "POST", { revision: data.revision, document: { version: 1, variants: next } });
+      await artworkApi(actorId, url, "POST", { revision: data.revision, document: { version: 1, variants: next, illustration } });
       setData(await artworkApi<Resource>(actorId, url));
-      setChoosing(false); setMessage("Equipment artwork saved.");
+      setChoosing(false); setMessage(illustration === undefined ? "Equipment artwork saved." : "Inventory image saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Equipment artwork could not be saved.");
+      if (retry) {
+        const fresh = await artworkApi<Resource>(actorId,url).catch(()=>null);
+        if (fresh) setData(fresh);
+        throw error;
+      }
     } finally { setSaving(false); }
   }
+  function chooseEquipment(asset: LibraryAsset, retry = false) {
+    const selected = asset.sprite.kind === "layer" ? asset.sprite.equipment : undefined;
+    const next = variants.filter(ref => {
+      const prior = data?.assets.find(candidate => spriteReferenceKey(candidate.ref) === spriteReferenceKey(ref));
+      return !prior || prior.sprite.kind !== "layer" || prior.sprite.equipment?.slot !== selected?.slot
+        || spriteRegistration(prior.sprite, prior) !== spriteRegistration(asset.sprite, asset);
+    });
+    return save([...next, asset.ref],undefined,retry);
+  }
   return <CardPanel className="grid gap-3">
-    <h3 className="text-lg font-semibold">Equipment artwork</h3>
-    <p>Assign artwork for the bodies this item fits. A Character or NPC shows it when the item is in the matching equipment state and the viewer can use the artwork.</p>
+    <h3 className="text-lg font-semibold">Inventory image</h3>
+    {data?.illustration && <Illustration art={data.illustration} src={savedImage(subject,data.revision,data.illustration.ref)}/>}
+    {data?.canEdit && !disabled && <ContextArtworkUpload actorId={actorId} action={data.illustration?"Replace inventory image":"Upload inventory image"} destination={name ?? "This item"}
+      purpose={{kind:"portrait",subject:"item"}} allowOfficial={data.canPublish} onUploaded={({ref})=>save(variants,ref,true)}/>}
+    {enabled && data?.illustration && <button type="button" className="st-button is-secondary" onClick={()=>void save(variants,null)}>Remove inventory image</button>}
     {message && <p role="status">{message}</p>}
-    {data && !data.ready && <p>This database still needs the equipment appearance migration.</p>}
+    {data && !data.ready && <p>Artwork needs the reviewed database update.</p>}
+    {!inventoryOnly && <>
+    <h3 className="text-lg font-semibold">Equipped appearance</h3>
+    <p>This artwork appears when a Character or NPC wears or holds the item. Choose a body it fits.</p>
+    {data?.canEdit && !disabled && <BodyMatchedUpload actorId={actorId} equipment={equipment ?? {slot:"main-hand",state:"wielded"}} destination={name ?? "This equipment"}
+      allowOfficial={data.canPublish} onUploaded={uploaded=>chooseEquipment(importedSprite(uploaded),true)}/>}
     {data?.ready && variants.length === 0 && <p>No artwork assigned.</p>}
     {variants.length > 0 && <ul className="grid gap-3">{variants.map(ref => {
       const key = spriteReferenceKey(ref);
@@ -165,22 +234,16 @@ export function EquipmentAppearancePanel({ actorId, itemId, disabled }: { actorI
       </li>;
     })}</ul>}
     {enabled && <button type="button" className="st-button is-primary justify-self-start" aria-expanded={choosing} onClick={() => setChoosing(value => !value)}>Assign equipment artwork</button>}
-    {enabled && choosing && <LibraryChooser actorId={actorId} kind="layer" gear filter={asset => !!asset.sprite.movementStandard} choose={asset => {
-      const selected = asset.sprite.kind === "layer" ? asset.sprite.equipment : undefined;
-      const next = variants.filter(ref => {
-        const prior = data.assets.find(candidate => spriteReferenceKey(candidate.ref) === spriteReferenceKey(ref));
-        return !prior || prior.sprite.kind !== "layer" || prior.sprite.equipment?.slot !== selected?.slot
-          || spriteRegistration(prior.sprite, prior) !== spriteRegistration(asset.sprite, asset);
-      });
-      void save([...next, asset.ref]);
-    }} />}
+    {enabled && choosing && <LibraryChooser actorId={actorId} kind="layer" gear filter={asset => !!asset.sprite.movementStandard} choose={asset => { void chooseEquipment(asset); }} />}
+    </>}
     {enabled && <a className="underline" href="/artwork" target="_blank" rel="noreferrer">Manage my artwork</a>}
   </CardPanel>;
 }
 
-export function AppearancePanel({ actorId, subject, disabled = false, draftFoundation, staged, onStage, equipmentVersion }: {
+export function AppearancePanel({ actorId, subject, disabled = false, draftFoundation, staged, onStage, equipmentVersion, title, creatureProfile }: {
   actorId: string; subject: AppearanceTarget; disabled?: boolean; draftFoundation?: RaceSpriteFoundation | null;
   staged?: AppearanceDraftCommand; onStage?: (value: AppearanceDraftCommand) => void; equipmentVersion?: string;
+  title?: string; creatureProfile?: { family: string; locomotion: SpriteArtwork["locomotion"] };
 }) {
   const [data, setData] = useState<Resource>();
   const [draft, setDraft] = useState<Resource["document"]>(null);
@@ -191,6 +254,9 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const [formId, setFormId] = useState("");
   const [choosingBody, setChoosingBody] = useState(false);
   const [choosingDefaultPart, setChoosingDefaultPart] = useState(false);
+  const [draftIllustration, setDraftIllustration] = useState<NonNullable<Resource["illustration"]>>();
+  const [uploadPart, setUploadPart] = useState<SpriteComponent>("hair");
+  const [uploadForm, setUploadForm] = useState("");
   const url = urlFor(subject);
   const loadedScope = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -205,7 +271,7 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
       } else {
         loadedScope.current = scope;
         setData(value);
-        setDraft(subject.kind === "race" && !value.revision ? value.foundation : value.document);
+        setDraft(draftFor(value, subject.kind));
       }
     }, failure => { if (active) setError(failure.message); });
     return () => { active = false; };
@@ -223,7 +289,7 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
     try {
       await artworkApi(actorId, url, "POST", { revision: data.revision, document: draft });
       const updated = await artworkApi<Resource>(actorId, url);
-      setData(updated); setDraft(updated.document); setNotice("Appearance saved.");
+      setData(updated); setDraft(draftFor(updated, subject.kind)); setNotice("Appearance saved.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Appearance could not be saved."); }
     finally { setBusy(false); }
   }
@@ -234,12 +300,12 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const formSuggestion = selectedForm && data?.forms.find(form => form.key === selectedForm.formKey)?.suggested;
   const formFamily = selectedForm && foundation?.forms.find(form => form.formKey === selectedForm.formKey);
   const pref = raceDraft;
-  const baselineDraft = subject.kind === "race" && data?.revision === 0 ? data.foundation : data?.document;
+  const baselineDraft = data ? draftFor(data, subject.kind) : null;
   const displayed = selectedForm?.artwork ?? definition.primary;
   const defaultBody = subject.kind === "race" ? pref?.defaultBody : foundation?.defaultBody;
   const defaultComponents = subject.kind === "race" ? pref?.defaultComponents ?? [] : foundation?.defaultComponents ?? [];
   const defaultBase = defaultBody && assets.get(spriteReferenceKey(defaultBody));
-  const previewReferences = [...(displayed ? spriteAppearanceReferences(displayed) : []), ...(defaultBody ? [defaultBody, ...defaultComponents] : [])];
+  const previewReferences = [...(displayed ? spriteAppearanceReferences(displayed) : []), ...(defaultBody ? [defaultBody, ...defaultComponents] : []),...(pref?.library ?? [])];
   const missingReferences = [...new Set(previewReferences.map(spriteReferenceKey))].filter(key => !assets.has(key)).join(",");
   useEffect(() => {
     if (!missingReferences) return;
@@ -256,24 +322,97 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
     });
     return () => { active = false; };
   }, [actorId, missingReferences]);
+  const destination = title || (subject.kind === "race" ? "This race" : subject.kind === "creature" ? "This creature" : "This character or NPC");
+  const illustrationRef = visibleDraft?.illustration;
+  const illustration = illustrationRef && (draftIllustration && spriteReferenceKey(draftIllustration.ref) === spriteReferenceKey(illustrationRef) ? draftIllustration : data?.illustration);
+  const illustrationLabel = subject.kind === "character" ? "Portrait" : "Illustration";
+  function setIllustration(ref: SpriteReference | null) {
+    if (subject.kind === "race") setDraft(pref ? { ...pref,illustration:ref } : {version:1,illustration:ref});
+    else updateSet({ ...definition,illustration:ref });
+  }
+  function addRaceArt(uploaded:ContextArtworkResult) {
+    if (!pref) throw Error("Choose the race's body shape first.");
+    remember(importedSprite(uploaded));
+    setDraft({ ...pref,library:[...(pref.library ?? []).filter(ref=>spriteReferenceKey(ref)!==spriteReferenceKey(uploaded.ref)),uploaded.ref] });
+  }
+  function changeBodyFamily(value:string) {
+    const next=value.trim();
+    if (next===pref?.bodyFamily) return;
+    setDraft(next ? {version:1,bodyFamily:next,defaultBody:null,optionalComponents:pref?.optionalComponents??[...spriteLayerOrder],
+      forms:pref?.forms??[],illustration:visibleDraft?.illustration} : visibleDraft?.illustration ? {version:1,illustration:visibleDraft.illustration} : null);
+  }
+  const racialOptions = pref?.optionalComponents.filter(value => {
+    const anatomy = pref.bodyFamily;
+    if (value === "tail" || value === "horns" || value === "crest") return ["draconic","bestial","beast-form"].includes(anatomy);
+    if (value === "wings") return anatomy === "winged-elf" || anatomy === "draconic";
+    if (value === "ears") return !["humanoid","draconic"].includes(anatomy);
+    return ["hair","facial-hair","coloration","markings","clothing","accessory"].includes(value) && !(anatomy === "draconic" && (value === "hair" || value === "facial-hair"));
+  }) ?? [];
+  const selectedRacePart = racialOptions.includes(uploadPart) ? uploadPart : racialOptions[0];
+  const formUpload = pref?.forms.find(form => form.formKey === uploadForm);
+  const directSprite: ArtworkPurpose | undefined = !data ? undefined : data.isPlayerCharacter && !selectedForm
+    ? foundation ? {kind:"body",family:foundation.bodyFamily,locomotion:"walk"} : undefined
+    : {kind:selectedForm?"form":subject.kind==="creature"?"creature":"preset", family:formFamily?.bodyFamily ?? foundation?.bodyFamily ?? creatureProfile?.family ?? "unusual",
+      locomotion:formFamily?.bodyFamily==="quadruped" ? "quadruped" : creatureProfile?.locomotion ?? (subject.kind==="creature"?"quadruped":"walk")};
   return <CardPanel className="grid gap-3">
     <header><h3 className="text-lg font-semibold">{subject.kind === "race" ? "Sprite foundation" : "Sprite appearance"}</h3>
       <p className="text-sm">{subject.kind === "race" ? "Choose the body structure that fits this race. Each character can choose their own look." : "Choose how this figure looks. Artwork leaves abilities, equipment and size rules as saved."}</p></header>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {data?.ready && !data.mutationReady && <p>This database needs migration 0190 for the updated appearance editor.</p>}
+    {data?.ready && <section className="grid gap-2" aria-label={illustrationLabel}>
+      <h4 className="font-semibold">{illustrationLabel}</h4>
+      {illustration && <Illustration art={illustration} src={data.illustration && spriteReferenceKey(data.illustration.ref) === spriteReferenceKey(illustration.ref) ? savedImage(subject,data.revision,illustration.ref) : libraryImage(illustration.ref)}/>}
+      {data.canEdit && !disabled && <ContextArtworkUpload actorId={actorId} destination={destination}
+        action={`${illustration ? "Replace" : "Upload"} ${illustrationLabel.toLowerCase()}`} purpose={{kind:"portrait",subject:subject.kind}}
+        allowOfficial={data.canPublish} onUploaded={({ref,asset})=>{
+          setDraftIllustration({ref,name:asset.name,...illustrationDimensions(asset.width,asset.height)});
+          setIllustration(ref);
+          setNotice(onStage?"Image added to your draft. Use Save Character to keep it.":"Image added to your draft. Use Save appearance to keep it.");
+        }}/>}
+      {illustration && editable && <button type="button" className="st-button is-secondary justify-self-start" onClick={()=>setIllustration(null)}>Remove {illustrationLabel.toLowerCase()}</button>}
+    </section>}
     {!data ? !error && <p role="status">Loading appearance…</p> : !data.ready ? <p>This database still needs the sprite appearance migrations. You can keep using the rest of the character sheet.</p> : subject.kind === "race" ? <>
-      <GuidedField label="Body family" help="Body bases and clothing must fit the same body family. A race with an unfamiliar anatomy can stay unassigned or use a body family you made in Manage my artwork.">
-        <input list={`race-body-${subject.id}`} className="st-control" disabled={!editable} value={pref?.bodyFamily ?? ""} onChange={event => {
-          const family = event.target.value.trim();
-          setDraft(family ? { version: 1, bodyFamily: family, defaultBody: null, optionalComponents: pref?.optionalComponents ?? [...spriteLayerOrder], forms: pref?.forms ?? [] } : null);
-        }} />
-      </GuidedField>
+      <details open={!pref?.bodyFamily}>
+        <summary>{pref ? `Body shape · ${spriteBodyFamilies[pref.bodyFamily as keyof typeof spriteBodyFamilies] ?? pref.bodyFamily}` : "Choose a body shape"}</summary>
+        <GuidedField label="Body shape" help="Choose the closest shape. It controls which bodies and clothes can fit this race.">
+          <select aria-label="Body shape" className="st-control" disabled={!editable} value={pref?.bodyFamily ?? ""} onChange={event=>changeBodyFamily(event.target.value)}>
+            <option value="">Choose a body shape</option>
+            {Object.entries(spriteBodyFamilies).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+            {pref&&!Object.hasOwn(spriteBodyFamilies,pref.bodyFamily)&&<option value={pref.bodyFamily}>{pref.bodyFamily}</option>}
+          </select>
+        </GuidedField>
+        <details><summary>Advanced body naming</summary>
+          <label>Custom body name <input className="st-control" disabled={!editable} value={pref?.bodyFamily??""} onChange={event=>changeBodyFamily(event.target.value)}/></label>
+        </details>
+      </details>
       <datalist id={`race-body-${subject.id}`}>{Object.entries(spriteBodyFamilies).map(([key,name]) => <option key={key} value={key}>{name}</option>)}</datalist>
       {defaultBase && <SpritePreview layers={[defaultBase, ...defaultComponents.flatMap(ref => {
         const part = assets.get(spriteReferenceKey(ref));
         return part ? [part] : [];
       })].map(layer => ({ ...layer, imageUrl: image(layer.ref) }))} label="Default body preview" controls />}
       {pref?.bodyFamily && editable && <>
+        <section className="grid gap-2" aria-label="Race artwork library">
+          <h4 className="font-semibold">Race artwork library</h4>
+          {(["Masculine","Feminine",undefined] as const).map(presentation=><ContextArtworkUpload key={presentation ?? "variation"}
+            actorId={actorId} destination={destination} action={presentation==="Masculine"?"Add male body artwork":presentation==="Feminine"?"Add female body artwork":"Add another body type"}
+            purpose={{kind:"body",family:pref.bodyFamily,presentation,locomotion:"walk"}} allowOfficial={data.canPublish} onUploaded={addRaceArt}/>)}
+          {selectedRacePart && <>
+            <label>Artwork category <select className="st-control" aria-label="Race artwork category" value={selectedRacePart} onChange={event=>setUploadPart(event.target.value as SpriteComponent)}>
+              {racialOptions.map(value=><option key={value} value={value}>{value==="coloration" ? pref.bodyFamily==="draconic"?"Scale coloration":pref.bodyFamily==="bestial"?"Fur coloration":"Skin coloration" : value.replaceAll("-"," ")}</option>)}
+            </select></label>
+            <BodyMatchedUpload key={selectedRacePart} actorId={actorId} family={pref.bodyFamily} component={selectedRacePart}
+              destination={destination} allowOfficial={data.canPublish} onUploaded={addRaceArt}/>
+          </>}
+          {pref.forms.length > 0 && <label>Add artwork for a form <select className="st-control" value={uploadForm} onChange={event=>setUploadForm(event.target.value)}>
+            <option value="">Choose a form</option>{pref.forms.map(form=><option key={form.formKey} value={form.formKey}>{data.forms.find(option=>option.key===form.formKey)?.name ?? "Other form"}</option>)}
+          </select></label>}
+          {formUpload && <ContextArtworkUpload key={formUpload.formKey} actorId={actorId} destination={destination} action="Add form artwork"
+            purpose={{kind:"form",family:formUpload.bodyFamily,locomotion:formUpload.bodyFamily==="quadruped"?"quadruped":"walk"}} allowOfficial={data.canPublish} onUploaded={addRaceArt}/>}
+          {!!pref.library?.length && <ul className="flex flex-wrap gap-2">{pref.library.map(ref=>{
+            const art=assets.get(spriteReferenceKey(ref));
+            return <li key={spriteReferenceKey(ref)}>{art?.name ?? "Saved artwork"} <button type="button" className="st-button is-secondary" onClick={()=>setDraft({...pref,library:pref.library!.filter(item=>item!==ref)})}>Remove from race library</button></li>;
+          })}</ul>}
+        </section>
         <button type="button" className="st-button is-secondary" onClick={() => setChoosingBody(value => !value)} aria-expanded={choosingBody}>{pref.defaultBody ? "Change default body" : "Choose a default body"}</button>
         {choosingBody && <LibraryChooser key={pref.bodyFamily} actorId={actorId} kind="body" family={pref.bodyFamily} filter={() => true} choose={asset => { remember(asset); setDraft({ ...pref, defaultBody: asset.ref, defaultComponents: [] }); setChoosingBody(false); }} />}
         {defaultBase && <button type="button" className="st-button is-secondary" aria-expanded={choosingDefaultPart} onClick={() => setChoosingDefaultPart(value => !value)}>Choose default parts</button>}
@@ -320,7 +459,7 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
           if (!choice) { updateSet({ ...definition, forms: definition.forms.filter(form => form.id !== formId) }); setFormId(""); }
           else updateSet({ ...definition, forms: definition.forms.map(form => form.id === formId ? { ...form, artwork: choice } : form) });
         } else updateSet({ ...definition, primary: choice });
-      }} family={selectedForm ? (formFamily && foundation ? { ...foundation, bodyFamily: formFamily.bodyFamily, defaultBody: null, defaultComponents: [] } : null) : foundation} assets={assets} remember={remember} image={image} disabled={!editable} buildCharacter={!selectedForm && data.isPlayerCharacter} equipped={selectedForm ? [] : data.equipped.flatMap(item => item.artwork)} />
+      }} family={selectedForm ? (formFamily && foundation ? { ...foundation, bodyFamily: formFamily.bodyFamily, defaultBody: null, defaultComponents: [] } : null) : foundation} assets={assets} remember={remember} image={image} disabled={!editable} buildCharacter={!selectedForm && data.isPlayerCharacter} equipped={selectedForm ? [] : data.equipped.flatMap(item => item.artwork)} directSprite={directSprite} destination={destination} allowOfficial={data.canPublish} />
       {editable && definition.primary && definition.forms.length < 12 && <button type="button" className="st-button is-secondary" onClick={() => {
         const id = crypto.randomUUID(); const name = `Alternate appearance ${definition.forms.length + 1}`;
         updateSet({ ...definition, forms: [...definition.forms, { id, name, artwork: definition.primary! }] }); setFormId(id);

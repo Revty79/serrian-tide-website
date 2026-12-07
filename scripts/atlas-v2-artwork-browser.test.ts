@@ -9,6 +9,7 @@ import {withAtlasV2Browser} from "./atlas-v2-owned-browser";
 
 async function browseForArtwork(page:Page,path:string){
  const browse=page.getByRole("button",{name:"Browse files",exact:true});
+ if(!await browse.isVisible())await page.getByText("Advanced upload and portable ZIPs",{exact:true}).click();
  const [chooser]=await Promise.all([page.waitForEvent("filechooser"),browse.click()]);
  assert.equal(chooser.isMultiple(),false);
  await chooser.setFiles(path);

@@ -1,4 +1,5 @@
 "use client";
+import { ItemIllustrationImage, useItemIllustrations } from "@/features/appearances/item-illustrations";
 import { FormEquipmentRulingField } from '@/components/forms/form-equipment-ruling';
 
 
@@ -38,6 +39,7 @@ export function OwnedEquipmentList({ locations, aggregate, draft, equipment, dis
     ...draft.items.map(owned => ({ key: `stack-${owned.itemId}`, itemId: owned.itemId, instanceId: null as number | null, quantity: owned.quantity, name: aggregate.items.find(item => item.itemId === owned.itemId)?.name })),
     ...draft.itemInstances.map(owned => ({ key: `copy-${owned.draftId}`, itemId: owned.itemId, instanceId: owned.instanceId, quantity: 1, name: aggregate.itemInstances.find(item => item.id === owned.instanceId)?.name })),
   ];
+  const images=useItemIllustrations(rows.map(row=>row.itemId),aggregate.character.campaignId);
   async function change(row: typeof rows[number], state: EquipmentState, quantity = 1) {
     if (disabled || busy || locations.busy) return;
     setBusy(true); setError(null);
@@ -73,7 +75,7 @@ export function OwnedEquipmentList({ locations, aggregate, draft, equipment, dis
       const persisted = aggregate.itemInstances.find(item => item.id === row.instanceId);
       const chargeDisplay = persisted && (definition?.powerResource || definition?.runtimeProfile.useMode === "charges") ? getItemChargeDisplay({ currentCharges: persisted.currentCharges, maximumCharges: definition.powerResource?.maximumCharges ?? definition.runtimeProfile.maximumCharges }) : null;
       const damage = definition?.equipmentGroup === "weapon" ? getCharacterWeaponDamageSummary(definition, draft.attributes) : null;
-      return <article key={row.key} className="character-owned-equipment__row">
+      return <article key={row.key} className="character-owned-equipment__row"><ItemIllustrationImage image={images.get(row.itemId)}/>
         <div><strong>{name}</strong><small>{row.instanceId !== null ? `Copy #${row.instanceId}` : `${row.quantity} owned`}{chargeDisplay ? ` · ${chargeDisplay.label}` : ""}</small>
           {chargeDisplay?.exceedsCurrentMaximum ? <small>Above current template maximum; saved charges preserved.</small> : null}
           {stack ? <small>{EQUIPMENT_STATES.map(state => [state, stackQuantity(stack, state)] as const).filter(([, quantity]) => quantity > 0).map(([state, quantity]) => `${quantity} ${state}`).join(" · ")}</small> : null}

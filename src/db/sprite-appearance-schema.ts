@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
-import type { EquipmentSpriteAppearance, RaceSpriteFoundation, SpriteAppearanceSet } from "@/features/appearances/sprite-appearance";
+import type { EquipmentSpriteAppearance, IllustrationOnly, RaceSpriteFoundation, SpriteAppearanceSet } from "@/features/appearances/sprite-appearance";
 import { artworkCollectionAsset } from "./artwork-library-schema";
 import { user } from "./auth-schema";
 import { creature } from "./creature-schema";
@@ -43,7 +43,7 @@ export const spriteAppearanceTarget = pgTable("sprite_appearance_target", {
 export const spriteAppearanceVersion = pgTable("sprite_appearance_version", {
   targetId: text("target_id").notNull(),
   revision: integer("revision").notNull(),
-  document: jsonb("document").$type<SpriteAppearanceSet | RaceSpriteFoundation | EquipmentSpriteAppearance | null>(),
+  document: jsonb("document").$type<SpriteAppearanceSet | RaceSpriteFoundation | EquipmentSpriteAppearance | IllustrationOnly | null>(),
   authorId: text("author_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, table => [

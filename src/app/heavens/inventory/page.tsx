@@ -28,6 +28,7 @@ export default async function InventoryPage() {
       initialFacets={initialFacets}
       initialReferences={initialReferences}
       username={session.user.username ?? session.user.name ?? "G.O.D."}
+      actorId={session.user.id}
     />
   );
 }

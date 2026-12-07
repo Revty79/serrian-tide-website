@@ -9,6 +9,9 @@ export const spriteReference = z.strictObject({
   assetVersion: version,
 });
 export type SpriteReference = z.infer<typeof spriteReference>;
+const illustration = spriteReference.nullable().optional();
+export const illustrationOnly = z.strictObject({ version: z.literal(1), illustration: spriteReference.nullable() });
+export type IllustrationOnly = z.infer<typeof illustrationOnly>;
 
 export const spriteAppearance = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("complete"), artwork: spriteReference }),
@@ -18,6 +21,7 @@ export type SpriteAppearance = z.infer<typeof spriteAppearance>;
 
 export const spriteAppearanceSet = z.strictObject({
   version: z.literal(1),
+  illustration,
   primary: spriteAppearance.nullable(),
   forms: z.array(z.strictObject({ id: z.uuid(), name: spriteDisplayName, formKey: z.string().min(1).max(120).optional(), artwork: spriteAppearance })).max(12),
 }).superRefine(({ forms }, context) => {
@@ -38,6 +42,7 @@ export type AppearanceDraftCommand = z.infer<typeof appearanceDraftCommand>;
 
 export const equipmentSpriteAppearance = z.strictObject({
   version: z.literal(1),
+  illustration,
   variants: z.array(spriteReference).max(32),
 }).superRefine(({ variants }, context) => {
   if (new Set(variants.map(spriteReferenceKey)).size !== variants.length) {
@@ -48,9 +53,11 @@ export type EquipmentSpriteAppearance = z.infer<typeof equipmentSpriteAppearance
 
 export const raceSpriteFoundation = z.strictObject({
   version: z.literal(1),
+  illustration,
   bodyFamily: spriteBodyFamily,
   defaultBody: spriteReference.nullable(),
   defaultComponents: z.array(spriteReference).max(spriteLayerOrder.length).optional(),
+  library: z.array(spriteReference).max(128).optional(),
   optionalComponents: z.array(z.enum(spriteLayerOrder)).max(spriteLayerOrder.length),
   forms: z.array(z.strictObject({ formKey: z.string().min(1).max(120), bodyFamily: spriteBodyFamily })).max(24),
 }).superRefine((foundation, context) => {
@@ -59,6 +66,9 @@ export const raceSpriteFoundation = z.strictObject({
   }
   if (!foundation.defaultBody && foundation.defaultComponents?.length) {
     context.addIssue({ code: "custom", message: "Choose a body before choosing default appearance parts." });
+  }
+  if (foundation.library && new Set(foundation.library.map(spriteReferenceKey)).size !== foundation.library.length) {
+    context.addIssue({ code: "custom", message: "Keep each artwork version once in the race library.", path: ["library"] });
   }
 });
 export type RaceSpriteFoundation = z.infer<typeof raceSpriteFoundation>;
