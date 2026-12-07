@@ -10,6 +10,12 @@ The corrected catalog registers 174 directional sheets in four portable packages
 
 Migration `0190_equipment_sprite_appearances` adds the equipment target to the existing versioned appearance records. Migration `0191_directional_sprite_artwork` registers the reviewed image hashes and default pins. The owner DEV target needs these two migrations to reach ledger 192. The owned PostgreSQL 18 legacy preservation exercise restored an independent copy, replayed the exact upgrade from ledger 168 and matched 409 original table witnesses.
 
+### Owner artwork workshop
+
+The owner can publish additional artwork for all appearance categories from the website. **Admin → Official artwork & tilesets → Sprite authoring guide and examples** provides the exact frame and layer rules and ten importable version 3 ZIPs with independent IDs. For individual uploads, **Match an existing body** copies the selected body's frame grid, anchors, timings and alignment. Validation can show the uploaded art over the selected body. The **Uploaded artwork only** filter shows published and otherwise authorized uploads in the existing appearance choosers. Intentional directions without a visible layer, such as the back of a beard, are declared explicitly and must be fully transparent. No additional database migration is required for the workshop. [Sprite authoring guide and ZIP links](../../public/sprites/workshop/sprite-authoring-guide.md)
+
+The release exercise imports each example ZIP through the file picker, then uploads the individual PNGs through the native configuration form. It publishes them using the official license action. A separate player account selects the new hairstyle, facial hair, coloration and clothing from their respective categories, saves, and reopens the Character. The same exercise assigns a new equipment layer to an actual held item, a complete creature sprite, a separate alternate form and an NPC preset. Completion of the exercise is recorded in the exact-source qualification receipts.
+
 | Corrective requirement | Verification still required |
 | --- | --- |
 | Player-first body and component customization with sensible defaults, selectable physique, coloration and race-specific parts | Save and reopen two different modular Characters of the same race and demonstrate a different anatomy. Verify compatibility and race change behavior. |

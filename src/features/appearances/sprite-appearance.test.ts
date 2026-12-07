@@ -8,7 +8,7 @@ import compactWardrobe from "../../../data/sprites/movement-v1/compact-wardrobe.
 import { artworkPackage, artworkPackageV3, packageSprite } from "../map-rendering/artwork-package";
 import { resolveSpriteComposition, spriteAppearanceSet, spriteFrame, spriteReferenceKey, type ResolvedSpriteArtwork } from "./sprite-appearance";
 import { reviewedRaceSpriteFoundation } from "./appearance-target";
-import { allSpriteDirections, spriteClip, spriteLayersForDirection, spriteRegistration, standardSpriteClips } from "./sprite-artwork";
+import { allSpriteDirections, spriteArtwork, spriteClip, spriteLayersForDirection, spriteRegistration, standardSpriteClips } from "./sprite-artwork";
 import { spriteImageIssue } from "./sprite-image-validation";
 
 const starter = artworkPackageV3.parse(manifest);
@@ -35,6 +35,25 @@ test("starter art keeps modular parts registered, ordered, and distinct from rac
 
 const animated = artworkPackageV3.parse(movementManifest);
 const parts = artworkPackageV3.parse(movementParts);
+
+test("a facial-hair layer can intentionally disappear from behind without accepting broken poses", () => {
+  const body = animated.assets.find(asset => asset.file.path === "images/male-guard.png")!;
+  const beard = {
+    ...body, sprite: spriteArtwork.parse({ ...body.sprite, kind: "layer", component: "facial-hair", hiddenFacings: ["north"] }),
+  };
+  assert.equal(spriteRegistration(beard.sprite, beard), spriteRegistration(body.sprite, body));
+  assert.deepEqual(spriteLayersForDirection([body, beard], "north"), [body]);
+  assert.deepEqual(spriteLayersForDirection([body, beard], "south"), [body, beard]);
+  assert.equal(spriteArtwork.safeParse({ ...beard.sprite, hiddenFacings: ["south", "west", "east", "north"] }).success, false);
+  const rgba = Buffer.alloc(beard.width * beard.height * 4);
+  const firstPixel = (frame: number) => (Math.floor(frame / 6) * 64 * beard.width + (frame % 6) * 64) * 4 + 3;
+  for (let frame = 0; frame < 18; frame++) rgba[firstPixel(frame)] = 255;
+  assert.equal(spriteImageIssue(beard.sprite, beard, rgba), undefined);
+  rgba[firstPixel(18)] = 255;
+  assert.match(spriteImageIssue(beard.sprite, beard, rgba) ?? "", /fully transparent/);
+  rgba[firstPixel(3)] = 0;
+  assert.match(spriteImageIssue(beard.sprite, beard, rgba) ?? "", /needs visible artwork/);
+});
 
 test("new official figures and their actual layers register all cardinal poses", () => {
   assert.equal(animated.assets.filter(asset => asset.sprite.kind === "body").length, 22);

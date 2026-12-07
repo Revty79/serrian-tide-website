@@ -1,24 +1,21 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CardPanel } from "@/components/cards";
 import { GuidedField } from "@/components/field-guidance";
 import { artworkApi } from "@/features/worlds/artwork-client";
 import type { AppearanceTarget } from "./appearance-target";
 import type { readAppearance } from "./appearance-service";
 import { spriteBodyFamilies } from "./sprite-artwork-editor";
-import { spriteAnimationLabel, spriteLayerOrder, spriteRegistration } from "./sprite-artwork";
+import { spriteLayerOrder, spriteRegistration } from "./sprite-artwork";
 import { resolveSpriteComposition, spriteAppearanceReferences, spriteReferenceKey, type AppearanceDraftCommand, type RaceSpriteFoundation, type ResolvedSpriteArtwork, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference } from "./sprite-appearance";
 import { SpritePreview } from "./sprite-preview";
+import { LibraryChooser, libraryImage, type LibraryAsset } from "./sprite-library-chooser";
 
 type Resource = Awaited<ReturnType<typeof readAppearance>>;
-type LibraryAsset = ResolvedSpriteArtwork & { canUse: boolean };
 const empty: SpriteAppearanceSet = { version: 1, primary: null, forms: [] };
 
 const urlFor = ({ kind, id }: AppearanceTarget) => `/api/appearances?kind=${kind}&id=${id}`;
-function libraryImage(ref: SpriteReference) {
-  return `/api/artwork/image?collection=${ref.collectionId}&collectionVersion=${ref.collectionVersion}&asset=${ref.assetId}&version=${ref.assetVersion}`;
-}
 function savedImage(subject: AppearanceTarget, revision: number, ref: SpriteReference) {
   return `${urlFor(subject)}&revision=${revision}&collection=${ref.collectionId}&collectionVersion=${ref.collectionVersion}&asset=${ref.assetId}&assetVersion=${ref.assetVersion}`;
 }
@@ -49,48 +46,6 @@ export function SavedAppearance({ actorId, subject, fallback = null, withArtwork
     </details>}
     {withArtwork}
   </>;
-}
-
-function LibraryChooser({ actorId, family, kind, alignment, component, gear, filter, choose }: { actorId: string; family?: string; kind: "body" | "layer" | "figure" | "complete"; alignment?: string; component?: string; gear?: boolean; filter: (asset: LibraryAsset) => boolean; choose: (asset: LibraryAsset) => void }) {
-  const descriptionId = useId();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [result, setResult] = useState<{ assets: LibraryAsset[]; hasMore: boolean }>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    const params = new URLSearchParams({ kind, search: query, offset: String(offset) });
-    if (family) params.set("family", family);
-    if (alignment) params.set("alignment", alignment);
-    if (component) params.set("component", component);
-    if (gear !== undefined) params.set("gear", gear ? "yes" : "no");
-    void artworkApi<{ assets: LibraryAsset[]; hasMore: boolean }>(actorId, `/api/appearances/library?${params}`).then(next => {
-      if (active) setResult(next);
-    }, failure => { if (active) setError(failure.message); });
-    return () => { active = false; };
-  }, [actorId, family, kind, alignment, component, gear, query, offset]);
-  function show(nextOffset: number) { setResult(undefined); setError(""); setOffset(nextOffset); }
-  const options = result?.assets.filter(filter) ?? [];
-  return <div className="grid gap-3 rounded-lg border border-[var(--st-border)] p-3" role="group" aria-label="Sprite library">
-    <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (search.trim() !== query || offset !== 0) { show(0); setQuery(search.trim()); } }}>
-      <label>Search sprite artwork <input type="search" className="st-control" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /></label>
-      <button type="submit" className="st-button is-secondary">Search</button>
-    </form>
-    {error ? <p role="alert">{error}</p> : !result ? <p role="status">Loading sprite artwork…</p> : options.length === 0 && <p>No matching pieces on this page. Try a different search or browse the next page.</p>}
-    {!!options.length && <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(8rem,100%),1fr))] gap-2">
-      {options.map(asset => <li key={spriteReferenceKey(asset.ref)}>
-        <button type="button" className="st-button is-secondary flex h-full w-full flex-col items-center gap-2 text-center" aria-label={asset.name} aria-describedby={`${descriptionId}-${asset.ref.assetId}`} onClick={() => choose(asset)} disabled={!asset.canUse}>
-          <SpritePreview layers={[{ ...asset, imageUrl: libraryImage(asset.ref) }]} label="" />
-          <span>{asset.name}</span><small id={`${descriptionId}-${asset.ref.assetId}`}>{asset.canUse ? spriteAnimationLabel(asset.sprite) : "View only"}</small>
-        </button>
-      </li>)}
-    </ul>}
-    {(offset > 0 || result?.hasMore) && <div className="flex flex-wrap gap-2">
-      <button type="button" className="st-button is-secondary" onClick={() => show(offset - 24)} disabled={offset === 0}>Previous artwork</button>
-      <button type="button" className="st-button is-secondary" onClick={() => show(offset + 24)} disabled={!result?.hasMore}>More artwork</button>
-    </div>}
-  </div>;
 }
 
 function AppearanceChoice({ actorId, choice, change, family, assets, remember, image, disabled, buildCharacter, equipped }: {
@@ -134,7 +89,7 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
         return <li key={spriteReferenceKey(ref)}><span>{part?.name ?? "Retained component"} </span>{!disabled && <button type="button" className="st-button is-secondary" aria-label={`Remove ${part?.name ?? "component"}`} onClick={() => change({ ...choice, components: choice.components.filter(value => value !== ref) })}>Remove</button>}</li>;
       })}
     </ul>}
-    {browsing === "component" && !disabled && <label>Appearance category <select className="st-control" value={component} onChange={event => setComponent(event.target.value)}>
+    {browsing === "component" && !disabled && <label>Appearance category <select aria-label="Appearance category" className="st-control" value={component} onChange={event => setComponent(event.target.value)}>
       <option value="">All compatible categories</option>{(family?.optionalComponents ?? spriteLayerOrder).filter(value => value !== "equipment").map(value => <option key={value} value={value}>{value === "coloration" ? "Skin, fur or scales" : value.replaceAll("-", " ")}</option>)}
     </select></label>}
     {browsing && !disabled && <LibraryChooser key={`${browsing}:${family?.bodyFamily ?? base?.sprite.bodyFamily ?? "all"}:${component}`} actorId={actorId} kind={browsing === "component" ? "layer" : browsing === "body" ? "body" : buildCharacter ? "complete" : "figure"} family={family?.bodyFamily ?? (browsing === "component" ? base?.sprite.bodyFamily : undefined)} alignment={browsing === "component" ? base?.sprite.alignment : undefined} component={browsing === "component" ? component || undefined : undefined} gear={browsing === "component" ? false : undefined} filter={asset => {

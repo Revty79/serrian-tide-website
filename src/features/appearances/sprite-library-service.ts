@@ -40,12 +40,13 @@ export async function readAssignableSprite(userId: string, ref: SpriteReference)
   return { ...await resolveSpriteArtwork(db, userId, ref, "assign"), canUse: true };
 }
 
-export async function listSpriteArtwork(userId: string, filter: { family?: string; kind?: "body" | "layer" | "figure" | "complete"; alignment?: string; component?: SpriteComponent; gear?: boolean; search: string; offset: number }) {
+export async function listSpriteArtwork(userId: string, filter: { family?: string; kind?: "body" | "layer" | "figure" | "complete"; alignment?: string; component?: SpriteComponent; gear?: boolean; uploaded?: boolean; search: string; offset: number }) {
   await currentWorldUsageActor(db, userId);
   if (!await artworkLibraryAvailable()) return { assets: [], hasMore: false };
   const match = filter.search.trim().toLowerCase();
   const kind = filter.kind === "figure" ? ["body", "complete"] : filter.kind ? [filter.kind] : ["body", "layer", "complete"];
-  const bundled = (await installedBundledSprites(db)).filter(asset => kind.includes(asset.sprite.kind) && (!filter.family || asset.sprite.bodyFamily === filter.family)
+  const builtIn = filter.uploaded ? [] : await installedBundledSprites(db);
+  const bundled = builtIn.filter(asset => kind.includes(asset.sprite.kind) && (!filter.family || asset.sprite.bodyFamily === filter.family)
     && (!filter.alignment || asset.sprite.alignment === filter.alignment)
     && (!filter.component || asset.sprite.kind === "layer" && asset.sprite.component === filter.component)
     && (filter.gear === undefined || (asset.sprite.kind === "layer" && !!asset.sprite.equipment) === filter.gear)

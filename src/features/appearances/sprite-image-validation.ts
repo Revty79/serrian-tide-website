@@ -6,6 +6,9 @@ export function spriteImageIssue(sprite: SpriteArtwork, sheet: Pick<SpriteSheetL
   const { columns, framePixels } = sheet.slicing;
   const width = columns * framePixels;
   const used = new Set(sprite.clips.flatMap(clip => clip.frames));
+  const blank = new Set(sprite.kind === "layer"
+    ? sprite.clips.filter(clip => sprite.hiddenFacings?.includes(clip.direction)).flatMap(clip => clip.frames)
+    : []);
   const fingerprints = new Map<number, string>();
   const inspectMovement = !!sprite.movementStandard && sprite.kind !== "layer";
   for (const frame of used) {
@@ -26,7 +29,11 @@ export function spriteImageIssue(sprite: SpriteArtwork, sheet: Pick<SpriteSheetL
       }
       if (!visible && hasSprite && hasBackground) break;
     }
-    if (!hasSprite || !hasBackground) return `Sprite frame ${frame + 1} needs visible artwork and a transparent background. Check the sheet slicing and animation frames.`;
+    if (blank.has(frame)) {
+      if (hasSprite) return `Sprite frame ${frame + 1} must be fully transparent for the facing you hid.`;
+    } else if (!hasSprite || !hasBackground) {
+      return `Sprite frame ${frame + 1} needs visible artwork and a transparent background. Check the sheet slicing and animation frames.`;
+    }
     if (visible) fingerprints.set(frame, createHash("sha256").update(visible).digest("hex"));
   }
   if (!inspectMovement) return;

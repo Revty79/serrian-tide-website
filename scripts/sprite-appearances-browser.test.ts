@@ -6,6 +6,7 @@ import { hashPassword } from "better-auth/crypto";
 import type { BrowserContext, Page } from "playwright-core";
 import { artworkPackage } from "../src/features/map-rendering/artwork-package";
 import { readArtworkZip, writeArtworkZip } from "../src/features/worlds/artwork-zip";
+import { spriteWorkshopDirectory, spriteWorkshopExamples } from "../src/features/appearances/sprite-workshop-examples";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import officialParts from "../data/sprites/movement-v1/components.json";
@@ -76,6 +77,183 @@ async function upload(page: Page, file: string) {
   const picked = page.waitForEvent("filechooser");
   await button(page, "Browse files").click();
   await (await picked).setFiles(file);
+}
+
+async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmentUrl, npcUrl }: {
+  god: Page; player: Page; base: string; characterUrl: string; equipmentUrl: string; npcUrl: string;
+}) {
+  const artworkUrl = `${base}/admin/artwork`;
+  const directory = `public${spriteWorkshopDirectory}`;
+  const published: string[] = [];
+  const individualPngUploads: string[] = [];
+  const assigned = new Map<string, string>();
+  const exactLabel = (page: Page, name: string) => page.getByLabel(name, { exact: true });
+
+  async function preview(name: string) {
+    const label = `Sprite preview: ${name}`;
+    await waitForImage(god, label);
+    const frame = god.getByRole("img",{name:label,exact:true}).locator("img").first();
+    for (const direction of ["south", "west", "east", "north"]) {
+      await exactLabel(god,"Facing").selectOption(direction);
+      await button(god,"Play idle").click();
+      if (await frame.count()) {
+        const left = await frame.evaluate((image: HTMLImageElement) => image.style.left);
+        await god.waitForFunction(({label,left}) => {
+          const image = Array.from(document.querySelectorAll("[role=img]")).find(element => element.getAttribute("aria-label") === label)?.querySelector("img");
+          return image && image.style.left !== left;
+        }, {label,left}, {timeout:4000});
+      }
+      await button(god,"Play movement").click();
+      await button(god,"Pause movement").click();
+    }
+  }
+
+  async function publish() {
+    await button(god,"Import collection").click({timeout:90000});
+    await button(god,"Review license and publish").waitFor({timeout:90000});
+    god.once("dialog", dialog => { void dialog.accept(); });
+    await button(god,"Review license and publish").click();
+    await god.getByRole("status").filter({hasText:"Published."}).waitFor({timeout:90000});
+  }
+
+  await mkdir(path.join(evidence,"workshop"), { recursive: true });
+  for (const [key,label] of spriteWorkshopExamples) {
+    const archive = path.resolve(directory,`${key}.zip`);
+    const files = await readArtworkZip(await readFile(archive));
+    const edition = artworkPackage.parse(JSON.parse(files.get("manifest.json")!.toString("utf8")));
+    assert.equal(edition.version,3);
+    await god.goto(artworkUrl);
+    await god.getByText("Sprite authoring guide and examples",{exact:true}).click();
+    const download = god.waitForEvent("download");
+    await god.getByRole("link",{name:`${label} example ZIP`,exact:true}).click();
+    const downloaded = await download;
+    assert.equal(downloaded.suggestedFilename(),`${key}.zip`);
+    assert.deepEqual(await readFile(await downloaded.path()), await readFile(archive));
+    await upload(god,archive);
+    await button(god,"Validate and preview").click();
+    for (const [index,asset] of edition.assets.entries()) {
+      await exactLabel(god,"Configure asset").selectOption(String(index));
+      await preview(asset.name);
+    }
+    await publish();
+    published.push(key);
+
+    for (const asset of edition.assets) {
+      const name = `Owner-added ${asset.name.toLowerCase().replace(/^workshop /,"")}`;
+      const source = path.resolve(evidence,"workshop",path.basename(asset.file.path));
+      await writeFile(source,files.get(asset.file.path)!);
+      await god.goto(artworkUrl);
+      await upload(god,source);
+      await exactLabel(god,"Collection name").fill(name);
+      await exactLabel(god,"Asset name").fill(name);
+      await god.getByLabel("Use this artwork for character or creature sprites",{exact:true}).check();
+      const { sprite } = asset;
+      await exactLabel(god,"Sprite role").selectOption(sprite.kind === "layer" ? sprite.equipment ? "gear" : "layer" : sprite.kind);
+      if (sprite.kind === "layer") {
+        if (!sprite.equipment) await exactLabel(god,"Component category").selectOption(sprite.component);
+        await choose(god, key === "accessories" ? "Elf • feminine, willowy" : "Masculine, broad","Match an existing body");
+        assert.equal(await exactLabel(god,"Frame pixels").inputValue(),"64");
+        if (sprite.equipment) {
+          await exactLabel(god,"Where the item appears").selectOption(sprite.equipment.slot);
+          await exactLabel(god,"Show when").selectOption(sprite.equipment.state);
+        }
+        if (sprite.placement || sprite.hiddenFacings) {
+          await god.getByText("Layer order by direction",{exact:true}).click();
+          for (const [direction,value] of Object.entries(sprite.placement ?? {})) await exactLabel(god,`Layer order for ${direction}`).selectOption(value);
+          for (const direction of sprite.hiddenFacings ?? []) await exactLabel(god,`Layer order for ${direction}`).selectOption("hidden");
+        }
+      } else {
+        await exactLabel(god,"Body family").fill(sprite.bodyFamily);
+        await exactLabel(god,"Set up common frames").selectOption("cardinal-v1");
+        await exactLabel(god,"Movement style").selectOption(sprite.locomotion);
+        await god.getByText("Alignment and custom frame timing",{exact:true}).click();
+        await exactLabel(god,"Alignment name").fill(sprite.alignment);
+        await exactLabel(god,"Visual width").fill(String(sprite.visualWidth));
+        await exactLabel(god,"Visual height").fill(String(sprite.visualHeight));
+        if (sprite.kind === "complete" && sprite.creatureType) await exactLabel(god,"Creature type").fill(sprite.creatureType);
+      }
+      await exactLabel(god,"License creator").fill(asset.license.creator);
+      await exactLabel(god,"License name").fill(asset.license.name);
+      await god.getByText("Source and usage rights",{exact:true}).click();
+      for (const field of ["copyright","url","source","credits","terms"] as const) await exactLabel(god,`License ${field}`).fill(asset.license[field]);
+      await exactLabel(god,"Artwork acquisition").selectOption(asset.license.cost);
+      for (const right of ["display","modify","recipients","export"] as const) await exactLabel(god,`License permits ${right}`).check();
+      await button(god,"Validate and preview").click();
+      await preview(name);
+      await exactLabel(god,"Facing").selectOption("east");
+      await button(god,"Play movement").click();
+      await god.getByRole("img",{name:`Sprite preview: ${name}`,exact:true}).screenshot({path:path.join(evidence,"workshop",`${path.basename(asset.file.path,".png")}-preview.png`)});
+      await publish();
+      assigned.set(key,name);
+      individualPngUploads.push(name);
+    }
+  }
+
+  const saved = (page: Page) => page.getByText("Appearance saved.",{exact:true}).waitFor();
+  await player.goto(characterUrl);
+  await tab(player,"Equipment").click();
+  await equipmentState(player,"Chain Shirt","inactive");
+  await tab(player,"Appearance").click();
+  await choose(player,assigned.get("body-foundations")!,"Change body type");
+  await button(player,"Save appearance").click();
+  await saved(player);
+  await choose(player,"Owner-added body • masculine, broad","Change body type");
+  for (const [key,category] of [["hairstyles","hair"],["facial-hair","facial-hair"],["coloration","coloration"],["clothing","clothing"]]) {
+    await button(player,"Customize parts").click();
+    await exactLabel(player,"Appearance category").selectOption(category);
+    await exactLabel(player,"Uploaded artwork only").check();
+    await button(player,assigned.get(key)!).click();
+  }
+  await button(player,"Save appearance").click();
+  await saved(player);
+  await player.reload();
+  await tab(player,"Appearance").click();
+  for (const key of ["hairstyles","facial-hair","coloration","clothing"]) await player.getByText(assigned.get(key)!,{exact:true}).waitFor();
+  await waitForImage(player,"Owner-added body • masculine, broad");
+  await exactLabel(player,"Facing").selectOption("south");
+  await button(player,"Play movement").click();
+  await player.screenshot({path:path.join(evidence,"workshop","existing-character-published-parts.png")});
+
+  await god.goto(equipmentUrl);
+  await choose(god,assigned.get("equipment")!,"Assign equipment artwork");
+  await god.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+  await waitForImage(god,assigned.get("equipment")!);
+  await god.screenshot({path:path.join(evidence,"workshop","equipment-assigned.png")});
+  await tab(player,"Equipment").click();
+  await waitForImage(player,"Saved character sprite");
+  const item = await (await god.request.get(`${base}/api/appearances/library?search=${encodeURIComponent(assigned.get("equipment")!)}&source=uploaded`)).json();
+  const heldShield = player.getByRole("img",{name:"Saved character sprite",exact:true}).locator(`img[src*="asset=${item.assets[0].ref.assetId}"]`);
+  await heldShield.waitFor();
+  await heldShield.evaluate((image: HTMLImageElement) => image.decode());
+  await player.screenshot({path:path.join(evidence,"workshop","equipped-on-existing-character.png")});
+
+  await god.goto(`${base}/heavens/creatures`);
+  await god.getByRole("button",{name:/Workshop wolf/}).first().click();
+  await button(god,"Appearance").click();
+  await choose(god,assigned.get("creature")!);
+  await button(god,"Add a form appearance").click();
+  await god.getByLabel("Form appearance name").last().fill("Red fox disguise");
+  await choose(god,assigned.get("alternate-form")!,"Change sprite");
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await exactLabel(god,"Preview appearance").selectOption({label:"Natural appearance"});
+  await waitForImage(god,assigned.get("creature")!);
+  await exactLabel(god,"Facing").selectOption("east");
+  await button(god,"Play movement").click();
+  await god.screenshot({path:path.join(evidence,"workshop","complete-creature-assigned.png")});
+  await exactLabel(god,"Preview appearance").selectOption({label:"Red fox disguise"});
+  await waitForImage(god,assigned.get("alternate-form")!);
+
+  await god.goto(npcUrl);
+  await choose(god,assigned.get("npc-preset")!,"Change sprite");
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await waitForImage(god,assigned.get("npc-preset")!);
+  await writeFile(path.join(evidence,"workshop","publication-qualification.json"),JSON.stringify({
+    publishedExamplePackages:published,
+    individualPngUploads,
+    characterArtworkSavedAndReopened:true, equipmentAssignedAndEquipped:true, creatureAssigned:true, alternateFormAssigned:true, npcAssigned:true,
+  },null,2)+"\n");
 }
 
 async function main() {
@@ -501,6 +679,10 @@ async function main() {
         await button(player,"Validate and preview").click();
         await button(player,"Import collection").click({timeout:90000});
         await player.getByText("Collection imported.",{exact:false}).waitFor();
+        await qualifySpriteWorkshop({ god, player, base, characterUrl:sentinelUrl,
+          equipmentUrl:`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`,
+          npcUrl:`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`,
+        });
         nativeMeasurements.decodedSpriteNetworkBytes = await player.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(entry => entry.name.includes("/api/artwork/image")).reduce((bytes,entry) => bytes + entry.transferSize,0));
         const memory = await player.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0);
         if (memory) nativeMeasurements.browserUsedHeapBytes = memory;

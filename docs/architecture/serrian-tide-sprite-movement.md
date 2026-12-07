@@ -35,6 +35,10 @@ A Character or NPC displays eligible artwork when the existing equipment control
 
 ## Prepare further artwork
 
+In **Admin → Official artwork & tilesets**, expand **Sprite authoring guide and examples** for the current [step-by-step guide and dimension table](../../public/sprites/workshop/sprite-authoring-guide.md). The ten example archives use independent collection and asset IDs. The downloads include both body foundations, hairstyles, facial hair, coloration, clothing, accessories, equipment, creatures, NPC presets and alternate forms. Owners can also upload the PNG from any of those packages as an individual sprite.
+
+Select **Match an existing body** when uploading a part or equipment layer. It copies the exact frame registration and lets the validated preview play the new layer over the chosen body. The **Uploaded artwork only** filter in appearance choosers makes published artwork easy to find. An intentionally hidden facing can be entirely transparent, for example a beard seen from the back. Visible facings retain the existing image validation.
+
 Keep the original source master, prompt or production notes and the normalized PNG. Export a version 3 portable package through Artwork to retain its manifest, artwork references and rights. Produce layers against the exact body alignment. Use the same pose positions and timing, then preview the composed result in each direction. Equipment artwork uses the same standard with a displayed slot and eligible equipment state. Cloaks, head coverings and held articles can specify direction-dependent order or conceal covered cosmetic detail.
 
 - [Directional figure package](../../public/sprites/serrian-directional-sprites-v1.zip)

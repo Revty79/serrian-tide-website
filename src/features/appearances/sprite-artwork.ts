@@ -36,7 +36,8 @@ const equipmentLayer = z.strictObject({
 
 export const spriteArtwork = z.discriminatedUnion("kind", [
   z.strictObject({ ...shared, kind: z.literal("body") }),
-  z.strictObject({ ...shared, kind: z.literal("layer"), component: z.enum(spriteLayerOrder), placement: layerPlacement.optional(), equipment: equipmentLayer.optional() }),
+  z.strictObject({ ...shared, kind: z.literal("layer"), component: z.enum(spriteLayerOrder), placement: layerPlacement.optional(), equipment: equipmentLayer.optional(),
+    hiddenFacings: z.array(z.enum(allSpriteDirections)).max(7).optional() }),
   z.strictObject({ ...shared, kind: z.literal("complete"), creatureType: spriteDisplayName.optional() }),
 ]).superRefine((sprite, context) => {
   const clipKeys = new Set(sprite.clips.map(({ direction, motion }) => `${direction}:${motion}`));
@@ -57,6 +58,15 @@ export const spriteArtwork = z.discriminatedUnion("kind", [
   }
   if (sprite.kind === "layer" && sprite.equipment && sprite.component !== "equipment") {
     context.addIssue({ code: "custom", message: "An equipped item needs the equipment component category.", path: ["component"] });
+  }
+  if (sprite.kind === "layer" && sprite.hiddenFacings?.length) {
+    const hidden = new Set(sprite.hiddenFacings);
+    const visible = sprite.clips.filter(clip => !hidden.has(clip.direction));
+    const blankFrames = new Set(sprite.clips.filter(clip => hidden.has(clip.direction)).flatMap(clip => clip.frames));
+    if (hidden.size !== sprite.hiddenFacings.length || sprite.hiddenFacings.some(direction => !clipKeys.has(`${direction}:idle`) || sprite.placement?.[direction])
+      || !visible.length || visible.some(clip => clip.frames.some(frame => blankFrames.has(frame)))) {
+      context.addIssue({ code: "custom", message: "Hide only existing facings with their own blank frames, and leave at least one visible facing.", path: ["hiddenFacings"] });
+    }
   }
 });
 
@@ -125,8 +135,9 @@ export function spriteLayersForDirection<Layer extends { sprite: SpriteArtwork }
   const behind: Layer[] = [];
   const normal: Layer[] = [];
   const foreground: Layer[] = [];
-  const occluded = new Set<SpriteComponent>(layers.flatMap(({ sprite }) => sprite.kind === "layer" ? sprite.equipment?.occludes ?? [] : []));
-  for (const layer of layers) {
+  const visible = layers.filter(({ sprite }) => sprite.kind !== "layer" || !sprite.hiddenFacings?.includes(spriteClip(sprite, direction, "idle").direction));
+  const occluded = new Set<SpriteComponent>(visible.flatMap(({ sprite }) => sprite.kind === "layer" ? sprite.equipment?.occludes ?? [] : []));
+  for (const layer of visible) {
     const { sprite } = layer;
     if (sprite.kind === "layer") {
       if (!sprite.equipment && occluded.has(sprite.component)) continue;

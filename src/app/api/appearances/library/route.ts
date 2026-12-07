@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       alignment: spriteBodyFamily.optional().parse(query.get("alignment") ?? undefined),
       component: z.enum(spriteLayerOrder).optional().parse(query.get("component") ?? undefined),
       gear: z.enum(["yes", "no"]).transform(value => value === "yes").optional().parse(query.get("gear") ?? undefined),
+      uploaded: query.get("source") === "uploaded",
       search: z.string().max(120).parse(query.get("search") ?? ""),
       offset: z.coerce.number().int().min(0).max(10000).parse(query.get("offset") ?? 0),
     });
