@@ -199,7 +199,36 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await god.getByRole("img",{name:"Harbor inventory image",exact:true}).evaluate((image:HTMLImageElement)=>image.decode());
 
   await god.goto(equipmentUrl);
+  const bucklerImage=path.resolve(folder,"Workshop buckler inventory picture.png");
+  const shieldPose=await sharp(shield).extract({left:0,top:0,width:64,height:64}).png().toBuffer();
+  await sharp(shieldPose).trim().png().toFile(bucklerImage);
+  await finish(god,"Upload inventory image",bucklerImage,false,false);
+  await god.getByText("Inventory image saved.",{exact:true}).waitFor();
+  await player.reload();
+  const privatePhotos=player.waitForResponse(response=>new URL(response.url()).pathname==="/api/artwork/item-images");
+  await tab(player,"Equipment").click();
+  const privateResponse=await privatePhotos;
+  assert.equal(privateResponse.ok(),true);
+  assert.equal((await privateResponse.json()).some((image:{name:string})=>image.name==="Workshop buckler inventory picture"),false);
+  await finish(god,"Replace inventory image",bucklerImage,true,false);
+  await god.getByText("Inventory image saved.",{exact:true}).waitFor();
+  await player.reload();
+  await tab(player,"Equipment").click();
+  const row=player.locator(".character-owned-equipment__row").filter({has:player.getByText("Workshop buckler",{exact:true})});
+  const picture=row.getByRole("img",{name:"Workshop buckler inventory picture",exact:true});
+  await picture.evaluate((image:HTMLImageElement)=>image.decode());
+  const nameBounds=await row.getByText("Workshop buckler",{exact:true}).boundingBox();
+  const imageBounds=await picture.boundingBox();
+  assert.ok(nameBounds && imageBounds && nameBounds.x >= imageBounds.x+imageBounds.width && nameBounds.y < imageBounds.y+imageBounds.height);
+  const stateBounds=await row.getByLabel("Equipment state for Workshop buckler",{exact:true}).boundingBox();
+  if (!mobile) assert.ok(stateBounds && stateBounds.x>nameBounds.x && stateBounds.y<imageBounds.y+imageBounds.height);
+  await row.screenshot({path:path.join(folder,"player-owned-item-picture.png")});
   await choose(god,"Direct broad body","Choose the body this artwork fits");
+  const downloadingGuide=god.waitForEvent("download");
+  await button(god,"Download matching frame guide").click();
+  const frameGuide=await downloadingGuide;
+  const guideMetadata=await sharp((await frameGuide.path())!).metadata();
+  assert.deepEqual([guideMetadata.width,guideMetadata.height],[384,256]);
   await finish(god,"Upload equipped artwork",shield,true);
   await god.getByText("Equipment artwork saved.",{exact:true}).waitFor();
   const verified = await (await god.request.get(`${base}/api/appearances/library?kind=layer&gear=yes&search=Direct%20harbor%20shield`)).json();
@@ -235,6 +264,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
     raceBodyAndHair:true, existingCharacterKeptDraft:true, privateCharacterComponent:true,
     creatureHasSeparateIllustrationAndSprite:true, inventoryImage:true, equippedArtworkWieldedAndRemoved:true, npcReopened:true,
     standardSheetInferredWithoutTechnicalSetup:true,safeAssignmentRetry:true,unsavedItemKept:true,libraryAssignmentAndSourceExport:true,
+    ownedItemPictureHasCorrectLayout:true, itemPicturePublicationEnforced:true, matchingFrameGuide:[guideMetadata.width,guideMetadata.height],
   },null,2)+"\n");
 }
 

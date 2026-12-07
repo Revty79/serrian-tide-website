@@ -38,7 +38,7 @@ export function useItemIllustrations(ids: readonly number[], campaignId?:number)
 
 export function ItemIllustrationImage({image}:{image?:ItemIllustration}) {
   return image ? <Image unoptimized width={image.width} height={image.height} src={libraryImage(image.ref)}
-    className="mb-2 h-16 w-16 rounded object-contain" alt={image.name}/> : null;
+    className="mb-2 h-16 w-16 shrink-0 rounded object-contain" alt={image.name}/> : null;
 }
 
 export function CatalogItemIllustration({itemId}:{itemId:number}) {

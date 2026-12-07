@@ -75,10 +75,14 @@ export function OwnedEquipmentList({ locations, aggregate, draft, equipment, dis
       const persisted = aggregate.itemInstances.find(item => item.id === row.instanceId);
       const chargeDisplay = persisted && (definition?.powerResource || definition?.runtimeProfile.useMode === "charges") ? getItemChargeDisplay({ currentCharges: persisted.currentCharges, maximumCharges: definition.powerResource?.maximumCharges ?? definition.runtimeProfile.maximumCharges }) : null;
       const damage = definition?.equipmentGroup === "weapon" ? getCharacterWeaponDamageSummary(definition, draft.attributes) : null;
-      return <article key={row.key} className="character-owned-equipment__row"><ItemIllustrationImage image={images.get(row.itemId)}/>
-        <div><strong>{name}</strong><small>{row.instanceId !== null ? `Copy #${row.instanceId}` : `${row.quantity} owned`}{chargeDisplay ? ` · ${chargeDisplay.label}` : ""}</small>
-          {chargeDisplay?.exceedsCurrentMaximum ? <small>Above current template maximum; saved charges preserved.</small> : null}
-          {stack ? <small>{EQUIPMENT_STATES.map(state => [state, stackQuantity(stack, state)] as const).filter(([, quantity]) => quantity > 0).map(([state, quantity]) => `${quantity} ${state}`).join(" · ")}</small> : null}
+      return <article key={row.key} className="character-owned-equipment__row">
+        <div className="flex items-center gap-3">
+          <ItemIllustrationImage image={images.get(row.itemId)}/>
+          <div className="min-w-0">
+            <strong>{name}</strong><small>{row.instanceId !== null ? `Copy #${row.instanceId}` : `${row.quantity} owned`}{chargeDisplay ? ` · ${chargeDisplay.label}` : ""}</small>
+            {chargeDisplay?.exceedsCurrentMaximum ? <small>Above current template maximum; saved charges preserved.</small> : null}
+            {stack ? <small>{EQUIPMENT_STATES.map(state => [state, stackQuantity(stack, state)] as const).filter(([, quantity]) => quantity > 0).map(([state, quantity]) => `${quantity} ${state}`).join(" · ")}</small> : null}
+          </div>
         </div>
         <div className="character-owned-equipment__actions">
           {stack && stack.ownedQuantity > 1 ? <StackRoleControl key={`${row.key}:${stack.equippedQuantity}:${stack.wornQuantity}:${stack.wieldedQuantity}`} name={name} stack={stack} disabled={disabled || busy || locations.busy} onChange={(state, quantity) => void change(row, state, quantity)} /> : stack || copy ? <label className="st-field"><span>State</span><select className="st-control" aria-label={`Equipment state for ${name}${row.instanceId !== null ? ` copy ${row.instanceId}` : ""}`} disabled={disabled || busy || locations.busy} value={state} onChange={event => void change(row, event.target.value as EquipmentState)}>
