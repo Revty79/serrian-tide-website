@@ -9,7 +9,7 @@ import { ContextArtworkUpload } from "./context-artwork-upload";
 import { atlasArtworkCategories } from "./artwork-intake";
 import { AtlasPortableUpload } from "./atlas-portable-upload";
 
-type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean; retiredSpriteIds?: string[] };
+type Collection = { id: string; manifest: ArtworkPackage; canUse: boolean; canExportSources?: boolean; archived?:boolean; retiredSpriteIds?: string[]; archivedAssetIds?:string[] };
 export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstruction }: {
   actorId:string; family:MapFamily; disabled:boolean; onAdd:(asset:PackageAsset,direct?:boolean)=>Promise<void>;
   onConstruction?:(definition:ConstructionDefinition,pin:ConstructionPin)=>void;
@@ -54,8 +54,10 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
     return()=>{active=false;};
   },[actorId,choice,completedRefresh,refresh]);
   const savedSelection=selected?`${selected.id}:${selected.manifest.collection.version}`:"";
-  const collection=completedRefresh===refresh&&savedSelection===choice?selected?.manifest:undefined;
-  const allAssets=collection?.assets.filter(asset=>!asset.illustration&&!selected?.retiredSpriteIds?.includes(asset.id))??[];
+  const collection=completedRefresh===refresh&&savedSelection===choice&&!selected?.archived?selected?.manifest:undefined;
+  const allAssets=collection?.assets.filter(asset=>!asset.illustration&&!selected?.retiredSpriteIds?.includes(asset.id)&&!selected?.archivedAssetIds?.includes(asset.id))??[];
+  const constructions=collection?.version===2?collection.constructions.filter(definition=>
+    !definition.document.artwork.some(pin=>selected?.archivedAssetIds?.includes(pin.id))):[];
   const genres=[...new Set(allAssets.flatMap(asset=>asset.genres))].sort();
   const categories=[...new Set(allAssets.flatMap(asset=>asset.frames.map(frame=>frame.category)))].sort();
   const assets=allAssets.filter(asset=>(allFamilies||asset.families.includes(family))&&(!genre||asset.genres.includes(genre))
@@ -128,7 +130,7 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
         void onAdd(asset).catch((failure:Error)=>setError(failure.message));
       }}>{asset.name} · v{asset.version}</button>)}
       {!assets.length&&collection.assets.length>0&&<p>No artwork matches these filters.</p>}
-      {collection.version===2&&collection.constructions.map(definition=><button type="button" className="st-button is-secondary my-1" key={definition.id}
+      {constructions.map(definition=><button type="button" className="st-button is-secondary my-1" key={definition.id}
         disabled={disabled||!selected?.canUse||!definition.display||!definition.modify}
         onClick={()=>onConstruction?.(definition,{instanceId:crypto.randomUUID(),collectionId:collection.collection.id,collectionVersion:collection.collection.version,definitionId:definition.id,definitionVersion:definition.version,kind:definition.kind})}>
         {definition.kind==="kit"?"Place kit":"Create from template"}: {definition.name} - v{definition.version}

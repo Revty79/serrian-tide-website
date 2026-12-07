@@ -190,9 +190,10 @@ async function requiresNewArtworkUse(tx: WorldTransaction, before: MapDocument, 
 
 async function validateBodies(tx: WorldTransaction, userId: string, document: MapDocument, bodies: Record<string, MapChunk>, previous?: MapDocument,retainedMapId?:string,trustedChunks?:MapDocument,worldId?:string) {
   if (Buffer.byteLength(JSON.stringify({ document, bodies })) > MAP_LIMITS.requestBytes) throw new WorldError("Save exceeds the 8 MiB request allowance. Your draft is retained.", 413);
-  for(const pin of document.constructionSources??[]){
+  const constructionPins = [...(document.constructionSources ?? [])].sort((a,b) => a.collectionId.localeCompare(b.collectionId));
+  for(const pin of constructionPins){
    const retained=previous?.constructionSources?.some(p=>worldContentHash(p)===worldContentHash(pin))||retainedMapId&&(await tx.execute(sql`select 1 from world_pixel_construction_use where map_id=${retainedMapId} and instance_id=${pin.instanceId} and collection_id=${pin.collectionId} and collection_version=${pin.collectionVersion} and definition_id=${pin.definitionId} and definition_version=${pin.definitionVersion} and kind=${pin.kind} limit 1`)).rows.length;
-   if(!retained){const a=await collectionAccess(tx,userId,pin.collectionId,pin.collectionVersion,true);if(a.collection.archived||a.saved.manifest.version!==2||!a.saved.manifest.constructions.some(d=>d.id===pin.definitionId&&d.version===pin.definitionVersion&&d.kind===pin.kind&&d.display&&d.modify))throw new WorldError("Choose an exact usable construction from your authorized library.",403);}
+   if(!retained){const a=await collectionAccess(tx,userId,pin.collectionId,pin.collectionVersion,true,true);if(a.collection.archived||a.saved.manifest.version!==2||!a.saved.manifest.constructions.some(d=>d.id===pin.definitionId&&d.version===pin.definitionVersion&&d.kind===pin.kind&&d.display&&d.modify))throw new WorldError("Choose an exact usable construction from your authorized library.",403);}
   }
   const structures=document.objects.flatMap(o=>o.structure?[o.structure]:[]),oldStructures=previous?.objects.flatMap(o=>o.structure?[o.structure]:[])??[];
   const newDomainLinks=structures.some(s=>(["townId","placeId","shopId"]as const).some(field=>s[field]&&!oldStructures.some(old=>old[field]===s[field])));
@@ -231,13 +232,20 @@ async function validateBodies(tx: WorldTransaction, userId: string, document: Ma
     for(const position of Object.keys(body.mechanics)){const n=Number(position);if(Number(cx)*32+n%32>=document.width||Number(cy)*32+Math.floor(n/32)>=document.height)throw new WorldError("Resize must explicitly crop metadata beyond the new bounds.",400);}
    }
   }
-  for (const art of document.artwork.filter(a => a.id !== "starter"&&!matchesBundledArtwork(a))) {
-    const asset = (await tx.execute<{ owner_id: string; archived: boolean; width: number; height: number; frame_pixels: number; columns: number; rows: number }>(sql`select a.owner_id,a.archived,v.width,v.height,p.frame_pixels,p.columns,p.rows from atlas_asset a join atlas_asset_version v on v.asset_id=a.id and v.version=${art.version} join atlas_pixel_artwork p on p.asset_id=v.asset_id and p.version=v.version where a.id=${art.id} for share of a`)).rows[0];
+  const externalArtwork = document.artwork.filter(a => a.id !== "starter" && !matchesBundledArtwork(a));
+  externalArtwork.sort((a,b) => a.id.localeCompare(b.id));
+  for (const art of externalArtwork) {
+    const asset = (await tx.execute<{ owner_id: string; archived: boolean; official: boolean; width: number; height: number; frame_pixels: number; columns: number; rows: number }>(sql`
+      select a.owner_id,a.archived,v.width,v.height,p.frame_pixels,p.columns,p.rows,
+        exists(select 1 from artwork_collection_asset m join artwork_collection c on c.id=m.collection_id
+          where m.asset_id=a.id and m.asset_version=v.version and c.official) official
+      from atlas_asset a join atlas_asset_version v on v.asset_id=a.id and v.version=${art.version}
+      join atlas_pixel_artwork p on p.asset_id=v.asset_id and p.version=v.version where a.id=${art.id} for share of a`)).rows[0];
     const retained=!!previous?.artwork.some(a=>a.id===art.id&&a.version===art.version)||!!retainedMapId&&!!(await tx.execute(sql`select 1 from world_pixel_asset_use where map_id=${retainedMapId} and asset_id=${art.id} and asset_version=${art.version} limit 1`)).rows.length;
     if (!asset || asset.archived&&!retained || asset.frame_pixels !== art.framePixels || asset.columns !== art.columns || asset.rows !== art.rows) throw new WorldError("Artwork version or slicing manifest is unavailable.", 409);
     // Owned originals and independently reviewed imported rights use the same
     // existing source-rights authority. Viewing a library is never sufficient.
-    if (asset.owner_id !== userId) {
+    if (asset.owner_id !== userId || asset.archived || asset.official) {
       const needsUse = !retained || !trustedChunks && !!previous && await requiresNewArtworkUse(tx,previous,document,art.id);
       if (needsUse && !await pixelArtworkEntitled(tx,userId,art.id,art.version)) throw new WorldError("Add new artwork placements only from your authorized import library. Existing placements and history are retained.", 403);
     }

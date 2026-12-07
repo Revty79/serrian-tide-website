@@ -4,7 +4,7 @@ Pass 2E extends the independent pixel-map editor. The combined Major Pass 2, sca
 
 ## Native workflows
 
-Administrators use **Admin > Official artwork & tilesets**. G.O.D. creators use **My artwork & tilesets** at `/artwork`. Both use the established shared CardPanel appearance. Select a collection or exact retained version directly; no second choose action is required. Collection and version histories have bounded pages. An account which later loses upload authority retains its authorized read view.
+Administrators use **Admin → Official artwork & tilesets** to browse individual assets, inspect their saved artwork and review references before archiving. **Open collection workshop** leads to validated upload, editing, exact-version publication and export. G.O.D. creators manage their own artwork through **My artwork & tilesets** at `/artwork`. An account that later loses upload authority retains its authorized read views. [Official artwork library](../operations/official-artwork-library.md)
 
 Upload an individual PNG/WebP/JPEG, configure its sheet slicing, names, arbitrary genres/categories/tags, source/license information, footprints and anchors, then **Validate and preview**. A complete image decode, checksum verification and normalization happen before any image is stored. A later invalid image therefore cannot leave earlier images from that package written. Preview does not publish a collection. Explicit **Import collection** commits its immutable membership atomically. An interrupted import retains its visible reservation; discard closes that attempt while keeping its original retained files and history.
 

@@ -1,8 +1,10 @@
+import {openOfficialArtwork,confirmOfficialAvailability} from "./official-artwork-browser-helpers";
 /** Native management and Atlas use against owned PostgreSQL/private storage.
  * Never loads an owner environment, account, World or runtime. */
 import assert from "node:assert/strict";
 import {writeFile} from "node:fs/promises";
 import {hashPassword} from "better-auth/crypto";
+import sharp from "sharp";
 import type {Page} from "playwright-core";
 import {withAtlasV2Database} from "./atlas-v2-disposable-fixture";
 import {withAtlasV2Browser} from "./atlas-v2-owned-browser";
@@ -33,7 +35,7 @@ async function main(){
    try{
     for(const [context,username] of [[admin,"artadmin"],[creator,"artcreator"]] as const){const response=await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}});assert.equal(response.status(),200,await response.text());}
     const page=await admin.newPage(),map=await creator.newPage();pages.push(page,map);for(const p of pages)p.on("pageerror",error=>errors.push(error.message));
-    await page.goto(`${base}/admin/artwork`);await page.getByRole("heading",{name:"Official artwork & tilesets",exact:true}).waitFor();
+    await page.goto(`${base}/admin/artwork?workshop=1`);await page.getByRole("heading",{name:"Official artwork & tilesets",exact:true}).waitFor();
     await browseForArtwork(page,"public/atlas-v2/starter/v2/sample-tree.png");
     await page.getByRole("heading",{name:"Required for image validation",exact:true}).waitFor();
     await page.getByRole("button",{name:"Validate and preview",exact:true}).click();
@@ -64,10 +66,24 @@ async function main(){
     await map.getByRole("button",{name:"Save map",exact:true}).click();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();
     const saved=(await fixture.pool.query("select id,document from world_pixel_map where world_id=$1",[worldId])).rows[0];assert.ok(saved.document.artwork.some((a:{id:string;version:number})=>a.id===asset.id&&a.version===1));assert.equal(saved.document.objects[0].tile.artwork,asset.id);assert.equal(saved.document.objects[0].width,2);assert.equal(saved.document.objects[0].height,3);assert.equal(saved.document.objects[0].anchorY,1);assert.deepEqual(saved.document.calibration,{unit:"ft",x:3,y:3});
     await map.screenshot({path:"artifacts/atlas-v2/pass-2e-native-atlas-use.png",fullPage:true});
-    // Native retained-file metadata update creates new immutable versions.
-    await page.getByRole("button",{name:"Prepare collection update",exact:true}).click();await page.getByLabel("Description",{exact:true}).fill("Version two: original version remains available to saved maps.");await page.getByRole("button",{name:"Validate and preview",exact:true}).click();await page.getByRole("button",{name:"Import collection",exact:true}).click();await page.getByRole("button",{name:"Review license and publish",exact:true}).waitFor();page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
+    // Native replacement uses a different transparent image with the same slicing.
+    const replacement="artifacts/atlas-v2/official-replacement.png";
+    await sharp("public/atlas-v2/starter/v2/sample-tree.png").flop().png().toFile(replacement);
+    await page.getByRole("button",{name:"Prepare collection update",exact:true}).click();
+    await browseForArtwork(page,replacement);
+    await page.getByLabel("Description",{exact:true}).fill("Version two: original version remains available to saved maps.");
+    await page.getByRole("button",{name:"Validate and preview",exact:true}).click();
+    const comparison=page.getByRole("region",{name:"Compare artwork versions"});
+    for(const name of ["Saved artwork","Proposed artwork"]) {
+      const image=comparison.getByRole("img",{name,exact:true});
+      await image.scrollIntoViewIfNeeded({timeout:30_000});
+      await image.evaluate((element:HTMLImageElement)=>element.decode(),undefined,{timeout:30_000});
+    }
+    await comparison.screenshot({path:"artifacts/atlas-v2/official-replacement-comparison.png"});
+    await page.getByRole("button",{name:"Import collection",exact:true}).click();await page.getByRole("button",{name:"Review license and publish",exact:true}).waitFor();page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
     const [versionTwo]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Export exact version",exact:true}).click()]);await versionTwo.saveAs("artifacts/atlas-v2/artwork-browser-version-two.zip");
-    await page.getByRole("button",{name:"Archive collection",exact:true}).click();await page.getByRole("button",{name:"Restore collection",exact:true}).waitFor();
+    await openOfficialArtwork(page,base,"Owned native tree");await confirmOfficialAvailability(page,"Archive collection");
+    await page.goto(base+"/admin/artwork?workshop=1&collection="+first.id);
     await page.getByLabel("Collection version",{exact:true}).selectOption("1");await page.getByLabel("Configure asset",{exact:true}).getByRole("option",{name:/v1$/}).waitFor({state:"attached"});await page.getByLabel("Collection version",{exact:true}).selectOption("2");
     await map.reload();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();await map.getByLabel("Map artwork collection",{exact:true}).selectOption(asset.id);await map.getByRole("button",{name:"Portable tree",exact:true}).waitFor();
     const retained=await creator.request.get(`${base}/api/worlds/${worldId}/pixel-artwork?id=${asset.id}&version=1&mapId=${saved.id}`);assert.equal(retained.status(),200);assert.equal(retained.headers()["content-type"],"image/png");

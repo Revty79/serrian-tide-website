@@ -46,6 +46,10 @@ export function bundledSpriteImage(asset: BundledAsset) {
   return `/sprites/${byId.get(asset.id)!.edition.directory}/${asset.id}-v${asset.version}-render.png`;
 }
 
+export function bundledSpriteCollection(asset: BundledAsset) {
+  return byId.get(asset.id)!.edition.collection;
+}
+
 export async function installedBundledSprites(tx: WorldConnection) {
   if (!(await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_bundled_asset') is not null available`)).rows[0]?.available) return [];
   const rows = await tx.select().from(spriteBundledAsset).where(inArray(spriteBundledAsset.collectionId, collectionIds));

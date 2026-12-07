@@ -27,3 +27,4 @@
   background: color-mix(in srgb, var(--st-surface) 78%, var(--st-surface-raised));
 }
 .preview[data-character-sheet] .controls { justify-content: center; }
+.preview[data-inspection] .frame { background: transparent; }

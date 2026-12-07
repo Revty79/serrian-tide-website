@@ -42,6 +42,8 @@ Use artwork published to the official library for defaults everyone should be ab
 
 Use **Remove sprite from appearance** and save when you only want to change the open record. For an equipment item, use **Remove equipped sprite** beside the version you want to clear.
 
-To take an uploaded sprite out of future choices, open **My artwork & tilesets** or **Admin → Official artwork & tilesets**. Select the collection and the sprite, then choose **Delete sprite**. Existing maps and appearances keep the version they use. The sprite stays in the collection's history, where **Restore sprite** makes it available again. The other sprites in the collection stay available.
+For official uploads, open **Admin → Official artwork & tilesets**, find the sprite, and select **Archive artwork**. Review the picture, collection and recorded usage before confirming. Open **Archived artwork** to find and restore it later. Existing maps and appearances keep their saved versions.
+
+For your private uploads, open **My artwork & tilesets**, select the collection and sprite, and use **Delete sprite** to take it out of future choices. Use **Restore sprite** to make it available again.
 
 The [sprite production specification and importable examples](sprite-authoring-guide.md) cover frame sizes, pose order and source package details for artists.

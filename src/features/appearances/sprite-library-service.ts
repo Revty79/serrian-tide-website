@@ -22,7 +22,7 @@ export async function resolveSpriteArtwork(tx: WorldConnection, userId: string, 
   }
   if (purpose !== "saved-view") {
     const { collection, saved, canUse, retiredSpriteIds } = await collectionAccess(tx, userId, ref.collectionId, ref.collectionVersion, true, purpose === "assign");
-    if (collection.archived || !canUse || saved.manifest.version !== 3 || !saved.manifest.assets.some(asset => asset.id === ref.assetId && asset.version === ref.assetVersion)) {
+    if (purpose === "assign" && collection.archived || !canUse || saved.manifest.version !== 3 || !saved.manifest.assets.some(asset => asset.id === ref.assetId && asset.version === ref.assetVersion)) {
       throw new WorldError("This exact sprite version is unavailable for new appearances.", 404);
     }
     if (purpose === "assign" && retiredSpriteIds.includes(ref.assetId)) {

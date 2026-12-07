@@ -1,3 +1,4 @@
+import {openOfficialArtwork,confirmOfficialAvailability} from "./official-artwork-browser-helpers";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -168,7 +169,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await god.getByRole("button",{name:/Workshop wolf/}).first().click();
   await button(god,"Appearance").click();
   await finish(god,"Upload illustration",portrait,false,false);
-  await finish(god,"Upload sprite",wolf);
+  await finish(god,"Upload sprite",wolf,true);
   await button(god,"Save appearance").click();
   await saved(god);
   await god.reload();
@@ -265,14 +266,8 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   assert.deepEqual(files.get(exported.assets[0].file.path),await readFile(guard));
 
   const availability=async(name:string)=>{
-    await god.goto(`${base}/admin/artwork`);
-    await god.getByLabel("Find artwork",{exact:true}).fill(name);
-    await button(god,"Search collections").click();
-    await god.getByLabel("Manage collection",{exact:true}).selectOption({label:`${name} · v1`});
-    god.once("dialog",dialog=>{void dialog.accept();});
-    await button(god,"Delete sprite").click();
-    await god.getByRole("status").filter({hasText:`${name} was removed from the sprite choices`}).waitFor();
-    await button(god,"Restore sprite").waitFor();
+    await openOfficialArtwork(god,base,name);
+    await confirmOfficialAvailability(god,"Archive artwork");
   };
   const hairSearch=`${base}/api/appearances/library?kind=layer&component=hair&search=Direct%20ash%20hair`;
   const beforeDelete=await (await player.request.get(hairSearch)).json();
@@ -295,8 +290,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await savedHair.scrollIntoViewIfNeeded();
   await savedHair.evaluate((picture:HTMLImageElement)=>picture.decode());
   await god.screenshot({path:path.join(folder,"restore-retired-sprite.png")});
-  await button(god,"Restore sprite").click();
-  await god.getByRole("status").filter({hasText:"Direct ash hair is available in the sprite library again."}).waitFor();
+  await confirmOfficialAvailability(god,"Restore artwork");
   assert.equal((await player.request.get(`${base}/api/appearances/library?${exactHair}`)).status(),200);
 
   await availability("Direct harbor shield");
@@ -309,8 +303,22 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await gear.evaluate((picture:HTMLImageElement)=>picture.decode());
   await equipmentState(player,"Workshop buckler","inactive");
   await gear.waitFor({state:"hidden"});
-  await button(god,"Restore sprite").click();
-  await god.getByRole("status").filter({hasText:"Direct harbor shield is available in the sprite library again."}).waitFor();
+  await confirmOfficialAvailability(god,"Restore artwork");
+
+  const wolfSearch=`${base}/api/appearances/library?kind=complete&search=Direct%20wolf%20sprite`;
+  const visibleWolf=async()=>((await (await god.request.get(wolfSearch)).json()).assets as {name:string}[]).some(asset=>asset.name==="Direct wolf sprite");
+  assert.equal(await visibleWolf(),true);
+  await availability("Direct wolf sprite");
+  assert.equal(await visibleWolf(),false);
+  const retainedCreature=await god.context().newPage();
+  try {
+    await retainedCreature.goto(`${base}/heavens/creatures`);
+    await retainedCreature.getByRole("button",{name:/Workshop wolf/}).first().click();
+    await button(retainedCreature,"Appearance").click();
+    await waitForImage(retainedCreature,"Direct wolf sprite");
+  } finally {await retainedCreature.close();}
+  await confirmOfficialAvailability(god,"Restore artwork");
+  assert.equal(await visibleWolf(),true);
 
   await player.goto(`${base}/artwork`);
   await player.getByLabel("Manage collection",{exact:true}).selectOption({label:"Private harbor coat · v1"});
@@ -356,7 +364,8 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
     creatureHasSeparateIllustrationAndSprite:true, inventoryImage:true, equippedArtworkWieldedAndRemoved:true, npcReopened:true,
     standardSheetInferredWithoutTechnicalSetup:true,safeAssignmentRetry:true,unsavedItemKept:true,libraryAssignmentAndSourceExport:true,
     ownedItemPictureHasCorrectLayout:true, itemPicturePublicationEnforced:true, matchingFrameGuide:[guideMetadata.width,guideMetadata.height],
-    retiredSpritesUnavailableForNewUse:true, retainedHairAndEquippedShieldStillRender:true, restoredSpritesAvailableAgain:true, playerCanRetireOwnArtwork:true,
+    retiredSpritesUnavailableForNewUse:true, retainedHairAndEquippedShieldStillRender:true, retainedCreatureDefaultStillRenders:true,
+    restoredSpritesAvailableAgain:true, playerCanRetireOwnArtwork:true,
     customSpriteFittedAcrossDirectionsAndMovement:true,
   },null,2)+"\n");
 }
@@ -364,7 +373,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
 async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmentUrl, npcUrl, creatureSourceId }: {
   god: Page; player: Page; base: string; characterUrl: string; equipmentUrl: string; npcUrl: string; creatureSourceId: number;
 }) {
-  const artworkUrl = `${base}/admin/artwork`;
+  const artworkUrl = `${base}/admin/artwork?workshop=1`;
   const directory = `public${spriteWorkshopDirectory}`;
   const published: string[] = [];
   const individualPngUploads: string[] = [];
@@ -424,14 +433,12 @@ async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmen
       const readFromOriginalEdition=(asset:typeof kept)=>player.request.get(`${base}/api/appearances/library?${new URLSearchParams({
         collection:edition.collection.id,collectionVersion:String(edition.collection.version),asset:asset.id,assetVersion:String(asset.version),
       })}`);
-      await button(god,retired.name).click();
-      god.once("dialog",dialog=>{void dialog.accept();});
-      await button(god,"Delete sprite").click();
-      await god.getByRole("status").filter({hasText:`${retired.name} was removed from the sprite choices`}).waitFor();
+      await openOfficialArtwork(god,base,retired.name);
+      await confirmOfficialAvailability(god,"Archive artwork");
       assert.equal((await readFromOriginalEdition(retired)).status(),404);
       assert.equal((await readFromOriginalEdition(kept)).status(),200);
-      await button(god,"Restore sprite").click();
-      await god.getByRole("status").filter({hasText:`${retired.name} is available in the sprite library again.`}).waitFor();
+      await confirmOfficialAvailability(god,"Restore artwork");
+      await god.goto(artworkUrl);
       assert.equal((await readFromOriginalEdition(retired)).status(),200);
     }
 

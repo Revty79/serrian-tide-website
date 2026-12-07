@@ -88,8 +88,9 @@ async function targetAccess(tx: WorldConnection, userId: string, subject: Appear
 
 async function resolveIllustration(tx: WorldConnection, userId: string, subject: AppearanceTarget, ref: SpriteReference, purpose: "assign" | "view" | "retain") {
   if (purpose !== "retain") {
-    const { collection, saved, canUse } = await collectionAccess(tx, userId, ref.collectionId, ref.collectionVersion, purpose === "assign");
+    const { collection, saved, canUse } = await collectionAccess(tx, userId, ref.collectionId, ref.collectionVersion, purpose === "assign", purpose === "assign");
     if (purpose === "assign" && (collection.archived || !canUse)) notAvailable();
+    if (purpose === "assign" && (await tx.execute(sql`select 1 from atlas_asset where id=${ref.assetId} and archived`)).rows.length) notAvailable();
     if (!saved.manifest.assets.some(asset => asset.id === ref.assetId && asset.version === ref.assetVersion && asset.illustration === subject.kind)) notAvailable();
   }
   const [row] = await tx.select({ manifest: atlasPixelArtwork.manifest }).from(atlasPixelArtwork)
@@ -140,7 +141,7 @@ export async function visibleArtworkAssignments(userId:string,ref:SpriteReferenc
       .leftJoin(item,eq(item.id,spriteAppearanceTarget.itemId)).leftJoin(campaignCharacter,eq(campaignCharacter.id,spriteAppearanceTarget.characterId))
       .where(and(eq(spriteAppearancePin.collectionId,ref.collectionId),eq(spriteAppearancePin.collectionVersion,ref.collectionVersion),
         eq(spriteAppearancePin.assetId,ref.assetId),eq(spriteAppearancePin.assetVersion,ref.assetVersion))).limit(32),
-    db.select({name:worldPixelMap.name}).from(worldPixelAssetUse)
+    db.select({name:worldPixelMap.name,id:worldPixelMap.id,worldId:worldPixelMap.worldId}).from(worldPixelAssetUse)
       .innerJoin(worldPixelMap,and(eq(worldPixelMap.id,worldPixelAssetUse.mapId),eq(worldPixelMap.revision,worldPixelAssetUse.revision)))
       .innerJoin(world,and(eq(world.id,worldPixelMap.worldId),eq(world.ownerId,userId)))
       .where(and(eq(worldPixelAssetUse.assetId,ref.assetId),eq(worldPixelAssetUse.assetVersion,ref.assetVersion),sql`${worldPixelMap.archivedAt} is null`)).limit(32),
@@ -154,7 +155,8 @@ export async function visibleArtworkAssignments(userId:string,ref:SpriteReferenc
       name:row.raceName??row.creatureName??row.itemName??row.characterName??""};
   }));
   await collectionAccess(db,userId,ref.collectionId,ref.collectionVersion);
-  return [...results.filter(entry=>entry!==null),...maps.map(map=>({...map,kind:"Atlas map"}))];
+  return [...results.filter(entry=>entry!==null),...maps.map(map=>({name:map.name,kind:"Atlas map",
+    href:`/worlds/${map.worldId}?tab=atlas&pixelMap=${map.id}`}))];
 }
 
 async function characterEquipmentArtwork(userId: string, characterId: number, base: ResolvedSpriteArtwork) {

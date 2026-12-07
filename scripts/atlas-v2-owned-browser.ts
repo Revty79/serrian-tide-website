@@ -10,7 +10,7 @@ import { atlasFreePort } from "./atlas-v2-disposable-fixture";
 
 /** Runs this main checkout's current inputs in an owned temporary runtime.
  * Never loads owner environment files, uses their .next, or restarts a service. */
-export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string, serverMemory:()=>Promise<{bytes:number;scope:string}>) => Promise<void>, options:{artworkWrites?:boolean;softwareRendering?:boolean;authSecret?:string}={}) {
+export async function withAtlasV2Browser(root: string, databaseUrl: string, run: (browser: Browser, base: string, serverMemory:()=>Promise<{bytes:number;scope:string}>) => Promise<void>, options:{artworkWrites?:boolean;artworkReadObjects?:string[];softwareRendering?:boolean;authSecret?:string}={}) {
   assert.ok(new URL(databaseUrl).hostname === "127.0.0.1" && new URL(databaseUrl).pathname === "/serrian_atlas_v2_dev");
   const image=process.env.SERRIAN_ATLAS_V2_TEST_IMAGE;
   let checkout:string;
@@ -49,6 +49,17 @@ export async function withAtlasV2Browser(root: string, databaseUrl: string, run:
         const directory=path.join(root,kind);await mkdir(directory,{recursive:true});
         const writable=kind==="assets"&&options.artworkWrites;
         if(writable)execFileSync("docker",["run","--rm","--network","none","--read-only","--user","0","--mount",`type=bind,src=${directory},dst=/owned-assets`,image,"node","-e","const f=require('node:fs');if(f.readdirSync('/owned-assets').length)throw Error('Expected empty owned artwork root');f.chownSync('/owned-assets',1000,1000);f.chmodSync('/owned-assets',0o700)"],{stdio:"pipe"});
+        if(kind==="assets"&&options.artworkReadObjects?.length){
+          assert.ok(!writable&&options.artworkReadObjects.length<=8&&options.artworkReadObjects.every(hash=>/^[a-f0-9]{64}$/.test(hash)));
+          const transfer=`const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
+            const root='/owned-assets', hashes=process.argv.slice(1), directories=new Set([root,root+'/objects']);
+            const files=hashes.map(hash=>{const dir=root+'/objects/'+hash.slice(0,2);directories.add(dir);return [dir+'/'+hash,hash];});
+            for(const dir of directories){assert.equal(fs.realpathSync(dir),dir);assert.ok(fs.lstatSync(dir).isDirectory());}
+            for(const [file,hash] of files){assert.equal(fs.realpathSync(file),file);assert.ok(fs.lstatSync(file).isFile());assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash);}
+            for(const dir of directories)fs.chownSync(dir,1000,1000);
+            for(const [file]of files)fs.chownSync(file,1000,1000);`;
+          execFileSync("docker",["run","--rm","--network","none","--read-only","--user","0","--mount",`type=bind,src=${directory},dst=/owned-assets`,image,"node","-e",transfer,...options.artworkReadObjects],{stdio:"pipe"});
+        }
         args.push("--mount",`type=bind,src=${directory},dst=/owned/${kind}${writable?"":",readonly"}`);variables[variable]=`/owned/${kind}`;
       }
       for(const[key,value]of Object.entries(variables))args.push("--env",`${key}=${value}`);

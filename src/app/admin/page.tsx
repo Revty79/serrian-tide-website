@@ -8,7 +8,7 @@ import { userRole } from "@/db/authorization-schema";
 import { auth } from "@/lib/auth";
 
 const adminSections = [
-  {title:"ARTWORK & TILESETS",subtitle:"Atlas Library",description:"Import, configure, review and publish portable official artwork collections.",href:"/admin/artwork"},
+  {title:"ARTWORK & TILESETS",subtitle:"Official library",description:"Browse, inspect and manage official character, equipment and Atlas artwork.",href:"/admin/artwork"},
   {
     title: "USER MANAGEMENT",
     subtitle: "Accounts",

@@ -2,7 +2,7 @@
 import {mapDocument} from "@/features/map-rendering/map-document";
 import {reviseConstructionArtwork} from "@/features/map-rendering/artwork-construction-update";
 import {constructionTransfer,type ConstructionDefinition} from "@/features/map-rendering/map-construction-library";
-import {useEffect,useId,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {ZodError} from "zod";
 import Image from "next/image";
 import {CardPanel} from "@/components/cards";
@@ -31,7 +31,7 @@ function errorMessage(error:unknown){
  }).join(" ");
  return error instanceof Error?error.message:"Artwork could not be prepared. Keep the original file and try again.";
 }
-export function ArtworkManager({actorId,official=false,canManage=true,privateSpritesOnly=false}:{actorId:string;official?:boolean;canManage?:boolean;privateSpritesOnly?:boolean}){
+export function ArtworkManager({actorId,official=false,canManage=true,privateSpritesOnly=false,initialCollection,initialVersion,initialAsset}:{actorId:string;official?:boolean;canManage?:boolean;privateSpritesOnly?:boolean;initialCollection?:string;initialVersion?:number;initialAsset?:string}){
  const [updateBase,setUpdateBase]=useState<ArtworkPackage>();
  const [collectionSearch,setCollectionSearch]=useState("");
  const [collectionQuery,setCollectionQuery]=useState("");
@@ -57,7 +57,12 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
    await chooseFile(chosen);
   },"upload");
  }
- async function select(id:string,version?:number,historyOffset=0,keepAsset?:string){if(!id){setSelected(undefined);return;}const c=await artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&historyOffset=${historyOffset}${version?`&version=${version}`:""}`);setVersionOffset(historyOffset);setPreviewError("");setOriginal(false);setFile(undefined);if(uploadInput.current)uploadInput.current.value="";setSelected(c);setUpdating(undefined);setUpdateBase(undefined);setManifest(c.manifest);setPreview(undefined);const index=Math.max(0,c.manifest.assets.findIndex(asset=>asset.id===keepAsset));setAssetIndex(index);setFramePage(0);setGalleryPage(Math.floor(index/24));}
+ const select=useCallback(async(id:string,version?:number,historyOffset=0,keepAsset?:string)=>{if(!id){setSelected(undefined);return;}const c=await artworkApi<Collection>(actorId,`/api/artwork/collections?id=${id}&historyOffset=${historyOffset}${version?`&version=${version}`:""}`);if(official&&!c.official)throw Error("Open your private collection from My artwork.");setVersionOffset(historyOffset);setPreviewError("");setOriginal(false);setFile(undefined);if(uploadInput.current)uploadInput.current.value="";setSelected(c);setUpdating(undefined);setUpdateBase(undefined);setManifest(c.manifest);setPreview(undefined);const index=Math.max(0,c.manifest.assets.findIndex(asset=>asset.id===keepAsset));setAssetIndex(index);setFramePage(0);setGalleryPage(Math.floor(index/24));},[actorId,official]);
+ useEffect(()=>{
+  if(!initialCollection)return;
+  const timer=window.setTimeout(()=>{void select(initialCollection,initialVersion,0,initialAsset).catch(error=>setError(errorMessage(error)));},0);
+  return()=>window.clearTimeout(timer);
+ },[select,initialCollection,initialVersion,initialAsset]);
  function editCollection(key:keyof ArtworkPackage["collection"],value:unknown){if(!manifest)return;setManifest({...manifest,collection:{...manifest.collection,[key]:value}});}
  const asset=manifest?.assets[assetIndex];
  function setSpriteFormat(enabled:boolean){
@@ -72,7 +77,20 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
   }
  }
  const spriteImageUrl = asset && (preview ? `/api/artwork/image?preview=${preview.id}&asset=${asset.id}` : selected && manifest ? `/api/artwork/image?collection=${selected.id}&collectionVersion=${manifest.collection.version}&asset=${asset.id}&version=${asset.version}` : undefined);
- function editAsset(next:PackageAsset){if(!manifest)return;if(updating&&manifest.version===2){if(!updateBase)throw Error("Open the original collection before preparing this update.");setManifest(reviseConstructionArtwork(manifest,updateBase,next));}else setManifest({...manifest,assets:manifest.assets.map((a,n)=>n===assetIndex?next:a)});}
+ function editAsset(next:PackageAsset){
+  if(!manifest)return;
+  if(updating&&manifest.version===2){
+   if(!updateBase)throw Error("Open the original collection before preparing this update.");
+   setManifest(reviseConstructionArtwork(manifest,updateBase,next));
+   return;
+  }
+  const previous=updateBase?.assets.find(candidate=>candidate.id===next.id);
+  if(previous){
+   const candidate={...next,version:previous.version};
+   next={...candidate,version:JSON.stringify(candidate)===JSON.stringify(previous)?previous.version:previous.version+1};
+  }
+  setManifest({...manifest,assets:manifest.assets.map((a,n)=>n===assetIndex?next:a)});
+ }
  async function chooseFile(f:File){
   const ext=f.name.split(".").pop()?.toLowerCase()??"";
   if(!["png","jpg","jpeg","webp","zip"].includes(ext))throw Error("Choose a PNG, JPEG, WebP or portable artwork ZIP.");
@@ -90,7 +108,7 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
    const sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))).map(n=>n.toString(16).padStart(2,"0")).join("");
    const id=crypto.randomUUID(),name=f.name.replace(/\.[^.]+$/,"");
    if(updating&&manifest){
-    const previous=manifest.assets[assetIndex],next={...previous,file:{path:`images/${previous.id}-v${previous.version}.${ext}`,sha256:sha,bytes:f.size},width:image.width,height:image.height};
+    const previous=manifest.assets[assetIndex],originalAsset=updateBase?.assets.find(candidate=>candidate.id===previous.id),next={...previous,file:{path:`images/${previous.id}-v${(originalAsset?.version??previous.version)+1}.${ext}`,sha256:sha,bytes:f.size},width:image.width,height:image.height};
     delete next.render;
     editAsset(next);
    }else{
@@ -127,7 +145,12 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
   if(selected){setUpdating(selected.id);setUpdateBase(selected.manifest);}setSelected(undefined);setPreview(undefined);setFile(undefined);setNotice("Construction added to a draft collection. Enter its creator, provenance and terms, review permissions, then validate and import.");
  }
  function editConstruction(index:number,patch:Partial<ConstructionDefinition>){if(manifest?.version!==2)return;setManifest({...manifest,constructions:manifest.constructions.map((d,n)=>{if(n!==index)return d;const prior=updateBase?.version===2?updateBase.constructions.find(p=>p.id===d.id):undefined;return{...d,...patch,version:Math.max(patch.version??d.version,(prior?.version??0)+1)};})});}
- function prepareUpdate(){if(!selected||!manifest)return;setUpdateBase(manifest);setUpdating(selected.id);setSelected(undefined);setPreview(undefined);setFile(undefined);setManifest({...manifest,collection:{...manifest.collection,version:manifest.collection.version+1},...(manifest.version===2?{constructions:manifest.constructions.map(d=>({...d,version:d.version+1}))}:{}),assets:manifest.assets.map(a=>({...a,version:manifest.version===2?a.version:a.version+1}))});setNotice(manifest.version===2?"Construction update prepared. Artwork pins stay exact until you edit an asset. Edited artwork advances affected new definitions; previously placed instances keep their original versions. Review arrangements and footprints before publication.":"Update prepared. Edit metadata and validate the retained files, or upload a replacement for the selected asset. New versions preserve existing maps.");}
+ function prepareUpdate(){
+  if(!selected||!manifest)return;
+  setUpdateBase(manifest);setUpdating(selected.id);setSelected(undefined);setPreview(undefined);setFile(undefined);
+  setManifest({...manifest,collection:{...manifest.collection,version:manifest.collection.version+1}});
+  setNotice("Edition prepared. Changed artwork receives a new version. Other artwork and existing assignments keep their exact versions.");
+ }
  async function replaceArrangement(index:number,file:File){
   if(manifest?.version!==2||file.size>2*1024*1024)throw Error("Choose a bounded Atlas construction transfer for this draft.");const transfer=constructionTransfer.parse(JSON.parse(await file.text())),current=manifest.constructions[index];if(current.kind!==transfer.kind)throw Error("Keep the construction kind or add a separate new definition.");
   const changes=transfer.document.artwork.filter(a=>a.id!=="starter"&&manifest.assets.some(p=>p.id===a.id&&(p.version!==a.version||p.slicing.framePixels!==a.framePixels||p.slicing.columns!==a.columns||p.slicing.rows!==a.rows)));
@@ -194,7 +217,7 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
      <button type="button" className={button} disabled={(galleryPage+1)*24>=manifest.assets.length} onClick={()=>setGalleryPage(value=>value+1)}>More pictures</button></div>}
    {asset&&<ArtworkAssignmentList key={`${selected.id}:${manifest.collection.version}:${asset.id}:${asset.version}`} actorId={actorId}
      artwork={{collectionId:selected.id,collectionVersion:manifest.collection.version,assetId:asset.id,assetVersion:asset.version}}/>}
-   {canManage && asset?.sprite && manifest.collection.version===selected.headVersion && !selected.archived &&
+   {!official && canManage && asset?.sprite && manifest.collection.version===selected.headVersion && !selected.archived &&
      <div className="grid justify-items-start gap-1">
        <p className="text-sm">{retired ? "This sprite is retired. You can make it available again." : "Remove this sprite from new choices. Saved characters and maps keep the version they use."}</p>
        <button type="button" className={button} disabled={busy} onClick={()=>{
@@ -210,7 +233,21 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
  {(preview||selected)&&<div className="my-3 overflow-auto rounded border border-white/20 bg-slate-800"><Image unoptimized loading="eager" onLoad={()=>setPreviewError("")} onError={()=>setPreviewError("The artwork preview did not load. Reload the retained preview. If it still fails, keep the original file and ask an administrator to check private artwork storage.")} width={asset.slicing.columns*asset.slicing.framePixels} height={asset.slicing.rows*asset.slicing.framePixels} className="h-auto max-h-80 w-auto max-w-full object-contain" style={{imageRendering:"pixelated"}} alt={`Artwork preview: ${asset.name}`} src={preview?`/api/artwork/image?preview=${preview.id}&asset=${asset.id}`:`/api/artwork/image?collection=${selected!.id}&collectionVersion=${manifest.collection.version}&asset=${asset.id}&version=${asset.version}`}/>{previewError&&<p role="alert">{previewError}</p>}</div>}
  <details className="mt-4"><summary>Frame names, categories and object footprints</summary><p>Frames {framePage*32+1}–{Math.min(asset.frames.length,(framePage+1)*32)} of {asset.frames.length}. Anchors are fractions of the logical object footprint.</p><fieldset disabled={busy||!!selected}>{asset.frames.slice(framePage*32,(framePage+1)*32).map(f=><div key={f.index} className="my-3 grid gap-2 rounded border border-white/15 p-3 sm:grid-cols-3">{(["name","category","subcategory"]as const).map(key=><label key={key}>Frame {f.index} {key}<input aria-label={`Frame ${f.index} ${key}`} className="st-control" value={f[key]} onChange={e=>editAsset({...asset,frames:asset.frames.map(v=>v.index===f.index?{...v,[key]:e.target.value}:v)})}/></label>)}{(["footprint","anchor"]as const).flatMap(key=>[0,1].map(n=><label key={`${key}${n}`}>Frame {f.index} {key} {n===0?"X":"Y"}<input aria-label={`Frame ${f.index} ${key} ${n===0?"X":"Y"}`} className="st-control" type="number" step={key==="anchor"?.05:1} min={key==="anchor"?0:1} max={key==="anchor"?1:128} value={f[key][n]} onChange={e=>editAsset({...asset,frames:asset.frames.map(v=>v.index===f.index?{...v,[key]:v[key].map((x,i)=>i===n?Number(e.target.value):x)} as typeof f:v)})}/></label>))}</div>)}</fieldset><button className={button} disabled={!framePage} onClick={()=>setFramePage(v=>v-1)}>Previous frames</button><button className={button} disabled={(framePage+1)*32>=asset.frames.length} onClick={()=>setFramePage(v=>v+1)}>Next frames</button></details></>}
  {manifest.version===2&&<section aria-label="Construction definitions"><h3>Kits and templates</h3>{manifest.constructions.map((d,n)=><details key={d.id} open><summary>{d.name} - {d.kind}, version {d.version}</summary><p>{d.document.width} by {d.document.height} cells; {d.document.objects.length} objects. Exact artwork and body pins are retained.</p><fieldset disabled={busy||!!selected}><label>Replace construction {n+1} arrangement<input aria-label={`Replace construction ${n+1} arrangement`} type="file" accept=".json" onChange={e=>{const file=e.target.files?.[0];if(file)void run(()=>replaceArrangement(n,file));e.target.value="";}}/></label>{(["name","description","creator","source","terms"]as const).map(field=><label className="block" key={field}>Construction {n+1} {field}<textarea aria-label={`Construction ${n+1} ${field}`} className="st-control" value={d[field]} onChange={e=>editConstruction(n,{[field]:e.target.value})}/></label>)}<ArtworkTagsInput label={`Construction ${n+1} genres`} values={d.genres} onChange={genres=>editConstruction(n,{genres})}/>{(["display","modify","recipients","export"]as const).map(field=><label className="block" key={field}><input type="checkbox" aria-label={`Construction ${n+1} permits ${field}`} checked={d[field]} onChange={e=>editConstruction(n,{[field]:e.target.checked})}/> Construction terms permit {field}</label>)}</fieldset></details>)}</section>}
+ {preview&&updateBase&&asset&&(()=>{const old=updateBase.assets.find(row=>row.id===asset.id);if(!old)return null;
+ const image=(edition:number,version:number)=>"/api/artwork/image?collection="+updateBase.collection.id+"&collectionVersion="+edition+"&asset="+asset.id+"&version="+version;
+ return <section className="my-4 grid gap-3" aria-label="Compare artwork versions"><h3>Compare artwork versions</h3>
+   <p>Importing saves a new edition for review. Publishing offers that edition for future choices. Existing assignments keep their exact versions.</p>
+   <div className="grid gap-3 sm:grid-cols-2">
+     <div><h4>Saved version {old.version}</h4><Image unoptimized src={image(updateBase.collection.version,old.version)} alt="Saved artwork" loading="eager" width={300} height={180} className="h-44 w-full object-contain"/>
+       <p>{old.width} × {old.height} px · {old.slicing.columns} × {old.slicing.rows} frames</p>
+       <p>{old.sprite&&`${old.sprite.bodyFamily} · ${old.sprite.alignment} · `}{old.sprite?.clips.length??old.animations.length} animation clips · {old.autotiles.length} connection rules</p>
+       <p>First piece footprint {old.frames[0].footprint.join(" × ")}</p></div>
+     <div><h4>Proposed version {asset.version}</h4><Image unoptimized src={"/api/artwork/image?preview="+preview.id+"&asset="+asset.id} alt="Proposed artwork" loading="eager" width={300} height={180} className="h-44 w-full object-contain"/>
+       <p>{asset.width} × {asset.height} px · {asset.slicing.columns} × {asset.slicing.rows} frames</p>
+       <p>{asset.sprite&&`${asset.sprite.bodyFamily} · ${asset.sprite.alignment} · `}{asset.sprite?.clips.length??asset.animations.length} animation clips · {asset.autotiles.length} connection rules</p>
+       <p>First piece footprint {asset.frames[0].footprint.join(" × ")}</p></div>
+   </div></section>;})()}
  {preview&&<button className="st-button mt-4" disabled={busy} onClick={()=>{void run(commit);}}>Import collection</button>}
- {selected&&canManage&&<div className="mt-5 space-y-3"><button className={button} disabled={busy||manifest.collection.version!==selected.headVersion} onClick={prepareUpdate}>Prepare collection update</button><button className={button} disabled={busy} onClick={()=>{void run(()=>command("archive",{archived:!selected.archived}));}}>{selected.archived?"Restore collection":"Archive collection"}</button><a className={button} href={`/api/artwork/collections?id=${selected.id}&version=${manifest.collection.version}&export=1`}>Export exact version</a>{<button className="st-button" disabled={busy||selected.archived} onClick={()=>{if(window.confirm(official?"Publish this exact artwork version? Confirm the creator, source, license and rights for every image.":"Confirm the rights review for this private artwork version? Check the recorded creator, source, license and rights. Share access separately for any recipient."))void run(()=>command("publish",{version:manifest.collection.version,reviewedLicense:true}));}}>{official?"Review license and publish":"Review rights for sharing"}</button>}<details><summary>Share an exact version</summary><p>People with access to a saved map or appearance can see its artwork. Use these settings to share it for other projects. Source package download includes original artwork and requires explicit permission and license terms.</p><label>Share with username<input className="st-control" value={recipient} onChange={e=>setRecipient(e.target.value)}/></label><label>Recipient access<select aria-label="Recipient access" className="st-control" value={grantAccess} onChange={e=>setGrantAccess(e.target.value as typeof grantAccess)}><option value="view">View collection only</option><option value="use">Use in new creations</option><option value="use-and-export">Use in new creations and export source package</option><option value="revoked">Revoke collection access and new use</option></select></label><button className={button} disabled={busy||!recipient} onClick={()=>{void run(async()=>{const target=await artworkApi<{id:string;revision:number}>(actorId,`/api/artwork/collections?id=${selected.id}&version=${manifest.collection.version}&recipient=${encodeURIComponent(recipient)}`);await command("grant",{version:manifest.collection.version,recipientId:target.id,revision:target.revision,access:grantAccess});});}}>Update recipient access</button></details></div>}
+ {selected&&canManage&&<div className="mt-5 space-y-3"><button className={button} disabled={busy||manifest.collection.version!==selected.headVersion} onClick={prepareUpdate}>Prepare collection update</button>{!official&&<button className={button} disabled={busy} onClick={()=>{void run(()=>command("archive",{archived:!selected.archived}));}}>{selected.archived?"Restore collection":"Archive collection"}</button>}<a className={button} href={`/api/artwork/collections?id=${selected.id}&version=${manifest.collection.version}&export=1`}>Export exact version</a>{<button className="st-button" disabled={busy||selected.archived} onClick={()=>{if(window.confirm(official?"Publish this exact artwork version? Confirm the creator, source, license and rights for every image.":"Confirm the rights review for this private artwork version? Check the recorded creator, source, license and rights. Share access separately for any recipient."))void run(()=>command("publish",{version:manifest.collection.version,reviewedLicense:true}));}}>{official?"Review license and publish":"Review rights for sharing"}</button>}<details><summary>Share an exact version</summary><p>People with access to a saved map or appearance can see its artwork. Use these settings to share it for other projects. Source package download includes original artwork and requires explicit permission and license terms.</p><label>Share with username<input className="st-control" value={recipient} onChange={e=>setRecipient(e.target.value)}/></label><label>Recipient access<select aria-label="Recipient access" className="st-control" value={grantAccess} onChange={e=>setGrantAccess(e.target.value as typeof grantAccess)}><option value="view">View collection only</option><option value="use">Use in new creations</option><option value="use-and-export">Use in new creations and export source package</option><option value="revoked">Revoke collection access and new use</option></select></label><button className={button} disabled={busy||!recipient} onClick={()=>{void run(async()=>{const target=await artworkApi<{id:string;revision:number}>(actorId,`/api/artwork/collections?id=${selected.id}&version=${manifest.collection.version}&recipient=${encodeURIComponent(recipient)}`);await command("grant",{version:manifest.collection.version,recipientId:target.id,revision:target.revision,access:grantAccess});});}}>Update recipient access</button></details></div>}
  {feedbackAt==="collection"&&canManage&&feedback}</CardPanel>}{!canManage&&error&&<p role="alert">{error}</p>}</section>;
 }

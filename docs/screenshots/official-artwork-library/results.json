@@ -1,0 +1,20 @@
+{
+  "fixtureAssets": 2049,
+  "fixtureCollections": 129,
+  "pageSize": 36,
+  "desktopAndPhone": true,
+  "staleReviewAfterNewMapPin": true,
+  "archiveRestoreRetention": true,
+  "bulkSelectedOnly": true,
+  "sameAssetVersionBytes": true,
+  "organizationPreservesPins": true,
+  "authenticatedAdminOnly": true,
+  "timings": {
+    "loadFirstDecodedMs": 1633.922599999998,
+    "searchMs": 873.2131999999983,
+    "pageAndScrollMs": 1283.8170000000027,
+    "filterMs": 883.6278999999995,
+    "inspectMs": 284.69749999999476
+  },
+  "fixture": "Dedicated PG18 and Chrome; synthetic catalog rows share validated object bytes."
+}

@@ -27,10 +27,12 @@ async function measureSpriteLayer(layer: SpritePreviewLayer) {
   return {framePixels,bounds:visibleSpriteBounds(context.getImageData(0,0,canvas.width,canvas.height).data,framePixels,columns,frames)};
 }
 
-export function SpritePreview({ layers, label, controls = false, thumbnail = false, characterSheet = false }: { layers: readonly SpritePreviewLayer[]; label: string; controls?: boolean; thumbnail?: boolean; characterSheet?: boolean }) {
+export function SpritePreview({ layers, label, controls = false, thumbnail = false, characterSheet = false, inspection = false }: { layers: readonly SpritePreviewLayer[]; label: string; controls?: boolean; thumbnail?: boolean; characterSheet?: boolean; inspection?:boolean }) {
   const [direction, setDirection] = useState<SpriteDirection>("south");
   const [motion, setMotion] = useState<SpriteMotion>();
   const [tick, setTick] = useState(0);
+  const [paused, setPaused] = useState(true);
+  const [speed, setSpeed] = useState(1);
   const [failed, setFailed] = useState<string[]>([]);
   const [measured,setMeasured]=useState<{layers:readonly SpritePreviewLayer[]; fit:ReturnType<typeof fitSpriteBounds>}>();
   const base = layers.find(part => part.sprite.kind !== "layer") ?? layers[0];
@@ -38,12 +40,12 @@ export function SpritePreview({ layers, label, controls = false, thumbnail = fal
   const facing = directions.includes(direction) ? direction : "south";
   const active = base ? spriteClip(base.sprite, facing, motion ?? "idle") : undefined;
   const interval = active?.milliseconds;
-  const playing = !!motion && (active?.frames.length ?? 0) > 1;
+  const playing = (inspection ? !paused : !!motion) && (active?.frames.length ?? 0) > 1;
   useEffect(() => {
     if (!playing || !interval) return;
-    const timer = window.setInterval(() => setTick(value => value + 1), interval);
+    const timer = window.setInterval(() => setTick(value => value + 1), interval / speed);
     return () => window.clearInterval(timer);
-  }, [playing, interval]);
+  }, [playing, interval, speed]);
   useEffect(()=>{
     if (!characterSheet || !layers.length) return;
     let current=true;
@@ -59,11 +61,11 @@ export function SpritePreview({ layers, label, controls = false, thumbnail = fal
   const canIdle = (exactSpriteClip(base.sprite, facing, "idle")?.frames.length ?? 0) > 1;
   const unavailable = failed.includes(base.imageUrl);
   const fit=characterSheet&&measured?.layers===layers ? measured.fit : null;
-  return <div className={styles.preview} data-thumbnail={thumbnail || undefined} data-character-sheet={characterSheet || undefined}>
+  return <div className={styles.preview} data-thumbnail={thumbnail || undefined} data-character-sheet={characterSheet || undefined} data-inspection={inspection||undefined}>
     <div className={styles.frame} data-thumbnail={thumbnail || undefined} role={label && !unavailable ? "img" : undefined} aria-label={unavailable ? undefined : label || undefined}>
       {unavailable ? <p>Sprite image unavailable</p> : spriteLayersForDirection(layers.filter(layer => !failed.includes(layer.imageUrl)), facing).map(part => {
         const clip = spriteClip(part.sprite, facing, motion ?? "idle");
-        const selectedFrame = clip.frames[(playing ? tick : 0) % clip.frames.length];
+        const selectedFrame = clip.frames[(inspection || playing ? tick : 0) % clip.frames.length];
         const { columns, rows, framePixels } = part.slicing;
         const column = selectedFrame % columns, row = Math.floor(selectedFrame / columns);
         return <Image unoptimized alt="" aria-hidden="true" key={part.imageUrl} className={styles.layer} src={part.imageUrl} onError={() => setFailed(values => [...values, part.imageUrl])}
@@ -80,10 +82,22 @@ export function SpritePreview({ layers, label, controls = false, thumbnail = fal
       {directions.length > 1 && <label>Facing <select className="st-control" aria-label="Facing" value={facing} onChange={event => {
         setDirection(event.target.value as SpriteDirection); setTick(0);
       }}>{directions.map(value => <option key={value} value={value}>{directionNames[value]}</option>)}</select></label>}
-      {canIdle && <button type="button" className="st-button is-secondary" aria-pressed={motion === "idle"} onClick={() => {
+      {inspection && <>
+        <label>Animation <select aria-label="Animation" className="st-control" value={motion??"idle"} onChange={event=>{setMotion(event.target.value as SpriteMotion);setTick(0);setPaused(true);}}>
+          <option value="idle">Idle</option><option value="move" disabled={!canMove}>Movement</option>
+        </select></label>
+        <button type="button" className="st-button is-secondary" disabled={(active?.frames.length??0)<2} onClick={()=>setPaused(value=>!value)}>{paused?"Play animation":"Pause animation"}</button>
+        <label>Speed <select aria-label="Speed" className="st-control" value={speed} onChange={event=>setSpeed(Number(event.target.value))}>
+          <option value="0.5">Half speed</option><option value="1">Normal</option><option value="2">Double speed</option>
+        </select></label>
+        <label>Pose <select aria-label="Pose" className="st-control" value={tick%(active?.frames.length??1)} onChange={event=>{setTick(Number(event.target.value));setPaused(true);}}>
+          {active?.frames.map((frame,index)=><option key={`${frame}:${index}`} value={index}>{index+1}</option>)}
+        </select></label>
+      </>}
+      {!inspection && canIdle && <button type="button" className="st-button is-secondary" aria-pressed={motion === "idle"} onClick={() => {
         setMotion(value => value === "idle" ? undefined : "idle"); setTick(0);
       }}>{motion === "idle" ? "Pause idle" : "Play idle"}</button>}
-      {canMove && <button type="button" className="st-button is-secondary" aria-pressed={motion === "move"} onClick={() => {
+      {!inspection && canMove && <button type="button" className="st-button is-secondary" aria-pressed={motion === "move"} onClick={() => {
         setMotion(value => value === "move" ? undefined : "move"); setTick(0);
       }}>{motion === "move" ? "Pause movement" : "Play movement"}</button>}
       <small>{spriteAnimationLabel(base.sprite)}</small>
