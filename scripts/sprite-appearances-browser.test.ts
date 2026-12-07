@@ -79,8 +79,8 @@ async function upload(page: Page, file: string) {
   await (await picked).setFiles(file);
 }
 
-async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmentUrl, npcUrl }: {
-  god: Page; player: Page; base: string; characterUrl: string; equipmentUrl: string; npcUrl: string;
+async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmentUrl, npcUrl, creatureSourceId }: {
+  god: Page; player: Page; base: string; characterUrl: string; equipmentUrl: string; npcUrl: string; creatureSourceId: number;
 }) {
   const artworkUrl = `${base}/admin/artwork`;
   const directory = `public${spriteWorkshopDirectory}`;
@@ -249,10 +249,47 @@ async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmen
   await button(god,"Save appearance").click();
   await saved(god);
   await waitForImage(god,assigned.get("npc-preset")!);
+
+  await button(god,"Create NPC").click();
+  const createNpc = god.getByRole("dialog");
+  await createNpc.getByLabel("Creature",{exact:true}).check();
+  await createNpc.getByLabel("Detailed",{exact:true}).check();
+  await createNpc.getByLabel("Find Source Master").fill("Workshop humanoid sentry");
+  await createNpc.getByRole("combobox",{name:"Source Master",exact:true}).selectOption(String(creatureSourceId));
+  await createNpc.getByLabel("NPC Name",{exact:true}).fill("Workshop watch captain");
+  await createNpc.getByLabel("Role / Label",{exact:true}).fill("Guard the harbor");
+  await createNpc.getByRole("button",{name:"Create Detailed NPC",exact:true}).click();
+  await god.waitForURL(url => /^\/heavens\/npcs\/\d+$/.test(url.pathname));
+  await choose(god,assigned.get("npc-preset")!);
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await button(god,"Inventory").click();
+  await god.getByPlaceholder("Search Items",{exact:true}).fill("Workshop buckler");
+  await god.locator(".creature-npc-skill-add select").selectOption({label:"Workshop buckler · equipment/general"});
+  await button(god,"Add").click();
+  await button(god,"Save Individual").click();
+  await god.getByRole("status").filter({hasText:"Workshop watch captain was saved."}).waitFor();
+
+  await button(god,"Add a form appearance").click();
+  await exactLabel(god,"Form appearance name").fill("Harbor disguise draft");
+  const appearance = exactLabel(god,"Preview appearance");
+  await appearance.selectOption({label:"Natural appearance"});
+  await button(god,"Current State").click();
+  const npcShield = god.getByRole("img",{name:assigned.get("npc-preset")!,exact:true}).locator(`img[src*="asset=${item.assets[0].ref.assetId}"]`);
+  await npcShield.waitFor({state:"hidden"});
+  await button(god,"Increase Wielded Workshop buckler").click();
+  await npcShield.waitFor();
+  await npcShield.evaluate((image: HTMLImageElement) => image.decode());
+  assert.equal(await appearance.locator("option").filter({hasText:"Harbor disguise draft"}).count(),1);
+  await god.getByRole("img",{name:assigned.get("npc-preset")!,exact:true}).screenshot({path:path.join(evidence,"workshop","npc-equipped-sprite.png")});
+  await button(god,"Decrease Wielded Workshop buckler").click();
+  await npcShield.waitFor({state:"hidden"});
+  assert.equal(await appearance.locator("option").filter({hasText:"Harbor disguise draft"}).count(),1);
   await writeFile(path.join(evidence,"workshop","publication-qualification.json"),JSON.stringify({
     publishedExamplePackages:published,
     individualPngUploads,
     characterArtworkSavedAndReopened:true, equipmentAssignedAndEquipped:true, creatureAssigned:true, alternateFormAssigned:true, npcAssigned:true,
+    npcEquipmentUpdatedInPlace:true, npcUnsavedAppearancePreserved:true,
   },null,2)+"\n");
 }
 
@@ -275,6 +312,7 @@ async function main() {
       await pool.query("insert into campaign_allowed_race(campaign_id,race_id,sort_order) values($1,$2,$3)", [campaign.id, raceId, sortOrder]);
     }
     const { rows:[wolf] } = await pool.query("insert into creatures(canonical_id,canonical_name,creature_type,family,size,created_by_user_id) values('SPRITE-WOLF','Workshop wolf','Animal','Canine','Medium','spritegod') returning id");
+    const { rows:[creatureSource] } = await pool.query("insert into creatures(canonical_id,canonical_name,creature_type,family,size,created_by_user_id) values('SPRITE-SENTRY','Workshop humanoid sentry','Humanoid','Human','Medium','spritegod') returning id");
     const { rows:[existing] } = await pool.query("insert into campaign_character(campaign_id,player_user_id,name) values($1,'spriteplayer','Fern Tester') returning id", [campaign.id]);
     await pool.query("insert into campaign_character_profile(character_id,race_id,age,sex,height_feet,height_inches,weight,fate_points,fame,experience,total_experience,quintessence,total_quintessence,credits_remaining,creation_completed_at) values($1,$2,28,'Female',5,9,145,3,7,123,456,12,34,100,now())", [existing.id, human.id]);
     for (const key of ["STR","DEX","CON","INT","WIS","CHR"]) await pool.query("insert into campaign_character_attribute(character_id,attribute_key,value) values($1,$2,30)",[existing.id,key]);
@@ -679,13 +717,14 @@ async function main() {
         await button(player,"Validate and preview").click();
         await button(player,"Import collection").click({timeout:90000});
         await player.getByText("Collection imported.",{exact:false}).waitFor();
-        await qualifySpriteWorkshop({ god, player, base, characterUrl:sentinelUrl,
-          equipmentUrl:`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`,
-          npcUrl:`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`,
-        });
         nativeMeasurements.decodedSpriteNetworkBytes = await player.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(entry => entry.name.includes("/api/artwork/image")).reduce((bytes,entry) => bytes + entry.transferSize,0));
         const memory = await player.evaluate(() => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0);
         if (memory) nativeMeasurements.browserUsedHeapBytes = memory;
+        await qualifySpriteWorkshop({ god, player, base, characterUrl:sentinelUrl,
+          equipmentUrl:`${base}/heavens/equipment?item=${buckler.id}&tab=appearance`,
+          npcUrl:`${base}/heavens/npcs?campaign=${campaign.id}&npc=${npc.id}`,
+          creatureSourceId:creatureSource.id,
+        });
         const animatedEditions = [officialFigures, officialParts, officialWardrobe, compactWardrobe];
         const registered = [historicalSprites, ...animatedEditions].flatMap(edition => edition.assets.map(asset => ({
           asset_id: asset.id, version: asset.version, collection_id: edition.collection.id, collection_version: edition.collection.version,

@@ -43,6 +43,8 @@ export function SpriteArtworkEditor({ actorId, asset, change, frozen, imageUrl }
   const [layoutError, setLayoutError] = useState("");
   const sprite = asset.sprite;
   const matched = body && sprite.kind === "layer" && spriteRegistration(sprite, asset) === spriteRegistration(body.sprite, body) ? body : undefined;
+  const part = imageUrl && { name: asset.name, sprite, slicing: asset.slicing, imageUrl };
+  const matchedPreview = matched && { ...matched, imageUrl: libraryImage(matched.ref) };
   function patch(next: SpriteArtwork) { change({ ...asset, sprite: next }); }
   function setSheet(columns: number, rows: number, framePixels: PackageAsset["slicing"]["framePixels"], next: SpriteArtwork, reference?: LibraryAsset) {
     const width = asset.width / columns;
@@ -137,10 +139,9 @@ export function SpriteArtworkEditor({ actorId, asset, change, frozen, imageUrl }
       <label>Frame time in milliseconds <input className="st-control w-24" type="number" min={80} max={5000} value={sprite.clips.find(clip => clip.motion === "move")?.milliseconds ?? sprite.clips[0].milliseconds} onChange={event => patch({ ...sprite, clips: sprite.clips.map(clip => ({ ...clip, milliseconds: Number(event.target.value) })) })} /></label>
     </details>
   </fieldset>
-  {imageUrl && <SpritePreview key={imageUrl} layers={[
-    ...(matched ? [{ ...matched, imageUrl: libraryImage(matched.ref) }] : []),
-    { name: asset.name, sprite, slicing: asset.slicing, imageUrl },
-  ]} label={`Sprite preview: ${asset.name}`} controls/>}
+  {part && <SpritePreview key={imageUrl}
+    layers={!matchedPreview ? [part] : sprite.kind === "layer" && sprite.component === "behind" ? [part, matchedPreview] : [matchedPreview, part]}
+    label={`Sprite preview: ${asset.name}`} controls/>}
   </>;
 }
 

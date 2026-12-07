@@ -220,7 +220,8 @@ export function CreatureNpcWorkspace({ actorId, initialDraft, initialActiveHealt
       {tab === "inventory" ? <><Inventory draft={draft} onChange={change} disabled={dirty || saving} /><SavedInventoryLocations characterId={draft.characterId} disabled={dirty || saving || !canOperateRuntime} revision={JSON.stringify([draft.items, draft.itemInstances, equipmentState])} /><ActivatedCreatureItems draft={draft} disabled={dirty || saving || !canOperateRuntime} onComplete={refreshRuntimeState} /></> : null}
       {tab === "preview" ? <Preview draft={draft} /> : null}
     </section></div>
-    <AppearancePanel key={initialDraft.characterId} actorId={actorId} subject={{ kind: "character", id: initialDraft.characterId }} />
+    <AppearancePanel key={initialDraft.characterId} actorId={actorId} subject={{ kind: "character", id: initialDraft.characterId }}
+      equipmentVersion={JSON.stringify([equipmentState.stacks, equipmentState.instances])} />
   </main>;
 }
 

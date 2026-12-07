@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CardPanel } from "@/components/cards";
 import { GuidedField } from "@/components/field-guidance";
 import { artworkApi } from "@/features/worlds/artwork-client";
@@ -178,9 +178,9 @@ export function EquipmentAppearancePanel({ actorId, itemId, disabled }: { actorI
   </CardPanel>;
 }
 
-export function AppearancePanel({ actorId, subject, disabled = false, draftFoundation, staged, onStage }: {
+export function AppearancePanel({ actorId, subject, disabled = false, draftFoundation, staged, onStage, equipmentVersion }: {
   actorId: string; subject: AppearanceTarget; disabled?: boolean; draftFoundation?: RaceSpriteFoundation | null;
-  staged?: AppearanceDraftCommand; onStage?: (value: AppearanceDraftCommand) => void;
+  staged?: AppearanceDraftCommand; onStage?: (value: AppearanceDraftCommand) => void; equipmentVersion?: string;
 }) {
   const [data, setData] = useState<Resource>();
   const [draft, setDraft] = useState<Resource["document"]>(null);
@@ -192,16 +192,24 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const [choosingBody, setChoosingBody] = useState(false);
   const [choosingDefaultPart, setChoosingDefaultPart] = useState(false);
   const url = urlFor(subject);
+  const loadedScope = useRef<string | undefined>(undefined);
   useEffect(() => {
     let active = true;
+    const scope = `${actorId}:${url}`;
     void artworkApi<Resource>(actorId, url).then(value => {
-      if (active) {
+      if (!active) return;
+      if (loadedScope.current === scope) {
+        // The equipment request may finish after an appearance save. Keep the
+        // active draft and only update layers composed for the same saved body.
+        setData(current => current?.ready && current.revision === value.revision ? { ...current, equipped: value.equipped } : current);
+      } else {
+        loadedScope.current = scope;
         setData(value);
         setDraft(subject.kind === "race" && !value.revision ? value.foundation : value.document);
       }
     }, failure => { if (active) setError(failure.message); });
     return () => { active = false; };
-  }, [actorId, subject.kind, url]);
+  }, [actorId, equipmentVersion, subject.kind, url]);
   const assets = new Map([...(data?.assets ?? []), ...(data?.defaultArtwork ? [data.defaultArtwork] : []), ...(data?.creatureDefault?.assets ?? []), ...additional].map(asset => [spriteReferenceKey(asset.ref), asset]));
   const saved = new Set(data?.assets.map(asset => spriteReferenceKey(asset.ref)));
   const image = (ref: SpriteReference) => data && saved.has(spriteReferenceKey(ref)) ? savedImage(subject, data.revision, ref) : libraryImage(ref);

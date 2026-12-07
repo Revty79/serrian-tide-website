@@ -16,6 +16,8 @@ The owner can publish additional artwork for all appearance categories from the 
 
 The release exercise imports each example ZIP through the file picker, then uploads the individual PNGs through the native configuration form. It publishes them using the official license action. A separate player account selects the new hairstyle, facial hair, coloration and clothing from their respective categories, saves, and reopens the Character. The same exercise assigns a new equipment layer to an actual held item, a complete creature sprite, a separate alternate form and an NPC preset. Completion of the exercise is recorded in the exact-source qualification receipts.
 
+The detailed Creature NPC preview refreshes when owned equipment is equipped or removed on the same page. The refresh retains unsaved appearance edits. The native test creates a detailed NPC, saves its preset, adds the shield through Inventory, then wields and removes it through Current State while a draft alternate appearance remains in the editor.
+
 | Corrective requirement | Verification still required |
 | --- | --- |
 | Player-first body and component customization with sensible defaults, selectable physique, coloration and race-specific parts | Save and reopen two different modular Characters of the same race and demonstrate a different anatomy. Verify compatibility and race change behavior. |
