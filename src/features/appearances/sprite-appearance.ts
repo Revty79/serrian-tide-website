@@ -59,7 +59,9 @@ export const raceSpriteFoundation = z.strictObject({
   defaultComponents: z.array(spriteReference).max(spriteLayerOrder.length).optional(),
   library: z.array(spriteReference).max(128).optional(),
   optionalComponents: z.array(z.enum(spriteLayerOrder)).max(spriteLayerOrder.length),
-  forms: z.array(z.strictObject({ formKey: z.string().min(1).max(120), bodyFamily: spriteBodyFamily })).max(24),
+  forms: z.array(z.strictObject({
+    formKey: z.string().min(1).max(120), bodyFamily: spriteBodyFamily, defaultArtwork: spriteReference.nullable().optional(),
+  })).max(24),
 }).superRefine((foundation, context) => {
   if (new Set(foundation.optionalComponents).size !== foundation.optionalComponents.length || new Set(foundation.forms.map(form => form.formKey)).size !== foundation.forms.length) {
     context.addIssue({ code: "custom", message: "List each appearance category and form only once." });
@@ -72,6 +74,11 @@ export const raceSpriteFoundation = z.strictObject({
   }
 });
 export type RaceSpriteFoundation = z.infer<typeof raceSpriteFoundation>;
+
+export function raceStartingSprite(foundation: RaceSpriteFoundation | null | undefined): SpriteAppearance | null {
+  if (!foundation?.defaultBody) return null;
+  return { kind: "modular", body: foundation.defaultBody, components: foundation.defaultComponents ?? [] };
+}
 
 export function spriteReferenceKey(reference: SpriteReference) {
   return `${reference.collectionId}:${reference.collectionVersion}:${reference.assetId}:${reference.assetVersion}`;

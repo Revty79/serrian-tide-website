@@ -12,7 +12,7 @@ import type { AppearanceTarget } from "./appearance-target";
 import type { readAppearance } from "./appearance-service";
 import { spriteBodyFamilies } from "./sprite-artwork-editor";
 import { spriteLayerOrder, spriteRegistration, type SpriteArtwork, type SpriteComponent } from "./sprite-artwork";
-import { resolveSpriteComposition, spriteAppearanceReferences, spriteReferenceKey, type AppearanceDraftCommand, type RaceSpriteFoundation, type ResolvedSpriteArtwork, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference } from "./sprite-appearance";
+import { raceStartingSprite, resolveSpriteComposition, spriteAppearanceReferences, spriteReferenceKey, type AppearanceDraftCommand, type RaceSpriteFoundation, type ResolvedSpriteArtwork, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference } from "./sprite-appearance";
 import { SpritePreview } from "./sprite-preview";
 import { LibraryChooser, libraryImage, type LibraryAsset } from "./sprite-library-chooser";
 import { BodyMatchedUpload } from "./context-sprite-upload";
@@ -49,7 +49,7 @@ export function SavedAppearance({ actorId, subject, fallback = null, withArtwork
     if (!resource || !document || !("primary" in document) || !document.primary) return null;
     try {
       const assets=new Map(resource.assets.map(asset=>[spriteReferenceKey(asset.ref),asset]));
-      const appearance=resolveSpriteComposition(document.primary,assets,resource.foundation??undefined);
+      const appearance=resolveSpriteComposition(document.primary,assets);
       return [
         ...appearance.map(layer=>({...layer,imageUrl:savedImage({kind,id},resource.revision,layer.ref)})),
         ...resource.equipped.flatMap(item=>item.artwork.map(layer=>({...layer,imageUrl:libraryImage(layer.ref)}))),
@@ -101,14 +101,14 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
   const [browsing, setBrowsing] = useState<"sprite" | "body" | "component" | null>(null);
   const [component, setComponent] = useState("");
   const [bodyNotice, setBodyNotice] = useState("");
-  const draft = choice ?? (buildCharacter && family?.defaultBody ? { kind: "modular" as const, body: family.defaultBody, components: family.defaultComponents ?? [] } : null);
+  const draft = choice;
   const baseRef = draft?.kind === "modular" ? draft.body : draft?.artwork;
   const base = baseRef && assets.get(spriteReferenceKey(baseRef));
   let layers: ResolvedSpriteArtwork[] = [];
   let hold = "";
   if (draft) {
     try {
-      layers = resolveSpriteComposition(draft, assets, family ?? undefined);
+      layers = resolveSpriteComposition(draft, assets);
     }
     catch (error) { hold = error instanceof Error ? error.message : "The saved sprite is unavailable."; }
   }
@@ -139,7 +139,6 @@ function AppearanceChoice({ actorId, choice, change, family, assets, remember, i
   }
   return <div className="grid gap-3">
     <SpritePreview key={baseRef && spriteReferenceKey(baseRef)} layers={[...layers.map(layer => ({ ...layer, imageUrl: image(layer.ref) })), ...compatibleGear.map(layer => ({ ...layer, imageUrl: libraryImage(layer.ref) }))]} label={base?.name ?? "Preview of this appearance"} controls />
-    {!choice && draft && <small>Suggested body. Choose a body or part to add it to this character.</small>}
     {hold && <p role="status">{hold}</p>}
     {bodyNotice && <p role="status">{bodyNotice}</p>}
     {!disabled && directSprite && <ContextArtworkUpload actorId={actorId} action={directSprite.kind==="body"?"Upload body artwork":"Upload sprite"}
@@ -260,6 +259,7 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const [formId, setFormId] = useState("");
   const [choosingBody, setChoosingBody] = useState(false);
   const [choosingDefaultPart, setChoosingDefaultPart] = useState(false);
+  const [choosingDefaultForm, setChoosingDefaultForm] = useState("");
   const [draftIllustration, setDraftIllustration] = useState<NonNullable<Resource["illustration"]>>();
   const [uploadPart, setUploadPart] = useState<SpriteComponent>("hair");
   const [uploadForm, setUploadForm] = useState("");
@@ -307,11 +307,21 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const formFamily = selectedForm && foundation?.forms.find(form => form.formKey === selectedForm.formKey);
   const pref = raceDraft;
   const baselineDraft = data ? draftFor(data, subject.kind) : null;
-  const displayed = selectedForm?.artwork ?? definition.primary;
-  const defaultBody = subject.kind === "race" ? pref?.defaultBody : foundation?.defaultBody;
-  const defaultComponents = subject.kind === "race" ? pref?.defaultComponents ?? [] : foundation?.defaultComponents ?? [];
+  const defaultFoundation = subject.kind === "race" ? pref : foundation;
+  const defaultBody = defaultFoundation?.defaultBody;
+  const defaultComponents = defaultFoundation?.defaultComponents ?? [];
   const defaultBase = defaultBody && assets.get(spriteReferenceKey(defaultBody));
-  const previewReferences = [...(displayed ? spriteAppearanceReferences(displayed) : []), ...(defaultBody ? [defaultBody, ...defaultComponents] : []),...(pref?.library ?? [])];
+  const startingSprite = raceStartingSprite(defaultFoundation);
+  const defaultAvailable = startingSprite && spriteAppearanceReferences(startingSprite).every(ref => assets.has(spriteReferenceKey(ref))) ? startingSprite : null;
+  const automaticDefault = onStage && !staged && data?.revision === 0 && editable ? defaultAvailable : null;
+  const effectiveDefinition = automaticDefault ? { ...definition, primary: automaticDefault } : definition;
+  const displayed = selectedForm?.artwork ?? effectiveDefinition.primary;
+  const previewReferences = [
+    ...(displayed ? spriteAppearanceReferences(displayed) : []),
+    ...(startingSprite ? spriteAppearanceReferences(startingSprite) : []),
+    ...(pref?.library ?? []),
+    ...(pref?.forms.flatMap(form => form.defaultArtwork ? [form.defaultArtwork] : []) ?? []),
+  ];
   const missingReferences = [...new Set(previewReferences.map(spriteReferenceKey))].filter(key => !assets.has(key)).join(",");
   useEffect(() => {
     if (!missingReferences) return;
@@ -334,7 +344,7 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
   const illustrationLabel = subject.kind === "character" ? "Portrait" : "Illustration";
   function setIllustration(ref: SpriteReference | null) {
     if (subject.kind === "race") setDraft(pref ? { ...pref,illustration:ref } : {version:1,illustration:ref});
-    else updateSet({ ...definition,illustration:ref });
+    else updateSet({ ...effectiveDefinition,illustration:ref });
   }
   function addRaceArt(uploaded:ContextArtworkResult) {
     if (!pref) throw Error("Choose the race's body shape first.");
@@ -346,6 +356,15 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
     if (next===pref?.bodyFamily) return;
     setDraft(next ? {version:1,bodyFamily:next,defaultBody:null,optionalComponents:pref?.optionalComponents??[...spriteLayerOrder],
       forms:pref?.forms??[],illustration:visibleDraft?.illustration} : visibleDraft?.illustration ? {version:1,illustration:visibleDraft.illustration} : null);
+  }
+  function setDefaultBody(body: ResolvedSpriteArtwork) {
+    if (!pref) return;
+    const matched = defaultComponents.filter(ref => {
+      const part = assets.get(spriteReferenceKey(ref));
+      return part && spriteRegistration(part.sprite, part) === spriteRegistration(body.sprite, body);
+    });
+    setDraft({ ...pref, defaultBody: body.ref, defaultComponents: matched });
+    setChoosingBody(false);
   }
   const racialOptions = pref?.optionalComponents.filter(value => {
     const anatomy = pref.bodyFamily;
@@ -360,9 +379,17 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
     ? foundation ? {kind:"body",family:foundation.bodyFamily,locomotion:"walk"} : undefined
     : {kind:selectedForm?"form":subject.kind==="creature"?"creature":"preset", family:formFamily?.bodyFamily ?? foundation?.bodyFamily ?? creatureProfile?.family ?? "unusual",
       locomotion:formFamily?.bodyFamily==="quadruped" ? "quadruped" : creatureProfile?.locomotion ?? (subject.kind==="creature"?"quadruped":"walk")};
+  const changed = JSON.stringify(draft) !== JSON.stringify(baselineDraft);
+  const saveControls = editable && !onStage && <div className="flex flex-wrap gap-2">
+    <button type="button" className="st-button is-primary" disabled={!changed} onClick={() => void save()}>Save appearance</button>
+    {changed && <button type="button" className="st-button is-secondary" onClick={() => {
+      setDraft(baselineDraft ?? null); setFormId(""); setError(""); setNotice("Restored the saved appearance choices.");
+    }}>Reset choices</button>}
+  </div>;
   return <CardPanel className="grid gap-3">
-    <header><h3 className="text-lg font-semibold">{subject.kind === "race" ? "Sprite foundation" : "Sprite appearance"}</h3>
-      <p className="text-sm">{subject.kind === "race" ? "Choose the body structure that fits this race. Each character can choose their own look." : "Choose how this figure looks. Artwork leaves abilities, equipment and size rules as saved."}</p></header>
+    <header><h3 className="text-lg font-semibold">{subject.kind === "race" ? "Race appearance" : subject.kind === "creature" ? "Creature default appearance" : "Sprite appearance"}</h3>
+      <p className="text-sm">{subject.kind === "race" ? "Choose the starting look for this race. Players can customize the look for their own character." : subject.kind === "creature" ? "Save the usual sprite for this creature. NPC authors can use it or choose a different sprite." : "Choose how this figure looks."}</p></header>
+    {subject.kind === "race" && saveControls}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {data?.ready && !data.mutationReady && <p>This database needs migration 0190 for the updated appearance editor.</p>}
     {data?.ready && <section className="grid gap-2" aria-label={illustrationLabel}>
@@ -392,10 +419,38 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
         </details>
       </details>
       <datalist id={`race-body-${subject.id}`}>{Object.entries(spriteBodyFamilies).map(([key,name]) => <option key={key} value={key}>{name}</option>)}</datalist>
-      {defaultBase && <SpritePreview layers={[defaultBase, ...defaultComponents.flatMap(ref => {
-        const part = assets.get(spriteReferenceKey(ref));
-        return part ? [part] : [];
-      })].map(layer => ({ ...layer, imageUrl: image(layer.ref) }))} label="Default body preview" controls />}
+      {pref?.bodyFamily && <section className="grid gap-2 rounded-lg border border-[var(--st-border)] p-3" aria-label="Default starting look">
+        <h4 className="font-semibold">Default starting look</h4>
+        <p className="text-sm">New characters start with this body and these parts. Choose official published artwork so every player can use it.</p>
+        <p><strong>{defaultBase?.name ?? (pref.defaultBody ? "Default artwork unavailable" : "No default body selected")}</strong></p>
+        {editable && <>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="st-button is-secondary" onClick={() => setChoosingBody(value => !value)} aria-expanded={choosingBody}>{pref.defaultBody ? "Change default body" : "Choose a default body"}</button>
+            {defaultBase && <button type="button" className="st-button is-secondary" aria-expanded={choosingDefaultPart} onClick={() => setChoosingDefaultPart(value => !value)}>Choose default parts</button>}
+            {pref.defaultBody && <button type="button" className="st-button is-secondary" onClick={() => {
+              setDraft({ ...pref, defaultBody: null, defaultComponents: [] }); setChoosingBody(false); setChoosingDefaultPart(false);
+            }}>Clear default look</button>}
+          </div>
+          {choosingBody && <LibraryChooser key={pref.bodyFamily} actorId={actorId} kind="body" family={pref.bodyFamily} choose={asset => { remember(asset); setDefaultBody(asset); }} />}
+          {defaultComponents.map(ref => <button key={spriteReferenceKey(ref)} type="button" className="st-button is-secondary justify-self-start" onClick={() => setDraft({
+            ...pref, defaultComponents: defaultComponents.filter(part => spriteReferenceKey(part) !== spriteReferenceKey(ref)),
+          })}>Remove {assets.get(spriteReferenceKey(ref))?.name ?? "default part"}</button>)}
+          {choosingDefaultPart && defaultBase && <LibraryChooser key={defaultBase.sprite.alignment} actorId={actorId} kind="layer" family={pref.bodyFamily} alignment={defaultBase.sprite.alignment} gear={false} filter={asset => asset.sprite.kind === "layer" &&
+            pref.optionalComponents.includes(asset.sprite.component) && spriteRegistration(asset.sprite, asset) === spriteRegistration(defaultBase.sprite, defaultBase)} choose={asset => {
+            if (asset.sprite.kind !== "layer") return;
+            const category = asset.sprite.component;
+            const other = defaultComponents.filter(ref => {
+              const prior = assets.get(spriteReferenceKey(ref))?.sprite;
+              return prior?.kind !== "layer" || prior.component !== category;
+            });
+            remember(asset); setDraft({ ...pref, defaultComponents: [...other, asset.ref] }); setChoosingDefaultPart(false);
+          }} />}
+        </>}
+        {defaultBase && <SpritePreview layers={[defaultBase, ...defaultComponents.flatMap(ref => {
+          const part = assets.get(spriteReferenceKey(ref));
+          return part ? [part] : [];
+        })].map(layer => ({ ...layer, imageUrl: image(layer.ref) }))} label="Default body preview" controls />}
+      </section>}
       {pref?.bodyFamily && editable && <>
         <section className="grid gap-2" aria-label="Race artwork library">
           <h4 className="font-semibold">Race artwork library</h4>
@@ -416,32 +471,41 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
             purpose={{kind:"form",family:formUpload.bodyFamily,locomotion:formUpload.bodyFamily==="quadruped"?"quadruped":"walk"}} allowOfficial={data.canPublish} onUploaded={addRaceArt}/>}
           {!!pref.library?.length && <ul className="flex flex-wrap gap-2">{pref.library.map(ref=>{
             const art=assets.get(spriteReferenceKey(ref));
-            return <li key={spriteReferenceKey(ref)}>{art?.name ?? "Saved artwork"} <button type="button" className="st-button is-secondary" onClick={()=>setDraft({...pref,library:pref.library!.filter(item=>item!==ref)})}>Remove from race library</button></li>;
+            return <li key={spriteReferenceKey(ref)}>{art?.name ?? "Saved artwork"}
+              {art?.sprite.kind === "body" && spriteReferenceKey(ref) !== (defaultBody && spriteReferenceKey(defaultBody)) &&
+                <button type="button" className="st-button is-secondary" onClick={() => setDefaultBody(art)}>Make default body</button>}
+              <button type="button" className="st-button is-secondary" onClick={()=>setDraft({...pref,library:pref.library!.filter(item=>item!==ref)})}>Remove from race library</button></li>;
           })}</ul>}
         </section>
-        <button type="button" className="st-button is-secondary" onClick={() => setChoosingBody(value => !value)} aria-expanded={choosingBody}>{pref.defaultBody ? "Change default body" : "Choose a default body"}</button>
-        {choosingBody && <LibraryChooser key={pref.bodyFamily} actorId={actorId} kind="body" family={pref.bodyFamily} filter={() => true} choose={asset => { remember(asset); setDraft({ ...pref, defaultBody: asset.ref, defaultComponents: [] }); setChoosingBody(false); }} />}
-        {defaultBase && <button type="button" className="st-button is-secondary" aria-expanded={choosingDefaultPart} onClick={() => setChoosingDefaultPart(value => !value)}>Choose default parts</button>}
-        {defaultComponents.map(ref => <button key={spriteReferenceKey(ref)} type="button" className="st-button is-secondary" onClick={() => setDraft({
-          ...pref, defaultComponents: defaultComponents.filter(part => spriteReferenceKey(part) !== spriteReferenceKey(ref)),
-        })}>Remove {assets.get(spriteReferenceKey(ref))?.name ?? "default part"}</button>)}
-        {choosingDefaultPart && defaultBase && <LibraryChooser key={defaultBase.sprite.alignment} actorId={actorId} kind="layer" family={pref.bodyFamily} alignment={defaultBase.sprite.alignment} gear={false} filter={asset => asset.sprite.kind === "layer" &&
-          pref.optionalComponents.includes(asset.sprite.component) && spriteRegistration(asset.sprite, asset) === spriteRegistration(defaultBase.sprite, defaultBase)} choose={asset => {
-          if (asset.sprite.kind !== "layer") return;
-          const category = asset.sprite.component;
-          const other = defaultComponents.filter(ref => {
-            const prior = assets.get(spriteReferenceKey(ref))?.sprite;
-            return prior?.kind !== "layer" || prior.component !== category;
-          });
-          remember(asset); setDraft({ ...pref, defaultComponents: [...other, asset.ref] }); setChoosingDefaultPart(false);
-        }} />}
-        <details><summary>Compatible components and existing forms</summary><div className="grid gap-2 py-2">
+        {data.forms.length > 0 && <details><summary>Default form sprites</summary><div className="grid gap-3 py-2">
+          {data.forms.map(form => {
+            const selected = pref.forms.find(value => value.formKey === form.key);
+            const defaultRef = selected?.defaultArtwork === undefined ? form.suggested?.ref : selected.defaultArtwork;
+            const current = defaultRef && assets.get(spriteReferenceKey(defaultRef));
+            const otherForms = pref.forms.filter(value => value.formKey !== form.key);
+            return <section key={form.key} className="grid gap-2 rounded-lg border border-[var(--st-border)] p-3" aria-label={form.name}>
+              <h5 className="font-semibold">{form.name}</h5>
+              <label>Body shape <input aria-label={`${form.name} body shape`} list={`race-body-${subject.id}`} className="st-control" value={selected?.bodyFamily ?? ""} onChange={event => {
+                const bodyFamily = event.target.value.trim();
+                setDraft({ ...pref, forms: bodyFamily ? [...otherForms, { formKey: form.key, bodyFamily, defaultArtwork: null }] : otherForms });
+              }} /></label>
+              {selected && <><p>{current?.name ?? (selected.defaultArtwork === undefined ? form.suggested?.name : null) ?? (defaultRef ? "Default artwork unavailable" : "No default sprite")}</p>
+                {current && <SpritePreview layers={[{ ...current, imageUrl: image(current.ref) }]} label={`${form.name} default sprite`} controls />}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="st-button is-secondary" aria-expanded={choosingDefaultForm === form.key} onClick={() => setChoosingDefaultForm(value => value === form.key ? "" : form.key)}>Choose form default</button>
+                  {defaultRef && <button type="button" className="st-button is-secondary" onClick={() => {
+                    setDraft({ ...pref, forms: [...otherForms, { ...selected, defaultArtwork: null }] }); setChoosingDefaultForm("");
+                  }}>Clear form default</button>}
+                </div>
+                {choosingDefaultForm === form.key && <LibraryChooser key={selected.bodyFamily} actorId={actorId} kind="complete" family={selected.bodyFamily} choose={asset => {
+                  remember(asset); setDraft({ ...pref, forms: [...otherForms, { ...selected, defaultArtwork: asset.ref }] }); setChoosingDefaultForm("");
+                }} />}
+              </>}
+            </section>;
+          })}
+        </div></details>}
+        <details><summary>Compatible appearance parts</summary><div className="grid gap-2 py-2">
           {spriteLayerOrder.map(value => <label key={value}><input type="checkbox" checked={pref.optionalComponents.includes(value)} onChange={event => setDraft({ ...pref, optionalComponents: event.target.checked ? [...pref.optionalComponents, value] : pref.optionalComponents.filter(component => component !== value) })} /> {value.replaceAll("-", " ")}</label>)}
-          {data.forms.map(form => <label key={form.key}>{form.name} body family <input list={`race-body-${subject.id}`} className="st-control" value={pref.forms.find(value => value.formKey === form.key)?.bodyFamily ?? ""} onChange={event => {
-            const rest = pref.forms.filter(value => value.formKey !== form.key);
-            const bodyFamily = event.target.value.trim();
-            setDraft({ ...pref, forms: bodyFamily ? [...rest, { formKey: form.key, bodyFamily }] : rest });
-          }} /></label>)}
         </div></details>
       </>}
     </> : <>
@@ -458,25 +522,23 @@ export function AppearancePanel({ actorId, subject, disabled = false, draftFound
         })}>Use animated {formSuggestion.name.toLowerCase()}</button>}
         <button type="button" className="st-button is-secondary" onClick={() => { updateSet({ ...definition, forms: definition.forms.filter(form => form.id !== formId) }); setFormId(""); }}>Remove appearance form</button>
       </div>}
-      {subject.kind === "character" && !selectedForm && foundation?.defaultBody && !definition.primary && editable && <button type="button" className="st-button is-secondary" onClick={() => updateSet({ ...definition, primary: { kind: "modular", body: foundation.defaultBody!, components: foundation.defaultComponents ?? [] } })}>Use this race’s default body</button>}
+      {!selectedForm && automaticDefault && <p className="text-sm">Starting with the race’s default look. Customize it here or use Save Character to keep it.</p>}
+      {subject.kind === "character" && !selectedForm && defaultAvailable && !automaticDefault && editable &&
+        JSON.stringify(definition.primary) !== JSON.stringify(defaultAvailable) &&
+        <button type="button" className="st-button is-secondary" onClick={() => updateSet({ ...definition, primary: defaultAvailable })}>Use this race’s default body</button>}
       {!selectedForm && data.creatureDefault && editable && <button type="button" className="st-button is-secondary" onClick={() => updateSet({ ...definition, primary: data.creatureDefault!.primary })}>Use the creature’s default sprite</button>}
-      <AppearanceChoice key={formId || "natural"} actorId={actorId} choice={selectedForm ? selectedForm.artwork : definition.primary} change={choice => {
+      <AppearanceChoice key={formId || "natural"} actorId={actorId} choice={selectedForm ? selectedForm.artwork : effectiveDefinition.primary} change={choice => {
         if (selectedForm) {
           if (!choice) { updateSet({ ...definition, forms: definition.forms.filter(form => form.id !== formId) }); setFormId(""); }
           else updateSet({ ...definition, forms: definition.forms.map(form => form.id === formId ? { ...form, artwork: choice } : form) });
-        } else updateSet({ ...definition, primary: choice });
+        } else updateSet({ ...effectiveDefinition, primary: choice });
       }} family={selectedForm ? (formFamily && foundation ? { ...foundation, bodyFamily: formFamily.bodyFamily, defaultBody: null, defaultComponents: [] } : null) : foundation} assets={assets} remember={remember} image={image} disabled={!editable} buildCharacter={!selectedForm && data.isPlayerCharacter} equipped={selectedForm ? [] : data.equipped.flatMap(item => item.artwork)} directSprite={directSprite} destination={destination} allowOfficial={data.canPublish} />
-      {editable && definition.primary && definition.forms.length < 12 && <button type="button" className="st-button is-secondary" onClick={() => {
+      {editable && effectiveDefinition.primary && definition.forms.length < 12 && <button type="button" className="st-button is-secondary" onClick={() => {
         const id = crypto.randomUUID(); const name = `Alternate appearance ${definition.forms.length + 1}`;
-        updateSet({ ...definition, forms: [...definition.forms, { id, name, artwork: definition.primary! }] }); setFormId(id);
+        updateSet({ ...effectiveDefinition, forms: [...definition.forms, { id, name, artwork: effectiveDefinition.primary! }] }); setFormId(id);
       }}>Add a form appearance</button>}
     </>}
-    {editable && !onStage && <div className="flex flex-wrap gap-2">
-      <button type="button" className="st-button is-primary" disabled={JSON.stringify(draft) === JSON.stringify(baselineDraft)} onClick={() => void save()}>Save appearance</button>
-      {JSON.stringify(draft) !== JSON.stringify(baselineDraft) && <button type="button" className="st-button is-secondary" onClick={() => {
-        setDraft(baselineDraft ?? null); setFormId(""); setError(""); setNotice("Restored the saved appearance choices.");
-      }}>Reset choices</button>}
-    </div>}
+    {subject.kind !== "race" && saveControls}
     {editable && onStage && <p className="text-sm">Use Save Character to keep these choices.</p>}
     {editable && <a className="text-sm underline" href="/artwork" target="_blank" rel="noreferrer">Manage my artwork</a>}
   </CardPanel>;

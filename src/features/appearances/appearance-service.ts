@@ -28,7 +28,7 @@ import type { WorldConnection, WorldTransaction } from "@/features/worlds/world-
 import { reviewedRaceFormFamilies, reviewedRaceScalePalette, reviewedRaceSpriteFoundation, type AppearanceTarget } from "./appearance-target";
 import { resolveSpriteArtwork } from "./sprite-library-service";
 import { bundledSpriteAsset, bundledSpriteReference, installedBundledSprites, readBundledSpriteImage } from "./bundled-sprite-artwork";
-import { equipmentSpriteAppearance, illustrationOnly, raceSpriteFoundation, resolveSpriteComposition, spriteAppearanceReferences, spriteAppearanceSet, spriteFrame, spriteReferenceKey, type EquipmentSpriteAppearance, type IllustrationOnly, type RaceSpriteFoundation, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference, type ResolvedSpriteArtwork } from "./sprite-appearance";
+import { equipmentSpriteAppearance, illustrationOnly, raceSpriteFoundation, raceStartingSprite, resolveSpriteComposition, spriteAppearanceReferences, spriteAppearanceSet, spriteFrame, spriteReferenceKey, type EquipmentSpriteAppearance, type IllustrationOnly, type RaceSpriteFoundation, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference, type ResolvedSpriteArtwork } from "./sprite-appearance";
 import { spriteRegistration } from "./sprite-artwork";
 import { visibleSpriteBounds } from "./sprite-visible-bounds";
 import officialDefaults from "../../../data/sprites/movement-v1/official-defaults.json";
@@ -80,7 +80,8 @@ async function targetAccess(tx: WorldConnection, userId: string, subject: Appear
   const [row] = await tx.select({ createdByUserId: table.createdByUserId, isSystemCanon: table.isSystemCanon, sourceSystem: table.sourceSystem, archivedAt: table.archivedAt, size: table.size })
     .from(table).where(and(eq(table.id, subject.id), catalogReadWhere(table, actor)));
   if (!row) notAvailable();
-  const canEdit = !row.archivedAt && canEditSharedLibraryRoot(actor, row);
+  // Appearance revisions are independent of the master record's protected rules.
+  const canEdit = !row.archivedAt && (actor.roles.includes("admin") || canEditSharedLibraryRoot(actor, row));
   const equipment = subject.kind === "item" && !!(await tx.select({ id: item.id }).from(item).where(and(eq(item.id, subject.id), eq(item.catalogScope, "equipment")))).length;
   return { canEdit, canPublish:actor.roles.includes("admin"), size: row.size, equipment };
 }
@@ -196,7 +197,7 @@ async function storedAppearance(tx: WorldConnection, subject: AppearanceTarget, 
   return row;
 }
 
-async function raceFoundation(tx: WorldConnection, raceId: number | null | undefined) {
+async function raceFoundation(tx: WorldConnection, raceId: number | null | undefined): Promise<RaceSpriteFoundation | null> {
   if (!raceId) return null;
   const record = await storedAppearance(tx, { kind: "race", id: raceId });
   if (record?.document === null) return null;
@@ -225,6 +226,22 @@ export async function readAuthorizedCharacterAppearance(characterId: number) {
   const record = await storedAppearance(db, { kind: "character", id: characterId });
   if (!record) return undefined;
   return { revision: record.revision, document: spriteAppearanceSet.nullable().parse(record.document) };
+}
+
+/** Called from the existing Character save transaction after locking its profile. */
+export async function saveRaceStartingAppearance(tx: WorldTransaction, userId: string, characterId: number, raceId: number) {
+  if (!await spriteAppearanceAvailable(tx) || !await equipmentSpritesAvailable(tx)) return;
+  const subject = { kind: "character", id: characterId } as const;
+  if (await storedAppearance(tx, subject)) return;
+  const primary = raceStartingSprite(await raceFoundation(tx, raceId));
+  if (!primary) return;
+  try {
+    await Promise.all(spriteAppearanceReferences(primary).map(ref => resolveSpriteArtwork(tx, userId, ref, "assign")));
+  } catch (error) {
+    if (error instanceof WorldError && [404, 409].includes(error.status)) return;
+    throw error;
+  }
+  await saveAppearance(tx, userId, subject, 0, { version: 1, primary, forms: [] });
 }
 
 async function knownForms(tx: WorldConnection, subject: AppearanceTarget, raceId?: number | null) {
@@ -286,11 +303,24 @@ export async function readAppearance(userId: string, subject: AppearanceTarget) 
   const known = await knownForms(db, subject, access.raceId);
   const installed = known.length ? await installedBundledSprites(db) : [];
   const formDefaults: Readonly<Record<string, string>> = officialDefaults.raceForms;
-  const forms = known.map(form => {
+  const forms = await Promise.all(known.map(async form => {
+    const preference = foundation?.forms.find(option => option.formKey === form.key);
+    if (preference?.defaultArtwork !== undefined) {
+      let suggested: { ref: SpriteReference; name: string } | null = null;
+      if (preference.defaultArtwork) {
+        try {
+          const asset = await resolveSpriteArtwork(db, userId, preference.defaultArtwork, "assign");
+          suggested = { ref: asset.ref, name: asset.name };
+        } catch (error) {
+          if (!(error instanceof WorldError) || ![404, 409].includes(error.status)) throw error;
+        }
+      }
+      return { ...form, suggested };
+    }
     const slug = Object.hasOwn(formDefaults, form.key) ? formDefaults[form.key] : undefined;
-    const asset = slug && installed.find(candidate => candidate.file.path === `images/${slug}.png` && candidate.sprite.kind === "complete");
+    const asset = preference && slug && installed.find(candidate => candidate.file.path === `images/${slug}.png` && candidate.sprite.kind === "complete" && candidate.sprite.bodyFamily === preference.bodyFamily);
     return { ...form, suggested: asset ? { ref: bundledSpriteReference(asset), name: asset.name } : null };
-  });
+  }));
   await targetAccess(db, userId, subject);
   const document = record?.document;
   const authorizedDocument = !access.canEdit && document && "variants" in document
@@ -347,6 +377,14 @@ export async function saveAppearance(tx: WorldTransaction, userId: string, subje
           resolveSpriteComposition({ kind: "modular", body: foundation.defaultBody, components: foundation.defaultComponents ?? [] }, artwork, foundation);
         } catch (error) {
           throw new WorldError(error instanceof Error ? error.message : "The default appearance parts are incompatible.", 409);
+        }
+      }
+      for (const form of foundation.forms) {
+        if (!form.defaultArtwork) continue;
+        await pin(form.defaultArtwork);
+        const artworkForForm = artwork.get(spriteReferenceKey(form.defaultArtwork))!;
+        if (artworkForForm.sprite.kind !== "complete" || artworkForForm.sprite.bodyFamily !== form.bodyFamily) {
+          throw new WorldError("Choose a complete sprite that fits the selected form.", 409);
         }
       }
       for (const ref of foundation.library ?? []) {
@@ -450,7 +488,7 @@ export async function readPrintableSprite(userId: string, characterId: number) {
   const document = record.document;
   if (!document || !("primary" in document) || !document.primary) return null;
   try {
-    const layers = resolveSpriteComposition(document.primary, new Map(record.assets.map(asset => [spriteReferenceKey(asset.ref), asset])), record.foundation ?? undefined);
+    const layers = resolveSpriteComposition(document.primary, new Map(record.assets.map(asset => [spriteReferenceKey(asset.ref), asset])));
     const equipped = new Set(record.equipped.flatMap(item => item.artwork.map(asset => spriteReferenceKey(asset.ref))));
     const frames = spriteFrame([...layers, ...record.equipped.flatMap(item => item.artwork)], "south", "idle", 0);
     const pixels = frames[0].pixels;

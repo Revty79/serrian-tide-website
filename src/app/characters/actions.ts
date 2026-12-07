@@ -1,5 +1,5 @@
 "use server";
-import { readAuthorizedCharacterAppearance, readAuthorizedRaceSpriteFoundation, saveAppearance } from "@/features/appearances/appearance-service";
+import { readAuthorizedCharacterAppearance, readAuthorizedRaceSpriteFoundation, saveAppearance, saveRaceStartingAppearance } from "@/features/appearances/appearance-service";
 import { appearanceDraftCommand } from "@/features/appearances/sprite-appearance";
 import { campaignSkillWhere, campaignDerivedAbilityWhere } from "@/features/catalog-visibility/campaign-catalog-access";
 import { assertSpecialAbilityAllocations } from "@/features/characters/character-special-ability-rules";
@@ -1657,6 +1657,8 @@ export async function saveCharacter(
     if (draft.spriteAppearance && JSON.stringify(draft.spriteAppearance.document) !== JSON.stringify(aggregate.spriteAppearance?.document ?? null)) {
       const appearance = appearanceDraftCommand.parse(draft.spriteAppearance);
       await saveAppearance(tx, access.session.user.id, { kind: "character", id: characterId }, appearance.revision, appearance.document);
+    } else if (!draft.spriteAppearance && !lockedCharacter.isNpc && !lockedProfile.creationCompletedAt && normalized.profile.raceId !== null) {
+      await saveRaceStartingAppearance(tx, access.session.user.id, characterId, normalized.profile.raceId);
     }
     await reconcileCharacterDerivedAbilityPassivesInTransaction(tx, characterId);
   });

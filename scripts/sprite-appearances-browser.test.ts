@@ -17,7 +17,7 @@ import compactWardrobe from "../data/sprites/movement-v1/compact-wardrobe.json";
 import historicalSprites from "../data/sprites/starter-v1/manifest.json";
 
 const mobile = process.env.SERRIAN_SPRITE_REVIEW_MOBILE === "1";
-const evidence = mobile ? "artifacts/sprite-appearances/corrective-mobile" : "artifacts/sprite-appearances";
+const evidence = process.env.SERRIAN_SPRITE_REVIEW_EVIDENCE ?? (mobile ? "artifacts/sprite-appearances/corrective-mobile" : "artifacts/sprite-appearances");
 const password = "Owned-Sprite-Qualification-Only!";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
@@ -134,8 +134,10 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await god.getByRole("button",{name:/Workshop human/}).first().click();
   await button(god,"Appearance").click();
   await finish(god,"Add male body artwork",body,true);
+  await button(god,"Make default body").click();
   await button(god,"Save appearance").click();
   await saved(god);
+  await god.getByRole("region",{name:"Default starting look",exact:true}).getByText("Direct broad body",{exact:true}).waitFor();
   await god.getByLabel("Race artwork category",{exact:true}).selectOption("hair");
   await choose(god,"Direct broad body","Choose the body this artwork fits");
   await finish(god,"Upload hair",hair,true);
@@ -592,7 +594,7 @@ async function main() {
   await mkdir(evidence, { recursive: true });
   await withAtlasV2Database(async fixture => {
     const { pool } = fixture;
-    const actors = [["spritegod", ["god", "player", "admin"]], ["spriteplayer", ["player"]], ["spriteguest", ["player"]]] as const;
+    const actors = [["spritegod", ["god", "player", "admin"]], ["spriteplayer", ["player"]], ["spriteguest", ["player"]], ["spritecatalogadmin", ["admin"]]] as const;
     for (const [id, roles] of actors) {
       await pool.query('insert into "user"(id,name,email,email_verified,username,display_username) values($1,$1,$2,true,$1,$1)', [id, `${id}@example.invalid`]);
       await pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at) values($1,'local:credential',$2,'credential',$2,$3,now())", [`${id}-credential`, id, await hashPassword(password)]);
@@ -602,6 +604,8 @@ async function main() {
     await pool.query("insert into campaign_player(campaign_id,user_id) values($1,'spritegod'),($1,'spriteplayer')", [campaign.id]);
     await pool.query("insert into campaign_allowed_system(campaign_id,system) values($1,'Tier 1')",[campaign.id]);
     const { rows:[human, dragon] } = await pool.query("insert into races(name,size,base_magic,created_by_user_id) values('Workshop human','Medium',3,'spritegod'),('Workshop draconic','Large',3,'spritegod') returning id");
+    await pool.query("update races set is_system_canon=true,canon_marked_by_user_id='spritegod',canon_marked_at=now() where id=$1",[human.id]);
+    await pool.query("insert into race_forms(race_id,key,name,sort_order) values($1,'workshop-shape','Workshop alternate shape',0)",[human.id]);
     for (const [sortOrder, raceId] of [human.id, dragon.id].entries()) {
       await pool.query("insert into campaign_race(campaign_id,race_id,sort_order) values($1,$2,$3)", [campaign.id, raceId, sortOrder]);
       await pool.query("insert into campaign_allowed_race(campaign_id,race_id,sort_order) values($1,$2,$3)", [campaign.id, raceId, sortOrder]);
@@ -615,7 +619,13 @@ async function main() {
     await pool.query("insert into campaign_character_profile(character_id,race_id) values($1,$2)", [npc.id,human.id]);
     const { rows:[newCharacter] } = await pool.query("insert into campaign_character(campaign_id,player_user_id,name) values($1,'spriteplayer','Workshop traveler') returning id", [campaign.id]);
     await pool.query("insert into campaign_character_profile(character_id,age,sex,height_feet,height_inches,weight,skin_color,eye_color,hair_color,deity,defining_marks,personality,goals,secrets,backstory,motivations,fate_points,credits_remaining) values($1,26,'Female',6,2,180,'Bronze','Gold','None','None','None','Inquisitive','Map the coast','None','Raised at the harbor','Discover new islands',3,100)", [newCharacter.id]);
-    for (const key of ["STR","DEX","CON","INT","WIS","CHR"]) await pool.query("insert into campaign_character_attribute(character_id,attribute_key,value) values($1,$2,30)",[newCharacter.id,key]);
+    const { rows:[defaultTraveler, noSpriteTraveler] } = await pool.query("insert into campaign_character(campaign_id,player_user_id,name) values($1,'spriteplayer','Default workshop traveler'),($1,'spriteplayer','Workshop traveler without a sprite') returning id", [campaign.id]);
+    for (const {id} of [defaultTraveler,noSpriteTraveler]) {
+      await pool.query("insert into campaign_character_profile(character_id,age,sex,height_feet,height_inches,weight,fate_points,credits_remaining) values($1,25,'Female',5,8,140,3,100)",[id]);
+    }
+    for (const {id} of [newCharacter,defaultTraveler,noSpriteTraveler]) {
+      for (const key of ["STR","DEX","CON","INT","WIS","CHR"]) await pool.query("insert into campaign_character_attribute(character_id,attribute_key,value) values($1,$2,30)",[id,key]);
+    }
     const { rows:[navigation] } = await pool.query("insert into skill(name,classification,tier,primary_attribute) values('Workshop navigation','standard',1,'WIS') returning id");
     await pool.query("insert into campaign_character_skill_allocation(character_id,skill_id,points) values($1,$2,20)",[newCharacter.id,navigation.id]);
     const { rows:[trailsItem] } = await pool.query("insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits) values('SPRITE-COMPASS','Workshop Compass','equipment','general','Item','Travel','Travel','unit',0) returning id");
@@ -661,29 +671,124 @@ async function main() {
 
     await withAtlasV2Browser(fixture.root, fixture.databaseUrl, async (browser, base) => {
       const contexts: BrowserContext[] = [];
-      for (const [username] of actors) {
+      async function signIn(username:string) {
         const context = await browser.newContext({
           viewport: mobile ? { width: 412, height: 915 } : { width: 1440, height: 1000 },
           hasTouch: mobile, isMobile: mobile, acceptDownloads: true,
         });
+        contexts.push(context);
         const login = await context.request.post(`${base}/api/auth/sign-in/username`, { headers:{Origin:base}, data:{username,password} });
         assert.equal(login.status(),200,await login.text());
-        contexts.push(context);
+        return context;
       }
-      const [godContext, playerContext, guestContext] = contexts;
-      const god = await godContext.newPage(), player = await playerContext.newPage();
+      const godContext = await signIn("spritegod"), playerContext = await signIn("spriteplayer"), adminContext = await signIn("spritecatalogadmin");
+      const god = await godContext.newPage(), player = await playerContext.newPage(), admin = await adminContext.newPage();
       const godHeaders = { Origin:base, "X-World-Actor":"spritegod" };
       const creatureUrl = `${base}/api/appearances?kind=creature&id=${wolf.id}`;
       const nativeMeasurements: Record<string, number> = {};
       try {
+        const raceBefore = (await pool.query("select to_jsonb(races) as record from races where id=$1",[human.id])).rows[0];
+        const raceUrl = `${base}/api/appearances?kind=race&id=${human.id}`;
+        const cannotEdit = await playerContext.request.post(raceUrl, { headers:{Origin:base,"X-World-Actor":"spriteplayer"},data:{ revision:0,document:null } });
+        assert.equal(cannotEdit.status(),404);
+        await admin.goto(`${base}/heavens/races`);
+        await admin.getByRole("button",{ name:/Workshop human/ }).first().click();
+        await button(admin,"Appearance").click();
+        await admin.getByLabel("Body shape",{exact:true}).selectOption("humanoid");
+        await choose(admin,"Feminine, athletic","Choose a default body");
+        await choose(admin,"Rust travel coat • athletic","Choose default parts");
+        await admin.getByText("Default form sprites",{exact:true}).click();
+        await admin.getByLabel("Workshop alternate shape body shape",{exact:true}).fill("quadruped");
+        await choose(admin,"Fox form","Choose form default");
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+        await waitForImage(admin,"Default body preview");
+        await admin.screenshot({path:path.join(evidence,"admin-race-starting-look.png")});
+
+        const defaultTravelerUrl = `${base}/realms/characters/${defaultTraveler.id}`;
+        await player.goto(defaultTravelerUrl);
+        await tab(player,"Identity").click();
+        await player.getByLabel("Race · Required",{exact:true}).selectOption(String(human.id));
+        await tab(player,"Appearance").click();
+        await player.getByText(/^Starting with the race’s default look/).waitFor();
+        await waitForImage(player,"Feminine, athletic");
+        assert.equal(await player.getByRole("img",{name:"Feminine, athletic",exact:true}).locator("img").count(),2);
+        const appearanceUrl = (id:number) => `${base}/api/appearances?kind=character&id=${id}`;
+        assert.equal((await (await playerContext.request.get(appearanceUrl(defaultTraveler.id))).json()).revision,0);
+        await button(player,"Save Character").click();
+        await player.getByText("Character draft saved.",{exact:true}).waitFor();
+        const savedDefault = await (await playerContext.request.get(appearanceUrl(defaultTraveler.id))).json();
+        assert.equal(savedDefault.document.primary.components.length,1);
+        assert.equal(savedDefault.forms.find((form:{key:string})=>form.key==="workshop-shape").suggested.name,"Fox form");
+
+        await choose(admin,"Masculine, broad","Change default body");
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+        await player.goto(defaultTravelerUrl);
+        await tab(player,"Appearance").click();
+        await waitForImage(player,"Feminine, athletic");
+        assert.deepEqual((await (await playerContext.request.get(appearanceUrl(defaultTraveler.id))).json()).document,savedDefault.document);
+        assert.deepEqual((await pool.query("select to_jsonb(races) as record from races where id=$1",[human.id])).rows[0],raceBefore);
+
+        await player.goto(`${base}/realms/characters/${noSpriteTraveler.id}`);
+        await tab(player,"Identity").click();
+        await player.getByLabel("Race · Required",{exact:true}).selectOption(String(human.id));
+        await tab(player,"Appearance").click();
+        await waitForImage(player,"Masculine, broad");
+        await button(player,"Remove sprite from appearance").click();
+        await button(player,"Save Character").click();
+        await player.getByText("Character draft saved.",{exact:true}).waitFor();
+        const cleared = await (await playerContext.request.get(appearanceUrl(noSpriteTraveler.id))).json();
+        assert.equal(cleared.document.primary,null);
+
+        await button(admin,"Clear default look").click();
+        const clearForm = button(admin,"Clear form default");
+        if (!await clearForm.isVisible()) await admin.getByText("Default form sprites",{exact:true}).click();
+        await clearForm.click();
+        const defaultShape = admin.getByLabel("Body shape",{exact:true});
+        if (!await defaultShape.isVisible()) await admin.getByText(/^Body shape · /).click();
+        await defaultShape.selectOption("stocky");
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+        await admin.getByText("No default body selected",{exact:true}).waitFor();
+        assert.equal((await (await adminContext.request.get(raceUrl)).json()).document.forms[0].defaultArtwork,null);
+        await player.goto(defaultTravelerUrl);
+        await tab(player,"Attributes").click();
+        await waitForImage(player,"Saved character sprite");
+        if (!await defaultShape.isVisible()) await admin.getByText(/^Body shape · /).click();
+        await defaultShape.selectOption("humanoid");
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+
+        const snakeBefore = (await pool.query("select to_jsonb(creatures) as record from creatures where id=$1",[canonSnake.id])).rows[0];
+        await admin.goto(`${base}/heavens/creatures`);
+        await admin.getByRole("button",{name:/Rattlesnake/}).first().click();
+        await button(admin,"Appearance").click();
+        await waitForImage(admin,"Rattlesnake");
+        await button(admin,"Remove sprite from appearance").click();
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+        await choose(admin,"Rattlesnake");
+        await button(admin,"Save appearance").click();
+        await admin.getByText("Appearance saved.",{exact:true}).waitFor();
+        assert.deepEqual((await pool.query("select to_jsonb(creatures) as record from creatures where id=$1",[canonSnake.id])).rows[0],snakeBefore);
+
+        const { rows:[chainShirt] } = await pool.query("select id,to_jsonb(items) as record from items where canonical_id='ITEM-0033'");
+        const armor = officialParts.assets.find(asset => asset.file.path === "images/warden-armor.png")!;
+        await admin.goto(`${base}/heavens/equipment?item=${chainShirt.id}&tab=appearance`);
+        await button(admin,`Remove equipped sprite ${armor.name}`).click();
+        await admin.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+        await choose(admin,armor.name,"Assign equipment artwork");
+        await admin.getByText("Equipment artwork saved.",{exact:true}).waitFor();
+        assert.deepEqual((await pool.query("select to_jsonb(items) as record from items where id=$1",[chainShirt.id])).rows[0].record,chainShirt.record);
+        await admin.close();
+
         await god.goto(`${base}/heavens/races`);
-        for (const [name, family] of [["Workshop human","humanoid"],["Workshop draconic","draconic"]]) {
-          await god.getByRole("button", { name: new RegExp(name) }).first().click();
-          await button(god,"Appearance").click();
-          await god.getByLabel("Body shape", { exact:true }).selectOption(family);
-          await button(god,"Save appearance").click();
-          await god.getByText("Appearance saved.",{exact:true}).waitFor();
-        }
+        await god.getByRole("button", { name: /Workshop draconic/ }).first().click();
+        await button(god,"Appearance").click();
+        await god.getByLabel("Body shape", { exact:true }).selectOption("draconic");
+        await button(god,"Save appearance").click();
+        await god.getByText("Appearance saved.",{exact:true}).waitFor();
 
         await player.goto(`${base}/realms/characters/${existing.id}`);
         await tab(player,"Appearance").click();
@@ -884,6 +989,7 @@ async function main() {
         await god.getByText(/^Collection updated\./).waitFor();
         assert.equal(await characterHasPrivateShield(),true);
         assert.equal((await playerContext.request.get(shieldRequest)).status(),200);
+        const guestContext = await signIn("spriteguest");
         assert.equal((await guestContext.request.get(shieldRequest)).status(),404);
         const privateExport = `${base}/api/artwork/collections?id=${privateEdition.collection.id}&version=1&export=1`;
         assert.equal((await playerContext.request.get(privateExport)).status(),403);
@@ -1045,7 +1151,7 @@ async function main() {
         }))).sort((a,b) => a.asset_id.localeCompare(b.asset_id));
         const savedAssets = (await pool.query("select asset_id,version,collection_id,collection_version,sha256,bytes from sprite_bundled_asset order by asset_id,version")).rows;
         assert.deepEqual(savedAssets,registered);
-        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, touchEmulated:mobile, retainedLedger:188, updatedLedger:192, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateEquipmentAccessVerified:true, privateByDefault:true, nativeMeasurements },null,2)+"\n");
+        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, touchEmulated:mobile, retainedLedger:188, updatedLedger:192, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateEquipmentAccessVerified:true, privateByDefault:true, adminCanonDefaultsVerified:true, raceDefaultPinnedOnCharacterSave:true, explicitBlankAppearanceRetained:true, nativeMeasurements },null,2)+"\n");
       } catch (error) {
         await player.screenshot({path:path.join(evidence,"browser-player-failure.png")}).catch(()=>{});
         await god.screenshot({path:path.join(evidence,"browser-god-failure.png")}).catch(()=>{});
