@@ -30,7 +30,7 @@ An individual uploaded sprite can be retired from the collection gallery. The co
 
 #### Character sheet sprite fit
 
-The Health and Hit Locations area centers the saved appearance in a preview up to 256 pixels wide. The numbered body diagram and HP details remain available. The printable front uses the visible bounds of the whole posed figure, including any equipped artwork. This fills the existing portrait space in both Letter sheet formats. Desktop and 412-pixel browser checks, the numbered diagram, and visual review of both printed fronts passed.
+The Health and Hit Locations area centers the saved appearance in a preview up to 256 pixels wide. It fits the visible artwork across all supported directions and poses, even when a custom sheet has wide transparent margins. Movement uses a single scale and center for the body and its layers. The numbered diagram and HP details remain available. Both Letter sheet formats fit the visible bounds of the printed pose, including equipped artwork.
 
 The owner reopened this pass after native testing. Read the [complete owner corrections](../architecture/serrian-tide-major-pass-6a-6b-corrections.md) and the [movement standard](../architecture/serrian-tide-sprite-movement.md) alongside the original assignment. Preserve the previously qualified source `bb000f16db3c805021c197d70ecd8381d5741bc0` and digest `sha256:5d648792af35942cdb092f9c328d85d4eea83e7811357ed79f2cb538967e890d`. That receipt covers the original delivery. [Installed updater receipt](https://github.com/Revty79/serrian-tide-website/actions/runs/47701206117/attempts/1)
 

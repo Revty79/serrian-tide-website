@@ -317,12 +317,45 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await player.getByRole("status").filter({hasText:"Private harbor coat was removed from the sprite choices"}).waitFor();
   await button(player,"Restore sprite").click();
   await player.getByRole("status").filter({hasText:"Private harbor coat is available in the sprite library again."}).waitFor();
+
+  const padded=path.resolve(folder,"Padded custom body.png");
+  const frames=await Promise.all(Array.from({length:24},async(_,index)=>{
+    const pose=await sharp(body).extract({left:index%6*64,top:Math.floor(index/6)*64,width:64,height:64})
+      .resize(20,20,{kernel:"nearest"}).png().toBuffer();
+    return sharp(pose).extend({top:28,bottom:16,left:22,right:22,background:"#00000000"}).png().toBuffer();
+  }));
+  await sharp(frames,{join:{across:6}}).png().toFile(padded);
+  await god.goto(`${base}/heavens/races`);
+  await god.getByRole("button",{name:/Workshop human/}).first().click();
+  await button(god,"Appearance").click();
+  await finish(god,"Add male body artwork",padded,true);
+  await button(god,"Save appearance").click();
+  await saved(god);
+  await player.goto(characterUrl);
+  await tab(player,"Appearance").click();
+  await choose(player,"Padded custom body","Change body type");
+  await button(player,"Save appearance").click();
+  await saved(player);
+  await tab(player,"Attributes").click();
+  const sheet=player.locator(".character-hit-chart");
+  const pose=sheet.getByRole("img",{name:"Saved character sprite",exact:true}).locator("img[style*='scale(']").first();
+  await pose.waitFor({timeout:90000});
+  const fit=await pose.evaluate((image:HTMLImageElement)=>image.style.transform);
+  assert.ok(Number(fit.slice(6,-1))>2.5);
+  await sheet.getByLabel("Facing",{exact:true}).selectOption("east");
+  assert.equal(await pose.evaluate((image:HTMLImageElement)=>image.style.transform),fit);
+  const standing=await pose.evaluate((image:HTMLImageElement)=>image.style.left);
+  await sheet.getByRole("button",{name:"Play movement",exact:true}).click();
+  await player.waitForFunction(left=>document.querySelector<HTMLImageElement>(".character-hit-chart [aria-label='Saved character sprite'] img")?.style.left!==left,standing);
+  assert.equal(await pose.evaluate((image:HTMLImageElement)=>image.style.transform),fit);
+  await sheet.screenshot({path:path.join(folder,"padded-custom-sprite-fitted.png")});
   await writeFile(path.join(folder,"qualification.json"),JSON.stringify({
     raceBodyAndHair:true, existingCharacterKeptDraft:true, privateCharacterComponent:true,
     creatureHasSeparateIllustrationAndSprite:true, inventoryImage:true, equippedArtworkWieldedAndRemoved:true, npcReopened:true,
     standardSheetInferredWithoutTechnicalSetup:true,safeAssignmentRetry:true,unsavedItemKept:true,libraryAssignmentAndSourceExport:true,
     ownedItemPictureHasCorrectLayout:true, itemPicturePublicationEnforced:true, matchingFrameGuide:[guideMetadata.width,guideMetadata.height],
     retiredSpritesUnavailableForNewUse:true, retainedHairAndEquippedShieldStillRender:true, restoredSpritesAvailableAgain:true, playerCanRetireOwnArtwork:true,
+    customSpriteFittedAcrossDirectionsAndMovement:true,
   },null,2)+"\n");
 }
 

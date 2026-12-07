@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { CardPanel } from "@/components/cards";
 import { GuidedField } from "@/components/field-guidance";
@@ -43,17 +43,23 @@ export function SavedAppearance({ actorId, subject, fallback = null, withArtwork
     void artworkApi<Resource>(actorId, url).then(data => { if (active) setSaved({ scope, resource: data }); }, () => { if (active) setSaved(undefined); });
     return () => { active = false; };
   }, [actorId, scope, url, equipmentVersion]);
-  const document = resource?.document;
-  if (!resource || !document || !("primary" in document) || !document.primary) return fallback;
-  let layers: ResolvedSpriteArtwork[];
-  try {
-    const assets = new Map(resource.assets.map(asset => [spriteReferenceKey(asset.ref), asset]));
-    layers = resolveSpriteComposition(document.primary, assets, resource.foundation ?? undefined);
-  } catch { return fallback; }
-  const equipped = resource.equipped.flatMap(item => item.artwork.map(layer => ({ ...layer, imageUrl: libraryImage(layer.ref) })));
-  const withoutArtwork = resource.equipped.filter(item => item.artwork.length === 0);
+  const {kind,id}=subject;
+  const layers=useMemo(()=>{
+    const document=resource?.document;
+    if (!resource || !document || !("primary" in document) || !document.primary) return null;
+    try {
+      const assets=new Map(resource.assets.map(asset=>[spriteReferenceKey(asset.ref),asset]));
+      const appearance=resolveSpriteComposition(document.primary,assets,resource.foundation??undefined);
+      return [
+        ...appearance.map(layer=>({...layer,imageUrl:savedImage({kind,id},resource.revision,layer.ref)})),
+        ...resource.equipped.flatMap(item=>item.artwork.map(layer=>({...layer,imageUrl:libraryImage(layer.ref)}))),
+      ];
+    } catch { return null; }
+  },[resource,kind,id]);
+  if (!layers) return fallback;
+  const withoutArtwork = resource?.equipped.filter(item => item.artwork.length === 0) ?? [];
   return <>
-    <SpritePreview layers={[...layers.map(layer => ({ ...layer, imageUrl: savedImage(subject, resource.revision, layer.ref) })), ...equipped]} label="Saved character sprite" thumbnail={thumbnail} controls={controls} characterSheet={characterSheet} />
+    <SpritePreview layers={layers} label="Saved character sprite" thumbnail={thumbnail} controls={controls} characterSheet={characterSheet} />
     {controls && withoutArtwork.length > 0 && <details><summary>Equipped items without visible artwork ({withoutArtwork.length})</summary>
       <ul>{withoutArtwork.map(item => <li key={item.itemId}>{item.name}</li>)}</ul>
     </details>}

@@ -30,6 +30,7 @@ import { resolveSpriteArtwork } from "./sprite-library-service";
 import { bundledSpriteAsset, bundledSpriteReference, installedBundledSprites, readBundledSpriteImage } from "./bundled-sprite-artwork";
 import { equipmentSpriteAppearance, illustrationOnly, raceSpriteFoundation, resolveSpriteComposition, spriteAppearanceReferences, spriteAppearanceSet, spriteFrame, spriteReferenceKey, type EquipmentSpriteAppearance, type IllustrationOnly, type RaceSpriteFoundation, type SpriteAppearance, type SpriteAppearanceSet, type SpriteReference, type ResolvedSpriteArtwork } from "./sprite-appearance";
 import { spriteRegistration } from "./sprite-artwork";
+import { visibleSpriteBounds } from "./sprite-visible-bounds";
 import officialDefaults from "../../../data/sprites/movement-v1/official-defaults.json";
 
 function notAvailable(): never { throw new WorldError("This appearance is unavailable to your account.", 404); }
@@ -470,18 +471,11 @@ export async function readPrintableSprite(userId: string, characterId: number) {
     }));
     const pose = await sharp({ create: { width: pixels, height: pixels, channels: 4, background: "#00000000" } })
       .composite(images.filter(image => image !== null)).raw().toBuffer();
-    // Fit the printed portrait to the visible pose, including its equipment.
-    let left = pixels, top = pixels, right = -1, bottom = -1;
-    for (let y = 0; y < pixels; y++) {
-      for (let x = 0; x < pixels; x++) {
-        if (!pose[(y * pixels + x) * 4 + 3]) continue;
-        left = Math.min(left, x); top = Math.min(top, y);
-        right = Math.max(right, x); bottom = Math.max(bottom, y);
-      }
-    }
-    if (right < left) return null;
+    const bounds=visibleSpriteBounds(pose,pixels,1,[0]);
+    if (!bounds) return null;
+    const {left,top,right,bottom}=bounds;
     return await sharp(pose, { raw: { width: pixels, height: pixels, channels: 4 } })
-      .extract({ left, top, width: right - left + 1, height: bottom - top + 1 }).png().toBuffer();
+      .extract({ left, top, width: right-left, height:bottom-top }).png().toBuffer();
   } catch (error) {
     if (!(error instanceof WorldError) || [404,409,503].includes(error.status)) return null;
     throw error;
