@@ -216,6 +216,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await tab(player,"Equipment").click();
   const row=player.locator(".character-owned-equipment__row").filter({has:player.getByText("Workshop buckler",{exact:true})});
   const picture=row.getByRole("img",{name:"Workshop buckler inventory picture",exact:true});
+  await picture.scrollIntoViewIfNeeded();
   await picture.evaluate((image:HTMLImageElement)=>image.decode());
   const nameBounds=await row.getByText("Workshop buckler",{exact:true}).boundingBox();
   const imageBounds=await picture.boundingBox();
@@ -289,6 +290,7 @@ async function qualifyDirectArtwork({ god, player, base, characterUrl, equipment
   await tab(player,"Appearance").click();
   await player.getByText("Direct ash hair",{exact:true}).waitFor();
   const savedHair=player.locator(`img[src*="asset=${hairRef.assetId}"]`).first();
+  await savedHair.scrollIntoViewIfNeeded();
   await savedHair.evaluate((picture:HTMLImageElement)=>picture.decode());
   await god.screenshot({path:path.join(folder,"restore-retired-sprite.png")});
   await button(god,"Restore sprite").click();
@@ -662,6 +664,13 @@ async function main() {
         await player.getByText("Appearance saved.",{exact:true}).waitFor();
         await tab(player,"Attributes").click();
         await waitForImage(player,"Saved character sprite");
+        const hitChart=player.locator(".character-hit-chart");
+        const sheetSprite=hitChart.getByRole("img",{name:"Saved character sprite",exact:true});
+        const spriteSize=await sheetSprite.boundingBox();
+        const figureSize=await hitChart.locator("figure").boundingBox();
+        assert.ok(spriteSize && figureSize && spriteSize.width>=208 && spriteSize.width<=figureSize.width);
+        assert.ok(Math.abs((spriteSize.x+spriteSize.width/2)-(figureSize.x+figureSize.width/2))<2);
+        await hitChart.screenshot({path:path.join(evidence,"character-sheet-sprite-fit.png")});
         await player.getByText("Show numbered hit-location diagram",{exact:true}).click();
         await player.getByRole("img",{name:"Humanoid hit-location body target",exact:true}).waitFor();
         await player.screenshot({ path:path.join(evidence,"existing-character-sprite.png") });
@@ -669,7 +678,13 @@ async function main() {
         await player.getByText(/^Ready:/).waitFor({timeout:90000});
         await player.emulateMedia({media:"print"});
         const paper = player.locator(".paper-character-sheet");
-        await paper.getByRole("img",{name:"Saved character appearance",exact:true}).waitFor({timeout:90000});
+        const printedSprite=paper.getByRole("img",{name:"Saved character appearance",exact:true});
+        const portrait=await printedSprite.evaluate(async (image:HTMLImageElement)=>{
+          await image.decode();
+          return {width:image.naturalWidth,height:image.naturalHeight,fit:getComputedStyle(image).objectFit};
+        },undefined,{timeout:90000});
+        assert.ok(portrait.width>0 && portrait.height>portrait.width && portrait.height<=128);
+        assert.equal(portrait.fit,"contain");
         assert.match(await paper.innerText(), /Total XP/i);
         await player.pdf({path:path.join(evidence,"character-sprite-print.pdf"),preferCSSPageSize:true});
         await player.emulateMedia({media:"screen"});

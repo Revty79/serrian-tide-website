@@ -20,3 +20,10 @@
 .frame[data-thumbnail] { width: 3.5rem; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .controls label { display: inline-flex; align-items: center; gap: .45rem; }
+
+.preview[data-character-sheet] { justify-items: center; }
+.preview[data-character-sheet] .frame {
+  width: min(100%, 16rem);
+  background: color-mix(in srgb, var(--st-surface) 78%, var(--st-surface-raised));
+}
+.preview[data-character-sheet] .controls { justify-content: center; }

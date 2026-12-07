@@ -11,7 +11,7 @@ const directionNames: Record<SpriteDirection, string> = {
   southwest: "Southwest", southeast: "Southeast", northwest: "Northwest", northeast: "Northeast",
 };
 
-export function SpritePreview({ layers, label, controls = false, thumbnail = false }: { layers: readonly SpritePreviewLayer[]; label: string; controls?: boolean; thumbnail?: boolean }) {
+export function SpritePreview({ layers, label, controls = false, thumbnail = false, characterSheet = false }: { layers: readonly SpritePreviewLayer[]; label: string; controls?: boolean; thumbnail?: boolean; characterSheet?: boolean }) {
   const [direction, setDirection] = useState<SpriteDirection>("south");
   const [motion, setMotion] = useState<SpriteMotion>();
   const [tick, setTick] = useState(0);
@@ -32,7 +32,7 @@ export function SpritePreview({ layers, label, controls = false, thumbnail = fal
   const canMove = (exactSpriteClip(base.sprite, facing, "move")?.frames.length ?? 0) > 1;
   const canIdle = (exactSpriteClip(base.sprite, facing, "idle")?.frames.length ?? 0) > 1;
   const unavailable = failed.includes(base.imageUrl);
-  return <div className={styles.preview} data-thumbnail={thumbnail || undefined}>
+  return <div className={styles.preview} data-thumbnail={thumbnail || undefined} data-character-sheet={characterSheet || undefined}>
     <div className={styles.frame} data-thumbnail={thumbnail || undefined} role={label && !unavailable ? "img" : undefined} aria-label={unavailable ? undefined : label || undefined}>
       {unavailable ? <p>Sprite image unavailable</p> : spriteLayersForDirection(layers.filter(layer => !failed.includes(layer.imageUrl)), facing).map(part => {
         const clip = spriteClip(part.sprite, facing, motion ?? "idle");

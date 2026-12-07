@@ -33,7 +33,7 @@ function savedImage(subject: AppearanceTarget, revision: number, ref: SpriteRefe
   return `${urlFor(subject)}&revision=${revision}&collection=${ref.collectionId}&collectionVersion=${ref.collectionVersion}&asset=${ref.assetId}&assetVersion=${ref.assetVersion}`;
 }
 
-export function SavedAppearance({ actorId, subject, fallback = null, withArtwork, thumbnail, controls, equipmentVersion }: { actorId: string; subject: AppearanceTarget; fallback?: ReactNode; withArtwork?: ReactNode; thumbnail?: boolean; controls?: boolean; equipmentVersion?: string }) {
+export function SavedAppearance({ actorId, subject, fallback = null, withArtwork, thumbnail, controls, characterSheet, equipmentVersion }: { actorId: string; subject: AppearanceTarget; fallback?: ReactNode; withArtwork?: ReactNode; thumbnail?: boolean; controls?: boolean; characterSheet?: boolean; equipmentVersion?: string }) {
   const [saved, setSaved] = useState<{ scope: string; resource: Resource }>();
   const url = urlFor(subject);
   const scope = `${actorId}:${url}`;
@@ -53,7 +53,7 @@ export function SavedAppearance({ actorId, subject, fallback = null, withArtwork
   const equipped = resource.equipped.flatMap(item => item.artwork.map(layer => ({ ...layer, imageUrl: libraryImage(layer.ref) })));
   const withoutArtwork = resource.equipped.filter(item => item.artwork.length === 0);
   return <>
-    <SpritePreview layers={[...layers.map(layer => ({ ...layer, imageUrl: savedImage(subject, resource.revision, layer.ref) })), ...equipped]} label="Saved character sprite" thumbnail={thumbnail} controls={controls} />
+    <SpritePreview layers={[...layers.map(layer => ({ ...layer, imageUrl: savedImage(subject, resource.revision, layer.ref) })), ...equipped]} label="Saved character sprite" thumbnail={thumbnail} controls={controls} characterSheet={characterSheet} />
     {controls && withoutArtwork.length > 0 && <details><summary>Equipped items without visible artwork ({withoutArtwork.length})</summary>
       <ul>{withoutArtwork.map(item => <li key={item.itemId}>{item.name}</li>)}</ul>
     </details>}
