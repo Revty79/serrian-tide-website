@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { CredentialForm } from "@/components/credential-form";
 import { PasswordInput } from "@/components/password-input";
 
 export default function LoginPage() {
@@ -91,7 +92,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+          <CredentialForm onSubmit={handleSubmit} className="mt-8 space-y-6">
             <div>
               <label
                 htmlFor="username"
@@ -196,7 +197,7 @@ export default function LoginPage() {
             >
               {isSubmitting ? "Entering..." : "Enter"}
             </button>
-          </form>
+          </CredentialForm>
 
           <div className="mt-7 space-y-3 text-center">
             <div>

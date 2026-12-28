@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
+import { CredentialForm } from "@/components/credential-form";
 import { authClient } from "@/lib/auth-client";
 
 export function ResetPasswordForm({ token, invalidLink }: { token?: string; invalidLink: boolean }) {
@@ -59,7 +60,7 @@ export function ResetPasswordForm({ token, invalidLink }: { token?: string; inva
     <p><Link href="/login" className="text-sm text-amber-200">Return to sign in</Link></p>
   </div>;
 
-  return <form onSubmit={submit} className="mt-8 space-y-5">
+  return <CredentialForm onSubmit={submit} className="mt-8 space-y-5">
     <div className="st-field">
       <label htmlFor="new-password">New password</label>
       <PasswordInput id="new-password" name="newPassword" label="new password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={128} required disabled={pending} aria-describedby="new-password-rules" />
@@ -74,5 +75,5 @@ export function ResetPasswordForm({ token, invalidLink }: { token?: string; inva
     {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
     <button type="submit" disabled={pending} className="st-button is-primary w-full">{pending ? "Resetting password..." : "Reset password"}</button>
     <p className="text-center"><Link href="/login" className="text-sm text-amber-200">Return to sign in</Link></p>
-  </form>;
+  </CredentialForm>;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { CredentialForm } from "@/components/credential-form";
 import { PasswordInput } from "@/components/password-input";
 
 export default function RegisterPage() {
@@ -100,7 +101,7 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <CredentialForm onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div>
               <label
                 htmlFor="name"
@@ -325,7 +326,7 @@ export default function RegisterPage() {
             >
               {isSubmitting ? "Creating Account..." : "Create Account"}
             </button>
-          </form>
+          </CredentialForm>
 
           <div className="mt-7 text-center">
             <Link

@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
+import { CredentialForm } from "@/components/credential-form";
 import { generatePasswordRecoveryCodes } from "./actions";
 import styles from "./password-recovery.module.css";
 
@@ -54,14 +55,14 @@ export function PasswordRecoveryControl({ remainingCodes, accountLabel }: { rema
     <p>Save recovery codes so you can reset a forgotten password yourself. You will not need email delivery or an administrator.</p>
     <p role="status">{remaining ? `${remaining} unused recovery codes are available.` : "You have no saved recovery codes. Generate and save a set before you need to recover your account."}</p>
     <p>Each code works once. Generating a new set replaces the old codes. After resetting your password, sign in and save a fresh set.</p>
-    <form onSubmit={generate} className={styles.form}>
+    <CredentialForm onSubmit={generate} className={styles.form}>
       <div className="st-field">
         <label htmlFor="recovery-current-password">Current password</label>
         <PasswordInput id="recovery-current-password" name="currentPassword" label="current password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} disabled={pending} required aria-describedby="recovery-password-help" />
         <span id="recovery-password-help" className={styles.help}>Confirm your account password to create or replace your recovery codes.</span>
       </div>
       <button type="submit" disabled={pending} className="st-button is-primary">{pending ? "Generating codes..." : remaining ? "Generate new recovery codes" : "Generate recovery codes"}</button>
-    </form>
+    </CredentialForm>
     {error ? <div role="alert" className={styles.error}>{error}</div> : null}
     {codes.length ? <div className={styles.saved}>
       <h3>Save these codes now</h3>

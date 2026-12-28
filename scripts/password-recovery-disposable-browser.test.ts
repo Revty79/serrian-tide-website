@@ -80,7 +80,7 @@ async function main() {
     const hashedPassword = await hashPassword(originalPassword);
     for (const role of ["player", "god", "admin", "none"]) {
       const identity = `recovery-${role}`;
-      await pool.query('insert into "user" (id,name,email,email_verified,username,display_username) values ($1,$1,$2,true,$1,$1)', [identity, `${identity}@example.invalid`]);
+      await pool.query('insert into "user" (id,name,email,email_verified,username,display_username) values ($1,$1,$2,true,$3,$3)', [identity, `${identity}@example.invalid`, `recovery_${role}`]);
       await pool.query("insert into account (id,issuer,account_id,provider_id,user_id,password,updated_at) values ($1,'local:credential',$2,'credential',$2,$3,now())", [`${identity}-credential`, identity, hashedPassword]);
       if (role !== "none") await pool.query("insert into user_role (user_id,role) values ($1,$2)", [identity, role]);
     }
@@ -98,7 +98,7 @@ async function main() {
       build.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`Isolated production build failed (${code}); see artifacts/guidance/password-recovery-next.log.`)));
     });
     console.log("PASS: production build against the disposable database.");
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", String(appPort)], { env: environment, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(appPort)], { env: environment, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     server.stdout!.pipe(log);
     server.stderr!.pipe(log);
     const deadline = Date.now() + 120_000;
@@ -110,6 +110,32 @@ async function main() {
     }
     assert.ok(ready, "The isolated app must become ready.");
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+    const blocked = await browser.newContext({ javaScriptEnabled: false });
+    const lockedPage = await blocked.newPage();
+    for (const path of ["/login", "/register", "/forgot-password", "/reset-password?token=fixture", "/profile"]) {
+      if (path === "/profile") await signIn(blocked, baseUrl, "recovery-god");
+      await lockedPage.goto(baseUrl + path);
+      const form = lockedPage.locator("form").filter({ has: lockedPage.locator('input[type="password"], input[name="recoveryCode"]') });
+      assert.equal(await form.getAttribute("method"), "post");
+      assert.ok(await form.getByRole("status").isVisible());
+      assert.equal(await form.locator("input:enabled, button[type=submit]:enabled").count(), 0);
+      assert.equal(await form.locator('a[href*="localhost"]').count(), 0, "The DEV link must stay out of production.");
+    }
+    await blocked.close();
+    console.log("PASS: all five credential forms stay disabled without scripts and cannot submit by GET.");
+
+    const loginContext = await browser.newContext();
+    const loginPage = await loginContext.newPage();
+    await loginPage.goto(baseUrl + "/login");
+    await loginPage.locator("#username").fill("recovery_player");
+    await loginPage.locator("#password").fill(originalPassword);
+    const submitted = loginPage.waitForRequest(baseUrl + "/api/auth/sign-in/username");
+    await loginPage.locator("#password").press("Enter");
+    assert.equal((await submitted).method(), "POST");
+    await loginPage.waitForURL(baseUrl + "/access");
+    await loginContext.close();
+    console.log("PASS: keyboard sign-in sends a username POST and reaches the authenticated access page.");
+
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { "X-Forwarded-For": "203.0.113.10" } });
     const page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
