@@ -96,7 +96,19 @@ const fixture = {
   },
   async failedCanvas(){
     const target=document.createElement("div");target.style.height="400px";parent.appendChild(target);const root=createRoot(target),base=rendererFixture(64,64),reader={...base,artwork:base.artwork.map(a=>({...a,url:"/atlas-v2/starter/v1/absent.png"}))};
-    try{await new Promise<void>((resolve,reject)=>{root.render(createElement(MapCanvas,{reader,onReady:created=>{if(created)reject(Error("Unavailable artwork unexpectedly mounted"));},onError:()=>resolve()}));});await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));if(!target.querySelector('[role="alert"]')?.textContent?.includes("Reload this page")||target.querySelector('[role="region"]')?.getAttribute("aria-busy")!=="false")throw Error("Failed canvas must expose a supported retry instruction");}
+    try{await new Promise<void>((resolve,reject)=>{root.render(createElement(MapCanvas,{reader,onReady:created=>{if(created)reject(Error("Unavailable artwork unexpectedly mounted"));},onError:()=>resolve()}));});await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));if(!target.querySelector('[role="alert"]')?.textContent?.includes("Reload this page")||target.querySelector('[role="region"]')?.getAttribute("aria-busy")!=="false")throw Error("Failed canvas must expose a supported retry instruction");
+      // A newly authorized reader must leave retry usable after a failed mount.
+      const restored=new Promise<void>((resolve,reject)=>{
+        root.render(createElement(MapCanvas,{reader:base,onReady:created=>{if(created)resolve();},onError:reject}));
+      });
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      const retry=target.querySelector<HTMLButtonElement>('[role="alert"] button');
+      if(!retry||retry.textContent!=="Retry map images"||retry.disabled)throw Error("Reader change removed the retry action");
+      retry.click();
+      await restored;
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      if(target.querySelector('[role="alert"]')||target.querySelectorAll("canvas").length!==1||target.querySelector('[role="region"]')?.getAttribute("aria-busy")!=="false")throw Error("Retry must mount one working canvas");
+    }
     finally{root.unmount();await new Promise(resolve=>setTimeout(resolve,100));target.remove();}
     if(parent.querySelectorAll("canvas").length!==0)throw Error("Failed canvas leaked a renderer");return {actionable:true,remaining:0};
   },

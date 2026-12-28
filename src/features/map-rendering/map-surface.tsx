@@ -22,9 +22,11 @@ export function MapCanvas({ reader, onReady, onPointer, onCamera, onError, label
   useEffect(() => {
     latest.current = reader;
     let active=true;
-    if (!initializing.current) {
+    // A failed initial mount has no surface to replace. Keep its retry
+    // controls available when the draft or the authorized reader changes.
+    if (!initializing.current && surface.current) {
       queueMicrotask(() => { if (active) setLoading(applied.current ? "updating" : "loading"); });
-      void surface.current?.replace(reader).then(() => {
+      void surface.current.replace(reader).then(() => {
         if (active) { applied.current = reader; setLoading("ready"); }
       }).catch(error => {
         if (active) { applied.current = null; setLoading("failed"); callbacks.current.onError?.(error); }
@@ -67,7 +69,11 @@ export function MapCanvas({ reader, onReady, onPointer, onCamera, onError, label
     return () => { controller.abort(); surface.current = null; applied.current = null; callbacks.current.onReady?.(null); };
   }, [attempt]);
   return <div ref={element} role="region" aria-label={label} aria-busy={loading==="loading"||loading==="updating"} className="relative h-full min-h-80 w-full overflow-hidden rounded-lg border border-white/15 has-[canvas:focus-visible]:outline-2 has-[canvas:focus-visible]:outline-amber-200">
-    {(loading==="loading"||loading==="failed")&&<div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--st-surface)] p-6 text-center" role={loading==="failed"?"alert":"status"}>{loading==="failed"?<div><p>The map could not finish loading. Your draft is retained.</p><button className="st-button" type="button" onClick={()=>{setLoading("loading");setAttempt(n=>n+1);}}>Retry map images</button></div>:"Loading map…"}</div>}
+    {(loading==="loading"||loading==="failed")&&<div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--st-surface)] p-6 text-center" role={loading==="failed"?"alert":"status"}>{loading==="failed"?<div className="space-y-3">
+        <p>The map could not finish loading. Retry without leaving your draft.</p>
+        <button className="st-button" type="button" onClick={()=>{setLoading("loading");setAttempt(n=>n+1);}}>Retry map images</button>
+        <p>If the map still won’t load, check your artwork access. Reload this page only after saving your changes.</p>
+      </div>:"Loading map…"}</div>}
     {loading==="updating"&&<span className="sr-only" role="status">Updating the map view…</span>}
   </div>;
 }
