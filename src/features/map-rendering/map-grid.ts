@@ -75,6 +75,25 @@ export function gridSegments(g:MapGrid,area:{x0:number;y0:number;x1:number;y1:nu
   return;
  }
  if((w+4)*(h+4)>14000)return;
+ // We visit adjacent hex centers to include partial cells. Draw only the
+ // part of each side inside the map or the selected export rectangle.
+ function side(ax:number,ay:number,bx:number,by:number){
+  if(Math.max(ax,bx)<x0||Math.min(ax,bx)>x1||Math.max(ay,by)<y0||Math.min(ay,by)>y1)return;
+  if(ax>=x0&&ax<=x1&&ay>=y0&&ay<=y1&&bx>=x0&&bx<=x1&&by>=y0&&by<=y1){
+   draw(ax,ay,bx,by);return;
+  }
+  const dx=bx-ax,dy=by-ay;
+  let start=0,end=1;
+  if(dx!==0){
+   start=Math.max(start,((dx>0?x0:x1)-ax)/dx);
+   end=Math.min(end,((dx>0?x1:x0)-ax)/dx);
+  }
+  if(dy!==0){
+   start=Math.max(start,((dy>0?y0:y1)-ay)/dy);
+   end=Math.min(end,((dy>0?y1:y0)-ay)/dy);
+  }
+  if(start<end)draw(ax+dx*start,ay+dy*start,ax+dx*end,ay+dy*end);
+ }
  const pointy=g.shape==="pointy";
  const offsets=Array.from({length:4},(_,i)=>{
   const a=(i+(pointy?.5:0))*Math.PI/3;
@@ -86,7 +105,7 @@ export function gridSegments(g:MapGrid,area:{x0:number;y0:number;x1:number;y1:nu
    const p=gridPoint(g,pointy?j:i,pointy?i:j);
    for(let n=0;n<3;n++){
     const a=offsets[n],b=offsets[n+1];
-    draw(p.x+a.x,p.y+a.y,p.x+b.x,p.y+b.y);
+    side(p.x+a.x,p.y+a.y,p.x+b.x,p.y+b.y);
    }
   }
  }

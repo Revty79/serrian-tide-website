@@ -63,11 +63,77 @@ async function main() {
     await label("Physical width").fill("2000000");
     await label("Physical height").fill("1000000");
     await label("Working detail").selectOption("4096");
-    await page.screenshot({path:out+"/create.png"});
+
+    const preview=page.getByAltText("Imported image placement preview");
+    await preview.evaluate(img=>(img as HTMLImageElement).decode());
+    const dimensions=await preview.evaluate((img:HTMLImageElement)=>[img.naturalWidth,img.naturalHeight]);
+    assert.equal(dimensions[0],2*dimensions[1]);assert.ok(dimensions[1]>0);
+    await preview.scrollIntoViewIfNeeded();await page.screenshot({path:out+"/preview-loaded.png"});
+    console.log("creation preview",dimensions,out);
     await button("Create imported map").click();await saved(1);
     await page.getByText("Create a map",{exact:true}).click();
     const canvas=page.locator("canvas").first();
     await canvas.screenshot({path:out+"/world.png"});
+    if(process.argv.includes("--templates")){
+     const original=await label("Open map").inputValue();
+     const collection=(await fixture.pool.query("select id from artwork_collection where owner_id=$1",[actor])).rows[0].id;
+     const read=async(id:string)=>(await fixture.pool.query("select document from world_pixel_map where id=$1",[id])).rows[0].document;
+     const before=await read(original);
+     await page.getByText("Save reusable construction",{exact:true}).click();
+     const event=page.waitForEvent("download");
+     await button("Export map template").click();
+     const file=out+"/illustrated-template.json";await (await event).saveAs(file);
+     const manager=await context.newPage();
+     manager.setDefaultTimeout(16000);
+     manager.on("dialog",d=>void d.accept());
+     manager.on("pageerror",error=>errors.push(error.message));
+     const control=(name:string)=>manager.getByLabel(name,{exact:true}),action=(name:string)=>manager.getByRole("button",{name,exact:true});
+     try {
+       await manager.goto(base+"/artwork");
+       await control("Manage collection").selectOption(collection);
+       await action("Prepare collection update").waitFor();
+       await control("Add Atlas construction").setInputFiles(file);
+       await control("Construction 1 name").fill("Channel template");
+       await control("Construction 1 creator").fill("Owned fixture");
+       await control("Construction 1 terms").fill("My own test image and original example arrangement.");
+       for(const flag of ["display","modify","recipients","export"])await control("Construction 1 permits "+flag).check();
+       async function commit(){
+         await manager.getByLabel("I created all uploaded artwork",{exact:false}).check();
+         await action("Validate and preview").click();
+         await action("Import collection").click();
+         await manager.getByRole("status").filter({hasText:"Collection imported."}).waitFor();
+       }
+       await commit();
+       console.log("Image template imported",out);
+       await page.bringToFront();
+       const open=page.getByText("Create a map",{exact:true});
+       if(!(await open.evaluate(n=>n.closest("details")!.open)))await open.click();
+       await button("Use a template").click();
+       await label("New map name").fill("Copied illustration");
+       await page.getByRole("combobox",{name:"Choose collection",exact:true}).selectOption(collection+":2");
+       await button("Create from Channel template").scrollIntoViewIfNeeded();
+       await page.screenshot({path:out+"/illustrated-chooser.png"});
+       await button("Create from Channel template").click();
+       await page.getByRole("region",{name:"Map canvas: Copied illustration",exact:true}).waitFor();await saved(1);
+       const copied=await label("Open map").inputValue();
+       const after=await read(copied);
+       assert.notEqual(copied,original);
+       assert.notEqual(after.images[0].id,before.images[0].id);
+       assert.equal(after.images[0].artwork,before.images[0].artwork);
+       assert.deepEqual(after.artwork,before.artwork);
+       await canvas.screenshot({path:out+"/illustrated-copy.png"});
+       await manager.bringToFront();
+       await action("Prepare collection update").click();
+       await control("Asset name").fill("Blue channel new edition");await commit();
+       const latest=(await fixture.pool.query("select manifest from artwork_collection_version where collection_id=$1 order by version desc limit 1",[collection])).rows[0].manifest;
+       assert.equal(latest.collection.version,3);
+       const pin=latest.constructions[0].document.artwork.find((p:{image?:unknown})=>p.image);
+       assert.equal(pin.version,2);assert.deepEqual(pin.image,{width:4096,height:2048});
+       assert.deepEqual(await read(copied),after);assert.deepEqual(await read(original),before);assert.deepEqual(errors,[]);
+       results.push("Private illustrated template, independent create, exact source pin in amended template, both old maps retained.");await writeFile(out+"/passed.json",JSON.stringify(results));console.log(out,results);
+     }catch(e){console.log("MANAGER",await manager.getByRole("alert").allTextContents(),await manager.getByRole("status").allTextContents());await manager.screenshot({path:out+"/manager.png"});throw e;}
+     return;
+    }
     if(process.argv.includes("--failures")){
       const media=/pixel-artwork.*edge=/;
       await page.route(media,route=>route.fulfill({status:503,body:"Owned working image failure"}));
@@ -230,11 +296,41 @@ async function main() {
     await button("Measure distance").click();
     await clickCell(page,440,400);await clickCell(page,1220,600);
     await page.getByText(/Measured 150 mi/).waitFor();
+
+    const camera=async()=>JSON.parse((await page.locator("[data-map-camera]").first().getAttribute("data-map-camera"))!);
+    const initial=await camera();
+    await button("Zoom in").first().click();await ready(page);
+    const zoomed=await camera();assert.ok(zoomed.zoom>initial.zoom);
+    await canvas.scrollIntoViewIfNeeded();
+    const box=await canvas.boundingBox();assert.ok(box);
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down({button:"middle"});
+    await page.mouse.move(box.x+box.width*.54,box.y+box.height*.52,{steps:6});await page.mouse.up({button:"middle"});
+    await ready(page);const panned=await camera();console.log({initial,zoomed,panned});assert.notEqual(panned.x,zoomed.x);
+    await page.getByText(/Measured 150 mi/).waitFor();
+    await canvas.screenshot({path:out+"/zoomed.png"});
     await label("Display distances in").selectOption("km");
+
     await page.getByText(/Measured 241.4016 km/).waitFor();
+    await clickCell(page,440,400);await clickCell(page,1220,600);
+    const readout=await page.getByText(/^Measured /).first().innerText();console.log("Remeasure after pan and zoom",readout);
+    // Retained picks above must be exact. A second pointer hit is quantized to a
+    // browser subpixel. Bound re-picking to one tenth of a logical cell (30 m).
+    const measured=Number(readout.split(" ")[1]);assert.ok(Math.abs(measured-241.4016)<.03);
+    await button("Fit map").first().click();await ready(page);
     await button("Stop measuring").click();
-    await button("Save map").click();await saved(4);await page.reload();await saved(4);
-    results.push("Native two-point calibration, 150 miles and kilometers, saved");
+    await button("Save map").click();await saved(4);
+    const savedScale=async()=> (await fixture.pool.query("select document->'calibration' c,document->>'displayUnit' unit from world_pixel_map where id=$1",[worldMap])).rows[0];
+    const calibrated=await savedScale();
+    assert.equal(calibrated.unit,"km");
+    await page.reload();await saved(4);assert.deepEqual(await savedScale(),calibrated);
+
+    await button("Measure distance").click();
+    await clickCell(page,440,400);await clickCell(page,1220,600);
+    const reopened=await page.getByText(/^Measured /).first().innerText();
+    console.log("Remeasure after reload",reopened,calibrated);
+    assert.ok(Math.abs(Number(reopened.split(" ")[1])-241.4016)<.03);
+    await button("Stop measuring").click();results.push("Camera moved, retained picks, repeated, converted, and restored");
+
     await page.getByText("Create a map",{exact:true}).click();
     await button("Import existing map").click();
     await label("Map type").selectOption("tactical");
@@ -245,7 +341,19 @@ async function main() {
     await button("Use five-foot spacing").click();await label("Snap to grid").check();
     await button("Create imported map").click();await saved(1);
     await page.getByText("Create a map",{exact:true}).click();
-    await section("Grid and snapping").click();await label("Show grid").uncheck();
+
+    await section("Grid and snapping").click();
+    await canvas.screenshot({path:out+"/tactical-visible.png"});
+    await label("Show grid").uncheck();
+    await button("Measure distance").click();
+    await clickCell(page,10,10);await clickCell(page,11,10);
+    await page.getByText(/Measured 5 ft/).waitFor();console.log("Hidden five-foot snap measured");
+    await button("Stop measuring").click();
+    for(const shape of ["pointy","flat","square"]){
+      await label("Grid shape").selectOption(shape);await label("Show grid").check();await ready(page);
+      await canvas.screenshot({path:out+"/"+shape+".png"});
+    }
+    await label("Show grid").uncheck();
     await section("Gameplay information").click();await button("Property line").click();
     await clickCell(page,10,10);
     await label("Property preset").selectOption("Doorway");await clickCell(page,11,10);
@@ -262,6 +370,17 @@ async function main() {
     const owner=page,mapsUrl=base+"/api/worlds/"+worldId+"/pixel-maps",mapId=worldMap;
     await label("Open map").selectOption(worldMap);await saved(4);
     await label("Map visibility").selectOption("world");await button("Save map").click();await saved(5);
+
+    if(!(await section("Export or print map").evaluate(summary=>summary.closest("details")!.open)))await section("Export or print map").click();
+    if(!(await section("Export settings").evaluate(summary=>summary.closest("details")!.open)))await section("Export settings").click();
+    await label("Export audience").selectOption("player");await label("Map title").uncheck();await label("Cell scale").uncheck();
+    await label("Export format").selectOption("png");
+    const download=page.waitForEvent("download");await button("Download map image").click();await (await download).saveAs(out+"/player.png");
+    const readPixel=async(file:string)=>{const {data,info}=await sharp(out+"/"+file+".png").removeAlpha().raw().toBuffer({resolveWithObject:true});
+      const offset=(100*info.width+600)*3;return [...data.subarray(offset,offset+3)]};
+    const playerPixel=await readPixel("player"),refereePixel=await readPixel("mixed");
+    console.log({playerPixel,refereePixel});assert.ok(playerPixel[0]<45&&refereePixel[0]>75);
+    results.push("Player-safe export omits protected overlay, hidden grid snaps by physical distance");
     const contexts=await Promise.all(actors.slice(1).map(async member=>{
       const c=await browser.newContext({viewport:{width:1440,height:1000}});
       const login=await c.request.post(base+"/api/auth/sign-in/username",{headers:{Origin:base},data:{username:member.username,password}});

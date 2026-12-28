@@ -1,7 +1,8 @@
+import {constructionArtworkPin,reviseConstructionArtwork} from "./artwork-construction-update";
 import {strict as assert} from "node:assert";
 import {test} from "node:test";
 import {emptyMap,mapDocument,validTile} from "./map-document";
-import {alignTacticalImage,calibration,convert,gridAddress,gridPoint,measure,snapPoint,standardGrid} from "./map-grid";
+import {alignTacticalImage,calibration,convert,gridAddress,gridPoint,gridSegments,measure,snapPoint,standardGrid} from "./map-grid";
 import {imageBudget,moveImage,newImagePlane,projectImages,setImages} from "./map-images";
 import {portableConstruction,instantiateTemplate,constructionDefinition} from "./map-construction-library";
 import {resizeMap} from "./map-operations";
@@ -89,4 +90,43 @@ test("image templates omit protected sources and allocate fresh independent iden
  assert.notEqual(copy.document.images![0].id,p.id);
  copy.document.images![0].x=23;
  assert.equal(def.document.images![0].x,0);
+});
+
+test("editing an illustrated template preserves the image source dimensions and previous edition",()=>{
+ const doc=emptyMap(crypto.randomUUID()),art=source();
+ const plane=newImagePlane(doc,art,true);
+ const transfer=portableConstruction(setImages(doc,[plane],art),{},"template");
+ const def=constructionDefinition.parse({...transfer,kind:"template",id:crypto.randomUUID(),version:1,name:"Coast",description:"",genres:[],creator:"Artist",source:"Owned",terms:"Owned",display:true,modify:true,recipients:false,export:true});
+ const base=artworkPackage.parse({format:"serrian-artwork-package",version:2,collection:{id:crypto.randomUUID(),version:1,name:"Coast",description:"",genres:[],tags:[]},constructions:[def],assets:[art],dependencies:[]});
+ assert.deepEqual(constructionArtworkPin(art),def.document.artwork.find(a=>a.id===art.id));
+ const previous=structuredClone(base);
+ const draft={...base,collection:{...base.collection,version:2}};
+ const revised=reviseConstructionArtwork(draft,base,{...art,name:"New image credit"});
+ const edition=artworkPackage.parse(revised);
+ assert.equal(edition.version,2);
+ const pin=edition.constructions[0].document.artwork.find(a=>a.id===art.id)!;
+ assert.equal(pin.version,2);
+ assert.deepEqual(pin.image,{width:4096,height:2048});
+ assert.deepEqual(edition.constructions[0].document.images,transfer.document.images);
+ assert.deepEqual(previous,base);
+});
+
+test("both hex orientations clip partial sides to the visible map and export area",()=>{
+ const area={x0:10,y0:5,x1:35,y1:41};
+ for(const shape of ["pointy","flat"] as const){
+  const g={...standardGrid,shape,spacing:5/3,x:.35,y:-.27};
+  const edges=new Set<string>();
+  let fullSides=0;
+  gridSegments(g,area,16,(x,y,x2,y2)=>{
+   for(const [u,v] of [[x,y],[x2,y2]]){
+    assert.ok(u>=area.x0-1e-9&&u<=area.x1+1e-9&&v>=area.y0-1e-9&&v<=area.y1+1e-9);
+    for(const [edge,bound] of Object.entries(area)){
+     if(Math.abs((edge.startsWith("x")?u:v)-bound)<1e-9)edges.add(edge);
+    }
+   }
+   if(Math.abs(Math.hypot(x-x2,y-y2)-g.spacing/Math.sqrt(3))<1e-9)fullSides++;
+  });
+  assert.equal(edges.size,4);assert.ok(fullSides>100);
+  gridSegments(g,area,1,()=>assert.fail("Distant grid lines must stay suppressed"));
+ }
 });

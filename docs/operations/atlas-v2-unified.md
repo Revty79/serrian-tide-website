@@ -16,6 +16,12 @@ This is an implementation and validation record. Publication, release eligibilit
 10. Use a template lists authorized construction collections. Choose a template, give the copy a name and create it. Edits affect only the new map. Missing or archived artwork, unavailable families or insufficient rights can prevent new use. Obtain the required version from its creator. A kit contains objects and geographic arrangements. Use a template for a complete image layout.
 11. Save before Export or print map. Check audience, area and layer choices. A player-safe output excludes protected content. Only authorized G.O.D. referee detail exports can include gameplay markings. Choose PNG for transparency. The SVG includes a flattened map. PDF tiled cell sizes use native tactical cells. Check a proof sheet at actual size before printing a large job.
 
+## Save and revise an illustrated template
+
+Start with a single illustration you own. In the saved map, expand Save reusable construction and choose Export map template. Open My artwork & tilesets. In Manage collection, choose the collection that already contains your image. Under Reusable kits and map templates, use Add Atlas construction to select the exported file. Name the template, record its creator and terms, choose the rights you can grant, validate the preview and import the collection. Return to Create a map, choose Use a template and select that collection. Give the copy its own name. The saved original stays independent.
+
+Every custom source needs to belong to the same package at its exact version. The template file carries a layout, without source bytes. The private quick uploader makes an individual collection per upload. For multiple separately uploaded sources, prepare a compatible collection before sharing a template. Protected or hidden images are excluded. Template transfer omits private World links and does not transfer gameplay properties. Use a separate copy without cell mechanics for a template. To revise the collection, choose Prepare collection update and check the exact versions in the new preview. Existing maps retain their old pins.
+
 ## Recovery and operating limits
 
 - Keep the original file. A failed upload leaves the map untouched. Retry the import or choose the saved version under Choose from my library. Existing pending previews, storage reservations and artwork recovery rules apply. If a working image is missing, check access and use Retry map images. A missing or corrupt original needs the existing paired recovery procedure.
@@ -33,16 +39,17 @@ The owner exercises use isolated databases and authenticated browser accounts. F
 | Exercise | Evidence acquired | Remaining review |
 | --- | --- | --- |
 | 1. Illustrated world | JPEG, three named markers, native route, transformed translucent PNG, layer order, save, reload and independent coordinates | Owner visual review |
-| 2. Battle map | WebP grid, hidden five-foot snapping, unchanged three-foot cells, wall, doorway and difficult terrain with no tile runs | Additional physical-device grid alignment |
+| 2. Battle map | WebP grid, measured five-foot interval while hidden, both hex orientations, unchanged three-foot cells, wall, doorway and difficult terrain with no tile runs | Additional physical-device grid alignment |
 | 3. Native map | Paint, named structure, object, image, opacity, lock, undo, redo and reopen | Owner artwork review |
-| 4. Distance | Actual camera picks, 150 mi and 241.4016 km, save and reload, mathematical subcell and independent-axis tests | Manual repeat after changing camera and browser magnification |
+| 4. Distance | Actual camera picks, 150 mi and 241.4016 km through zoom and pan, preserved scale after reload, mathematical subcell and independent-axis tests | Cross-device pointing and browser magnification |
 | 5. Connected maps | World, region, settlement, building, upper floor and underground through existing parent links. Return traversal and scale checks | Owner review of real record associations |
 | 6. Permissions | Pending and accepted invitations, separate editor and ordinary viewer, protected image omission, direct preview, metadata, working bytes, revision refusal and read contract | Existing publication and shared artwork policies still apply |
 | 7. Compatibility | Old-format native, database, transition, construction, connection, structure, continuity and portable-artwork regression fixtures | Exact-source release qualification required |
+| Library editions | Imported a private image template through My artwork & tilesets, created an independently editable copy via the chooser, revised the source, verified the new version and preserved both earlier maps | Owner review of the intended distribution rights |
 | 8. Failure | Missing working image and retry, invalid and excessive input, failed upload, replacement, lost acknowledgement, retained draft, changed revision warning, identical retry and one database revision | Real remote storage faults remain operational cases |
-| 9. Output | Mixed PNG registration and alpha sampled, rendered PDF visually checked against the map | Physical print and owner acceptance |
+| 9. Output | Mixed PNG registration and alpha sampled, protected and player pixel comparison, rendered PDF visually checked against the map | Physical print and owner acceptance |
 
-Use `node --conditions=react-server --import tsx scripts/atlas-v2-unified-browser.test.ts` with the existing owned runtime. Also run it with `--mixed` and `--failures`. Run these one at a time. The renderer benchmark uses `node --import tsx scripts/atlas-v2-renderer-browser.ts --unified`. Local evidence under `artifacts/atlas-v2/unified` is ignored and contains no owner maps. Earlier failed attempts are retained separately.
+Use `node --conditions=react-server --import tsx scripts/atlas-v2-unified-browser.test.ts` with the existing owned runtime. Also run it with `--mixed`, `--failures` and `--templates`. Run these one at a time. The template test revises a private illustration and confirms that the source and the copy retain the earlier version. Hex lines use segment clipping at both map and export boundaries. The renderer benchmark uses `node --import tsx scripts/atlas-v2-renderer-browser.ts --unified`. Local evidence under `artifacts/atlas-v2/unified` is ignored and contains no owner maps. Earlier failed attempts are retained separately.
 
 ## Performance observations
 

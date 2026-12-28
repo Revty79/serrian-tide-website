@@ -1,6 +1,6 @@
 "use client";
 import {mapDocument} from "@/features/map-rendering/map-document";
-import {reviseConstructionArtwork} from "@/features/map-rendering/artwork-construction-update";
+import {constructionArtworkPin,reviseConstructionArtwork} from "@/features/map-rendering/artwork-construction-update";
 import {constructionTransfer,type ConstructionDefinition} from "@/features/map-rendering/map-construction-library";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {ZodError} from "zod";
@@ -155,7 +155,7 @@ export function ArtworkManager({actorId,official=false,canManage=true,privateSpr
   if(manifest?.version!==2||file.size>2*1024*1024)throw Error("Choose a bounded Atlas construction transfer for this draft.");const transfer=constructionTransfer.parse(JSON.parse(await file.text())),current=manifest.constructions[index];if(current.kind!==transfer.kind)throw Error("Keep the construction kind or add a separate new definition.");
   const changes=transfer.document.artwork.filter(a=>a.id!=="starter"&&manifest.assets.some(p=>p.id===a.id&&(p.version!==a.version||p.slicing.framePixels!==a.framePixels||p.slicing.columns!==a.columns||p.slicing.rows!==a.rows)));
   if(changes.length&&!window.confirm("Use this collection draft's reviewed artwork versions in the new arrangement? Previous map instances retain their original exact versions. Review the changed frames and footprints before publishing."))return;
-  const document=mapDocument.parse({...transfer.document,artwork:transfer.document.artwork.map(a=>{const p=manifest.assets.find(p=>p.id===a.id);return p?{id:a.id,version:p.version,framePixels:p.slicing.framePixels,columns:p.slicing.columns,rows:p.slicing.rows}:a;})}),prior=updateBase?.version===2?updateBase.constructions.find(d=>d.id===current.id):undefined;
+  const document=mapDocument.parse({...transfer.document,artwork:transfer.document.artwork.map(a=>{const p=manifest.assets.find(p=>p.id===a.id);return p?constructionArtworkPin(p):a;})}),prior=updateBase?.version===2?updateBase.constructions.find(d=>d.id===current.id):undefined;
   editConstruction(index,{version:Math.max(current.version,(prior?.version??0)+1),document,bodies:transfer.bodies});setNotice("New arrangement loaded into this draft definition. Its stable ID and historical versions are retained. Validate and review before publication.");
  }
  async function commit(){if(!preview||!manifest)return;const needsReview=!preview.stage?.importOriginal;const r=await artworkApi<{id:string;repeated:boolean}>(actorId,"/api/artwork/collections","POST",{action:"commit",requestId:crypto.randomUUID(),previewId:preview.id,manifest:artworkPackage.parse(manifest)});await refresh();await select(r.id);setFile(undefined);setNotice(r.repeated?"This exact collection version was already imported.":"Collection imported. "+(official?"Review the license before publishing.":needsReview?"Review the rights for this edition before using it in Atlas.":manifest.version===3?"You can find these sprites in the appearance library.":"You can find your artwork in the Atlas library."));}
