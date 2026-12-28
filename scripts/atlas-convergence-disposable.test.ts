@@ -20,7 +20,11 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 assert.ok(["C", "D", "E", "F"].includes(stage));
 const production = stage === "F";
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
-const out = path.resolve("artifacts/atlas-convergence-restoration", stage);
+// Keep the rebuild baseline separate from the historical restoration evidence
+// and the runtime used by the independent Atlas V2 browser fixtures.
+const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
+const evidence = path.resolve(rebuild ? "artifacts/phase0-convergence/tabletop-p1" : "artifacts/atlas-convergence-restoration");
+const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
   const listener = createServer();
@@ -36,7 +40,7 @@ async function main() {
   const base = `http://127.0.0.1:${appPort}`, databaseUrl = `postgresql://postgres@127.0.0.1:${dbPort}/serrian_combat_completion_dev`;
   const pgBin = process.env.SERRIAN_TEST_POSTGRES_BIN ?? "C:/Program Files/PostgreSQL/18/bin";
   const executable = (name: string) => path.join(pgBin, `${name}${process.platform === "win32" ? ".exe" : ""}`);
-  const cacheFile = path.resolve("artifacts/atlas-convergence-restoration/runtime-cache.json");
+  const cacheFile = path.join(evidence, "runtime-cache.json");
   let checkout = path.join(root, "runtime");
   try {
     const previous = JSON.parse(await readFile(cacheFile, "utf8"));
@@ -44,6 +48,7 @@ async function main() {
   } catch { /* First owned runtime; never reuse owner .next or environment. */ }
   assert.ok(path.resolve(checkout).startsWith(path.resolve(tmpdir(), "serrian-atlas-convergence-")) && path.basename(checkout) === "runtime");
   await mkdir(checkout, { recursive: true });
+  for(const name of [".env",".env.local",".env.development",".env.development.local",".env.production",".env.production.local"])assert.ok(!existsSync(path.join(checkout,name)),"Refuse inherited application environment");
   const source = createHash("sha256");
   const inputs = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "scripts", "drizzle", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).sort();
   for (const file of inputs) {
@@ -61,7 +66,7 @@ async function main() {
     await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); source.update(file + "\0").update(bytes);
   }
   await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
-  const sourceSha256 = source.digest("hex"), dist = production ? ".next-restoration-production" : ".next-restoration-development";
+  const sourceSha256 = source.digest("hex"), dist = production ? (rebuild ? ".next" : ".next-restoration-production") : ".next-restoration-development";
   await writeFile(path.join(out, "owned-environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, sourceSha256 }, null, 2));
   const environment: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: production ? "production" : "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "restoration-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
   delete environment.NODE_TEST_CONTEXT; delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
@@ -115,7 +120,21 @@ async function main() {
     await writeFile(path.join(out, "environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, fixture, retained, worldId, sourceSha256 }, null, 2));
     if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) { const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"); await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]); }
     await writeFile(cacheFile, JSON.stringify({ checkout, packageLockSha256: createHash("sha256").update(await readFile("package-lock.json")).digest("hex") }));
-    if (production && !reuseProduction) await execute(["node_modules/next/dist/bin/next", "build"]);
+    if (production && !reuseProduction) {
+      if (rebuild) {
+        // Exercise the three required production phases from ops/build-website.mjs
+        // in our owned checkout. There is no release identity for a test build.
+        environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS = "1";
+        environment.SERRIAN_BUILD_CPUS = "1";
+        environment.NODE_OPTIONS = "--max-old-space-size=3328";
+        await execute(["node_modules/next/dist/bin/next", "build"]);
+        await execute(["node_modules/next/dist/bin/next", "typegen"]);
+        await execute(["node_modules/typescript/bin/tsc", "--project", "tsconfig.website.json", "--noEmit", "--incremental", "false"]);
+        delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
+        delete environment.SERRIAN_BUILD_CPUS;
+        delete environment.NODE_OPTIONS;
+      } else await execute(["node_modules/next/dist/bin/next", "build"]);
+    }
     if (reuseProduction) assert.ok((await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim(),"Missing verified production build");
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", production ? "start" : "dev", "--hostname", "127.0.0.1", "--port", String(appPort)], { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
     const deadline = Date.now() + 180_000;

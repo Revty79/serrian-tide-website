@@ -1,5 +1,7 @@
 # Serrian Tide Website
 
+[Tabletop rebuild · Pass 1 audit, architecture and regression baseline](docs/architecture/tabletop-rebuild/README.md)
+
 The web edition of **Serrian Tide**, converted from the STSTandAlone desktop application into a shared Next.js/PostgreSQL application.
 
 The conversion keeps STSTandAlone as the mechanical reference while using the visual language established by this website and StFinal.

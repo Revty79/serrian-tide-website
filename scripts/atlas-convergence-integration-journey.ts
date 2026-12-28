@@ -115,7 +115,7 @@ export async function integrationJourney(h:RestorationHarness, resumeWorlds = fa
   const created=await owner.request.post(base+"/api/worlds",{headers:{Origin:base},data:{name:"Empty mapless recovery World"}});assert.equal(created.status(),200,await created.text());
   const emptyId=(await created.json()).id;
   await god.goto(`${base}/worlds/${emptyId}?tab=overview`);await god.getByRole("navigation",{name:"World workspace",exact:true}).waitFor();
-  await god.goto(`${base}/worlds/${emptyId}?tab=atlas&terrainMap=absent-before-restoration&townMap=absent`);await god.getByRole("region",{name:"Atlas Coming Soon",exact:true}).waitFor();
+  await god.goto(`${base}/worlds/${emptyId}?tab=atlas&terrainMap=absent-before-restoration&townMap=absent`);await god.getByRole("region",{name:"Atlas V2 mapmaker",exact:true}).waitFor();
   assert.equal(Number((await pool.query("SELECT count(*) n FROM world_terrain WHERE world_id=$1",[emptyId])).rows[0].n),0);
   h.complete("real World owner/viewer/editor/outsider authorization, server-side retired mutations, World creation and missing-map bookmarks without Earth or replacement geometry");
 

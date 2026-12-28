@@ -39,9 +39,10 @@ export async function preparationJourney(h: RestorationHarness) {
   try {
     for (const suffix of ["?tab=atlas&terrainMap=missing&townMapCreate=missing&interiorFloor=missing", "/atlas/old/town?editMap=missing", "?tab=maps&atlasState=missing&atlasVersion=missing"]) {
       await page.goto(`${base}/worlds/${worldId}${suffix}`);
-      await page.getByRole("region", { name: "Atlas Coming Soon", exact: true }).waitFor();
+      await page.getByRole("region", { name: "Atlas V2 mapmaker", exact: true }).waitFor();
       assert.equal(await page.getByRole("application", { name: /terrain|map canvas/i }).count(), 0);
-      await page.getByRole("link", { name: "Back to World", exact: true }).first().click();
+      await page.getByRole("navigation", { name: "World workspace", exact: true }).getByRole("button", { name: "Overview", exact: true }).click();
+      await page.getByRole("region", { name: "Atlas V2 mapmaker", exact: true }).waitFor({state:"hidden"});
       await page.getByRole("navigation", { name: "World workspace", exact: true }).waitFor();
     }
     for (const tail of ["terrain", "terrain/transfers", "terrain/hierarchy", "town-maps", "building-floors", "underground", "crafts", "assets", "templates", "atlas-history", "history?historicalAtlas=malformed-old-client"]) {
@@ -51,7 +52,7 @@ export async function preparationJourney(h: RestorationHarness) {
     for (const action of ["place-new", "place", "remove"]) assert.equal((await god.request.post(`${base}/api/worlds/${worldId}/towns`, { headers: { Origin: base }, data: { action } })).status(), 410);
     assert.equal((await god.request.get(`${base}/api/worlds/${worldId}`)).status(), 200);
     assert.equal((await god.request.get(`${base}/api/worlds/${worldId}/terrain`)).status(), 200);
-    h.complete("real Atlas placeholders, nested/native bookmarks, stale authoring/historical/Town-placement refusals and retained World readers");
+    h.complete("current Atlas V2 entry, nested/native bookmarks, stale authoring/historical/Town-placement refusals and retained World readers");
 
     const prepare = `${base}/convergence/god/prepare?campaign=${f.campaignId}`;
     await page.goto(prepare); await page.getByRole("heading", { name: "Prepare", exact: true }).waitFor(); await hydrated(page);

@@ -59,7 +59,7 @@ test("create/edit/reload, exact server allocation/XP enforcement, historical pre
   await pool.query(`insert into "user" (id,name,email,email_verified,created_at,updated_at) values ('skill-owner','Owner','skill-owner@test.invalid',true,now(),now()),('skill-player','Player','skill-player@test.invalid',true,now(),now())`);
   await pool.query("insert into user_role(user_id,role) values ('skill-owner','god'),('skill-owner','player'),('skill-player','player')");
   const ids = [];
-  for (let tier = 1; tier <= 5; tier++) ids.push((await pool.query("insert into skill(name,classification,tier,primary_attribute,definition) values($1,'standard',$2,'INT','Disposable recursive branch') returning id", [`Campaign depth ${tier}`, tier])).rows[0].id);
+  for (let tier = 1; tier <= 5; tier++) ids.push((await pool.query("insert into skill(name,classification,tier,primary_attribute,definition,created_by_user_id) values($1,'standard',$2,'INT','Disposable recursive branch','skill-owner') returning id", [`Campaign depth ${tier}`, tier])).rows[0].id);
   for (let i = 1; i < ids.length; i++) await pool.query("insert into skill_relationship(skill_id,related_skill_id,relationship_type) values($1,$2,'parent')", [ids[i], ids[i - 1]]);
   const excluded = [{ skillId: ids[1], pathKey: ids.slice(0, 2).join(">") }];
   async function create(name, exclusions) {
@@ -103,16 +103,16 @@ test("create/edit/reload, exact server allocation/XP enforcement, historical pre
   draft = characterAggregateToDraft(character);
   draft.skillAllocations.pop();
   await assert.rejects(characters.saveCharacter(characterId, draft, false, true), /preserved/);
-  const newSkill = (await pool.query("insert into skill(name,classification,tier,primary_attribute,definition) values('New default Skill','standard',1,'INT','') returning id")).rows[0].id;
+  const newSkill = (await pool.query("insert into skill(name,classification,tier,primary_attribute,definition,created_by_user_id) values('New default Skill','standard',1,'INT','','skill-owner') returning id")).rows[0].id;
   assert.equal(await db.transaction(async tx => (await service.loadCampaignSkillAccessInTransaction(tx, campaignId)).access.resolve(String(newSkill)).allowed), true);
-  const raceId = (await pool.query("insert into races(name) values('Restricted grant Race') returning id")).rows[0].id;
+  const raceId = (await pool.query("insert into races(name,created_by_user_id) values('Restricted grant Race','skill-owner') returning id")).rows[0].id;
   await pool.query("insert into race_skill_links(race_id,skill_id,link_type,value) values($1,$2,'bonus',5)", [raceId, ids[1]]);
   await pool.query("insert into campaign_race(campaign_id,race_id) values($1,$2)", [campaignId, raceId]);
   await pool.query("insert into campaign_allowed_race(campaign_id,race_id) values($1,$2)", [campaignId, raceId]);
   const raceCharacter = await characters.createCharacterForPlayer(campaignId, "skill-player");
   const raceDraft = characterAggregateToDraft(raceCharacter); raceDraft.profile.raceId = raceId;
   await assert.rejects(characters.saveCharacter(raceCharacter.character.id, raceDraft, false, true), /grant/);
-  const creatureId = (await pool.query("insert into creatures(canonical_id,canonical_name,size) values('CAMPAIGN-GRANT','Restricted grant Creature','Medium') returning id")).rows[0].id;
+  const creatureId = (await pool.query("insert into creatures(canonical_id,canonical_name,size,created_by_user_id) values('CAMPAIGN-GRANT','Restricted grant Creature','Medium','skill-owner') returning id")).rows[0].id;
   await pool.query("insert into creature_skill_links(creature_id,skill_id,rank) values($1,$2,'5')", [creatureId, ids[1]]);
   await assert.rejects(db.transaction(async tx => {
     const template = await constructor.readCreatureNpcTemplateInTransaction(tx, creatureId);
