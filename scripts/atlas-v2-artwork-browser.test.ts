@@ -60,11 +60,19 @@ async function main(){
     page.once("dialog",dialog=>{void dialog.accept();});await page.getByRole("button",{name:"Review license and publish",exact:true}).click();await page.getByRole("status").filter({hasText:"Published."}).waitFor();
     const first=(await fixture.pool.query("select c.id,v.manifest from artwork_collection c join artwork_collection_version v on v.collection_id=c.id and v.version=1 where c.owner_id='art-admin'")).rows[0],asset=first.manifest.assets[0];
     assert.deepEqual(first.manifest.collection.genres,["fantasy","modern","science-fiction"]);
-    await map.goto(`${base}/worlds/${worldId}?tab=atlas`);await map.getByText("You are editing",{exact:true}).waitFor();await map.getByText("Create a map",{exact:true}).click();await map.getByLabel("New map name",{exact:true}).fill("Portable artwork village");await map.getByLabel("Map type",{exact:true}).selectOption("tactical");await map.getByRole("button",{name:"Create map",exact:true}).click();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 1$/}).waitFor();
+    await map.goto(`${base}/worlds/${worldId}?tab=atlas`);await map.getByText("You are editing",{exact:true}).waitFor();await map.getByText("Create a map",{exact:true}).click();await map.getByLabel("New map name",{exact:true}).fill("Portable artwork village");await map.getByLabel("Map type",{exact:true}).selectOption("tactical");
+    // Keep the original 64-square village and its gate at column 44. The
+    // recommended 40-square encounter is a separate creation scenario.
+    for(const field of ["Width in cells","Height in cells"]){
+      const size=map.getByLabel(field,{exact:true});
+      assert.equal(await size.inputValue(),"40");
+      await size.fill("64");
+    }
+    await map.getByRole("button",{name:"Create map",exact:true}).click();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 1$/}).waitFor();
     await map.locator("summary").filter({hasText:/^Artwork library$/u}).click();await map.getByRole("button",{name:"Refresh artwork",exact:true}).click();await map.getByLabel("Artwork collection",{exact:true}).selectOption(first.id);await map.getByRole("button",{name:/^Owned native tree .*v1$/}).click();await map.getByRole("button",{name:"Portable tree",exact:true}).waitFor();
     await map.getByRole("button",{name:"object",exact:true}).click();const canvas=map.locator("canvas");await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox();assert.ok(box);await canvas.click({position:{x:box.width*.5,y:box.height*.6}});
     await map.getByRole("button",{name:"Save map",exact:true}).click();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 2$/}).waitFor();
-    const saved=(await fixture.pool.query("select id,document from world_pixel_map where world_id=$1",[worldId])).rows[0];assert.ok(saved.document.artwork.some((a:{id:string;version:number})=>a.id===asset.id&&a.version===1));assert.equal(saved.document.objects[0].tile.artwork,asset.id);assert.equal(saved.document.objects[0].width,2);assert.equal(saved.document.objects[0].height,3);assert.equal(saved.document.objects[0].anchorY,1);assert.deepEqual(saved.document.calibration,{unit:"ft",x:3,y:3});
+    const saved=(await fixture.pool.query("select id,document from world_pixel_map where world_id=$1",[worldId])).rows[0];assert.deepEqual([saved.document.width,saved.document.height],[64,64]);assert.ok(saved.document.artwork.some((a:{id:string;version:number})=>a.id===asset.id&&a.version===1));assert.equal(saved.document.objects[0].tile.artwork,asset.id);assert.equal(saved.document.objects[0].width,2);assert.equal(saved.document.objects[0].height,3);assert.equal(saved.document.objects[0].anchorY,1);assert.deepEqual(saved.document.calibration,{unit:"ft",x:3,y:3});
     await map.screenshot({path:"artifacts/atlas-v2/pass-2e-native-atlas-use.png",fullPage:true});
     // Native replacement uses a different transparent image with the same slicing.
     const replacement="artifacts/atlas-v2/official-replacement.png";
