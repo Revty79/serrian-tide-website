@@ -17,7 +17,7 @@ test("every family starts sparse, including legacy size profiles",()=>{
   const custom=emptyMap(crypto.randomUUID(),family,bounds.width,bounds.height);
   assert.equal(custom.width,bounds.width);
  }
- assert.deepEqual(recommendedSize("world"),[2048,1024]);
- assert.deepEqual(recommendedSize("tactical"),[40,40]);
- assert.deepEqual(recommendedSize("underground"),[128,128]);
+ assert.deepEqual(recommendedSize("world"),[512,256]);
+ assert.deepEqual(recommendedSize("tactical"),[40,30]);
+ assert.deepEqual(recommendedSize("underground"),[128,96]);
 });

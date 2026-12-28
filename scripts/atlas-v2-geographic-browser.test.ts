@@ -5,7 +5,7 @@ import type { Page } from "playwright-core";
 import sharp from "sharp";
 import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
-import { chooseTile, clickCell, createMap, ready, saveMap } from "./atlas-v2-native-map-actions";
+import { chooseTile, clickCell, createMap, expandLargeWorld, ready, saveMap } from "./atlas-v2-native-map-actions";
 import { bundledArtwork } from "../src/features/map-rendering/bundled-artwork";
 import type { MapDocument } from "../src/features/map-rendering/map-document";
 
@@ -119,7 +119,9 @@ async function main(){
         assert.equal((await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}})).status(),200);
         await page.goto(`${base}/worlds/${worldId}?tab=atlas`);
         await page.getByText("You are editing",{exact:true}).waitFor();
-        await createMap(page,worldMap,"world","5",undefined,[8192,4608]);
+        await createMap(page,worldMap,"world","5",undefined,[1024,512]);
+        page.once("dialog",dialog=>{assert.match(dialog.message(),/8192 by 4608/);void dialog.accept();});
+        await expandLargeWorld(page,8192,4608);
         await page.getByRole("button",{name:"Full Screen",exact:true}).click();
         await fit(page);
         assert.equal(await page.getByLabel("Map style",{exact:true}).inputValue(),"illustrated");

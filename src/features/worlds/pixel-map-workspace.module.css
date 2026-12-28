@@ -133,3 +133,5 @@
 }
 
 .placementStatus { position: absolute; top: .5rem; left: .5rem; max-width: calc(100% - 1rem); z-index: 5; pointer-events: none; margin: 0; border-radius: .4rem; padding: .35rem .5rem; background: var(--st-surface); color: var(--st-text); font-size: .85rem; }
+
+.commands select { width:auto; max-width:7rem; min-height:2.5rem; padding-inline:.45rem; }

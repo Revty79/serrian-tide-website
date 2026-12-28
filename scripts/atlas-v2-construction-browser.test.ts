@@ -1,3 +1,4 @@
+import {expandLargeWorld,saveMap} from "./atlas-v2-native-map-actions";
 import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
 import {hashPassword} from "better-auth/crypto";
@@ -16,7 +17,8 @@ await withAtlasV2Database(async fixture=>{
   const context=await browser.newContext({viewport:{width:1800,height:1150}}),page=await context.newPage(),errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>void d.accept());
   try{
    assert.equal((await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}})).status(),200);await page.goto(`${base}/worlds/${worldId}?tab=atlas`);await page.getByText("You are editing",{exact:true}).waitFor();
-   await page.getByText("Create a map",{exact:true}).click();await page.getByLabel("New map name",{exact:true}).fill("Asterra · native planet");await page.getByLabel("Map type",{exact:true}).selectOption("world");await page.getByLabel("Width in cells",{exact:true}).fill("32768");await page.getByLabel("Height in cells",{exact:true}).fill("16384");await page.getByLabel("Starting terrain",{exact:true}).selectOption("5");await page.getByLabel("Physical units",{exact:true}).selectOption("m");await page.getByLabel(/Independent axes/).check();await page.getByLabel("Physical width",{exact:true}).fill("40000000");await page.getByLabel("Physical height",{exact:true}).fill("19000000");await page.getByLabel("Wrap east/west",{exact:true}).check();await page.getByRole("button",{name:"Create map",exact:true}).click();await ready(page);
+   await page.getByText("Create a map",{exact:true}).click();await page.getByLabel("New map name",{exact:true}).fill("Asterra · native planet");await page.getByLabel("Map type",{exact:true}).selectOption("world");await page.getByLabel("Width in cells",{exact:true}).fill("1024");await page.getByLabel("Height in cells",{exact:true}).fill("512");await page.getByLabel("Starting terrain",{exact:true}).selectOption("5");await page.getByLabel("Physical units",{exact:true}).selectOption("m");await page.getByLabel(/Independent axes/).check();await page.getByLabel("Physical width",{exact:true}).fill("1250000");await page.getByLabel("Physical height",{exact:true}).fill("593750");await page.getByLabel("Wrap east/west",{exact:true}).check();await page.getByRole("button",{name:"Create map",exact:true}).click();await ready(page);
+   await expandLargeWorld(page);await saveMap(page);
    console.log("Native create complete");const mapId=await page.getByLabel("Open map",{exact:true}).inputValue(),canvas=page.locator("canvas");await page.getByRole("button",{name:"Full Screen",exact:true}).click();await ready(page);
    async function screenPoint(x:number,y:number) {
     return canvas.evaluate((element,point)=>{
@@ -54,7 +56,8 @@ await withAtlasV2Database(async fixture=>{
    await brush.click();
    await page.getByRole("region",{name:"Review map edit",exact:true}).waitFor({ state: "hidden" });
    assert.equal(await brush.getAttribute("aria-pressed"),"true");
-   await page.getByRole("status").filter({hasText:"Saved · revision 1"}).first().waitFor();
+   await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
+
    await page.getByRole("searchbox",{name:"Search all built-in artwork",exact:true}).fill("");
    await page.getByText("Built-in starter artwork",{exact:true}).click();
    await page.getByLabel("Find tiles",{exact:true}).fill("Shallow water");await water.click();
@@ -119,7 +122,7 @@ await withAtlasV2Database(async fixture=>{
    await page.getByRole("button",{name:"Remove last point",exact:true}).click();
    await page.getByLabel("Add points only",{exact:true}).uncheck();
    await page.getByRole("button",{name:"Exit Full Screen",exact:true}).click();await page.getByText(/^2 points placed\./).waitFor();await page.waitForTimeout(400);await page.reload();await ready(page);await page.getByRole("button",{name:/^Recover draft /}).first().click();await page.getByText(/^2 points placed\./).waitFor();await page.getByRole("button",{name:"Cancel outline",exact:true}).click();
-   await page.getByRole("button",{name:"Full Screen",exact:true}).click();await ready(page);await page.getByRole("button",{name:"Fit map",exact:true}).click();await page.getByLabel("Geographic feature",{exact:true}).selectOption(land);await page.getByLabel("Feature name",{exact:true}).fill("Veyra continent");await page.getByRole("button",{name:"Save changes",exact:true}).click();await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();await ready(page);
+   await page.getByRole("button",{name:"Full Screen",exact:true}).click();await ready(page);await page.getByRole("button",{name:"Fit map",exact:true}).click();await page.getByLabel("Geographic feature",{exact:true}).selectOption(land);await page.getByLabel("Feature name",{exact:true}).fill("Veyra continent");await page.getByRole("button",{name:"Save changes",exact:true}).click();await page.getByRole("status").filter({hasText:"Saved · revision 3"}).first().waitFor();await ready(page);
    const record=(await fixture.pool.query("select document from world_pixel_map where id=$1",[mapId])).rows[0].document;assert.equal(record.width,32768);assert.equal(record.height,16384);assert.equal(record.wrapEastWest,true);assert.equal(record.calibration.x,40000000/32768);assert.equal(record.calibration.y,19000000/16384);assert.equal(Object.keys(record.chunks).length,1);const overlay=(await fixture.pool.query("select body from world_pixel_chunk where hash=$1",[Object.values(record.chunks)[0]])).rows[0].body;assert.equal(overlay.version,2);assert.ok(overlay.runs.some((r:[number,number,{frame:number}])=>r[2].frame===1));assert.equal(record.geography.length,11);assert.equal(record.geography.find((f:{id:string})=>f.id===land).geographyId,geographyId);assert.equal((await fixture.pool.query("select kind,name from world_geography where id=$1",[geographyId])).rows[0].kind,"continent");
    const filledCoast=record.geography.find((f:{id:string})=>f.id===coast);
    assert.equal(filledCoast.kind,"terrain");assert.equal(filledCoast.points.length,shore.length);
@@ -149,7 +152,7 @@ await withAtlasV2Database(async fixture=>{
     await request;
     await page.getByText("Loading map area",{exact:true}).waitFor();
     await brush.click();
-    await page.getByRole("status").filter({hasText:"Saved · revision 2"}).first().waitFor();
+    await page.getByRole("status").filter({hasText:"Saved · revision 3"}).first().waitFor();
     assert.equal(await brush.getAttribute("aria-pressed"),"true");
     assert.equal(await page.getByRole("region",{name:"Review map edit",exact:true}).count(),0);
    } finally {

@@ -41,6 +41,15 @@ export class MapBodyCache {
 }
 
 export type MapCellArea = { x0: number; y0: number; x1: number; y1: number };
+// A single average color per chunk hides small painted islands in a fitted
+// World. Refine the visible area of everyday geographic canvases, using
+// the existing revision-checked windows and LRU. Keep deep maps, large
+// atlases, building plans and dense multi-layer stacks on their summaries.
+export function refineTerrainOverview(doc:Pick<MapDocument,"family"|"width"|"height"|"chunks">){
+ return (doc.family==="world"||doc.family==="continental"||doc.family==="regional")
+   &&Math.max(doc.width,doc.height)<=1024&&doc.width*doc.height<=524288
+   &&Object.keys(doc.chunks).length<=512;
+}
 /** Enumerate only existing chunk references, never the logical grid. */
 export function missingAreaWindows(document: MapDocument, bodies: Readonly<Record<string, MapChunk>>, area: MapCellArea) {
  const groups = new Set<string>();

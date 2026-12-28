@@ -1,3 +1,4 @@
+import { brushRows, BrushSweep, type BrushShape } from "./map-brush";
 import { compressChunk, emptyMap, expandChunk, expandChunkMask, compressOverlayChunk, mapDocument, type MapChunk, type MapDocument, type MapTileValue } from "./map-document";
 import {MapTerrainIndex,type MapConstructionSketch} from "./map-geography";
 import type { MapPoint } from "./model";
@@ -10,6 +11,7 @@ export type MapAutotile={interiorFrame?:number;frames:readonly number[];turns?:r
 export const MAX_EDIT_CELLS = 1024 * 1024;
 const MAX_AUTOTILE_CELLS = MAX_EDIT_CELLS + 8192;
 type PaintProgress = {
+ shape?:BrushShape;
  signal?: AbortSignal;
  onProgress?: (visited: number) => void;
  readFillChunk?: (hash: string, point: MapPoint) => Promise<MapChunk>;
@@ -152,26 +154,31 @@ export async function paintMap(draft: MapDraft, layer: string, tool: PaintTool, 
   mutation.set(layer, x, y, value);
   if (connected) markNeighbors(x, y);
  };
- const brush = (x: number, y: number) => {
-  const offset = Math.floor((size - 1) / 2);
-  for (let yy = y - offset; yy < y - offset + size; yy++) {
-   for (let xx = x - offset; xx < x - offset + size; xx++){
-    if(tool==="reset"){
-     visit();
-     const connected = affected && ruleFor(mutation.get(layer,xx,yy));
-     mutation.reset(layer,xx,yy);
-     if (connected || affected && ruleFor(mutation.get(layer,xx,yy))) markNeighbors(xx,yy);
-    }else set(xx, yy, tool === "erase" ? null : tile);
-   }
-  }
- };
  if (tool === "brush" || tool === "erase" || tool === "reset" || tool === "line") {
   const path = tool === "line" ? [first, last] : points;
-  brush(first.x, first.y);
-  let lastYield = 0;
-  for (let i = 1; i < path.length; i++) {
-   linePoints(path[i - 1], path[i], brush);
-   if (visited - lastYield >= 8192) { await yieldProgress(); lastYield = visited; }
+  const sweep=new BrushSweep(MAX_EDIT_CELLS);
+  let samples=0,lastYield=0;
+  const stamp=(x:number,y:number)=>{
+   if(++samples>MAX_EDIT_CELLS)editLimit();
+   brushRows(draft.document,{x,y},size,progress?.shape??"square",sweep.append);
+  };
+  stamp(first.x,first.y);
+  for(let i=1;i<path.length;i++){
+   if(path[i-1].x===path[i].x&&path[i-1].y===path[i].y)continue;
+   linePoints(path[i-1],path[i],stamp);
+   if((samples-lastYield)*size>=65536){await yieldProgress();lastYield=samples;}
+  }
+  lastYield=0;
+  for(const {y,left,right} of sweep.spans()){
+   for(let x=left;x<=right;x++){
+    if(tool==="reset"){
+     visit();
+     const connected = affected && ruleFor(mutation.get(layer,x,y));
+     mutation.reset(layer,x,y);
+     if (connected || affected && ruleFor(mutation.get(layer,x,y))) markNeighbors(x,y);
+    }else set(x,y,tool==="erase"?null:tile);
+   }
+   if(visited-lastYield>=8192){await yieldProgress();lastYield=visited;}
   }
  } else if (tool === "rectangle" || tool === "outline") {
   const x0 = Math.max(0, Math.min(first.x, last.x)), y0 = Math.max(0, Math.min(first.y, last.y));

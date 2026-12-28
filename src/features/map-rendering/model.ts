@@ -70,6 +70,7 @@ export type MapSurfaceStats = Readonly<{
   camera: MapCamera; frames: number; lastFrameMs: number;
 }>;
 export interface MapSurface {
+  brushPreview?(tip:import("./map-brush").BrushTip|null):void;
   preview?(object:MapRenderObject|null,invalid?:boolean):void;
   previewTerrainOutline?(points: readonly MapPoint[] | null): void;
   replace(reader: MapRenderReader): Promise<void>;

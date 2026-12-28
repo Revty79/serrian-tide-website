@@ -5,11 +5,24 @@ import type {PackageAsset} from "@/features/map-rendering/artwork-package";
 import {containImage,moveImage,newImagePlane,setImages,type ImagePlane} from "@/features/map-rendering/map-images";
 import {MapImagePicker} from "./map-image-picker";
 
-export function ImagePlacement({map,source,value,onChange}:{map:{width:number;height:number};source:{width:number;height:number};value:ImagePlane;onChange:(value:ImagePlane)=>void}){
+export function ImagePlacement({map,source,value,onChange,preview}:{preview?:string;map:{width:number;height:number};source:{width:number;height:number};value:ImagePlane;onChange:(value:ImagePlane)=>void}){
  const [aspect,setAspect]=useState(true);
  function update(p:Partial<ImagePlane>){onChange({...value,...p});}
  return <div className="space-y-2">
-  <button type="button" className="st-button" onClick={()=>update({...containImage(map,source),angle:0})}>Fit image to map</button>
+  <div className="flex flex-wrap gap-2">
+   <button type="button" className="st-button" onClick={()=>{setAspect(true);update({...containImage(map,source),angle:0});}}>Fit image to map</button>
+   <button type="button" className="st-button" disabled={Math.max(containImage(map,source,true).width,containImage(map,source,true).height)>262144} onClick={()=>{setAspect(true);update({...containImage(map,source,true),angle:0});}}>Fill map and crop</button>
+  </div>
+  <p>Fit keeps the entire picture. Fill clips the edges without changing the original. Open Custom image position and size for precise placement.</p>
+  <svg role="img" aria-label="Image crop preview" className="max-h-28 w-full" viewBox={`0 0 ${map.width} ${map.height}`} preserveAspectRatio="xMidYMid meet" style={{overflow:"hidden"}}>
+   <rect width={map.width} height={map.height} fill="#122334"/>
+   <svg width={map.width} height={map.height} overflow="hidden">
+    <g transform={`translate(${value.x+value.width/2} ${value.y+value.height/2}) rotate(${value.angle}) scale(${value.flipX?-1:1} ${value.flipY?-1:1}) translate(${-value.width/2} ${-value.height/2})`}>
+     {preview?<image href={preview+"&edge=1024&sampling="+value.sampling} width={value.width} height={value.height} preserveAspectRatio="none" opacity={value.opacity}/>:<rect width={value.width} height={value.height} fill="#67bdab"/>}
+    </g>
+   </svg>
+  </svg>
+  {(value.x<0||value.y<0||value.x+value.width>map.width+1e-8||value.y+value.height>map.height+1e-8)&&<p role="status">The map edge clips this placement. {value.angle===0&&<>Visible width {Math.round(Math.max(0,Math.min(map.width,value.x+value.width)-Math.max(0,value.x))*100/value.width)}% · height {Math.round(Math.max(0,Math.min(map.height,value.y+value.height)-Math.max(0,value.y))*100/value.height)}%.</>}</p>}
   <p>{source.width} × {source.height} source pixels · {+value.width.toFixed(4)} × {+value.height.toFixed(4)} cells</p>
   <label>Working detail<select aria-label="Working detail" className="st-control" value={value.detail} onChange={e=>update({detail:Number(e.target.value) as ImagePlane["detail"]})}>
    <option value="1024">Small · 1,024 px</option><option value="2048">Standard · 2,048 px</option><option value="4096">High · 4,096 px</option>
@@ -35,7 +48,7 @@ export function ImagePlacement({map,source,value,onChange}:{map:{width:number;he
  </div>;
 }
 
-export function MapImageLayers({doc,actorId,disabled,apply}:{doc:MapDocument;actorId:string;disabled:boolean;apply:(doc:MapDocument,label:string)=>void}){
+export function MapImageLayers({doc,actorId,disabled,apply,previews}:{previews?:readonly {id:string;url:string}[];doc:MapDocument;actorId:string;disabled:boolean;apply:(doc:MapDocument,label:string)=>void}){
  const [selected,setSelected]=useState(""),[edit,setEdit]=useState<ImagePlane>(),[adding,setAdding]=useState<"add"|"replace">();
  const [error,setError]=useState("");
  const images=doc.images??[],current=images.find(p=>p.id===selected)??images[0];
@@ -84,7 +97,7 @@ export function MapImageLayers({doc,actorId,disabled,apply}:{doc:MapDocument;act
      </div>
      {edit&&edit.id===current.id&&edit.artwork===current.artwork&&<>
       <label>Image layer name<input className="st-control" maxLength={80} value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label>
-      <ImagePlacement map={doc} source={source} value={edit} onChange={setEdit}/>
+      <ImagePlacement preview={previews?.find(p=>p.id===edit.id)?.url} map={doc} source={source} value={edit} onChange={setEdit}/>
       <button type="button" className="st-button is-primary" onClick={()=>patch({...edit,protected:current.protected},"Transform image")}>Apply image changes</button>
       <button type="button" className="st-button" onClick={()=>setEdit(undefined)}>Cancel image changes</button>
      </>}

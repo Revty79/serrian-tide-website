@@ -64,7 +64,7 @@ async function main() {
     await page.getByLabel("New map name",{exact:true}).fill("Workspace village");
     await familyPicker.selectOption("tactical");
     assert.equal(await page.getByLabel("Width in cells",{exact:true}).inputValue(),"40");
-    assert.equal(await page.getByLabel("Height in cells",{exact:true}).inputValue(),"40");
+    assert.equal(await page.getByLabel("Height in cells",{exact:true}).inputValue(),"30");
     // Restore the original 64-square fixture for the four camera-edge stroke checks.
     await page.getByLabel("Width in cells",{exact:true}).fill("64");
     await page.getByLabel("Height in cells",{exact:true}).fill("64");

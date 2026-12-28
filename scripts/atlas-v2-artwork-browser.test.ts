@@ -62,10 +62,10 @@ async function main(){
     assert.deepEqual(first.manifest.collection.genres,["fantasy","modern","science-fiction"]);
     await map.goto(`${base}/worlds/${worldId}?tab=atlas`);await map.getByText("You are editing",{exact:true}).waitFor();await map.getByText("Create a map",{exact:true}).click();await map.getByLabel("New map name",{exact:true}).fill("Portable artwork village");await map.getByLabel("Map type",{exact:true}).selectOption("tactical");
     // Keep the original 64-square village and its gate at column 44. The
-    // recommended 40-square encounter is a separate creation scenario.
+    // recommended 40 by 30 encounter is a separate creation scenario.
     for(const field of ["Width in cells","Height in cells"]){
       const size=map.getByLabel(field,{exact:true});
-      assert.equal(await size.inputValue(),"40");
+      assert.equal(await size.inputValue(),field==="Width in cells"?"40":"30");
       await size.fill("64");
     }
     await map.getByRole("button",{name:"Create map",exact:true}).click();await map.locator("canvas").waitFor();await map.locator("strong[role=status]").filter({hasText:/^Saved.*revision 1$/}).waitFor();

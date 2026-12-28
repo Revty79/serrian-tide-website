@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: Context) {
       return listPixelMapAppearances(userId, worldId, z.uuid().parse(mapId), z.uuid().parse(q.get("timeline")), ordinary);
     }
     if(q.has("entrances")){if(!mapId)throw new WorldError("Choose a map.",400);return getMapTransitions(userId,worldId,z.uuid().parse(mapId),q.get("archived")==="1",ordinary,Number(q.get("offset")??0));}
-    if(q.has("connections")){if(!mapId)throw new WorldError("Choose a map.",400);return pixelMapConnections(userId,worldId,z.uuid().parse(mapId),Number(q.get("offset")??0),ordinary);}
+    if(q.has("connections")){if(!mapId)throw new WorldError("Choose a map.",400);return pixelMapConnections(userId,worldId,z.uuid().parse(mapId),Number(q.get("offset")??0),ordinary,q.get("reviewShift")==="1");}
     if (q.has("history")) {
       if (!mapId || ordinary) throw new WorldError("Map history requires the full authoring view.", 403);
       return pixelMapHistory(userId, worldId, mapId, Number(q.get("offset") ?? 0), Number(q.get("checkpointOffset") ?? 0));

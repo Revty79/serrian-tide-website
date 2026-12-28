@@ -42,7 +42,7 @@ try {
   result.browser = await page.evaluate(() => window.atlasRendererTest.hardware());
   if(unified){
    const cases=[];
-   for(const backend of ["auto","canvas"] as const)for(const [width,height,edge,count] of [[40,40,0,0],[128,128,0,0],[512,512,0,0],[2048,1024,0,0],[4096,2048,0,0],[512,512,1024,1],[2048,1024,2048,2],[4096,2048,4096,1],[2048,1024,4096,8]]){
+   for(const backend of ["auto","canvas"] as const)for(const [width,height,edge,count] of [[128,64,0,0],[256,128,0,0],[512,256,0,0],[1024,512,4096,1],[512,1024,0,0],[256,256,0,0],[357,149,0,0],[40,40,0,0],[128,128,0,0],[512,512,0,0],[2048,1024,0,0],[4096,2048,0,0],[512,512,1024,1],[2048,1024,2048,2],[4096,2048,4096,1],[2048,1024,4096,8]]){
     const open=(n=0)=>page.evaluate(o=>window.atlasRendererTest.unified(o.width,o.height,o.edge,o.count,o.backend,o.n),{width,height,edge,count,backend,n});
     const load=await open();
     const repeated=[];

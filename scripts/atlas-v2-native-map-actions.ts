@@ -49,3 +49,20 @@ export async function saveMap(page: Page, revision = 2) {
   await page.locator("strong[role=status]").filter({ hasText: new RegExp(`^Saved.*revision ${revision}$`) }).waitFor();
   await ready(page);
 }
+
+// Exercise legacy storage and full-resolution editing through native resize.
+// The ordinary new-World form now stops at 1,024 × 512.
+export async function expandLargeWorld(page:Page,width=32768,height=16384) {
+  const section=page.getByText("Map size and resize",{exact:true});
+  if(!await section.isVisible())await page.getByRole("button",{name:"Properties panel",exact:true}).click();
+  await section.click();
+  await page.getByText("Resize map",{exact:true}).click();
+  await page.getByLabel("Proposed width",{exact:true}).fill(String(width));
+  await page.getByLabel("Proposed height",{exact:true}).fill(String(height));
+  await page.getByRole("button",{name:"Review resize",exact:true}).click();
+  await page.getByText(new RegExp("^"+width+"×"+height+" cells")).waitFor({state:"attached"});
+  await page.getByLabel("Brush size",{exact:true}).fill("1");
+  await section.click();
+  await page.getByRole("button",{name:"Fit map",exact:true}).click();
+  await ready(page);
+}

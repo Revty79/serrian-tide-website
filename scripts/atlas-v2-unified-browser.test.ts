@@ -59,6 +59,11 @@ async function main() {
     await label("Map type").selectOption("world");
     await upload("Blue channel",4096,2048);
     await button("Choose another image").waitFor();
+    assert.equal(await label("Width in cells").inputValue(),"512");
+    assert.equal(await label("Height in cells").inputValue(),"256");
+    // Preserve the full 4096 source, the original 2:1 image registration,
+    // distances and export samples using the standard maximum World size.
+    await button("Extra Large World · 1024 × 512").click();
     await label("Physical units").selectOption("m");
     await label("Physical width").fill("2000000");
     await label("Physical height").fill("1000000");
@@ -158,7 +163,14 @@ async function main() {
       await page.getByRole("alert").filter({hasText:"original file is unchanged"}).waitFor();
       await button("Save image to my library").click();await button("Cancel upload").waitFor({state:"hidden"});await button("Edit image").waitFor();
       await button("Edit image").click();await page.locator("summary:visible").filter({hasText:"Custom image position and size"}).first().click();
-      assert.equal(await page.getByRole("spinbutton",{name:"Image height"}).inputValue(),"2048");
+      assert.equal(await page.getByRole("spinbutton",{name:"Image height"}).inputValue(),"1024");
+      await button("Fill map and crop").click();
+      await page.getByRole("status").filter({hasText:/Visible width 100% · height 50%/}).waitFor();
+      assert.equal(await label("Image y").inputValue(),"-256");
+      await page.getByRole("img",{name:"Image crop preview"}).screenshot({path:out+"/square-crop.png"});
+      await button("Fit image to map").click();
+      assert.equal(await label("Image x").inputValue(),"256");
+      assert.equal(await label("Image height").inputValue(),"512");
       await button("Cancel image changes").click();
       const maps=base+"/api/worlds/"+worldId+"/pixel-maps";
       const requests:string[]=[];
@@ -192,10 +204,10 @@ async function main() {
        for(const [x,y]of points)await clickCell(page,x,y);
        await button("Finish outline").click();await label("Feature name").fill(name);await ready(page);
       };
-      await feature("Well","Draw marker","Coast",[[400,300]]);
-      await feature("Well","Draw marker","Hill",[[1000,500]]);
-      await feature("Well","Draw marker","River",[[1400,800]]);
-      await feature("Road isolated","Draw route","Road to coast",[[400,300],[680,412],[1000,500]]);
+      await feature("Well","Draw marker","Coast",[[200,150]]);
+      await feature("Well","Draw marker","Hill",[[500,250]]);
+      await feature("Well","Draw marker","River",[[700,400]]);
+      await feature("Road isolated","Draw route","Road to coast",[[200,150],[340,206],[500,250]]);
       const images=page.locator("summary").filter({hasText:/^Image layers/});
       await images.click();await button("Add image").click();await upload("Headland",1024,512,true);
       await button("Lower image").click();await button("Save map").click();await saved(2);await page.reload();await saved(2);
@@ -205,6 +217,27 @@ async function main() {
       assert.equal(record.images.length,2);assert.equal(record.images[1].at,0);
       await canvas.screenshot({path:out+"/network.png"});
       results.push("Three locations, route, reordered images, save and reopen");
+      // Reuse existing layer controls for a removable tracing reference.
+      if(!await images.evaluate(s=>s.closest("details")!.open))await images.click();
+      await label("Selected image").selectOption(record.images[1].id);
+      await button("Edit image").click();
+      const custom=page.locator("summary:visible").filter({hasText:"Custom image position and size"}).first();
+      if(!await custom.evaluate(s=>s.closest("details")!.open))await custom.click();
+      await label("Image opacity").fill("0.4");await button("Apply image changes").click();
+      await button("Lock image").click();await chooseTile(page,"Grass");await tool("brush");
+      await clickCell(page,490,180);await button("Save map").click();await saved(3);
+      const referenced=await read(world);
+      assert.equal(referenced.images[1].opacity,.4);assert.equal(referenced.images[1].locked,true);
+      assert.ok(Object.keys(referenced.chunks).length>0);
+      await label("Selected image").selectOption(record.images[1].id);
+      await button("Hide image").click();await button("Save map").click();await saved(4);
+      assert.equal((await read(world)).images[1].visible,false);
+      await label("Selected image").selectOption(record.images[1].id);
+      await button("Show image").click();await button("Unlock image").click();await button("Remove image").click();
+      await button("Save map").click();await saved(5);
+      const removed=await read(world);
+      assert.equal(removed.images.length,1);assert.deepEqual(removed.chunks,referenced.chunks);
+      results.push("Lower, fade, lock, paint above, hide and remove a reference without losing native cells");
       const chain=[world];
       for(const [family,name,imported] of [["regional","Inland",false],["settlement","Orchard",true],["building","House",false],["interior","Upper floor",true],["underground","Vault",false]] as const){
        await openSection("Create a map");
@@ -254,7 +287,7 @@ async function main() {
     await upload("Island",1024,512,true);
     await button("Edit image").click();
     await page.locator("summary:visible").filter({hasText:"Custom image position and size"}).first().click();
-    await page.getByRole("spinbutton",{name:"Image width"}).fill("512");await page.getByRole("spinbutton",{name:"Image x"}).fill("540");await page.getByRole("spinbutton",{name:"Image angle"}).fill("15");
+    await page.getByRole("spinbutton",{name:"Image width"}).fill("256");await page.getByRole("spinbutton",{name:"Image x"}).fill("270");await page.getByRole("spinbutton",{name:"Image angle"}).fill("15");
     await button("Apply image changes").click();
     await button("Lower image").click();await button("Raise image").click();
     await label("Protected access only").check();
@@ -264,11 +297,11 @@ async function main() {
     const worldMap=await label("Open map").inputValue();
     const row=(await fixture.pool.query("select document from world_pixel_map where world_id=$1",[worldId])).rows[0];
     assert.equal(row.document.images.length,2);
-    assert.equal(row.document.images[1].angle,15);assert.equal(row.document.images[1].height,256);
+    assert.equal(row.document.images[1].angle,15);assert.equal(row.document.images[1].height,128);
     assert.equal(row.document.images[1].locked,true);
     await canvas.screenshot({path:out+"/mixed-view.png"});
     results.push("World created and exact JPEG and translucent PNG layers saved and reopened");
-    await button("Grass").click();await clickCell(page,1024,512);
+    await button("Grass").click();await clickCell(page,512,256);
     await button("Save map").click();await saved(3);
     const section=(name:string)=>page.locator("summary").filter({hasText:new RegExp("^"+name+"$")});
     await section("Export or print map").click();
@@ -290,11 +323,11 @@ async function main() {
     results.push("PNG visible rotated alpha and registered base colors, PDF download");
     await section("Set scale").click();
     await label("Known measurement").selectOption("distance");
-    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await clickCell(page,220,200);await clickCell(page,610,300);
     await label("Distance units").selectOption("mi");await label("Known distance").fill("150");
     await button("Confirm scale").click();await ready(page);
     await button("Measure distance").click();
-    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await clickCell(page,220,200);await clickCell(page,610,300);
     await page.getByText(/Measured 150 mi/).waitFor();
 
     const camera=async()=>JSON.parse((await page.locator("[data-map-camera]").first().getAttribute("data-map-camera"))!);
@@ -311,7 +344,7 @@ async function main() {
     await label("Display distances in").selectOption("km");
 
     await page.getByText(/Measured 241.4016 km/).waitFor();
-    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await clickCell(page,220,200);await clickCell(page,610,300);
     const readout=await page.getByText(/^Measured /).first().innerText();console.log("Remeasure after pan and zoom",readout);
     // Retained picks above must be exact. A second pointer hit is quantized to a
     // browser subpixel. Bound re-picking to one tenth of a logical cell (30 m).
@@ -325,7 +358,7 @@ async function main() {
     await page.reload();await saved(4);assert.deepEqual(await savedScale(),calibrated);
 
     await button("Measure distance").click();
-    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await clickCell(page,220,200);await clickCell(page,610,300);
     const reopened=await page.getByText(/^Measured /).first().innerText();
     console.log("Remeasure after reload",reopened,calibrated);
     assert.ok(Math.abs(Number(reopened.split(" ")[1])-241.4016)<.03);

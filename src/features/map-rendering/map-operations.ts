@@ -1,7 +1,7 @@
 import {structureBounds} from "./map-structures";
 import {MapTerrainIndex,moveGeographicFeature,featurePoints} from "./map-geography";
 import { assertMapDimensions } from "./map-family";
-import { expandChunk, mapDocument, type MapDocument } from "./map-document";
+import { expandChunk, expandChunkMask, mapDocument, type MapDocument } from "./map-document";
 import { draftTile, mapMutation, MAX_EDIT_CELLS, type MapDraft } from "./map-edit";
 import type { MapPoint } from "./model";
 import {mapChunk} from "./map-document";
@@ -72,33 +72,43 @@ export class MapUndo {
 }
 
 export type ResizeAnchor = "north-west" | "north-center" | "north-east" | "center-west" | "center-center" | "center-east" | "south-west" | "south-center" | "south-east";
+export function resizeOffset(map:{width:number;height:number},width:number,height:number,anchor:ResizeAnchor){
+ const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-map.width:Math.floor((width-map.width)/2),dy=vertical==="north"?0:vertical==="south"?height-map.height:Math.floor((height-map.height)/2);
+ return {dx,dy};
+}
 export function resizePlan(draft: MapDraft,width:number,height:number,anchor:ResizeAnchor){
  if(draft.sketch)throw Error("Finish or cancel the retained outline before resizing its map.");
  assertMapDimensions(draft.document.family,width,height);
- const [vertical,horizontal]=anchor.split("-"),dx=horizontal==="west"?0:horizontal==="east"?width-draft.document.width:Math.floor((width-draft.document.width)/2),dy=vertical==="north"?0:vertical==="south"?height-draft.document.height:Math.floor((height-draft.document.height)/2);
+ const {dx,dy}=resizeOffset(draft.document,width,height,anchor);
+ const clippedImages=(draft.document.images??[]).filter(p=>{
+  const angle=p.angle*Math.PI/180, c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  const halfX=(p.width*c+p.height*s)/2,halfY=(p.width*s+p.height*c)/2;
+  const x=p.x+p.width/2+dx,y=p.y+p.height/2+dy;
+  return x-halfX<0||y-halfY<0||x+halfX>width||y+halfY>height;
+ }).length;
  const reference=draft.document.level?.reference;
  if(reference&&(reference.x+dx<0||reference.x+dx>=width||reference.y+dy<0||reference.y+dy>=height))throw Error("Move the level alignment point inside the proposed map before resizing.");
- if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,croppedTiles:0,croppedMetadata:0,croppedObjects:0,croppedGeography:0};
+ if(!dx&&!dy&&width>=draft.document.width&&height>=draft.document.height)return{width,height,anchor,dx,dy,clippedImages,croppedErasures:0,croppedTiles:0,croppedMetadata:0,croppedObjects:0,croppedGeography:0};
  if(Object.keys(draft.document.chunks).length*1024>MAX_EDIT_CELLS)throw Error("Moving or cropping this map exceeds the one-million-cell resize allowance. Northwest expansion preserves all sparse chunks without that scan.");
- let croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
- for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];if(!body)throw Error("Load this saved area before moving or cropping it. Northwest expansion keeps unloaded chunks intact.");for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
+ let croppedErasures=0,croppedTiles=0,croppedMetadata=0;const outside=(x:number,y:number)=>x+dx<0||y+dy<0||x+dx>=width||y+dy>=height;
+ for(const[key,hash]of Object.entries(draft.document.chunks)){const[,cx,cy]=key.split(":"),body=draft.bodies[hash];if(!body)throw Error("Load this saved area before moving or cropping it. Northwest expansion keeps unloaded chunks intact.");for(const[start,count]of body.runs)for(let n=start;n<start+count;n++)if(outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedTiles++;if(body.version===2){const cells=expandChunk(body);for(const[start,count]of body.mask??[])for(let n=start;n<start+count;n++)if(!cells[n]&&outside(Number(cx)*32+n%32,Number(cy)*32+Math.floor(n/32)))croppedErasures++;}for(const n of Object.keys(body.mechanics))if(outside(Number(cx)*32+Number(n)%32,Number(cy)*32+Math.floor(Number(n)/32)))croppedMetadata++;}
  const croppedObjects=draft.document.objects.filter(o=>{if(!o.structure)return outside(o.x,o.y);const b=structureBounds({...o,x:o.x+dx,y:o.y+dy});return b.y0<0||b.y1>height||(!draft.document.wrapEastWest&&(b.x0<0||b.x1>width));}).length,croppedGeography=(draft.document.geography??[]).filter(f=>featurePoints(f).some(p=>p.y+dy<0||p.y+dy>height||!draft.document.wrapEastWest&&(p.x+dx<0||p.x+dx>width))).length;
  if(draft.document.protectedAreas?.length)throw Error("Review the protected areas before a resize that can move or crop saved content.");
- if((dx||dy||croppedTiles||croppedMetadata||croppedObjects||croppedGeography)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
- return{width,height,anchor,dx,dy,croppedTiles,croppedMetadata,croppedObjects,croppedGeography};
+ if((dx||dy||croppedTiles||croppedErasures||croppedMetadata||croppedObjects||croppedGeography)&&draft.document.layers.some(l=>l.locked))throw Error("Unlock all layers before a resize that moves or crops content");
+ return{width,height,anchor,dx,dy,clippedImages,croppedErasures,croppedTiles,croppedMetadata,croppedObjects,croppedGeography};
 }
 export async function resizeMap(draft:MapDraft,width:number,height:number,anchor:ResizeAnchor,signal?:AbortSignal):Promise<MapDraft>{
  signal?.throwIfAborted();const plan=resizePlan(draft,width,height,anchor),inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height;
- if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedMetadata&&!plan.croppedObjects&&!plan.croppedGeography)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
+ if(!plan.dx&&!plan.dy&&!plan.croppedTiles&&!plan.croppedErasures&&!plan.croppedMetadata&&!plan.croppedObjects&&!plan.croppedGeography)return{...draft,document:mapDocument.parse({...draft.document,width,height})};
  const level=draft.document.level;
  const target:MapDraft={document:{...draft.document,width,height,...(draft.document.grid?{grid:{...draft.document.grid,x:draft.document.grid.x+plan.dx,y:draft.document.grid.y+plan.dy}}:{}),...(draft.document.images?{images:draft.document.images.map(p=>({...p,x:p.x+plan.dx,y:p.y+plan.dy}))}:{}),chunks:{},...(level?{level:{...level,reference:{x:level.reference.x+plan.dx,y:level.reference.y+plan.dy}}}:{}),...(draft.document.geography?{geography:draft.document.geography.map(f=>moveGeographicFeature(f,plan.dx,plan.dy)).filter(f=>featurePoints(f).every(p=>p.y>=0&&p.y<=height&&(draft.document.wrapEastWest||p.x>=0&&p.x<=width)))}:{}),objects:draft.document.objects.map(o=>({...o,x:o.x+plan.dx,y:o.y+plan.dy})).filter(o=>{if(!o.structure)return inside(o.x,o.y);const b=structureBounds(o);return b.y0>=0&&b.y1<=height&&(draft.document.wrapEastWest||b.x0>=0&&b.x1<=width);})},bodies:{}},mutation=mapMutation(target);
  let visited=0;
  for(const[key,hash]of Object.entries(draft.document.chunks)){
   const[layer,cx,cy]=key.split(":"),body=mapChunk.parse(draft.bodies[hash]);
-  const cells=expandChunk(body);
+  const cells=expandChunk(body),mask=expandChunkMask(body);
   for(let n=0;n<1024;n++){
    const x=Number(cx)*32+n%32+plan.dx,y=Number(cy)*32+Math.floor(n/32)+plan.dy;
-   if(inside(x,y)&&(body.version===1||body.mask?.some(([start,count])=>n>=start&&n<start+count)))mutation.set(layer,x,y,cells[n],true);
+   if(x-plan.dx<draft.document.width&&y-plan.dy<draft.document.height&&inside(x,y)&&mask[n])mutation.set(layer,x,y,cells[n],true);
   }
   for(const[n,value]of Object.entries(body.mechanics)){const x=Number(cx)*32+Number(n)%32+plan.dx,y=Number(cy)*32+Math.floor(Number(n)/32)+plan.dy;if(inside(x,y))mutation.metadata(layer,x,y,value);}
   if(++visited%8===0){await new Promise<void>(resolve=>setTimeout(resolve,0));signal?.throwIfAborted();}

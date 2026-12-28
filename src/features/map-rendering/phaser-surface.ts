@@ -1,3 +1,4 @@
+import {brushRows,type BrushTip} from "./map-brush";
 import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
 import {featureBounds,terrainOutline,type GeographicBounds} from "./map-geography";
@@ -64,10 +65,65 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   const removeChunk=(chunk:Chunk)=>{chunk.underlay?.destroy();chunk.layer.destroy();chunk.map.destroy();};
   const clearChunks = () => { for (const chunk of chunks.values()) removeChunk(chunk); chunks.clear(); activeTiles = 0; };
   const clearSprites = () => { for (const sprite of sprites.values()) sprite.destroy(); sprites.clear(); };
+  let fitted=true;
+  let brushTip:BrushTip|null=null, hover:{x:number;y:number}|undefined;
+  let tipLines:PhaserTypes.GameObjects.Graphics, border:PhaserTypes.GameObjects.Graphics;
+  function drawBoundary(){
+    const cam=camera(), pad=1/cam.zoom;
+    const left=reader.wrapEastWest?cam.scrollX+cam.width/2-reader.width*cell/2:0;
+    const right=left+reader.width*cell,bottom=reader.height*cell;
+    const x0=cam.scrollX+cam.width*(1-pad)/2,y0=cam.scrollY+cam.height*(1-pad)/2;
+    const x1=x0+cam.width*pad,y1=y0+cam.height*pad;
+    border.clear().setDepth(10005).fillStyle(0x030712,.7);
+    function shade(x:number,y:number,r:number,b:number){
+      if(r>x&&b>y)border.fillRect(x,y,r-x,b-y);
+    }
+    shade(x0,y0,x1,Math.min(0,y1));
+    shade(x0,Math.max(bottom,y0),x1,y1);
+    shade(x0,Math.max(0,y0),Math.min(left,x1),Math.min(bottom,y1));
+    shade(Math.max(right,x0),Math.max(0,y0),x1,Math.min(bottom,y1));
+    border.lineStyle(1.5*pad,0xb2d5e9,.8)
+      .strokeRect(left-pad,-pad,reader.width*cell+2*pad,reader.height*cell+2*pad);
+  }
+  function drawBrush(){
+    tipLines.clear();
+    if(!brushTip||!hover)return;
+    const cam=camera();
+    cam.preRender();
+    const world=cam.getWorldPoint(hover.x,hover.y);
+    const x=Math.floor(world.x/cell),y=Math.floor(world.y/cell);
+    if(y<0||y>=reader.height||(!reader.wrapEastWest&&(x<0||x>=reader.width)))return;
+    const {size,shape,erase}=brushTip;
+    const tint=erase?0xff887d:0xffdf7f;
+    const pen=1/cam.zoom;
+    const rows:{y:number;l:number;r:number}[]=[];
+    brushRows(reader,{x,y},size,shape,(y,l,r)=>rows.push({y,l,r:r+1}));
+    tipLines.setDepth(10006).fillStyle(tint,.3).lineStyle(pen,tint,1);
+    for(const shift of reader.wrapEastWest?[-reader.width,0,reader.width]:[0]){
+      for(let i=0;i<rows.length;i++){
+        const {y,l,r}=rows[i],left=(l+shift)*cell,right=(r+shift)*cell,top=y*cell;
+        tipLines.fillRect(left,top,right-left,cell);
+        tipLines.lineBetween(left,top,left,top+cell);
+        tipLines.lineBetween(right,top,right,top+cell);
+        for(const dy of [-1,1]){
+          const edge=dy===1?top+cell:top;
+          const next=[rows[i+dy],rows[i+dy*2]].find(n=>n&&n.y===y+dy&&n.r>l&&n.l<r);
+          if(!next)tipLines.lineBetween(left,edge,right,edge);
+          else {
+            if(next.l>l)tipLines.lineBetween(left,edge,(next.l+shift)*cell,edge);
+            if(next.r<r)tipLines.lineBetween((next.r+shift)*cell,edge,right,edge);
+          }
+        }
+      }
+    }
+  }
   const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {
     const box = game.canvas.getBoundingClientRect();
     camera().preRender();
-    const world = camera().getWorldPoint(event.clientX - box.left, event.clientY - box.top);
+    const px=(event.clientX-box.left)*camera().width/box.width,py=(event.clientY-box.top)*camera().height/box.height;
+    hover=phase==="cancel"||event.pointerType==="touch"&&phase==="up"?undefined:{x:px,y:py};
+    drawBrush();
+    const world = camera().getWorldPoint(px,py);
     const projected = { x: world.x / cell, y: world.y / cell };
     const precise = { x: reader.wrapEastWest ? ((projected.x % reader.width) + reader.width) % reader.width : projected.x, y: projected.y };
     options.onPointer?.({ phase, point: { x: Math.floor(precise.x), y: Math.floor(precise.y) }, precise, projected, shiftKey: event.shiftKey, buttons: event.buttons, pointerType: event.pointerType });
@@ -91,6 +147,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function fit(area?:GeographicBounds) {
     const cam=camera();
+    fitted=!area;
     const frame=area??{x0:0,y0:0,x1:reader.width,y1:reader.height};
     const padding=area?4:0;
     const width=(frame.x1-frame.x0+padding)*cell;
@@ -99,6 +156,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     cam.centerOn((frame.x0+frame.x1)*cell/2,(frame.y0+frame.y1)*cell/2);
   }
   function zoom(factor: number, at?: { x: number; y: number }) {
+    fitted=false;
     const cam = camera(); cam.preRender(); const before = at && cam.getWorldPoint(at.x, at.y);
     cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, minZoom(), 8));
     if (at && before) { cam.preRender(); const after = cam.getWorldPoint(at.x, at.y); cam.scrollX += before.x - after.x; cam.scrollY += before.y - after.y; }
@@ -416,7 +474,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
       discardOverviewView();
-      const previous=reader;reader = next;placement=null;renderPlacement();
+      const previous=reader;reader = next;
+      if(loaded&&(previous.width!==next.width||previous.height!==next.height))fit();
+      placement=null;renderPlacement();
       if (previous.terrainOutlinePoints !== next.terrainOutlinePoints || previous.hideOutlineHandles !== next.hideOutlineHandles) { outlinePreview = null; renderTerrainOutline(); }
       clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
@@ -427,9 +487,10 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     return replaceQueue;
   }
   function installInput() {
+    game.canvas.addEventListener("pointerleave",()=>{hover=undefined;tipLines.clear();},{signal:events.signal});
     input = installMapInput(game.canvas, {
       pointer: notify, fit, zoom,
-      pan: (dx, dy) => { camera().scrollX -= dx / camera().zoom; camera().scrollY -= dy / camera().zoom; },
+      pan: (dx, dy) => { fitted=false;hover=undefined;camera().scrollX -= dx / camera().zoom; camera().scrollY -= dy / camera().zoom; },
     }, events.signal);
   }
   const resize = new ResizeObserver(() => {
@@ -437,7 +498,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       const center = cameraState();
       input?.cancel();
       game.scale.resize(Math.max(1, parent.clientWidth), Math.max(1, parent.clientHeight));
-      camera().centerOn(center.x * cell, center.y * cell);
+      if(fitted)fit();else camera().centerOn(center.x * cell, center.y * cell);
       cameraSignature = "";
     }
   });
@@ -463,7 +524,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   class MapScene extends Phaser.Scene {
     constructor() { super("atlas-map"); }
     create() {
-      lines = this.add.graphics();
+      lines = this.add.graphics();tipLines=this.add.graphics();border=this.add.graphics();
       highlights=this.add.graphics();geographicLines=this.add.graphics();placementLines=this.add.graphics();
       camera().setBackgroundColor(reader.sky?"#0b1120":reader.cartographic||reader.planOverview?"#172028":"#242921");
       void replace(initial).then(() => { if (closed) return; loaded = true; fit(); installInput(); resize.observe(parent); readyResolve(); }, readyReject);
@@ -471,13 +532,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     update(_time: number, delta: number) {
       if (closed || !loaded) return; frames++; lastFrameMs = delta;
       if(reader.wrapEastWest){const width=reader.width*cell,center=camera().scrollX+camera().width/2;if(center<0||center>=width)camera().scrollX=((center%width)+width)%width-camera().width/2;}
+      if(input?.keys.size&&[...input.keys].some(key=>key!==" "))fitted=false;
       const pan = Math.min(delta, 50) * 0.6 / camera().zoom;
       if (input?.keys.has("ArrowLeft") || input?.keys.has("a")) camera().scrollX -= pan;
       if (input?.keys.has("ArrowRight") || input?.keys.has("d")) camera().scrollX += pan;
       if (input?.keys.has("ArrowUp") || input?.keys.has("w")) camera().scrollY -= pan;
       if (input?.keys.has("ArrowDown") || input?.keys.has("s")) camera().scrollY += pan;
       const signature = `${camera().scrollX},${camera().scrollY},${camera().zoom},${camera().width},${camera().height},${chunkRevision}`;
-      if (signature !== cameraSignature) { cameraSignature = signature; try { clipWrappedView(); refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); refreshOverviewView();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
+      if (signature !== cameraSignature) { cameraSignature = signature; try { clipWrappedView(); drawBoundary();drawBrush();refreshDetail(); renderGrid(); renderHighlights(); renderGeography(); refreshOverviewView();renderPlacement();renderTerrainOutline(); options.onCamera?.(cameraState()); } catch (error) { fail(error); } }
     }
   }
   const scene: PhaserTypes.Scene = new MapScene();
@@ -495,7 +557,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     overviewImage:()=>overviewTexture?(overviewUrl??=overviewTexture.canvas.toDataURL("image/png")):null,
     preview:(object,invalid=false)=>{if(closed)return;placement=object?{object,invalid}:null;renderPlacement();},
     previewTerrainOutline: points => { if (!closed) { outlinePreview = points; renderTerrainOutline(); } },
-    replace, fit, center: point => camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell),
+    brushPreview:tip=>{if(!closed){brushTip=tip;drawBrush();}},
+    replace, fit, center: point => {if(point)fitted=false;camera().centerOn((point?.x ?? reader.width / 2) * cell, (point?.y ?? reader.height / 2) * cell);},
     zoom, grid: visible => { showGrid = visible; cameraSignature="";renderGrid(); }, highlight: cells=>{if(cells&&(cells.length>reader.width*reader.height||cells.some(n=>!Number.isInteger(n)||n<0||n>=reader.width*reader.height)))throw Error("Selection exceeds map bounds");selectedCells=new Set(cells??[]);selectedBounds=undefined;if(selectedCells.size){let x0=reader.width,y0=reader.height,x1=0,y1=0;for(const n of selectedCells){x0=Math.min(x0,n%reader.width);x1=Math.max(x1,n%reader.width);y0=Math.min(y0,Math.floor(n/reader.width));y1=Math.max(y1,Math.floor(n/reader.width));}selectedBounds={x0,y0,x1,y1};}renderHighlights();}, canvas: () => game.canvas, dispose,
     stats: () => {
       const gl = game.renderer?.type === Phaser.WEBGL ? (game.renderer as PhaserTypes.Renderer.WebGL.WebGLRenderer).gl : null;

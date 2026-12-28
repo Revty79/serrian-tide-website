@@ -1,4 +1,5 @@
 import "server-only";
+import { MAP_BODY_CACHE_BYTES, refineTerrainOverview } from "@/features/map-rendering/map-body-cache";
 import {workingMapImage} from "./map-image-storage";
 import {imageEdges} from "@/features/map-rendering/map-images";
 import {informationCells} from "@/features/map-rendering/map-information";
@@ -60,26 +61,36 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     geography: map.document.geography?.filter(feature => included.has(feature.layer) && feature.visible),
   };
   const bodies: Record<string, MapChunk> = {};
-  if (options.rendering === "detail") {
+  // Render native brush islands over the illustration at the same precision
+  // as the fitted editor. The export detail and gameplay gates stay separate.
+  if (options.rendering === "detail" || refineTerrainOverview(document)) {
     if (!map.windowed) {
       for (const hash of new Set(Object.values(references))) {
         if (!map.bodies[hash]) throw new WorldError("A saved export chunk is unavailable. Reopen the map and retry.", 409);
         bodies[hash] = map.bodies[hash];
       }
     } else {
+      let bytes=0;
+      const painted=Object.keys(references).map(key=>key.split(":").slice(1).map(Number));
       const x0 = Math.floor(area.x / chunkEdge), y0 = Math.floor(area.y / chunkEdge);
       const x1 = Math.floor((area.x + area.width - 1) / chunkEdge), y1 = Math.floor((area.y + area.height - 1) / chunkEdge);
       const across = x1 - x0 + 1, down = Math.max(1, Math.floor(16 / Math.min(across, 16)));
       for (let y = y0; y <= y1; y += down) for (let x = x0; x <= x1; x += 16) {
         const window = { x, y, across: Math.min(16, x1 - x + 1), down: Math.min(down, y1 - y + 1) };
+        if(!painted.some(([cx,cy])=>cx>=x&&cx<x+window.across&&cy>=y&&cy<y+window.down))continue;
         const saved = await getPixelMapWindow(userId, worldId, map.id, map.revision, window, ordinary);
         for (const [key, hash] of Object.entries(saved.chunks)) {
           if (!included.has(key.split(":")[0])) continue;
           if (references[key] !== hash) throw new WorldError("The visible map changed during export. Reopen its saved appearance.", 409);
+          if(bodies[hash])continue;
+          if(!saved.bodies[hash])throw new WorldError("A saved export chunk is unavailable. Reopen the map and retry.",409);
+          bytes+=Buffer.byteLength(JSON.stringify(saved.bodies[hash]));
+          if(options.rendering==="overview"&&bytes>MAP_BODY_CACHE_BYTES)throw new WorldError("This painted overview exceeds the export memory allowance. Choose a smaller area or fewer layers.",413);
           bodies[hash] = saved.bodies[hash];
         }
       }
     }
+    if(Object.values(references).some(hash=>!bodies[hash]))throw new WorldError("The saved map changed during export. Reopen the map and retry.",409);
   }
   const pins = new Map(document.artwork.map(pin => [pin.id, pin]));
   const artIds = new Set<string>(images.map(p=>p.artwork));

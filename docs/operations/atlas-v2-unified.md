@@ -2,6 +2,8 @@
 
 This is an implementation and validation record. Publication, release eligibility, production deployment, physical print review and owner acceptance have separate evidence. See the [architecture audit and baseline](../architecture/atlas-v2-unified.md).
 
+See [current map sizes, brush controls and resize safeguards](atlas-v2-flexible.md) for the later drawing corrections. Earlier measurements below describe the original unified editor.
+
 ## Try it in a new test World
 
 1. Open Worlds, create or open a World you can edit, select Atlas, then Create a map. New maps start private. Save map is the explicit action for later edits.

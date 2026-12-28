@@ -16,8 +16,8 @@ export const imagePlane = z.strictObject({
 });
 export type ImagePlane=z.infer<typeof imagePlane>;
 type Dimensions={width:number;height:number};
-export function containImage(map:Dimensions,image:Dimensions){
- const ratio=Math.min(map.width/image.width,map.height/image.height);
+export function containImage(map:Dimensions,image:Dimensions,fill=false){
+ const ratio=(fill?Math.max:Math.min)(map.width/image.width,map.height/image.height);
  const width=image.width*ratio,height=image.height*ratio;
  return {x:(map.width-width)/2,y:(map.height-height)/2,width,height};
 }

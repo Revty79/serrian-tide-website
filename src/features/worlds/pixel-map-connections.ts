@@ -1,4 +1,5 @@
 import "server-only";
+import {mapTransitionsAvailable} from "./pixel-map-transitions";
 import {sql} from "drizzle-orm";
 import {db} from "@/db";
 import {mapDocument,type MapDocument} from "@/features/map-rendering/map-document";
@@ -64,7 +65,7 @@ export async function projectMapParent(tx:WorldConnection,worldId:string,documen
  delete result.parent;
  return result;
 }
-export async function pixelMapConnections(userId:string,worldId:string,mapId:string,offset=0,forceOrdinary=false){
+export async function pixelMapConnections(userId:string,worldId:string,mapId:string,offset=0,forceOrdinary=false,reviewShift=false){
  await worldReadAccess(userId,worldId,false,"atlas");
  if(!Number.isInteger(offset)||offset<0||offset>100000)throw new WorldError("Choose a valid connected-map page.",400);
  const ordinary=worldOrdinaryContent(worldId,forceOrdinary),current=await head(db,worldId,mapId);
@@ -72,6 +73,16 @@ export async function pixelMapConnections(userId:string,worldId:string,mapId:str
  if(!current||ordinary&&(current.protected||appearance&&(current.archived||!await ordinaryCanReadAppearance(worldId,appearance))))throw new WorldError("This map is unavailable.",404);
  const location=appearance?await head(db,worldId,locationId):current;
  if (!location) throw new WorldError("This map location is unavailable.",404);
+ // Other maps own free point/area anchors. They cannot be translated by
+ // this document's save. Object and feature links follow their stable IDs.
+ if(reviewShift){
+  if(ordinary)throw new WorldError("Use full editing access to review a change of origin.",403);
+  const fixed=await db.execute(sql`select 1 from world_pixel_map where world_id=${worldId} and archived_at is null
+    and document->'parent'->>'mapId'=${locationId} and document->'parent'->'anchor'->>'kind' in ('point','area') limit 1`);
+  const entrances=await mapTransitionsAvailable()&&await db.execute(sql`select 1 from world_pixel_transition where world_id=${worldId}
+    and archived_at is null and (source_map_id=${locationId} or target_map_id=${locationId}) limit 1`);
+  if(fixed.rows.length||entrances&&entrances.rows.length)throw new WorldError("This shift would separate a connected map or entrance from its location. Use the top left anchor or relink first.",409);
+ }
  const ancestors:{id:string;name:string;bounds:NonNullable<ReturnType<typeof anchorBounds>>}[]=[],seen=new Set([locationId]);let child=location;
  for(let depth=0;child.document.parent;depth++){
   if(depth>=64||seen.has(child.document.parent.mapId))throw new WorldError("The saved map hierarchy is invalid. Retain its history for review.",409);

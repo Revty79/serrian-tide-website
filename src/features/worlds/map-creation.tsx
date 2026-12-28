@@ -4,14 +4,14 @@ import {calibration,standardGrid,type Unit,type MapGrid} from "@/features/map-re
 import Image from "next/image";
 import {MapImagePicker} from "./map-image-picker";
 import {ImagePlacement} from "./map-image-layers";
-import {newImagePlane,setImages,type ImagePlane} from "@/features/map-rendering/map-images";
+import {containImage,newImagePlane,setImages,type ImagePlane} from "@/features/map-rendering/map-images";
 import type {PackageAsset} from "@/features/map-rendering/artwork-package";
 import {useId, useState} from "react";
 import {emptyMap,mapDocument,type MapDocument} from "@/features/map-rendering/map-document";
 import {instantiateTemplate} from "@/features/map-rendering/map-construction-library";
-import {hasGeographicTerrain,isCelestialFamily,MAP_FAMILY_BOUNDS,MAP_FAMILY_LABELS,type MapFamily} from "@/features/map-rendering/map-family";
+import {hasGeographicTerrain,isCelestialFamily,MAP_FAMILY_LABELS,type MapFamily} from "@/features/map-rendering/map-family";
 import {bundledArtwork,bundledArtworkPin} from "@/features/map-rendering/bundled-artwork";
-import {recommendedSize,startingSizes} from "@/features/map-rendering/map-start";
+import {creationLimits,linkedDimension,recommendedSize,sizeProblem,startingSizes} from "@/features/map-rendering/map-start";
 import type {MapDraft} from "@/features/map-rendering/map-edit";
 import {PixelMapHelp} from "./pixel-map-help";
 import {MapLibraryPicker} from "./map-library-picker";
@@ -38,7 +38,7 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
  const mapFamilyAvailabilityId = useId();
  function selectNewMapType(family: MapDocument["family"]) {
   const sky = isCelestialFamily(family);
-  setPlacement(undefined);setNewFamily(family);
+  setPlacement(undefined);setNewFamily(family);setCustom(false);setRatio(null);
   const [width,height]=recommendedSize(family,!!index.largeMaps);
   setNewWidth(width);setNewHeight(height);
   if (sky !== newCelestial) {
@@ -48,7 +48,28 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
     setNewPhysicalHeight(sky ? 1 : 1000000);
   }
  }
- const creationBounds=index?.largeMaps?MAP_FAMILY_BOUNDS[newFamily]:{width:1024,height:1024};
+ const [ratio,setRatio]=useState<number|null>(null);
+ const [custom,setCustom]=useState(false);
+ const creationBounds=creationLimits(newFamily,!!index.largeMaps);
+ const problem=sizeProblem(newFamily,newWidth,newHeight,!!index.largeMaps);
+ function dimensions(w:number,h:number,source:"exact"|"width"|"height"="exact"){
+  if(source==="exact")setRatio(current=>current===null?null:w/h);
+  else if(ratio&&w>0&&h>0){
+   if(source==="width")h=linkedDimension(w,ratio,source);
+   else w=linkedDimension(h,ratio,source);
+  }
+  setNewWidth(w);setNewHeight(h);setCustom(source!=="exact");
+  if(asset&&placement&&newWidth&&newHeight&&w&&h){
+   for(const fill of [false,true]){
+    const old=containImage({width:newWidth,height:newHeight},asset,fill);
+    if(!placement.angle&&placement.x===old.x&&placement.y===old.y&&placement.width===old.width&&placement.height===old.height){
+     const next=containImage({width:w,height:h},asset,fill);
+     setPlacement({...placement,...(Math.max(next.width,next.height)>262144?containImage({width:w,height:h},asset):next)});
+     break;
+    }
+   }
+  }
+ }
  function newMapDocument(){const document=emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight);if(hasGeographicTerrain(newFamily))document.geographicView={presentation:"illustrated"};if(index?.construction)document.constructionVersion=2;if(newFamily==="settlement"&&index?.structures){document.structuresVersion=1;document.settlementType=newSettlementType;}if(newFamily!=="tactical"&&newUnit!=="none"){document.calibration=calibration(physicalWidth/newWidth,physicalHeight/newHeight,newUnit);if(newUnit!==document.calibration.unit)document.displayUnit=newUnit;}if(grid)document.grid=grid;if(newFamily==="world"&&newWrap)document.wrapEastWest=true;if(mode==="scratch"&&newBackground!=="blank"&&index?.largeMaps)document.layers[0].background={artwork:"starter",frame:Number(newBackground)};if(mode==="scratch"&&newCelestial&&index?.bundled){const sky=bundledArtwork.find(pack=>pack.slug==="celestial")!,terrain=bundledArtwork.find(pack=>pack.slug==="terrain")!;document.artwork=[bundledArtworkPin(sky),bundledArtworkPin(terrain)];document.layers[0].background={artwork:terrain.asset.id,frame:15};}
   if(!transparent)document.paper=paper;
   if(mode==="image"){
@@ -89,6 +110,7 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
         </div> : <form className={styles.createForm} onSubmit={event => {
           event.preventDefault();
           try {
+           if(problem)throw Error(problem);
            const document=newMapDocument();
            if(mode==="image"&&!window.confirm("Create this map with a locked image and a separate drawing layer?"))return;
            create(newName.trim(),{document,bodies:{}});
@@ -96,11 +118,11 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
           catch (error) { setError((error as Error).message); }
         }}>
           {mode==="image"&&(!asset?<MapImagePicker actorId={actorId} disabled={disabled} choose={(a,url)=>{
-            setPreview(url);setAsset(a);setPlacement(undefined);if(!newName)setNewName(a.name);
+            setPreview(url);setAsset(a);setRatio(null);setCustom(true);setPlacement(undefined);if(!newName)setNewName(a.name);
             const [w,h]=recommendedSize(newFamily,!!index.largeMaps),scale=Math.min(w/a.width,h/a.height);
             setNewWidth(Math.max(1,Math.round(a.width*scale)));setNewHeight(Math.max(1,Math.round(a.height*scale)));
           }}/>:<section><strong>{asset.name}</strong> · Locked background with an editable layer above it.
-          {preview&&newWidth>0&&newHeight>0&&<div className="relative my-2 max-w-full overflow-hidden rounded border border-current/25" style={{width:"min(100%,"+Math.min(560,264*newWidth/newHeight)+"px)",aspectRatio:newWidth+"/"+newHeight,backgroundColor:transparent?"#172028":paper}}>
+          {preview&&!problem&&<div className="relative my-2 max-w-full overflow-hidden rounded border border-current/25" style={{width:"min(100%,"+Math.min(560,264*newWidth/newHeight)+"px)",aspectRatio:newWidth+"/"+newHeight,backgroundColor:transparent?"#172028":paper}}>
             <Image unoptimized alt="Imported image placement preview" src={preview} width={asset.width} height={asset.height} className="absolute" style={placement?{
               left:100*placement.x/newWidth+"%",top:100*placement.y/newHeight+"%",width:100*placement.width/newWidth+"%",height:100*placement.height/newHeight+"%",maxWidth:"none",opacity:placement.opacity,transform:"rotate("+placement.angle+"deg) scale("+(placement.flipX?-1:1)+","+(placement.flipY?-1:1)+")",imageRendering:placement.sampling==="nearest"?"pixelated":"auto"
             }:{width:"100%",height:"100%",objectFit:"contain"}}/>
@@ -128,18 +150,35 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
             <p>Set a real-world width and height if distance matters. Leave the scale unset for a sketch. A tactical map already uses 3-foot squares.</p>
           </PixelMapHelp></div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested dimensions">
-            {startingSizes(newFamily, !!index.largeMaps).map(([w,h],i)=><button key={w} type="button" aria-pressed={newWidth===w&&newHeight===h} className={newWidth===w&&newHeight===h?"st-button is-primary":"st-button"} onClick={()=>{setNewWidth(w);setNewHeight(h);}}>{["Small","Standard","Large"][i]} · {w} × {h}</button>)}
+            {startingSizes(newFamily, !!index.largeMaps).map(([w,h],i)=>{
+              const chosen=!custom&&newWidth===w&&newHeight===h;
+              return <button key={w} type="button" aria-pressed={chosen} className={chosen?"st-button is-primary":"st-button"} onClick={()=>dimensions(w,h)}>
+                {(newFamily==="world"?["Small World","Medium World","Large World","Extra Large World"]:["Small","Standard","Large"])[i]} · {w} × {h}
+              </button>;
+            })}
+            <button type="button" className={custom?"st-button is-primary":"st-button"} aria-pressed={custom} onClick={()=>{setCustom(true);document.getElementById(mapFamilyAvailabilityId+"-width")?.focus();}}>Custom</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label><input type="checkbox" disabled={!!problem&&ratio===null} checked={ratio!==null} onChange={e=>setRatio(e.target.checked?newWidth/newHeight:null)}/> Lock map proportions</label>
+            <button type="button" className="st-button" disabled={!newWidth||!newHeight} onClick={()=>{dimensions(newHeight,newWidth);setCustom(true);}}>Swap width and height</button>
+            {ratio!==null&&<small>Linked sizes round to whole cells.</small>}
           </div>
           <div className={styles.sizeFields}>
-            <label>Width in cells<input className="st-control" type="number" min={1} max={creationBounds.width} value={newWidth} onChange={event => setNewWidth(Number(event.target.value))}/></label>
-            <label>Height in cells<input className="st-control" type="number" min={1} max={creationBounds.height} value={newHeight} onChange={event => setNewHeight(Number(event.target.value))}/></label>
+            <label>Width in cells<input id={mapFamilyAvailabilityId+"-width"} className="st-control" type="number" required min={1} max={creationBounds.width} value={newWidth||""} onChange={event => dimensions(Number(event.target.value),newHeight,"width")}/></label>
+            <label>Height in cells<input className="st-control" type="number" required min={1} max={creationBounds.height} value={newHeight||""} onChange={event => dimensions(newWidth,Number(event.target.value),"height")}/></label>
             {mode==="scratch"&&index.largeMaps && <label>Starting terrain<select aria-label="Starting terrain" className="st-control" value={newBackground} onChange={event => setNewBackground(event.target.value)}>
               <option value="blank">Blank</option><option value="5">Deep ocean</option><option value="4">Water</option><option value="0">Grassland</option><option value="2">Sand</option><option value="11">Snow</option>
             </select></label>}
           </div>
+          {problem?<p role="alert">{problem}</p>:<div className="flex flex-wrap items-center gap-4">
+            <div className="flex h-24 w-44 items-center justify-center rounded-md bg-black/35 p-2">
+              <div role="img" aria-label={`Map proportions ${newWidth} by ${newHeight}`} className="rounded-sm bg-cyan-400/30 outline outline-cyan-200/80" style={{width:Math.min(160,80*newWidth/newHeight),aspectRatio:newWidth+"/"+newHeight}}/>
+            </div>
+            <div aria-live="polite"><strong>{newWidth} × {newHeight} cells</strong> · {newWidth===newHeight?"Square":newWidth>newHeight?"Landscape":"Portrait"}<br/>{(newWidth*newHeight).toLocaleString("en-US")} cells total</div>
+          </div>}
           <label><input type="checkbox" checked={transparent} onChange={e=>setTransparent(e.target.checked)}/> Transparent background</label>
           {!transparent&&<label>Background color<input type="color" value={paper} onChange={e=>setPaper(e.target.value)}/></label>}
-          {mode==="image"&&asset&&newWidth>0&&newHeight>0&&Number.isInteger(newWidth)&&Number.isInteger(newHeight)&&newWidth<=creationBounds.width&&newHeight<=creationBounds.height&&<ImagePlacement map={{width:newWidth,height:newHeight}} source={asset} value={placement??newImagePlane(emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight),asset,true)} onChange={setPlacement}/>}
+          {mode==="image"&&asset&&!problem&&<ImagePlacement map={{width:newWidth,height:newHeight}} source={asset} value={placement??newImagePlane(emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight),asset,true)} onChange={setPlacement}/>}
           <div className={styles.creationExtras}>
             {newFamily === "tactical" ? <p>Each square represents 3 feet by 3 feet.</p> : <label>Physical units<select aria-label="Physical units" className="st-control" value={newUnit} onChange={event => setNewUnit(event.target.value as typeof newUnit)}>
               <option value="none">{newCelestial ? "Illustrative" : "No physical scale"}</option>
@@ -163,9 +202,9 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
            <p>After creation, use Set scale to align the grid with points on your map.</p>
           </details>
           <div className={styles.createButtons}>
-            <button className="st-button is-primary" disabled={disabled||mode==="image"&&!asset}>{mode==="image"?"Create imported map":"Create map"}</button>
+            <button className="st-button is-primary" disabled={disabled||!!problem||mode==="image"&&!asset}>{mode==="image"?"Create imported map":"Create map"}</button>
             <button type="button" className="st-button" onClick={() => { selectNewMapType("settlement"); setNewWidth(128); setNewHeight(128); }}>Start a settlement</button>
-            <details><summary>Advanced size limits</summary><p>Up to {creationBounds.width} × {creationBounds.height} cells for this map type. Large maps use more resources. The starting sizes above are recommended for everyday use.</p></details>
+            <details><summary>Advanced size limits</summary><p>{newFamily==="world"?"New World maps support up to 1,024 cells on either side and 524,288 cells total. Existing larger maps keep their dimensions.":<>Up to {creationBounds.width} × {creationBounds.height} cells for this map type.</>} Large maps use more resources. The starting sizes above are recommended for everyday use.</p></details>
           </div>
         </form>}
       </details>
