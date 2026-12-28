@@ -20,7 +20,7 @@ const artworkUseLabels: Record<LibraryArtworkKind,string> = {
  race:"Race illustrations", "creature-image":"Creature illustrations", "character-image":"Portraits", "item-image":"Inventory images",
  body:"Character bodies", hair:"Hair", "facial-hair":"Facial hair", physical:"Physical characteristics", clothing:"Clothing",
  equipment:"Equipment", creature:"Creature sprites", npc:"NPC appearances", form:"Alternate forms",
- terrain:"Map terrain", structures:"Map structures", objects:"Map objects", tiles:"Tilesets", kits:"Construction kits",
+ terrain:"Map terrain", structures:"Map structures", objects:"Map objects", tiles:"Tilesets", kits:"Construction kits", maps:"Map images",
 };
 const license:ArtworkLicense={creator:"",copyright:"",name:"",url:"https://example.invalid/license",source:"",cost:"unknown",credits:"",terms:"",display:false,modify:false,recipients:false,export:false};
 function errorMessage(error:unknown){

@@ -63,6 +63,11 @@ async function main() {
     assert.equal(await page.getByLabel("Physical width",{exact:true}).inputValue(),"1");
     await page.getByLabel("New map name",{exact:true}).fill("Workspace village");
     await familyPicker.selectOption("tactical");
+    assert.equal(await page.getByLabel("Width in cells",{exact:true}).inputValue(),"40");
+    assert.equal(await page.getByLabel("Height in cells",{exact:true}).inputValue(),"40");
+    // Restore the original 64-square fixture for the four camera-edge stroke checks.
+    await page.getByLabel("Width in cells",{exact:true}).fill("64");
+    await page.getByLabel("Height in cells",{exact:true}).fill("64");
     await page.getByRole("button",{name:"Create map",exact:true}).click();
     const workspace=page.getByRole("region",{name:"Atlas V2 mapmaker",exact:true}),canvas=page.locator("canvas");
     const artworkPanel=page.locator('[id^="atlas-palette-"]'),propertiesPanel=page.locator('[id^="atlas-properties-"]');

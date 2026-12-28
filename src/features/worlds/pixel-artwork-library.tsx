@@ -55,7 +55,7 @@ export function PixelArtworkLibrary({ actorId, family, disabled, onAdd, onConstr
   },[actorId,choice,completedRefresh,refresh]);
   const savedSelection=selected?`${selected.id}:${selected.manifest.collection.version}`:"";
   const collection=completedRefresh===refresh&&savedSelection===choice&&!selected?.archived?selected?.manifest:undefined;
-  const allAssets=collection?.assets.filter(asset=>!asset.illustration&&!selected?.retiredSpriteIds?.includes(asset.id)&&!selected?.archivedAssetIds?.includes(asset.id))??[];
+  const allAssets=collection?.assets.filter(asset=>!asset.mapImage&&!asset.illustration&&!selected?.retiredSpriteIds?.includes(asset.id)&&!selected?.archivedAssetIds?.includes(asset.id))??[];
   const constructions=collection?.version===2?collection.constructions.filter(definition=>
     !definition.document.artwork.some(pin=>selected?.archivedAssetIds?.includes(pin.id))):[];
   const genres=[...new Set(allAssets.flatMap(asset=>asset.genres))].sort();

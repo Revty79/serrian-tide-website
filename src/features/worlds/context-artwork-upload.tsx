@@ -22,7 +22,7 @@ const secondary = "st-button is-secondary";
 const checkLabel = "flex! items-start gap-2";
 const checkBox = "mt-1 size-4! min-w-4! shrink-0";
 
-async function readImage(file: File): Promise<Picked> {
+export async function readImage(file: File, scanAlpha=true): Promise<Picked> {
   if (file.size < 12 || file.size > ARTWORK_LIMITS.imageBytes) throw Error("Choose a PNG, WebP or JPEG image up to 8 MiB.");
   const bytes = await file.arrayBuffer();
   const signature = new Uint8Array(bytes, 0, 12);
@@ -35,7 +35,7 @@ async function readImage(file: File): Promise<Picked> {
     const { width, height } = image;
     if (width > 8192 || height > 8192 || width * height > ARTWORK_LIMITS.pixels) throw Error("Choose an image up to 8,192 pixels per side and 16 million pixels overall.");
     let hasTransparency = false;
-    if (ext !== "jpg") {
+    if (scanAlpha && ext !== "jpg") {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = Math.min(64,height);

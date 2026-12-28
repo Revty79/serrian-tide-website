@@ -2,6 +2,8 @@ import type PhaserTypes from "phaser";
 import {structureBounds} from "./map-structures";
 import {featureBounds,terrainOutline,type GeographicBounds} from "./map-geography";
 import {floorPlanWallArtwork} from "./floor-plan-walls";
+import {gridSegments} from "./map-grid";
+import {MapImageResources} from "./map-image-resources";
 import { drawMapOverview } from "./draw-map-overview";
 import { installMapInput } from "./map-input";
 import { MAP_RENDER_LIMITS as LIMIT, PLAN_DETAIL_PIXELS, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface } from "./model";
@@ -72,7 +74,9 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   };
   const fail = (error: unknown) => { if (!closed) options.onError?.(error instanceof Error ? error : Error("Map rendering failed")); };
   const bounds = () => { camera().preRender(); const view = camera().worldView; return { x0: Phaser.Math.Clamp(Math.floor(view.x / cell), reader.wrapEastWest?-reader.width:0, reader.width), y0: Phaser.Math.Clamp(Math.floor(view.y / cell), 0, reader.height), x1: Phaser.Math.Clamp(Math.ceil(view.right / cell), 0, reader.wrapEastWest?reader.width*2:reader.width), y1: Phaser.Math.Clamp(Math.ceil(view.bottom / cell), 0, reader.height) }; };
-  const composedDetail = (source=reader) => source.planOverview || source.networkOverview;
+  const resources=new MapImageResources();
+  const hasImages=(source:MapRenderReader)=>!!(source.images?.length||source.paper);
+  const composedDetail = (source=reader) => source.planOverview || source.networkOverview || hasImages(source);
   const overviewUnit = () => Math.min(reader.cartographic ? 16 : composedDetail() ? 8 : 4, LIMIT.overviewEdge / Math.max(reader.width, reader.height));
   const minZoom = () => Math.max(.00001,Math.min(.01,Math.min(camera().width/(reader.width*cell),camera().height/(reader.height*cell))*.25));
   function clipWrappedView() {
@@ -130,7 +134,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     }
   }
   async function buildOverview(sequence: number, previous:MapRenderReader) {
-    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&previous.cartographic===reader.cartographic&&previous.geographicPresentation===reader.geographicPresentation&&previous.wrapEastWest===reader.wrapEastWest&&JSON.stringify([previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
+    const canPatch=!!overviewTexture&&previous.width===reader.width&&previous.height===reader.height&&previous.cartographic===reader.cartographic&&previous.geographicPresentation===reader.geographicPresentation&&previous.wrapEastWest===reader.wrapEastWest&&JSON.stringify([previous.images,previous.paper,previous.artwork,previous.layers,previous.objects,previous.geography])===JSON.stringify([reader.images,reader.paper,reader.artwork,reader.layers,reader.objects,reader.geography])&&!!previous.overviewChunks&&!!reader.overviewChunks;
     const dirty=canPatch?[...new Set([...Object.keys(previous.overviewChunks!),...Object.keys(reader.overviewChunks!)])].filter(key=>{const a=previous.overviewChunks![key],b=reader.overviewChunks![key];return a!==b||previous.overviewBodies?.has(a)!==reader.overviewBodies?.has(b);}).map(key=>{const[,x,y]=key.split(":");return{x:Number(x)*32,y:Number(y)*32};}):null;
     if(dirty?.length===0)return;
     const unit = overviewUnit();
@@ -142,7 +146,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     try {
       if (dirty && overviewTexture) texture.context.drawImage(overviewTexture.canvas, 0, 0);
       const area = { x0: 0, y0: 0, x1: reader.width, y1: reader.height };
-      completed = await drawMapOverview(texture.context, reader, artwork, { area, unit, dirty: dirty ?? undefined },
+      completed = await drawMapOverview(texture.context, reader, artwork, { images:resources.bitmaps,area, unit, dirty: dirty ?? undefined },
         () => !closed && sequence === generation);
       if (!completed || closed || sequence !== generation) return;
     } finally {
@@ -207,7 +211,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     if (!fits()) return;
     const context = canvas.getContext("2d");
     const planDetail = composedDetail(source) && unit >= PLAN_DETAIL_PIXELS;
-    if (!context || !await drawMapOverview(context, source, artwork, { area, unit, planDetail }, isCurrent) || !isCurrent() || !fits()) return;
+    if (!context || !await drawMapOverview(context, source, artwork, { images:resources.bitmaps,area, unit, planDetail }, isCurrent) || !isCurrent() || !fits()) return;
     const texture = scene.textures.addCanvas(VIEW_TEXTURE_KEY, canvas);
     if (!texture) return;
     texture.setFilter(source.geographicPresentation === "illustrated"||composedDetail()&&zoom*cell>=11 ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
@@ -217,6 +221,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     showOverviewView();
   }
   function needsOverview(box: ReturnType<typeof bounds>) {
+    if(hasImages(reader))return true;
     if ((box.x1 - box.x0) * (box.y1 - box.y0) > LIMIT.detailCells) return true;
     if (composedDetail() && reader.overviewSpans) {
       if (reader.width * reader.height <= LIMIT.detailCells || camera().zoom * cell < 11) return true;
@@ -299,7 +304,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   function renderGrid() {
     const zoom = camera().zoom;
     const screenCell = zoom * cell;
-    lines.clear(); if (!showGrid || overviewMode&&!composedDetail() || screenCell < 10) return;
+    lines.clear();
+    if(showGrid&&reader.grid){
+      const g=reader.grid;
+      lines.lineStyle(g.thickness/zoom,Number.parseInt(g.color.slice(1),16),g.opacity).setDepth(10000);
+      gridSegments(g,bounds(),screenCell,(x,y,a,b)=>lines.lineBetween(x*cell,y*cell,a*cell,b*cell));
+      return;
+    }
+    if (!showGrid || overviewMode&&!composedDetail() || screenCell < 10) return;
     const b = bounds();if((b.x1-b.x0)*(b.y1-b.y0)>LIMIT.detailCells)return;
     // Keep floor materials and small furnishings readable when the whole plan
     // is framed. Close-up drawing retains the full-contrast grid.
@@ -392,6 +404,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   async function replace(next: MapRenderReader): Promise<void> {
     if (closed) return Promise.resolve();
     if (![next.width, next.height].every(n => Number.isInteger(n) && n > 0 && n <= LIMIT.mapEdge) || next.layers.length < 1 || next.layers.length > LIMIT.layers || new Set(next.layers.map(layer => layer.id)).size !== next.layers.length || next.layers.some(layer => !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) || next.artwork.filter(art=>art.id!==floorPlanWallArtwork.id).length > 16 || new Set(next.artwork.map(art => art.id)).size !== next.artwork.length || next.objects.length > LIMIT.objects) throw Error("Map exceeds the renderer resource bounds");
+    resources.cancel();
     const sequence = ++generation;
     replaceQueue = replaceQueue.catch(() => {}).then(async () => {
       if (closed || sequence !== generation) return;
@@ -400,6 +413,8 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
       if (previous.terrainOutlinePoints !== next.terrainOutlinePoints || previous.hideOutlineHandles !== next.hideOutlineHandles) { outlinePreview = null; renderTerrainOutline(); }
       clearChunks(); clearSprites(); await loadArtwork();
       if (closed || sequence !== generation) return;
+      textureBytes+=await resources.load(next,Math.min(36*1024**2,LIMIT.textureBytes-textureBytes-16*1024**2));
+      if(closed||sequence!==generation)return;
       await buildOverview(sequence,previous); chunkRevision = next.revision; cameraSignature = "";
     });
     return replaceQueue;
@@ -421,7 +436,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   });
   function dispose(): Promise<void> {
     if (disposePromise) return disposePromise;
-    closed = true; generation++; window.clearTimeout(viewTimer); events.abort(); resize.disconnect();
+    resources.close();closed = true; generation++; window.clearTimeout(viewTimer); events.abort(); resize.disconnect();
     selectedCells.clear();selectedBounds=undefined;
     options.signal?.removeEventListener("abort", abort);
     disposePromise = new Promise<void>(resolve => {

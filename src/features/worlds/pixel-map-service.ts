@@ -1,3 +1,4 @@
+import {projectImages} from "@/features/map-rendering/map-images";
 import "server-only";
 import {matchesBundledArtwork} from "@/features/map-rendering/bundled-artwork";
 import {isCelestialFamily} from "@/features/map-rendering/map-family";
@@ -133,7 +134,7 @@ export async function getPixelMap(userId: string, worldId: string, mapId: string
    const layers=document.layers.filter(l=>l.visible),ids=new Set(layers.map(l=>l.id));
    const objects=document.objects.filter(o=>ids.has(o.layer)&&(!forExport||ordinaryExportObject(o,hidden))).map(o=>ordinaryMapObject(o,hidden));
    const used=new Set([...Object.values(overviews).flatMap(o=>o.artwork??[]),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork),...(document.geography??[]).flatMap(f=>"tile"in f?[f.tile.artwork]:[])]);
-   document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safeChunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};
+   document={...document,...projectImages(document,used),layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safeChunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};
   }
  }else{
   bodies=await readBodies(db,references);
@@ -142,7 +143,7 @@ export async function getPixelMap(userId: string, worldId: string, mapId: string
    const safe=ordinaryChunkBodies(references,bodies,document);
    const objects=document.objects.filter(o=>ids.has(o.layer)&&(!forExport||ordinaryExportObject(o,hidden))).map(o=>ordinaryMapObject(o,hidden));
    const used=new Set([...Object.values(safe.bodies).flatMap(b=>b.runs.map(r=>r[2].artwork)),...layers.flatMap(l=>l.background?[l.background.artwork]:[]),...objects.map(o=>o.tile.artwork),...(document.geography??[]).flatMap(f=>"tile"in f?[f.tile.artwork]:[])]);
-   document={...document,layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safe.chunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};bodies=safe.bodies;
+   document={...document,...projectImages(document,used),layers:layers.length?layers.map(l=>({...l,locked:true})):[{id:current.document.layers[0].id,name:"Visible map",visible:true,locked:true,opacity:1}],chunks:safe.chunks,objects,artwork:document.artwork.filter(a=>used.has(a.id)||a.id==="starter")};bodies=safe.bodies;
   }
  }
  return {id:row.id,worldId,name:row.name,description:row.description,geographyId:row.geographyId&&hidden.has(row.geographyId)?null:row.geographyId,revision:row.revision,archived:!!current.archivedAt,protected:current.protected,creatorId:current.creatorId,authorId:current.authorId,document,bodies,...(appearance?{locationId:appearance.locationId,appearanceReadOnly:appearance.locationArchived||appearance.timelineArchived}:{}),...(windowed?{windowed:true,overviews}:{})};
@@ -155,6 +156,7 @@ export async function pixelMapArtworkPinned(userId:string,worldId:string,mapId:s
   const parsed=mapDocument.parse(map.document);
   if(!parsed.artwork.some(a=>a.id===assetId&&a.version===version))return false;
   if(!ordinary)return true;
+  if(parsed.artwork.some(a=>a.id===assetId&&a.image))return !!parsed.images?.some(p=>p.artwork===assetId&&p.visible&&p.opacity>0&&!p.protected);
   const visible=new Set(parsed.layers.filter(l=>l.visible).map(l=>l.id));
   if(parsed.geography?.some(f=>f.visible&&!f.protected&&visible.has(f.layer)&&"tile"in f&&f.tile.artwork===assetId))return true;
   if(parsed.objects.some(o=>visible.has(o.layer)&&o.tile.artwork===assetId)||parsed.layers.some(l=>l.visible&&l.background?.artwork===assetId))return true;
@@ -165,6 +167,7 @@ export async function pixelMapArtworkPinned(userId:string,worldId:string,mapId:s
   return true;
 }
 async function requiresNewArtworkUse(tx: WorldTransaction, before: MapDocument, after: MapDocument, id: string) {
+  if (after.images?.some(p=>p.artwork===id&&!before.images?.some(q=>q.id===p.id&&q.artwork===id))) return true;
   if (after.layers.some(layer=>layer.background?.artwork===id&&before.layers.find(old=>old.id===layer.id)?.background?.artwork!==id)) return true;
   const objects = new Map(before.objects.map(object=>[object.id,object.tile.artwork]));
   if (after.objects.some(object=>object.tile.artwork===id&&objects.get(object.id)!==id)) return true;
@@ -235,14 +238,14 @@ async function validateBodies(tx: WorldTransaction, userId: string, document: Ma
   const externalArtwork = document.artwork.filter(a => a.id !== "starter" && !matchesBundledArtwork(a));
   externalArtwork.sort((a,b) => a.id.localeCompare(b.id));
   for (const art of externalArtwork) {
-    const asset = (await tx.execute<{ owner_id: string; archived: boolean; official: boolean; width: number; height: number; frame_pixels: number; columns: number; rows: number }>(sql`
-      select a.owner_id,a.archived,v.width,v.height,p.frame_pixels,p.columns,p.rows,
+    const asset = (await tx.execute<{ owner_id: string; archived: boolean; official: boolean; image:boolean; width: number; height: number; frame_pixels: number; columns: number; rows: number }>(sql`
+      select a.owner_id,a.archived,v.width,v.height,p.manifest ? 'mapImage' as image,p.frame_pixels,p.columns,p.rows,
         exists(select 1 from artwork_collection_asset m join artwork_collection c on c.id=m.collection_id
           where m.asset_id=a.id and m.asset_version=v.version and c.official) official
       from atlas_asset a join atlas_asset_version v on v.asset_id=a.id and v.version=${art.version}
       join atlas_pixel_artwork p on p.asset_id=v.asset_id and p.version=v.version where a.id=${art.id} for share of a`)).rows[0];
     const retained=!!previous?.artwork.some(a=>a.id===art.id&&a.version===art.version)||!!retainedMapId&&!!(await tx.execute(sql`select 1 from world_pixel_asset_use where map_id=${retainedMapId} and asset_id=${art.id} and asset_version=${art.version} limit 1`)).rows.length;
-    if (!asset || asset.archived&&!retained || asset.frame_pixels !== art.framePixels || asset.columns !== art.columns || asset.rows !== art.rows) throw new WorldError("Artwork version or slicing manifest is unavailable.", 409);
+    if (!asset || asset.image!==!!art.image || art.image&&(asset.width!==art.image.width||asset.height!==art.image.height) || asset.archived&&!retained || asset.frame_pixels !== art.framePixels || asset.columns !== art.columns || asset.rows !== art.rows) throw new WorldError("Artwork version or slicing manifest is unavailable.", 409);
     // Owned originals and independently reviewed imported rights use the same
     // existing source-rights authority. Viewing a library is never sufficient.
     if (asset.owner_id !== userId || asset.archived || asset.official) {

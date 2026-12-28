@@ -108,14 +108,15 @@ export async function listArtwork(userId: string, offset = 0, managed = false, s
   const matchesUse = !use ? sql`true`
     : use==="kits" ? sql`jsonb_array_length(coalesce(v.manifest->'constructions','[]')) > 0`
     : sql`exists (select 1 from jsonb_array_elements(v.manifest->'assets') as asset where ${
-      illustration ? sql`asset->>'illustration'=${illustration}`
+      use==="maps" ? sql`asset ? 'mapImage'`
+      : illustration ? sql`asset->>'illustration'=${illustration}`
       : use==="hair"||use==="facial-hair"||use==="clothing" ? sql`asset->'sprite'->>'component'=${use}`
       : use==="physical" ? sql`asset->'sprite'->>'component' in ('coloration','markings','tail','wings','ears','horns','crest','accessory')`
       : use==="body" ? sql`asset->'sprite'->>'kind'='body'`
       : use==="equipment" ? sql`asset->'sprite' ? 'equipment'`
       : use==="npc"||use==="form"||use==="creature" ? sql`asset->'sprite'->>'kind'='complete' and (
           asset->'tags' ? ${use==="npc"?"preset":use} or lower(asset->>'name') like ${use==="form"?"%form%":use==="npc"?"%npc%":"%creature%"})`
-      : sql`not (asset ? 'illustration') and not (asset ? 'sprite') and ${
+      : sql`not (asset ? 'illustration') and not (asset ? 'mapImage') and not (asset ? 'sprite') and ${
         use==="objects"||use==="tiles" ? sql`asset->>'kind'=${use==="objects"?"object-sheet":"tile-sheet"}`
         : sql`exists (select 1 from jsonb_array_elements(asset->'frames') frame where lower(frame->>'category') in (
             ${sql.join((use==="structures"?["architecture","buildings","walls","doors and windows","furniture"]:["terrain","mountains and relief","plants and trees","water","roads and paths"]).map(label=>sql`${label}`),sql`,`)}))`
@@ -208,7 +209,7 @@ if(Buffer.byteLength(JSON.stringify(manifest))>ARTWORK_LIMITS.manifestBytes)thro
     }
   }
   const reservation = manifest.assets.reduce((total, asset) => {
-    const size = asset.illustration ? illustrationDimensions(asset.width, asset.height) : null;
+    const size = asset.illustration || asset.mapImage ? illustrationDimensions(asset.width, asset.height) : null;
     const pixels = size ? size.width * size.height : asset.slicing.columns * asset.slicing.rows * asset.slicing.framePixels ** 2;
     return total + asset.file.bytes + (asset.render?.bytes ?? Math.min(ARTWORK_LIMITS.imageBytes, pixels * 4 + 65536));
   }, 0);
@@ -268,7 +269,7 @@ async function installStage(tx: WorldTransaction, userId: string, stage: Artwork
   await assertBundledArtworkNamespace(tx,edited);
   const original = stage.manifest;
   if ((edited.version===3)!==(original.version===3) || isAppearanceCollection(edited)!==isAppearanceCollection(original) || edited.collection.id !== original.collection.id || edited.collection.version !== original.collection.version || edited.assets.length !== original.assets.length || worldContentHash(edited.dependencies) !== worldContentHash(original.dependencies)) throw new WorldError("Retain the preview's exact IDs, versions and dependencies. Prepare a new preview for changed image content.", 409);
-  for (const a of edited.assets) { const p = original.assets.find(v => v.id === a.id); if (!p || worldContentHash({ file: a.file, render: a.render, width: a.width, height: a.height, slicing: a.slicing, version: a.version, kind:a.kind, sprite:a.sprite??null, illustration:a.illustration??null }) !== worldContentHash({ file: p.file, render: p.render, width: p.width, height: p.height, slicing: p.slicing, version: p.version, kind:p.kind, sprite:p.sprite??null, illustration:p.illustration??null })) throw new WorldError("Artwork use or slicing changed after preview. Validate again before importing.", 409); }
+  for (const a of edited.assets) { const p = original.assets.find(v => v.id === a.id); if (!p || worldContentHash({ file: a.file, render: a.render, width: a.width, height: a.height, slicing: a.slicing, version: a.version, kind:a.kind, sprite:a.sprite??null, mapImage:a.mapImage??null, illustration:a.illustration??null }) !== worldContentHash({ file: p.file, render: p.render, width: p.width, height: p.height, slicing: p.slicing, version: p.version, kind:p.kind, sprite:p.sprite??null, mapImage:p.mapImage??null, illustration:p.illustration??null })) throw new WorldError("Artwork use or slicing changed after preview. Validate again before importing.", 409); }
   const [existing] = await tx.select().from(artworkCollection).where(eq(artworkCollection.id, edited.collection.id)).for("update");
   if (existing && (existing.ownerId !== userId && !(existing.official&&administrator) || existing.official !== stage.official)) unavailable();
   if(edited.version===2){
@@ -305,7 +306,7 @@ async function installStage(tx: WorldTransaction, userId: string, stage: Artwork
     if (!head) await tx.insert(atlasAsset).values({ id: asset.id, ownerId: userId, revision: 1, headVersion: asset.version }); else await tx.update(atlasAsset).set({ revision: head.revision + 1, headVersion: Math.max(head.headVersion,asset.version) }).where(eq(atlasAsset.id, asset.id));
     await tx.insert(atlasAssetVersion).values({ assetId: asset.id, version: asset.version, filename: asset.file.path.split("/").pop()!, format: /\.png$/.test(asset.file.path) ? "png" : /\.webp$/.test(asset.file.path) ? "webp" : "jpeg", width: asset.width, height: asset.height, bytes: asset.file.bytes, objects, metadata: { purpose: "symbol", name: asset.name, description: edited.collection.description.slice(0,2000), category: asset.frames[0].category.slice(0,60), tags: asset.tags.slice(0,24).map(t=>t.slice(0,40)), genres: ["general"], scales: ["world","regional","town","building","interior","underground","craft","deck"], source: asset.license.source.slice(0,500), license: asset.license.name.slice(0,500), attribution: asset.license.credits.slice(0,1000) } });
     await tx.insert(atlasPixelArtwork).values({ assetId: asset.id, version: asset.version, framePixels: asset.slicing.framePixels, columns: asset.slicing.columns, rows: asset.slicing.rows, manifest: asset });
-    await tx.insert(atlasSource).values({ id: randomUUID(), ownerId: userId, subjectKind: "asset", subjectId: asset.id, subjectVersion: String(asset.version), original: stage.importOriginal, evidence: { classification: stage.importOriginal ? "original" : "special-review", provider: asset.license.creator, dataset: asset.name, edition: String(asset.version), sourceUrl: asset.license.url, license: asset.license.name, licenseUrl: asset.license.url, fileSha256: asset.file.sha256, retrievedAt: new Date().toISOString(), termsEvidence: asset.license.terms || "Awaiting review", serviceTerms: asset.license.terms || "Awaiting review", upstream: asset.license.source || asset.license.creator, cost: asset.license.cost, requiredCredits: asset.license.credits, modifications: "Website-normalized inert PNG with exact recorded slicing and nearest-neighbor scaling.", exceptions: "No automatic entitlement; image-specific publication review required." } });
+    await tx.insert(atlasSource).values({ id: randomUUID(), ownerId: userId, subjectKind: "asset", subjectId: asset.id, subjectVersion: String(asset.version), original: stage.importOriginal, evidence: { classification: stage.importOriginal ? "original" : "special-review", provider: asset.license.creator, dataset: asset.name, edition: String(asset.version), sourceUrl: asset.license.url, license: asset.license.name, licenseUrl: asset.license.url, fileSha256: asset.file.sha256, retrievedAt: new Date().toISOString(), termsEvidence: asset.license.terms || "Awaiting review", serviceTerms: asset.license.terms || "Awaiting review", upstream: asset.license.source || asset.license.creator, cost: asset.license.cost, requiredCredits: asset.license.credits, modifications: asset.mapImage?"Private original with upright, aspect-preserving Atlas preview.":"Website-normalized inert PNG with exact recorded slicing and nearest-neighbor scaling.", exceptions: "No automatic entitlement; image-specific publication review required." } });
   }
   await recordCollectionEdition(tx,userId,edited,hash);
   if (existing) await tx.update(artworkCollection).set({ revision: existing.revision + 1, headVersion: Math.max(existing.headVersion,edited.collection.version) }).where(eq(artworkCollection.id, existing.id));

@@ -1,3 +1,4 @@
+import {projectImages,setImages} from "@/features/map-rendering/map-images";
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -42,6 +43,7 @@ export async function exportPixelMapPackage(userId: string, worldId: string, map
   const visible = new Set(map.document.layers.filter(layer=>layer.visible).map(layer=>layer.id));
   if (!visible.size) throw new WorldError("Show a layer before exporting its editable map.",409);
   const document = ordinaryMapGeography(structuredClone(map.document),protectedPlaces,true);
+  if(document.images)Object.assign(document,setImages(document,projectImages(document,new Set()).images??[]));
   delete document.parent;
   delete document.level;
   document.layers = document.layers.filter(layer=>visible.has(layer.id)).map(layer=>({...layer,locked:false}));
@@ -58,6 +60,7 @@ export async function exportPixelMapPackage(userId: string, worldId: string, map
     return [key,portableHash];
   }));
   const used = new Set([
+    ...document.images?.map(p=>p.artwork)??[],
     ...document.layers.flatMap(layer=>layer.background?[layer.background.artwork]:[]),
     ...document.objects.map(object=>object.tile.artwork),
     ...document.geography?.flatMap(feature=>"tile"in feature?[feature.tile.artwork]:[])??[],

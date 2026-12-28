@@ -16,6 +16,7 @@ export const pixelMapPortable = z.object({
     issue("A portable map has up to 128 painted chunks and includes their exact bodies.");
   }
   if (d.parent || d.level || d.constructionSources?.length || d.protectedAreas?.length
+    || d.images?.some(p=>p.protected||!p.visible)
     || d.layers.some(layer=>!layer.visible)
     || d.geography?.some(feature=>feature.geographyId||feature.protected||!feature.visible||feature.floorPlan?.refereeNotes!==undefined||feature.mechanics)
     || d.objects.some(object=>Object.keys(object.mechanics).length||object.structure&&(object.structure.protected||object.structure.geographyId||object.structure.placeId||object.structure.shopId||object.structure.townId))

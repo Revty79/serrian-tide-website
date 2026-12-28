@@ -1,4 +1,5 @@
 import { bundledOverviewColor } from "./bundled-artwork";
+import {imageTransform} from "./map-images";
 import { floorPlanWallArtwork, stockWallMaterial } from "./floor-plan-walls";
 import { illustratedAreaEdge, illustratedBiomeEdge, illustratedRoute, planRouteSurface, planWaterRepeat, planWaterSurface, railUsesConnectedTiles, routeSurfaceStrokes, stockRailSurface, terrainIllustrationFor, textureRepeat, type TerrainIllustration } from "./geographic-presentation";
 import { illustratedTerrainTexture } from "./illustrated-terrain-v1";
@@ -7,7 +8,7 @@ import { objectDrawing, type MapArtwork, type MapRenderReader, type MapTile } fr
 import { starterOverviewColor } from "./starter-artwork";
 
 type OverviewArtwork = { definition: MapArtwork; image: HTMLImageElement };
-type Projection = { area: GeographicBounds; unit: number; planDetail?:boolean; dirty?: readonly { x: number; y: number }[] };
+type Projection = { images?:ReadonlyMap<string,ImageBitmap>; area: GeographicBounds; unit: number; planDetail?:boolean; dirty?: readonly { x: number; y: number }[] };
 
 /** Both map views composite the same ordered layers. Each wrapped section
  * reads the canonical map and projects it into that section of the canvas. */
@@ -15,7 +16,7 @@ export async function drawMapOverview(
   target: CanvasRenderingContext2D,
   reader: MapRenderReader,
   artwork: ReadonlyMap<string, OverviewArtwork>,
-  { area, unit, dirty, planDetail }: Projection,
+  { area, unit, dirty, planDetail,images }: Projection,
   isCurrent: () => boolean,
 ) {
   const { width, height } = target.canvas;
@@ -144,7 +145,29 @@ export async function drawMapOverview(
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     deadline = performance.now() + 8;
   }
-  for (const layer of reader.layers) {
+  if(reader.paper){target.fillStyle=reader.paper;target.fillRect(0,0,width,height);}
+  for (let i=0;i<=reader.layers.length;i++) {
+    for(const plane of reader.images??[]){
+      if(plane.at!==i)continue;
+      const bitmap=images?.get(plane.id);
+      if(!bitmap)throw Error("An image layer did not finish loading. Retry to show the full map.");
+      const {cx,cy,radians,sx,sy}=imageTransform(plane);
+      for(const {offset,bounds} of sections){
+        target.save();
+        target.beginPath();
+        const left=Math.round((bounds.x0+offset-area.x0)*unit);
+        target.rect(left,0,Math.round((bounds.x1+offset-area.x0)*unit)-left,height);
+        target.clip();
+        target.globalAlpha=plane.opacity;
+        target.imageSmoothingEnabled=plane.sampling==="smooth";
+        target.setTransform(unit,0,0,unit,(cx+offset-area.x0)*unit,(cy-area.y0)*unit);
+        target.rotate(radians);target.scale(sx,sy);
+        target.drawImage(bitmap,-plane.width/2,-plane.height/2,plane.width,plane.height);
+        target.restore();
+      }
+    }
+    const layer=reader.layers[i];
+    if(!layer)break;
     if (!layer.visible || !layer.opacity) continue;
     ctx.clearRect(0, 0, width, height);
     for (const { offset, bounds } of sections) {

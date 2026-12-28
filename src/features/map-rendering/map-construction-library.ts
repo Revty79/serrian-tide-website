@@ -1,3 +1,4 @@
+import {projectImages,setImages} from "./map-images";
 import {z} from "zod";
 import {mapDocument,mapChunk,type MapDocument,type MapChunk} from "./map-document";
 import type {MapPoint} from "./model";
@@ -14,6 +15,7 @@ export const constructionDefinition=z.object({id:z.uuid(),version:z.number().int
  const wanted=new Set(Object.values(d.document.chunks));if(wanted.size!==Object.keys(d.bodies).length||[...wanted].some(h=>!d.bodies[h]))issue("Include exactly the construction's immutable chunk bodies.");
  if(d.kind==="kit"&&(Object.keys(d.document.chunks).length||d.document.layers.some(l=>l.background)))issue("Kits contain reusable object and geographic arrangements. Use a template for repeated backgrounds and painted chunks.");
  if(d.kind==="kit"&&!d.document.objects.length&&!d.document.geography?.length)issue("Add objects or geographic artwork before making a kit.");
+ if(d.document.images?.some(p=>p.protected||!p.visible||d.kind==="kit"))issue("Use only visible public image layers in a map template.");
  if(d.kind==="kit"&&(d.document.width>1024||d.document.height>1024))issue("A reusable kit must fit a 1024-by-1024-cell arrangement. Use a template for a larger map.");
 });
 export type ConstructionDefinition=z.infer<typeof constructionDefinition>;
@@ -35,6 +37,7 @@ function fitKit(document: MapDocument) {
 /** Explicit export removes scoped metadata; it never mutates the author draft. */
 export function portableConstruction(document:MapDocument,bodies:Record<string,MapChunk>,kind:"kit"|"template"){
  const result=structuredClone(document);delete result.parent;delete result.level;delete result.constructionSources;delete result.protectedAreas;
+ if(result.images)Object.assign(result,setImages(result,kind==="kit"?[]:projectImages(result,new Set()).images??[]));
  const layers=new Set(result.layers.filter(l=>l.visible).map(l=>l.id));result.layers=result.layers.filter(l=>layers.has(l.id)).map(l=>({...l,locked:false,...(kind==="kit"?{background:null}:{})}));if(!result.layers.length)throw Error("Show a layer before exporting construction artwork.");
  result.objects=result.objects.filter(o=>layers.has(o.layer)&&!o.structure?.protected).map(o=>{const n=duplicateStructure(o);if(n.structure)n.structure.name=o.structure!.name;n.mechanics={};return n;});
  if(result.geography)result.geography=result.geography.filter(f=>layers.has(f.layer)&&f.visible&&!f.protected).map(f=>{
@@ -54,7 +57,7 @@ export function portableConstruction(document:MapDocument,bodies:Record<string,M
 }
 export const constructionTransfer=z.object({format:z.literal("serrian-construction-transfer"),version:z.literal(1),kind:z.enum(["kit","template"]),name:z.string().trim().min(1).max(160),document:mapDocument,bodies:z.record(z.string().regex(/^[a-f0-9]{64}$/),mapChunk)}).strict().superRefine((v,c)=>{const raw={...v} as Record<string,unknown>;delete raw.format;const checked=constructionDefinition.safeParse({...raw,id:"00000000-0000-4000-8000-000000000000",description:"",genres:[],creator:"Review in manager",source:"Atlas arrangement",terms:"Pending explicit review",display:false,modify:false,recipients:false,export:false});if(!checked.success)c.addIssue({code:"custom",message:checked.error.issues.map(i=>i.message).join(" ")});});
 export function instantiateTemplate(definition:ConstructionDefinition,pin:ConstructionPin):MapDraft{
- const document=structuredClone(definition.document),ids=new Map(document.layers.map(l=>[l.id,crypto.randomUUID()]));document.layers=document.layers.map(l=>({...l,id:ids.get(l.id)!}));document.objects=document.objects.map(o=>({...duplicateStructure(o),...(o.structure?{structure:{...duplicateStructure(o).structure!,name:o.structure.name}}:{}),layer:ids.get(o.layer)!}));if(document.geography)document.geography=document.geography.map(f=>({...f,id:crypto.randomUUID(),layer:ids.get(f.layer)!}));document.chunks=Object.fromEntries(Object.entries(document.chunks).map(([key,h])=>{const[layer,x,y]=key.split(":");return[`${ids.get(layer)}:${x}:${y}`,h];}));document.constructionSources=[pin];return{document:mapDocument.parse(document),bodies:structuredClone(definition.bodies)};
+ const document=structuredClone(definition.document),ids=new Map(document.layers.map(l=>[l.id,crypto.randomUUID()]));if(document.images)document.images=document.images.map(p=>({...p,id:crypto.randomUUID()}));document.layers=document.layers.map(l=>({...l,id:ids.get(l.id)!}));document.objects=document.objects.map(o=>({...duplicateStructure(o),...(o.structure?{structure:{...duplicateStructure(o).structure!,name:o.structure.name}}:{}),layer:ids.get(o.layer)!}));if(document.geography)document.geography=document.geography.map(f=>({...f,id:crypto.randomUUID(),layer:ids.get(f.layer)!}));document.chunks=Object.fromEntries(Object.entries(document.chunks).map(([key,h])=>{const[layer,x,y]=key.split(":");return[`${ids.get(layer)}:${x}:${y}`,h];}));document.constructionSources=[pin];return{document:mapDocument.parse(document),bodies:structuredClone(definition.bodies)};
 }
 export function rotateConstructionKit(definition: ConstructionDefinition): ConstructionDefinition {
  if(definition.kind!=="kit")throw Error("Rotate object arrangements with the kit placement controls.");

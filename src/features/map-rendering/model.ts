@@ -34,6 +34,9 @@ export interface MapRenderReader {
   readonly hideGeographicBoundaries?: boolean;
   readonly sky?: boolean;
   readonly revision: string;
+  readonly images?: readonly (import("./map-images").ImagePlane & {source:{width:number;height:number};url:string})[];
+  readonly grid?:import("./map-grid").MapGrid;
+  readonly paper?:string;
   readonly artwork: readonly MapArtwork[];
   readonly layers: readonly MapRenderLayer[];
   readonly objects: readonly MapRenderObject[];
