@@ -7,8 +7,11 @@ import {buildContextArtwork,ownArtworkLicense} from "./artwork-intake";
 import {readImage} from "./context-artwork-upload";
 import {MapLibraryPicker} from "./map-library-picker";
 
+function imagePreview(manifest:ArtworkPackage,asset:PackageAsset){
+ return "/api/artwork/image?collection="+manifest.collection.id+"&collectionVersion="+manifest.collection.version+"&asset="+asset.id+"&version="+asset.version;
+}
 type Upload={image:Awaited<ReturnType<typeof readImage>>;preview:string;commit:string;checked?:ArtworkPackage;url:string};
-export function MapImagePicker({actorId,disabled,choose}:{actorId:string;disabled:boolean;choose:(asset:PackageAsset)=>void}){
+export function MapImagePicker({actorId,disabled,choose}:{actorId:string;disabled:boolean;choose:(asset:PackageAsset,preview:string)=>void}){
  const [upload,setUpload]=useState<Upload>();
  const [creator,setCreator]=useState(""),[own,setOwn]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -36,7 +39,7 @@ export function MapImagePicker({actorId,disabled,choose}:{actorId:string;disable
     run.checked=response.stage.manifest;
    }
    await artworkApi(actorId,"/api/artwork/collections","POST",{action:"commit",requestId:run.commit,previewId:run.preview,manifest:run.checked});
-   choose(run.checked.assets[0]);
+   choose(run.checked.assets[0],imagePreview(run.checked,run.checked.assets[0]));
   }catch(e){setError((e as Error).message+" Your original file is unchanged. Retry or select a different image.");}
   finally{pending.current=false;setBusy(false);}
  }
@@ -56,7 +59,7 @@ export function MapImagePicker({actorId,disabled,choose}:{actorId:string;disable
   {error&&<p role="alert">{error}</p>}
   <details><summary>Choose from my library</summary><MapLibraryPicker actorId={actorId} purpose="maps">{item=>
    item.manifest.assets.filter(a=>a.mapImage&&!item.archivedAssetIds?.includes(a.id)).map(a=>
-    <button type="button" key={a.id} className="st-button" onClick={()=>choose(a)}>Use {a.name} · {a.width} × {a.height}</button>)
+    <button type="button" key={a.id} className="st-button" onClick={()=>choose(a,imagePreview(item.manifest,a))}><Image unoptimized src={imagePreview(item.manifest,a)} alt="" width={64} height={64} className="h-14 w-14 object-contain"/>Use {a.name} · {a.width} × {a.height}</button>)
   }</MapLibraryPicker></details>
  </fieldset>;
 }

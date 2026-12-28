@@ -50,7 +50,7 @@ export function portableConstruction(document:MapDocument,bodies:Record<string,M
  if(kind==="kit"){
   fitKit(result);
   if(isCelestialFamily(result.family))result.calibration=null;
-  result.family="local";delete result.settlementType;delete result.wrapEastWest;
+  result.family="local";delete result.displayUnit;delete result.grid;delete result.paper;delete result.scaleBar;delete result.settlementType;delete result.wrapEastWest;
  }
  const selected:Record<string,MapChunk>={};for(const hash of new Set(Object.values(result.chunks))){const body=bodies[hash];if(!body)throw Error("Load the template's bounded painted areas before exporting.");if(Object.keys(body.mechanics).length)throw Error("Remove mechanical metadata from a separate map copy before exporting a template.");selected[hash]=body;}
  return{document:mapDocument.parse(result),bodies:selected};

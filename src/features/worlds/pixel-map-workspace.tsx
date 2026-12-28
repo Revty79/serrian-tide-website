@@ -1,4 +1,6 @@
 "use client";
+import {MapInformationTools,type InformationState} from "./map-information-tools";
+import {informationCells,informationPresets,informationStroke,writeInformation} from "@/features/map-rendering/map-information";
 import {MapCalibration,type Ruler} from "./map-calibration";
 import {snapPoint} from "@/features/map-rendering/map-grid";
 import {MapImageLayers} from "./map-image-layers";
@@ -89,6 +91,8 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  const frame = activePin && pickedFrame < activePin.columns * activePin.rows ? pickedFrame : 0;
  const geographicOverview=isGeographicOverview(draft?.document.family);
  const celestial=isCelestialFamily(draft?.document.family);
+ const [information,setInformation]=useState<InformationState>();
+ const info=information?.mapId===saved?.id?information:undefined;
  const [ruler,setRuler]=useState<Ruler>();
  const grid=gridSetting&&gridSetting.mapId===saved?.id?gridSetting.enabled:draft?.document.grid?.visible??!geographicOverview;
  useEffect(()=>{surface.current?.grid(grid);},[grid]);
@@ -182,8 +186,8 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    })];
   }
   if(levelOverlay&&levelOverlay.id===saved?.id)reader.geography=[...reader.geography??[],...levelReferenceOutlines(levelOverlay.document,draft.document)];
-  return reader;
- },[draft,worldId,saved?.id,saved?.overviews,drawingVersion,suffix,linkedChildren,levelOverlay,groupPreview,protectionOutlines,editPreview]);
+  return info?.visible&&!ordinary&&permission?.protectedContent?{...reader,information:(area:MapCellArea)=>informationCells(rendered,layer,area)}:reader;
+ },[draft,worldId,saved?.id,saved?.overviews,drawingVersion,suffix,linkedChildren,levelOverlay,groupPreview,protectionOutlines,editPreview,info?.visible,ordinary,permission?.protectedContent,layer]);
  const reader = useMemo(() => {
   if(!draft||!baseReader)return baseReader;
   const sketch=draft.sketch,role=floorPlanRoleFor(tool),end=planPreview?.end;
@@ -371,15 +375,36 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
    setError("");
   } catch (error) { setError((error as Error).message); }
  }
+ async function paintInfo(area:MapSelection,value:InformationState["value"]|null){
+  if(!draft||!saved||!editable||busy||retainedRequest||!permission?.protectedContent||ordinary)return;
+  setBusy(true);setError("");
+  try{
+   if(area.layer!==layer||!area.cells.length||area.cells.length>16384)throw Error("Choose 1 to 16,384 cells in the active drawing layer.");
+   const w=draft.document.width,x=area.cells.map(n=>n%w),y=area.cells.map(n=>Math.floor(n/w));
+   const loaded=await hydrateArea(draft,{x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)});
+   recordEdit(await writeInformation(loaded,area,value),value?"Paint gameplay information":"Erase gameplay information");
+   setInformation({mapId:saved.id,visible:true,value:value??info?.value??informationPresets.Wall,tool:info?.tool});
+  }catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
  async function pointer(event: MapPointer) {
   setCoordinates(event.point);
   const lattice=draft?.document.grid;
-  if(lattice?.snap&&event.precise&&ruler?.mode!=="intervals"){
+  if(lattice?.snap&&event.precise&&!(ruler?.mapId===saved?.id&&ruler?.mode==="intervals")){
     const snapped=snapPoint(lattice,event.precise);
     if(draft&&snapped.x>=0&&snapped.y>=0&&snapped.x<=draft.document.width&&snapped.y<=draft.document.height)event={...event,precise:snapped};
   }
   if(ruler&&ruler.mapId===saved?.id){
    if(event.phase==="up")setRuler({...ruler,points:[...ruler.points.length===1?ruler.points:[],event.precise??event.point]});
+   return;
+  }
+  if(info?.tool&&draft){
+   if(event.phase==="cancel"){stroke.current=[];return;}
+   if(event.phase==="down")stroke.current=[event.point];
+   if(event.phase==="move"&&event.buttons===1&&stroke.current.length&&stroke.current.length<16384)stroke.current.push(event.point);
+   if(event.phase==="up"&&stroke.current.length){
+    const points=[...stroke.current,event.point];stroke.current=[];
+    try{await paintInfo(informationStroke(draft,layer,points,info.tool),info.tool==="erase"?null:info.value);}catch(e){setError((e as Error).message);}
+   }
    return;
   }
   const planRole=floorPlanRoleFor(tool);
@@ -471,7 +496,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     const illustration=terrainBrush.mapId===saved?.id?terrainBrush.illustration:undefined;
     const starterVersion=draft.document.artwork.find(pin=>pin.id==="starter")?.version;
     const ground=tool==="construct-terrain"&&illustration&&starterVersion?starterTerrainTile(illustration,starterVersion):undefined;
-    const geographicPoints=tool==="move-vertex"&&chosenRegion?[structureDragStart.current??points[0],event.precise??event.point]:drawingRegion||tool==="select-feature"?[...points.slice(0,-1),event.precise??event.point]:points;
+    const geographicPoints=tool==="move-vertex"&&chosenRegion?[structureDragStart.current??points[0],event.precise??event.point]:drawingRegion||tool==="select-feature"||lattice?.snap&&["construct-label","construct-marker","construct-route"].includes(tool)?[...points.slice(0,-1),event.precise??event.point]:points;
     const selectedTile=ground??{artwork,frame};
     const result=featurePointer(draft,tool as ConstructionTool,layer,geographicPoints,selectedTile,selectedFeature,12/(64*zoom),{routeWidth,snapRoutes,roundTerrain:geographicOverview,closedBoundary:drawingRegion,illustration,terrainProjection:event.projected,transition:autoTerrain?transitionForTile(selectedTile):undefined});setSelectedFeature(result.selected);recordEdit(result.draft,"Geographic outline");setError("");}catch(e){setError((e as Error).message);}return;
   }
@@ -822,7 +847,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   {activeLayer.visible ? "Unlock" : activeLayer.locked ? "Show and unlock" : "Show"} {activeLayer.name} in Artwork and layers before drawing.
 </p>}
 {error && <p className={styles.editReview} role="alert">{error}</p>}
-</CardPanel><div className={styles.grid}><CardPanel id={`atlas-palette-${saved.id}`} hidden={!paletteOpen} className={styles.palette}><div className={styles.layerControls}><PixelMapLayers key={saved.id} layers={draft.document.layers} activeId={layer} disabled={!editable||busy||retainedRequest} onSelect={id=>{setLayer(id);setSelectedObject(undefined);setSelection(undefined);}} onChange={layerAction}/></div><div className={styles.paletteContent} role="region" aria-label="Artwork palette" tabIndex={0}><MapImageLayers key={saved.id} doc={draft.document} actorId={actorId} disabled={!editable||busy||retainedRequest} apply={(document,label)=>change({...draft,document},label)}/><div className={styles.panelHeading}><h4>Artwork</h4><PixelMapHelp topic="finding artwork">
+</CardPanel><div className={styles.grid}><CardPanel id={`atlas-palette-${saved.id}`} hidden={!paletteOpen} className={styles.palette}><div className={styles.layerControls}><PixelMapLayers key={saved.id} layers={draft.document.layers} activeId={layer} disabled={!editable||busy||retainedRequest} onSelect={id=>{setLayer(id);setSelectedObject(undefined);setSelection(undefined);}} onChange={layerAction} onOpacity={opacity=>change({...draft,document:{...draft.document,layers:draft.document.layers.map(p=>p.id===layer?{...p,opacity}:p)}},"Drawing opacity")}/></div><div className={styles.paletteContent} role="region" aria-label="Artwork palette" tabIndex={0}>{!ordinary&&permission?.protectedContent&&<MapInformationTools state={info??{mapId:saved.id,visible:false,value:informationPresets.Wall}} set={value=>{setRuler(undefined);setInformation(value);}} disabled={!editable||busy||retainedRequest} selected={selection?.layer===layer?selection.cells.length:0} paint={value=>{if(selection)void paintInfo(selection,value);}}/>}<MapImageLayers key={saved.id} doc={draft.document} actorId={actorId} disabled={!editable||busy||retainedRequest} apply={(document,label)=>change({...draft,document},label)}/><div className={styles.panelHeading}><h4>Artwork</h4><PixelMapHelp topic="finding artwork">
     <p>Choose an <strong>Artwork collection</strong> and browse its named pieces. Use <strong>Tile category</strong> to narrow the collection, such as Buildings and entrances. Pick a picture, then use the active drawing tool.</p>
     <p>Search all built-in artwork to find a piece across collections. Open <strong>Artwork library</strong> for your own images, shared collections, and reusable designs.</p>
     <p><strong>Automatically join matching tiles</strong> joins compatible roads, fences, rails, and pipes. Turn it off to place the exact piece you picked.</p>
@@ -876,7 +901,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  <span>Place {kit.definition.name} ({kit.definition.document.width} by {kit.definition.document.height} cells)</span>
  <button type="button" className={button} disabled={busy||!editable} onClick={()=>{try{setKit({...kit,definition:rotateConstructionKit(kit.definition)});}catch(failure){setError((failure as Error).message);}}}>Rotate kit clockwise</button>
  <button type="button" className={button} onClick={()=>{setKit(undefined);setTool("brush");}}>Exit kit placement</button>
- </div>}<div className={styles.frame}><MapCanvas key={saved.id} reader={reader} label={`Map canvas: ${saved.name}`} onReady={value => { surface.current = value; value?.grid(grid);value?.highlight(selection?.cells??null);if(value&&pendingCamera.current){const camera=pendingCamera.current;pendingCamera.current=null;value.zoom(camera.zoom/value.stats().camera.zoom);value.center(camera);} }} onPointer={event => { void pointer(event); }} onCamera={camera=>setZoom(camera.zoom)} onError={e => setError(e.message)}/>{placementNotice&&<p className={styles.placementStatus} role="status">{placementNotice}</p>}</div>{editable && <p className="mt-2 text-sm" role="status">{mapToolGuidance[drawingRegion ? "draw-region" : tool]}</p>}<p className="mt-1 text-sm">Column {coordinates.x}, row {coordinates.y} · {(zoom*100).toLocaleString(undefined,{maximumFractionDigits:zoom<.01?3:1})}% · {draft.document.scaleBar!==false&&<PixelMapScale document={draft.document} zoom={zoom}/>}{ruler?.mapId===saved.id&&<button type="button" className="st-button" onClick={()=>setRuler(undefined)}>Measuring · return to drawing</button>} · Middle-drag or Space-drag to pan; two fingers pan/zoom. Focus canvas for arrow/WASD navigation. {hiddenLabels>0&&<span>{hiddenLabels} labels decluttered. Zoom closer or adjust visibility.</span>} {areaLoading&&<span role="status">Loading this map area.</span>}</p></div>
+ </div>}<div className={styles.frame}>{info?.tool&&<button type="button" className="st-button is-primary" onClick={()=>setInformation({...info,tool:undefined})}>Editing gameplay · return to drawing</button>}<MapCanvas key={saved.id} reader={reader} label={`Map canvas: ${saved.name}`} onReady={value => { surface.current = value; value?.grid(grid);value?.highlight(selection?.cells??null);if(value&&pendingCamera.current){const camera=pendingCamera.current;pendingCamera.current=null;value.zoom(camera.zoom/value.stats().camera.zoom);value.center(camera);} }} onPointer={event => { void pointer(event); }} onCamera={camera=>setZoom(camera.zoom)} onError={e => setError(e.message)}/>{placementNotice&&<p className={styles.placementStatus} role="status">{placementNotice}</p>}</div>{editable && <p className="mt-2 text-sm" role="status">{mapToolGuidance[drawingRegion ? "draw-region" : tool]}</p>}<p className="mt-1 text-sm">Column {coordinates.x}, row {coordinates.y} · {(zoom*100).toLocaleString(undefined,{maximumFractionDigits:zoom<.01?3:1})}% · {draft.document.scaleBar!==false&&<PixelMapScale document={draft.document} zoom={zoom}/>}{ruler?.mapId===saved.id&&<button type="button" className="st-button" onClick={()=>setRuler(undefined)}>Measuring · return to drawing</button>} · Middle-drag or Space-drag to pan; two fingers pan/zoom. Focus canvas for arrow/WASD navigation. {hiddenLabels>0&&<span>{hiddenLabels} labels decluttered. Zoom closer or adjust visibility.</span>} {areaLoading&&<span role="status">Loading this map area.</span>}</p></div>
  <CardPanel id={`atlas-properties-${saved.id}`} hidden={!propertiesOpen} className={styles.properties}><div className={styles.panelHeading}><h4>Properties</h4><PixelMapHelp topic="map properties">
     <p>Change the map’s name or scale, link it to another map, or adjust the item you selected. Atlas shows different settings for different kinds of maps and objects.</p>
     <p>Use Map size and resize to change the drawing area. Use Saved history and checkpoints to look back at earlier saves.</p>
@@ -892,7 +917,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
 {index?.floorPlans&&supportsFloorPlans(draft.document.family)&&<PixelFloorPlanTools tool={tool} onTool={setTool} canHide={!!permission?.canCreateWorld} disabled={!editable||busy||retainedRequest} sketch={draft.sketch}
  onFinish={()=>{try{const result=finishFeature(draft);change(result.draft,"Finish floor-plan path");setSelectedFeature(result.id);setTool("select-feature");setError("");}catch(error){setError((error as Error).message);}}}
  onRemoveCorner={()=>{if(draft.sketch)change({...draft,sketch:{...draft.sketch,points:draft.sketch.points.slice(0,-1)}},"Remove floor-plan corner");}}
- onCancel={()=>{const next={...draft};delete next.sketch;change(next,"Cancel floor plan outline");}}/>}<PixelGeographicConstruction canReadFloorNotes={!!permission?.canCreateWorld&&!!permission.protectedContent&&!ordinary} draft={draft} onChange={change} disabled={!editable||busy||retainedRequest} ready={!!index?.construction} routeWidth={routeWidth} onRouteWidth={setRouteWidth} snapRoutes={snapRoutes} onSnapRoutes={setSnapRoutes} selected={selectedFeature} onSelect={setSelectedFeature} tile={{artwork,frame}} autoJoin={autoTerrain} transition={transitionForTile({artwork,frame})} onCenter={point=>surface.current?.center(point)} worldId={worldId} suffix={suffix} api={mapApi}/><details open><summary>Location and scale</summary><p>Link the map to a place in this World. Set the real distance across a map square if distance matters.</p><fieldset disabled={!editable || busy || retainedRequest}>{!saved.locationId&&<PixelWorldLocationPicker key={saved.id} worldId={worldId} suffix={suffix} api={mapApi} label="World location" value={geographyId} disabled={!editable||busy||retainedRequest} onChange={id=>{setGeographyId(id);setDirty(true);}}/>}<MapCalibration key={saved.id} doc={draft.document} mapId={saved.id} gridVisible={grid} ruler={ruler?.mapId===saved.id?ruler:undefined} setRuler={setRuler} zoom={factor=>surface.current?.zoom(factor)} apply={(document,label)=>{setGridSetting(undefined);change({...draft,document},label);}}/></fieldset></details>
+ onCancel={()=>{const next={...draft};delete next.sketch;change(next,"Cancel floor plan outline");}}/>}<PixelGeographicConstruction canReadFloorNotes={!!permission?.canCreateWorld&&!!permission.protectedContent&&!ordinary} draft={draft} onChange={change} disabled={!editable||busy||retainedRequest} ready={!!index?.construction} routeWidth={routeWidth} onRouteWidth={setRouteWidth} snapRoutes={snapRoutes} onSnapRoutes={setSnapRoutes} selected={selectedFeature} onSelect={setSelectedFeature} tile={{artwork,frame}} autoJoin={autoTerrain} transition={transitionForTile({artwork,frame})} onCenter={point=>surface.current?.center(point)} worldId={worldId} suffix={suffix} api={mapApi}/><details open><summary>Location and scale</summary><p>Link the map to a place in this World. Set the real distance across a map square if distance matters.</p><fieldset disabled={!editable || busy || retainedRequest}>{!saved.locationId&&<PixelWorldLocationPicker key={saved.id} worldId={worldId} suffix={suffix} api={mapApi} label="World location" value={geographyId} disabled={!editable||busy||retainedRequest} onChange={id=>{setGeographyId(id);setDirty(true);}}/>}<MapCalibration key={"scale-"+saved.id} doc={draft.document} mapId={saved.id} gridVisible={grid} ruler={ruler?.mapId===saved.id?ruler:undefined} setRuler={setRuler} zoom={factor=>surface.current?.zoom(factor)} apply={(document,label)=>{setGridSetting(undefined);change({...draft,document},label);}}/></fieldset></details>
  <details open className="mt-4"><summary>Objects and connected maps</summary>{index?.connections&&<><details><summary>Save reusable construction</summary><p>Save a reusable kit to place the same group of objects on another map. Save a template to start from a copy of the layout, including its ground and objects. Private details and links to this World stay here.</p><button className={button} disabled={!editable||busy||retainedRequest} onClick={()=>{void exportConstruction("kit");}}>Export kit arrangement</button><button className={button} disabled={!editable||busy||retainedRequest} onClick={()=>{void exportConstruction("template");}}>Export map template</button><a className={button} href="/artwork" target="_blank" rel="noopener">Manage constructions</a></details>{!saved.locationId&&<PixelMapParentTools key={saved.id} api={`${api}?${suffix}`} mapId={saved.id} document={draft.document} disabled={!editable||busy||retainedRequest} request={url=>mapApi(url)} onChange={parent=>{const document={...draft.document};if(parent)document.parent=parent;else delete document.parent;change({...draft,document:mapDocument.parse(document)},"Relink parent map");}}/>}<details open><summary>Connected maps</summary><p>Choose Open connected map in the toolbar and click a footprint, or open one here.</p>{connections?.children.map(c=><button key={c.id} className={button} disabled={busy} onClick={()=>{void open(c.id);}}>Open {c.name}</button>)}<button className={button} disabled={!connectionOffset||busy} onClick={()=>setConnectionOffset(n=>Math.max(0,n-50))}>Earlier connections</button><button className={button} disabled={!connections?.hasMore||busy} onClick={()=>setConnectionOffset(n=>n+50)}>More connections</button></details></>}
 {index?.levels&&object?.structure&&<section className="mt-3" aria-label="Selected structure interior"><h4>{object.structure.name} interior</h4>{connections?.children.filter(child=>child.anchor.kind==="object"&&child.anchor.id===object.id).map(child=><button type="button" key={child.id} className={button} disabled={busy} onClick={()=>{void open(child.id);}}>Open interior {child.name}</button>)}{!saved.locationId&&connections&&!connections.children.some(child=>child.anchor.kind==="object"&&child.anchor.id===object.id)&&<button type="button" className={button} disabled={!editable||busy||dirty||retainedRequest} onClick={()=>createStructureInterior(object)}>Create interior map</button>}{dirty&&<p className="text-sm">Save the map with the structure before creating an interior.</p>}</section>}
 {index?.celestial&&object?.structure?.mobile&&<PixelStructureRelocation key={`relocate-${saved.id}-${object.id}`} objectId={object.id} mapId={saved.id} revision={saved.revision} url={`${api}?${suffix}`} request={mapApi} disabled={!editable||busy||retainedRequest||dirty} onMove={command=>{void send(command,true);}}/>}

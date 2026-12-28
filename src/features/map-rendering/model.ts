@@ -35,6 +35,7 @@ export interface MapRenderReader {
   readonly sky?: boolean;
   readonly revision: string;
   readonly images?: readonly (import("./map-images").ImagePlane & {source:{width:number;height:number};url:string})[];
+  readonly information?:(area:{x0:number;y0:number;x1:number;y1:number})=>Iterable<{x:number;y:number;color:number}>;
   readonly grid?:import("./map-grid").MapGrid;
   readonly paper?:string;
   readonly artwork: readonly MapArtwork[];

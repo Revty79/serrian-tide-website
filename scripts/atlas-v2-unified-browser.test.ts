@@ -5,7 +5,7 @@ import { withAtlasV2Database } from "./atlas-v2-disposable-fixture";
 import { withAtlasV2Browser } from "./atlas-v2-owned-browser";
 import { clickCell } from "./atlas-v2-native-map-actions";
 import sharp from "sharp";
-import {ready} from "./atlas-v2-native-map-actions";
+import {chooseTile,ready} from "./atlas-v2-native-map-actions";
 const out="artifacts/atlas-v2/unified/browser-"+Date.now();
 async function main() {
  await mkdir(out,{recursive:true});
@@ -16,6 +16,12 @@ async function main() {
   await fixture.pool.query('insert into "user"(id,name,email,username,display_username,email_verified)values($1,$1,$2,$3,$3,true)',[actor,"workspace@example.invalid",username]);
   await fixture.pool.query("insert into user_role(user_id,role)values($1,'god')",[actor]);
   await fixture.pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at)values('workspace-credential','local:credential',$1,'credential',$1,$2,now())",[actor,await hashPassword(password)]);
+  const actors=[{username},{username:"mapimageeditor"},{username:"mapimageviewer"}];
+  for(const member of actors.slice(1)){
+    await fixture.pool.query('insert into "user"(id,name,email,username,display_username,email_verified)values($1,$1,$2,$1,$1,true)',[member.username,member.username+"@example.invalid"]);
+    await fixture.pool.query("insert into user_role(user_id,role)values($1,'player')",[member.username]);
+    await fixture.pool.query("insert into account(id,issuer,account_id,provider_id,user_id,password,updated_at)values($1,'local:credential',$1,'credential',$1,$2,now())",[member.username,await hashPassword(password)]);
+  }
   await withAtlasV2Browser(fixture.root,fixture.databaseUrl,async(browser,base)=>{
    const context=await browser.newContext({viewport:{width:1680,height:1100}}),page=await context.newPage(),errors:string[]=[];
    page.on("pageerror",error=>errors.push(error.message));
@@ -37,9 +43,12 @@ async function main() {
     async function upload(name:string,width:number,height:number,alpha=false){
      const background=alpha?"#e9455580":"#156695";
      const marks=await sharp({create:{width:Math.floor(width/4),height:Math.floor(height/2),channels:4,background:"#dbb964"}}).png().toBuffer();
-     const source=sharp({create:{width,height,channels:4,background}}).composite([{input:marks,left:0,top:0}]);
-     const buffer=await (alpha?source.png():source.jpeg()).toBuffer();
-     await page.locator("label").filter({hasText:/^Choose map image/}).locator('input[type=file]:visible').first().setInputFiles({name:name+(alpha?".png":".jpg"),mimeType:alpha?"image/png":"image/jpeg",buffer});
+     const grid=await sharp({create:{width:95,height:95,channels:4,background:"#00000000"}}).extend({top:0,left:0,right:5,bottom:5,background:"#ffffff"}).png().toBuffer();
+     const source=sharp({create:{width,height,channels:4,background}}).composite([{input:marks,left:0,top:0},
+       ...name==="Combat yard"?[{input:grid,tile:true,gravity:"northwest"}]:[]]);
+     const webp=name==="Combat yard";
+     const buffer=await (webp?source.webp():alpha?source.png():source.jpeg()).toBuffer();
+     await page.locator("label").filter({hasText:/^Choose map image/}).locator('input[type=file]:visible').first().setInputFiles({name:name+(webp?".webp":alpha?".png":".jpg"),mimeType:webp?"image/webp":alpha?"image/png":"image/jpeg",buffer});
      await page.locator("label").filter({hasText:"Creator credit"}).locator("input:visible").first().fill("Owned test");
      await page.getByLabel(/I created this artwork/).first().check();
      await button("Save image to my library").click();
@@ -59,6 +68,120 @@ async function main() {
     await page.getByText("Create a map",{exact:true}).click();
     const canvas=page.locator("canvas").first();
     await canvas.screenshot({path:out+"/world.png"});
+    if(process.argv.includes("--failures")){
+      const media=/pixel-artwork.*edge=/;
+      await page.route(media,route=>route.fulfill({status:503,body:"Owned working image failure"}));
+      await page.reload();await button("Retry map images").waitFor();
+      await page.unroute(media);await button("Retry map images").click();await ready(page);
+      await canvas.screenshot({path:out+"/retry.png"});
+      const panel=page.locator("summary").filter({hasText:/^Image layers/});
+      await panel.click();await button("Unlock image").click();
+      await button("Replace image").click();
+      const chooser=page.locator('input[type=file]:visible').first();
+      await chooser.setInputFiles({name:"bad.png",mimeType:"image/png",buffer:Buffer.from("not a valid image file")});
+      await page.getByRole("alert").filter({hasText:"Choose a PNG"}).waitFor();
+      const excessive=await sharp({create:{width:8193,height:10,channels:3,background:"#445566"}}).png().toBuffer();
+      await chooser.setInputFiles({name:"oversize.png",mimeType:"image/png",buffer:excessive});
+      await page.getByRole("alert").filter({hasText:"8,192"}).waitFor();
+      const imports=/artwork\/imports\?/;
+      await page.route(imports,route=>route.abort("connectionreset"),{times:1});
+      await upload("Replace",1024,1024,true);
+      await page.getByRole("alert").filter({hasText:"original file is unchanged"}).waitFor();
+      await page.route(imports,route=>route.fulfill({status:413,json:{error:"Owned rejection"}}),{times:1});
+      await button("Save image to my library").click();
+      await page.getByRole("alert").filter({hasText:"original file is unchanged"}).waitFor();
+      await button("Save image to my library").click();await button("Cancel upload").waitFor({state:"hidden"});await button("Edit image").waitFor();
+      await button("Edit image").click();await page.locator("summary:visible").filter({hasText:"Custom image position and size"}).first().click();
+      assert.equal(await page.getByRole("spinbutton",{name:"Image height"}).inputValue(),"2048");
+      await button("Cancel image changes").click();
+      const maps=base+"/api/worlds/"+worldId+"/pixel-maps";
+      const requests:string[]=[];
+      await page.route(maps,async route=>{
+        if(route.request().method()!=="POST")return route.continue();
+        requests.push(route.request().postData()!);
+        if(requests.length!==1)return route.continue();
+        const response=await route.fetch();assert.equal(response.status(),200);
+        return route.abort("connectionreset");
+      });
+      await button("Save map").click();await page.getByRole("status").filter({hasText:"Original save retained"}).waitFor();
+      await page.reload();await page.getByRole("button",{name:/^Recover draft /}).first().click();
+      await page.getByRole("alert").filter({hasText:"database is at 2"}).waitFor();
+      await button("Retry original save").click();await saved(2);
+      assert.equal(requests.length,2);assert.equal(requests[0],requests[1]);
+      assert.equal((await fixture.pool.query("select revision from world_pixel_map where world_id=$1",[worldId])).rows[0].revision,2);
+      results.push("Missing derivative, invalid and overlarge files, interrupted and refused uploads, new aspect, lost acknowledgement, revision conflict and exact device retry");
+      await writeFile(out+"/passed.json",JSON.stringify(results));console.log(out,results);return;
+    }
+    if(process.argv.includes("--mixed")){
+      const openSection=async(name:string)=>{
+       const summary=page.getByText(name,{exact:true}).first();
+       if(!(await summary.evaluate(el=>el.closest("details")!.open)))await summary.click();
+      };
+      const tool=async(name:string)=>{
+       if(!await button(name).isVisible()&&await button("Browse tools").isVisible())await button("Browse tools").click();
+       await button(name).click();
+      };
+      const feature=async(tile:string,toolName:string,name:string,points:number[][])=>{
+       await chooseTile(page,tile);await tool(toolName);
+       for(const [x,y]of points)await clickCell(page,x,y);
+       await button("Finish outline").click();await label("Feature name").fill(name);await ready(page);
+      };
+      await feature("Well","Draw marker","Coast",[[400,300]]);
+      await feature("Well","Draw marker","Hill",[[1000,500]]);
+      await feature("Well","Draw marker","River",[[1400,800]]);
+      await feature("Road isolated","Draw route","Road to coast",[[400,300],[680,412],[1000,500]]);
+      const images=page.locator("summary").filter({hasText:/^Image layers/});
+      await images.click();await button("Add image").click();await upload("Headland",1024,512,true);
+      await button("Lower image").click();await button("Save map").click();await saved(2);await page.reload();await saved(2);
+      const read=async(id:string)=>(await fixture.pool.query("select document from world_pixel_map where id=$1",[id])).rows[0].document;
+      const world=await label("Open map").inputValue(),record=await read(world);
+      assert.deepEqual(record.geography.map((g:{name:string})=>g.name),["Coast","Hill","River","Road to coast"]);
+      assert.equal(record.images.length,2);assert.equal(record.images[1].at,0);
+      await canvas.screenshot({path:out+"/network.png"});
+      results.push("Three locations, route, reordered images, save and reopen");
+      const chain=[world];
+      for(const [family,name,imported] of [["regional","Inland",false],["settlement","Orchard",true],["building","House",false],["interior","Upper floor",true],["underground","Vault",false]] as const){
+       await openSection("Create a map");
+       await button(imported?"Import existing map":"Start from scratch").click();
+       await label("Map type").selectOption(family);
+       if(imported){
+        if(await button("Choose another image").isVisible())await button("Choose another image").click();
+        await upload(name,1024,1024);await button("Choose another image").waitFor();
+       }
+       await label("New map name").fill(name);
+       await label("Width in cells").fill("64");await label("Height in cells").fill("64");
+       await label("Physical units").selectOption("ft");await label("Physical width").fill(String(64*(8-chain.length)));
+       await button(imported?"Create imported map":"Create map").click();
+       await page.getByRole("region",{name:"Map canvas: "+name,exact:true}).waitFor();await saved(1);
+       await page.getByText("Create a map",{exact:true}).click();
+       const id=await label("Open map").inputValue();
+       await openSection("Parent map and footprint");
+       await label("Parent map").selectOption(chain.at(-1)!);
+       await label("Parent x").fill("16");await label("Parent y").fill("16");
+       await button("Apply parent link to draft").click();
+       if(family==="building"){
+        await chooseTile(page,"Grass");await tool("brush");await clickCell(page,18,18);
+        await chooseTile(page,"Large cottage");await label("New structure name").fill("Workshop");
+        await tool("Place structure");await clickCell(page,31,31);
+        await chooseTile(page,"Crate");await tool("object");await clickCell(page,39,42);
+        await images.click();await button("Add image").click();await upload("Floor overlay",1024,1024,true);
+        await button("Edit image").click();await page.locator("summary:visible").filter({hasText:"Custom image position and size"}).first().click();
+        await page.getByRole("spinbutton",{name:"Image opacity"}).fill(".25");await button("Apply image changes").click();
+        await button("Lock image").click();assert.equal(await button("Edit image").count(),0);
+        await page.getByRole("button",{name:/^Undo \(/}).click();await button("Edit image").waitFor();
+        await page.getByRole("button",{name:/^Redo \(/}).click();await button("Unlock image").waitFor();
+       }
+       await button("Save map").click();await saved(2);await page.reload();await saved(2);
+       const data=await read(id);
+       assert.ok(data.parent);assert.equal(data.calibration.x,8-chain.length);
+       if(family==="building"){assert.equal(data.objects.length,2);assert.equal(data.images[0].opacity,.25);assert.equal(data.images[0].locked,true);assert.ok(Object.keys(data.chunks).length);}
+       chain.push(id);
+       await canvas.screenshot({path:out+"/"+family+".png"});console.log("Saved child",family);
+      }
+      for(const id of chain.reverse().slice(1)){await label("Open map").selectOption(id);await page.waitForFunction(expected=>new URL(location.href).searchParams.get("pixelMap")===expected,id);await ready(page);}
+      assert.deepEqual(errors,[]);results.push("Native painted building and image, six mixed linked maps, separate scales and return navigation");
+      console.log(out,results);await writeFile(out+"/passed.json",JSON.stringify(results));return;
+    }
     const layers=page.locator("summary").filter({hasText:/^Image layers/});
     await layers.click();await button("Unlock image").waitFor();assert.equal(await button("Remove image").count(),0);
     await button("Add image").click();
@@ -68,17 +191,130 @@ async function main() {
     await page.getByRole("spinbutton",{name:"Image width"}).fill("512");await page.getByRole("spinbutton",{name:"Image x"}).fill("540");await page.getByRole("spinbutton",{name:"Image angle"}).fill("15");
     await button("Apply image changes").click();
     await button("Lower image").click();await button("Raise image").click();
+    await label("Protected access only").check();
     await button("Lock image").click();
     await button("Save map").click();await saved(2);
     await page.reload();await saved(2);
+    const worldMap=await label("Open map").inputValue();
     const row=(await fixture.pool.query("select document from world_pixel_map where world_id=$1",[worldId])).rows[0];
     assert.equal(row.document.images.length,2);
     assert.equal(row.document.images[1].angle,15);assert.equal(row.document.images[1].height,256);
     assert.equal(row.document.images[1].locked,true);
-    await canvas.screenshot({path:out+"/mixed.png"});
+    await canvas.screenshot({path:out+"/mixed-view.png"});
     results.push("World created and exact JPEG and translucent PNG layers saved and reopened");
     await button("Grass").click();await clickCell(page,1024,512);
     await button("Save map").click();await saved(3);
+    const section=(name:string)=>page.locator("summary").filter({hasText:new RegExp("^"+name+"$")});
+    await section("Export or print map").click();
+    await section("Export settings").click();
+    await label("Map title").uncheck();await label("Cell scale").uncheck();
+    for(const format of ["png","pdf"]){
+      await label("Export format").selectOption(format);
+      const event=page.waitForEvent("download");
+      await button(format==="png"?"Download map image":"Download print PDF").click();
+      const item=await event;await item.saveAs(out+"/mixed."+format);
+      if(format==="png"){
+       const raster=sharp(out+"/mixed.png").removeAlpha().raw();
+       const {data,info}=await raster.toBuffer({resolveWithObject:true});
+       const pixel=(x:number,y:number)=>[...data.subarray((y*info.width+x)*3,(y*info.width+x)*3+3)];
+       console.log("registered export",info.width,info.height,pixel(100,120),pixel(1200,400),pixel(600,100));
+       assert.ok(pixel(100,120)[0]>180&&pixel(1200,400)[2]>90&&pixel(600,100)[0]>75);
+      }
+    }
+    results.push("PNG visible rotated alpha and registered base colors, PDF download");
+    await section("Set scale").click();
+    await label("Known measurement").selectOption("distance");
+    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await label("Distance units").selectOption("mi");await label("Known distance").fill("150");
+    await button("Confirm scale").click();await ready(page);
+    await button("Measure distance").click();
+    await clickCell(page,440,400);await clickCell(page,1220,600);
+    await page.getByText(/Measured 150 mi/).waitFor();
+    await label("Display distances in").selectOption("km");
+    await page.getByText(/Measured 241.4016 km/).waitFor();
+    await button("Stop measuring").click();
+    await button("Save map").click();await saved(4);await page.reload();await saved(4);
+    results.push("Native two-point calibration, 150 miles and kilometers, saved");
+    await page.getByText("Create a map",{exact:true}).click();
+    await button("Import existing map").click();
+    await label("Map type").selectOption("tactical");
+    await upload("Combat yard",2400,2400);
+    await button("Choose another image").waitFor();
+    await label("Width in cells").fill("40");await label("Height in cells").fill("40");
+    await section("Grid preferences").click();await label("Starting grid").selectOption("square");
+    await button("Use five-foot spacing").click();await label("Snap to grid").check();
+    await button("Create imported map").click();await saved(1);
+    await page.getByText("Create a map",{exact:true}).click();
+    await section("Grid and snapping").click();await label("Show grid").uncheck();
+    await section("Gameplay information").click();await button("Property line").click();
+    await clickCell(page,10,10);
+    await label("Property preset").selectOption("Doorway");await clickCell(page,11,10);
+    await label("Property preset").selectOption("Difficult terrain");await clickCell(page,12,10);
+    await canvas.screenshot({path:out+"/properties.png"});
+    await label("Show gameplay overlay").uncheck();
+    await button("Save map").click();await saved(2);await page.reload();await saved(2);
+    const battle=(await fixture.pool.query("select document from world_pixel_map where world_id=$1 and name='Combat yard'",[worldId])).rows[0].document;
+    assert.equal(battle.grid.spacing,5/3);assert.equal(battle.grid.visible,false);assert.equal(battle.grid.snap,true);
+    assert.deepEqual(battle.calibration,{unit:"ft",x:3,y:3});
+    const body=(await fixture.pool.query("select body from world_pixel_chunk where hash=$1",[Object.values(battle.chunks)[0]])).rows[0].body;
+    assert.equal(body.runs.length,0);assert.equal(body.mechanics["330"].wall,true);assert.equal(body.mechanics["331"].door,"open");assert.equal(body.mechanics["332"].classification,"Difficult terrain");
+    results.push("Tactical map keeps three-foot cells, five-foot hidden snapping and properties without paint");
+    const owner=page,mapsUrl=base+"/api/worlds/"+worldId+"/pixel-maps",mapId=worldMap;
+    await label("Open map").selectOption(worldMap);await saved(4);
+    await label("Map visibility").selectOption("world");await button("Save map").click();await saved(5);
+    const contexts=await Promise.all(actors.slice(1).map(async member=>{
+      const c=await browser.newContext({viewport:{width:1440,height:1000}});
+      const login=await c.request.post(base+"/api/auth/sign-in/username",{headers:{Origin:base},data:{username:member.username,password}});
+      assert.equal(login.status(),200);return c;
+    }));
+    const [editorContext,viewerContext]=contexts;
+    const [editor,viewer]=await Promise.all(contexts.map(c=>c.newPage()));
+        async function accessPanel(){
+          await owner.getByRole("button",{name:"Manage access",exact:true}).click();
+          const panel=owner.getByRole("dialog",{name:"Manage World access",exact:true});
+          await panel.waitFor();
+          return panel;
+        }
+        async function invite(index:1|2,role:"viewer"|"editor"){
+          const panel=await accessPanel();
+          await panel.getByRole("button",{name:"Invite Viewer or Editor",exact:true}).click();
+          await panel.getByRole("textbox",{name:/^Exact registered username Exact usernames only/}).fill(actors[index].username);
+          await panel.getByLabel(/^World role/).selectOption(role);
+          const protectedAccess=panel.getByLabel(/Allow protected creator material/);
+          await protectedAccess.setChecked(role==="editor");
+          await panel.getByRole("button",{name:"Review invitation",exact:true}).click();
+          await panel.getByRole("button",{name:"Send invitation",exact:true}).click();
+          await panel.getByText("Access settings saved.",{exact:false}).waitFor();
+          await panel.getByRole("button",{name:"Close",exact:true}).click();
+        }
+        await invite(1,"editor");
+        await invite(2,"viewer");
+        for(const [page,context]of [[editor,editorContext],[viewer,viewerContext]] as const){
+          const pending=await context.request.get(`${mapsUrl}?id=${mapId}`);
+          assert.equal(pending.status(),404,await pending.text());
+          await page.goto(`${base}/worlds`);
+          await page.getByRole("button",{name:"Accept invitation",exact:true}).click();
+          await page.getByRole("button",{name:"Accept invitation",exact:true}).waitFor({state:"hidden"});
+          await page.goto(base+"/worlds/"+worldId+"?tab=atlas&pixelMap="+mapId);
+          await ready(page);
+        }
+    const visible=await viewerContext.request.get(mapsUrl+"?id="+mapId+"&manifest=1");
+    assert.equal(visible.status(),200);
+    const payload=await visible.text(),background=row.document.images[0].artwork,secret=row.document.images[1].artwork;
+    assert.ok(payload.includes(background)&&!payload.includes(secret)&&!payload.includes("Island"));
+    const media=base+"/api/worlds/"+worldId+"/pixel-artwork?mapId="+mapId+"&version=1&id=";
+    for(const suffix of ["&edge=1024","&metadata=1",""]){
+     assert.equal((await viewerContext.request.get(media+secret+suffix)).status(),404);
+     assert.equal((await viewerContext.request.get(media+background+suffix)).status(),200);
+     assert.equal((await editorContext.request.get(media+secret+suffix)).status(),200);
+    }
+    assert.equal((await viewerContext.request.get(mapsUrl+"?id="+mapId+"&revision=2")).status(),404);
+    const {readAtlasModel}=await import("../src/features/worlds/atlas-read-model");
+    const projection=await readAtlasModel(actor,worldId,mapId,5,"player",{x:0,y:0,across:1,down:1});
+    assert.equal(projection.version,1);assert.ok(!JSON.stringify(projection).includes(secret));
+    assert.equal((await readAtlasModel(actor,worldId,mapId,5,"referee")).document.images?.length,2);
+    await Promise.all(contexts.map(c=>c.close()));
+    results.push("Separate invitations, viewer projection, protected collaborator, direct asset authorization and approved read model");
     assert.deepEqual(errors,[]);
     await writeFile(out+"/passed.json",JSON.stringify(results));
     console.log(out,results);

@@ -49,6 +49,19 @@ export function snapPoint(g:MapGrid,p:MapPoint){
  const {q,r}=gridAddress(g,p);
  return gridPoint(g,q,r);
 }
+// Uniform scale about the first registration point keeps even a rotated
+// image anchored. No other drawing, cell or connected-map coordinate moves.
+export function alignTacticalImage(doc:MapDocument,id:string,a:MapPoint,b:MapPoint,intervals:number,feet:number) {
+ if(doc.family!=="tactical"||!Number.isSafeInteger(intervals)||intervals<1||!(feet>0))throw Error("Choose a tactical map and positive grid intervals.");
+ const p=doc.images?.find(p=>p.id===id);
+ if(!p?.visible||p.locked)throw Error("Show and unlock the image before aligning it.");
+ const extent=measure(a,b,null);
+ if(!extent)throw Error("Choose two different points on the same grid line.");
+ const spacing=feet/3,factor=spacing*intervals/extent;
+ const images=doc.images!.map(i=>i===p?{...p,x:a.x+(p.x-a.x)*factor,y:a.y+(p.y-a.y)*factor,width:p.width*factor,height:p.height*factor}:i);
+ return {...doc,images,grid:{...doc.grid??standardGrid,x:a.x,y:a.y,spacing,visible:true}};
+}
+
 export function gridSegments(g:MapGrid,area:{x0:number;y0:number;x1:number;y1:number},pixels:number,draw:(x:number,y:number,x2:number,y2:number)=>void){
  const s=g.spacing;
  if(s*pixels<9)return;

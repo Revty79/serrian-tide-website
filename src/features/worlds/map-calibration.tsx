@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {isCelestialFamily} from "@/features/map-rendering/map-family";
 import {mapDocument,type MapDocument} from "@/features/map-rendering/map-document";
-import {calibration,convert,measure,standardGrid,type Unit,type MapGrid} from "@/features/map-rendering/map-grid";
+import {alignTacticalImage,calibration,convert,measure,standardGrid,type Unit,type MapGrid} from "@/features/map-rendering/map-grid";
 import type {MapPoint} from "@/features/map-rendering/model";
 
 export type Ruler={mapId:string;mode:"distance"|"intervals"|"measure";points:MapPoint[]};
@@ -10,8 +10,9 @@ const round=(n:number)=>Number(n.toPrecision(9));
 export function MapCalibration({doc,mapId,gridVisible,ruler,setRuler,apply,zoom}:{doc:MapDocument;mapId:string;gridVisible:boolean;ruler?:Ruler;setRuler:(v?:Ruler)=>void;apply:(doc:MapDocument,label:string)=>void;zoom:(factor:number)=>void}){
  const tactical=doc.family==="tactical",sky=isCelestialFamily(doc.family);
  const c=doc.calibration,unit=doc.displayUnit??c?.unit??(sky?"au":"ft");
- const [entry,setEntry]=useState<Unit>(unit),[amount,setAmount]=useState(1),[intervals,setIntervals]=useState(1);
+ const [entry,setEntry]=useState<Unit>(unit),[amount,setAmount]=useState(tactical?5:1),[intervals,setIntervals]=useState(1);
  const [mode,setMode]=useState<"width"|"height"|"axes"|"distance"|"intervals">("width");
+ const [alignId,setAlignId]=useState("");
  const [height,setHeight]=useState(1),[error,setError]=useState("");
  const g=doc.grid??{...standardGrid,visible:gridVisible};
  const units=(sky?["au","ly"]:["ft","yd","mi","m","km"]).map(id=><option value={id} key={id}>{({ft:"Feet",yd:"Yards",mi:"Miles",m:"Meters",km:"Kilometers",au:"Astronomical units",ly:"Light-years"} as Record<string,string>)[id]}</option>);
@@ -50,6 +51,20 @@ export function MapCalibration({doc,mapId,gridVisible,ruler,setRuler,apply,zoom}
    {a&&<p>Start {round(a.x)}, {round(a.y)} {b&&" · End "+round(b.x)+", "+round(b.y)}</p>}
    <button type="button" className="st-button" onClick={()=>setRuler()}>Stop measuring</button>
   </div>}
+  {tactical&&!!doc.images?.length&&<details><summary>Align an illustrated tactical grid</summary>
+   <p>Show and unlock the image, then pick two intersections on the same line or two hex centers. Correct any rotation using Edit image first. The first point stays fixed. Only this image changes size. Existing drawings, locations and gameplay stay in place.</p>
+   <label>Image to align<select className="st-control" value={alignId} onChange={e=>setAlignId(e.target.value)}>
+    <option value="">Select an unlocked image</option>
+    {doc.images.filter(p=>p.visible&&!p.locked).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+   </select></label>
+   <button type="button" className="st-button" disabled={!alignId} onClick={()=>begin("intervals")}>Choose grid endpoints</button>
+   <label>Intervals between points<input className="st-control" type="number" min={1} value={intervals} onChange={e=>setIntervals(Number(e.target.value))}/></label>
+   <label>Feet per illustrated interval<input className="st-control" type="number" min={.000001} step="any" value={amount} onChange={e=>setAmount(Number(e.target.value))}/></label>
+   {distance>0&&ruler?.mode==="intervals"&&<p>New size · {round(100*amount*intervals/(3*distance))}% of current size. The edges may extend past the map.</p>}
+   <button type="button" className="st-button" disabled={!distance||!alignId||ruler?.mode!=="intervals"} onClick={()=>{
+    try{save(alignTacticalImage(doc,alignId,a,b,intervals,amount),"Align tactical image");setRuler();}catch(e){setError((e as Error).message);}
+   }}>Confirm image alignment</button>
+  </details>}
   {!tactical&&<details><summary>Set scale</summary>
    <p>Linear distances are approximate across a distorted world projection. Changing scale leaves artwork, landmarks and connections at their existing coordinates.</p>
    <label>Known measurement<select aria-label="Known measurement" className="st-control" value={mode} onChange={e=>begin(e.target.value as typeof mode)}>

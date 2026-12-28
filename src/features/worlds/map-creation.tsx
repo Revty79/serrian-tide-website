@@ -1,6 +1,7 @@
 "use client";
 
 import {calibration,standardGrid,type Unit,type MapGrid} from "@/features/map-rendering/map-grid";
+import Image from "next/image";
 import {MapImagePicker} from "./map-image-picker";
 import {ImagePlacement} from "./map-image-layers";
 import {newImagePlane,setImages,type ImagePlane} from "@/features/map-rendering/map-images";
@@ -23,6 +24,7 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
  setError:(error:string)=>void;availableMapFamilies:MapFamily[];blockedMapFamilies:MapFamily[];
 }){
  const [mode,setMode]=useState<"scratch"|"image"|"template">("scratch");
+ const [preview,setPreview]=useState("");
  const [asset,setAsset]=useState<PackageAsset>(),[placement,setPlacement]=useState<ImagePlane>();
  const [paper,setPaper]=useState("#efe2bc"),[transparent,setTransparent]=useState(true);
  const [newName, setNewName] = useState(""), [newFamily, setNewFamily] = useState<MapDocument["family"]>("local"), [newWidth, setNewWidth] = useState(64), [newHeight, setNewHeight] = useState(64);
@@ -47,7 +49,7 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
   }
  }
  const creationBounds=index?.largeMaps?MAP_FAMILY_BOUNDS[newFamily]:{width:1024,height:1024};
- function newMapDocument(){const document=emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight);if(hasGeographicTerrain(newFamily))document.geographicView={presentation:"illustrated"};if(index?.construction)document.constructionVersion=2;if(newFamily==="settlement"&&index?.structures){document.structuresVersion=1;document.settlementType=newSettlementType;}if(newFamily!=="tactical"&&newUnit!=="none"){document.calibration=calibration(physicalWidth/newWidth,physicalHeight/newHeight,newUnit);document.displayUnit=newUnit;}if(grid)document.grid=grid;if(newFamily==="world"&&newWrap)document.wrapEastWest=true;if(mode==="scratch"&&newBackground!=="blank"&&index?.largeMaps)document.layers[0].background={artwork:"starter",frame:Number(newBackground)};if(mode==="scratch"&&newCelestial&&index?.bundled){const sky=bundledArtwork.find(pack=>pack.slug==="celestial")!,terrain=bundledArtwork.find(pack=>pack.slug==="terrain")!;document.artwork=[bundledArtworkPin(sky),bundledArtworkPin(terrain)];document.layers[0].background={artwork:terrain.asset.id,frame:15};}
+ function newMapDocument(){const document=emptyMap(crypto.randomUUID(),newFamily,newWidth,newHeight);if(hasGeographicTerrain(newFamily))document.geographicView={presentation:"illustrated"};if(index?.construction)document.constructionVersion=2;if(newFamily==="settlement"&&index?.structures){document.structuresVersion=1;document.settlementType=newSettlementType;}if(newFamily!=="tactical"&&newUnit!=="none"){document.calibration=calibration(physicalWidth/newWidth,physicalHeight/newHeight,newUnit);if(newUnit!==document.calibration.unit)document.displayUnit=newUnit;}if(grid)document.grid=grid;if(newFamily==="world"&&newWrap)document.wrapEastWest=true;if(mode==="scratch"&&newBackground!=="blank"&&index?.largeMaps)document.layers[0].background={artwork:"starter",frame:Number(newBackground)};if(mode==="scratch"&&newCelestial&&index?.bundled){const sky=bundledArtwork.find(pack=>pack.slug==="celestial")!,terrain=bundledArtwork.find(pack=>pack.slug==="terrain")!;document.artwork=[bundledArtworkPin(sky),bundledArtworkPin(terrain)];document.layers[0].background={artwork:terrain.asset.id,frame:15};}
   if(!transparent)document.paper=paper;
   if(mode==="image"){
    if(!asset)throw Error("Choose an image first.");
@@ -93,11 +95,16 @@ export function MapCreation({index,actorId,disabled,create,setError,availableMap
           }
           catch (error) { setError((error as Error).message); }
         }}>
-          {mode==="image"&&(!asset?<MapImagePicker actorId={actorId} disabled={disabled} choose={a=>{
-            setAsset(a);setPlacement(undefined);if(!newName)setNewName(a.name);
+          {mode==="image"&&(!asset?<MapImagePicker actorId={actorId} disabled={disabled} choose={(a,url)=>{
+            setPreview(url);setAsset(a);setPlacement(undefined);if(!newName)setNewName(a.name);
             const [w,h]=recommendedSize(newFamily,!!index.largeMaps),scale=Math.min(w/a.width,h/a.height);
             setNewWidth(Math.max(1,Math.round(a.width*scale)));setNewHeight(Math.max(1,Math.round(a.height*scale)));
           }}/>:<section><strong>{asset.name}</strong> · Locked background with an editable layer above it.
+          {preview&&newWidth>0&&newHeight>0&&<div className="relative my-2 max-w-full overflow-hidden rounded border border-current/25" style={{width:"min(100%,"+Math.min(560,264*newWidth/newHeight)+"px)",aspectRatio:newWidth+"/"+newHeight,backgroundColor:transparent?"#172028":paper}}>
+            <Image unoptimized alt="Imported image placement preview" src={preview} width={asset.width} height={asset.height} className="absolute" style={placement?{
+              left:100*placement.x/newWidth+"%",top:100*placement.y/newHeight+"%",width:100*placement.width/newWidth+"%",height:100*placement.height/newHeight+"%",maxWidth:"none",opacity:placement.opacity,transform:"rotate("+placement.angle+"deg) scale("+(placement.flipX?-1:1)+","+(placement.flipY?-1:1)+")",imageRendering:placement.sampling==="nearest"?"pixelated":"auto"
+            }:{width:"100%",height:"100%",objectFit:"contain"}}/>
+          </div>}
           <button type="button" className="st-button" onClick={()=>{setAsset(undefined);setPlacement(undefined);}}>Choose another image</button></section>)}
           <div className={styles.createFields}>
             <label>New map name<input className="st-control" placeholder="For example, Lantern Harbor" required maxLength={160} value={newName} onChange={event => setNewName(event.target.value)}/></label>

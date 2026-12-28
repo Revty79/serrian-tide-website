@@ -18,6 +18,25 @@ const fixture = {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     return { milliseconds: performance.now() - start, stats: surface.stats() };
   },
+  async unified(width:number,height:number,edge:number,count:number,backend:"auto"|"canvas",n=0){
+   const source={width:edge,height:edge/2};
+   const base=rendererFixture(Math.min(width,128),64,"unified-"+n,count===8?8:3);
+   const data={...base,width,height,cartographic:width>=1024,
+    images:Array.from({length:count},(_,i)=>({
+     version:1 as const,id:"plane"+i,name:"Image",protected:false,locked:true,visible:true,
+     url:"/plane?i="+i+"&pass="+n,artwork:"picture"+i,at:i,source,
+     detail:edge as 1024|2048|4096,x:i*3,y:i*2,width,height,angle:i*5,
+     opacity:i?.3:1,flipX:false,flipY:false,sampling:"smooth" as const,
+    })),
+    *overviewSpans(layer:string){
+     if(layer==="ground")for(let y=0;y<height;y+=16)yield{x:0,y,width:Math.ceil(width/8),height:1,tile:{artwork:"starter",frame:1}};
+    }};
+   const start=performance.now();
+   if(!n){await surface?.dispose();surface=await createMapSurface(parent,data,{backend,onError:error=>errors.push(error.message)});}
+   else await surface!.replace(data);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return {ms:performance.now()-start,stats:surface!.stats()};
+  },
   async mountCoast(backend: "auto" | "canvas") {
     await surface?.dispose();
     const base = rendererFixture(64, 64);

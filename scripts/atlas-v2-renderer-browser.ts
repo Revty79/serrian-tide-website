@@ -10,12 +10,19 @@ import sharp from "sharp";
 import type {} from "./atlas-v2-renderer-entry";
 
 async function main() {
-const output = path.resolve("artifacts/atlas-v2/pass-2a-renderer"); await mkdir(output, { recursive: true });
+const unified=process.argv.includes("--unified");
+const output = path.resolve(unified?"artifacts/atlas-v2/unified/benchmark-"+Date.now():"artifacts/atlas-v2/pass-2a-renderer"); await mkdir(output, { recursive: true });
 const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-v2-renderer-"));
 await build({ entryPoints: ["scripts/atlas-v2-renderer-entry.ts"], bundle: true, splitting: true, format: "esm", outdir: root, platform: "browser", logLevel: "warning", sourcemap: false });
 const server = createServer(async (request, response) => {
   try {
     const name = new URL(request.url!, "http://127.0.0.1").pathname;
+    if(unified&&name==="/plane"){
+     const edge=Number(new URL(request.url!,"http://127.0.0.1").searchParams.get("edge"));
+     assert.ok([128,256,512,768,1024,1536,2048,3072,4096].includes(edge));
+     response.setHeader("Content-Type","image/png");
+     response.end(await sharp({create:{width:edge,height:edge/2,channels:4,background:"#6699ccbd"}}).png().toBuffer());return;
+    }
     if (name === "/") { response.setHeader("Content-Type", "text/html"); response.end('<!doctype html><html><meta charset="utf-8"><title>Owned Atlas renderer benchmark</title><style>html,body{margin:0;background:#191b18;color:#eadfbf;font:16px system-ui}header{height:48px;padding:0 16px;display:flex;align-items:center}#map{width:100vw;height:calc(100vh - 100px)}canvas{display:block}#outside{height:800px}</style><header>Serrian Tide · owned Phaser foundation comparison</header><div id="map"></div><p>Outside-canvas scrolling witness</p><div id="outside"></div><script type="module" src="/atlas-v2-renderer-entry.js"></script></html>'); return; }
     assert(/^\/[a-zA-Z0-9_.-]+\.js$/.test(name) || /^\/atlas-v2\/starter\/v1\/tiles-(32|64|128)\.png$/.test(name));
     if (new URL(request.url!, "http://127.0.0.1").searchParams.get("delay") === "250") await new Promise(resolve => setTimeout(resolve, 250));
@@ -33,6 +40,28 @@ try {
   const page = await context.newPage(); page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(`http://127.0.0.1:${address.port}`); await page.waitForFunction(() => window.atlasRendererTest);
   result.browser = await page.evaluate(() => window.atlasRendererTest.hardware());
+  if(unified){
+   const cases=[];
+   for(const backend of ["auto","canvas"] as const)for(const [width,height,edge,count] of [[40,40,0,0],[128,128,0,0],[512,512,0,0],[2048,1024,0,0],[4096,2048,0,0],[512,512,1024,1],[2048,1024,2048,2],[4096,2048,4096,1],[2048,1024,4096,8]]){
+    const open=(n=0)=>page.evaluate(o=>window.atlasRendererTest.unified(o.width,o.height,o.edge,o.count,o.backend,o.n),{width,height,edge,count,backend,n});
+    const load=await open();
+    const repeated=[];
+    if(count===8)for(let i=1;i<=4;i++)repeated.push(await open(i));
+    await page.evaluate(()=>{const t=window.atlasRendererTest;t.zoom(4);t.zoom(.5);t.zoom(2);});
+    await page.waitForTimeout(300);
+    await page.locator("canvas").focus();await page.keyboard.down("ArrowRight");
+    const pan=await page.evaluate(()=>window.atlasRendererTest.frames(1200));await page.keyboard.up("ArrowRight");
+    const stats=await page.evaluate(()=>window.atlasRendererTest.stats());
+    const heap=await page.evaluate(()=>(performance as Performance&{memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize);
+    for(const sample of [load.stats,...repeated.map(item=>item.stats),stats])assert.ok(sample.estimatedTextureBytes<=64*1024**2);
+    assert.deepEqual(await page.evaluate(()=>window.atlasRendererTest.dispose()),{canvases:0,errors:[]});
+    cases.push({width,height,edge,count,backend,load,pan,stats,heap,repeated});
+    console.log(width,height,edge,count,stats.backend,Math.round(load.ms),Math.round(pan.fps),pan.p95Ms,stats.estimatedTextureBytes);
+   }
+   assert.deepEqual(pageErrors,[]);
+   await writeFile(path.join(output,"unified.json"),JSON.stringify({...result,fixture:"bounded synthetic spans and same-origin PNG working images",cases},null,2));
+   console.log(output);await context.close();return;
+  }
   if(process.argv.includes("--drafts-only")){result.deviceDrafts=await page.evaluate(()=>window.atlasRendererTest.deviceDrafts());assert.equal((result.deviceDrafts as {passed:boolean}).passed,true);assert.deepEqual(pageErrors,[]);await context.close();console.log(JSON.stringify(result.deviceDrafts));return;}
   for (const backend of ["auto", "canvas"] as const) {
     await page.evaluate(backend => window.atlasRendererTest.mountCoast(backend), backend);

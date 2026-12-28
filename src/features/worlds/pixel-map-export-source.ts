@@ -1,7 +1,10 @@
 import "server-only";
+import {workingMapImage} from "./map-image-storage";
+import {imageEdges} from "@/features/map-rendering/map-images";
+import {informationCells} from "@/features/map-rendering/map-information";
 import { db } from "@/db";
 import { bundledArtworkById } from "@/features/map-rendering/bundled-artwork";
-import { mapReader, type MapChunk } from "@/features/map-rendering/map-document";
+import { mapReader, type MapDocument,type MapChunk } from "@/features/map-rendering/map-document";
 import {
   pixelExportDetailFits, type PixelMapExportOptions,
 } from "@/features/map-rendering/pixel-map-export";
@@ -37,7 +40,10 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     throw new WorldError("Exact tiled printing uses a detailed tactical map. Choose Fit to page for this export.", 400);
   }
   const layers = map.document.layers.filter(layer => options.layers.length ? options.layers.includes(layer.id) : layer.visible);
-  if (!layers.length || options.layers.some(id => !layers.some(layer => layer.id === id))) {
+  if(options.information&&(ordinary||options.rendering!=="detail"))throw new WorldError("Gameplay overlays require a detailed referee export.",403);
+  const images=(map.document.images??[]).filter(p=>options.layers.length?options.layers.includes(p.id):p.visible)
+    .map(p=>({...p,visible:true,at:map.document.layers.slice(0,p.at).filter(l=>layers.some(k=>k.id===l.id)).length}));
+  if ((!layers.length&&!images.length) || options.layers.some(id => ![...layers,...images].some(layer => layer.id === id))) {
     throw new WorldError("Choose available layers from this saved map.", 400);
   }
   const included = new Set(layers.map(layer => layer.id));
@@ -48,8 +54,8 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     return included.has(layer) && x < area.x + area.width && x + chunkEdge > area.x
       && y < area.y + area.height && y + chunkEdge > area.y;
   }));
-  const document = {
-    ...map.document, layers: layers.map(layer => ({ ...layer, visible: true })), chunks: references,
+  const document:MapDocument = {
+    ...map.document, images, layers: layers.map(layer => ({ ...layer, visible: true })), chunks: references,
     objects: map.document.objects.filter(object => included.has(object.layer)),
     geography: map.document.geography?.filter(feature => included.has(feature.layer) && feature.visible),
   };
@@ -76,7 +82,7 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     }
   }
   const pins = new Map(document.artwork.map(pin => [pin.id, pin]));
-  const artIds = new Set<string>();
+  const artIds = new Set<string>(images.map(p=>p.artwork));
   for (const layer of document.layers) if (layer.background) artIds.add(layer.background.artwork);
   for (const object of document.objects) artIds.add(object.tile.artwork);
   for (const feature of document.geography ?? []) if ("tile" in feature) artIds.add(feature.tile.artwork);
@@ -108,14 +114,20 @@ export async function preparePixelMapExport(userId: string, worldId: string, opt
     const bundled = bundledArtworkById(id);
     const builtIn = id === "starter" || !!bundled;
     if (builtIn) credits.push(bundled?.asset.license.credits ?? "Serrian Tide built-in starter artwork");
-    const bytes = builtIn ? await readBuiltInPixelArtwork(pin) : await readPixelArtworkObject(id, pin.version);
+    const planes=images.filter(p=>p.artwork===id);
+    const target=Math.min(4096,Math.max(...planes.map(p=>Math.min(p.detail,options.longEdge*Math.max(p.width,p.height)/Math.max(area.width,area.height)))));
+    const edge=imageEdges.find(value=>value>=target)??4096;
+    const bytes = builtIn ? await readBuiltInPixelArtwork(pin) : pin.image?await workingMapImage(id,pin.version,edge,planes.every(p=>p.sampling==="nearest")):await readPixelArtworkObject(id, pin.version);
     bytesRead += bytes.length;
     if (bytesRead > 16 * 1024 * 1024) throw new WorldError("The exact source artwork exceeds the export allowance. Export fewer layers or a smaller map area.", 413);
     assets.set(id, `data:image/png;base64,${bytes.toString("base64")}`);
   }
   return {
     title: map.name, document, assets,
-    reader: mapReader(document, bodies, String(map.revision), () => "", map.overviews, options.rendering === "overview"),
+    reader: {...mapReader(document, bodies, String(map.revision), () => "", map.overviews, options.rendering === "overview"),
+      ...(options.information?{information:function* (box:{x0:number;y0:number;x1:number;y1:number}){
+        for(const l of layers)yield* informationCells({document,bodies},l.id,box);
+      }}:{})},
     credits: [...new Set(credits)],
     async recheck() {
       const current = await read();

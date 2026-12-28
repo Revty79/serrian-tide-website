@@ -69,7 +69,7 @@ export function MapImageLayers({doc,actorId,disabled,apply}:{doc:MapDocument;act
     </select></label>
     <button type="button" className="st-button" onClick={()=>patch({visible:!current.visible},"Image visibility")}>{current.visible?"Hide image":"Show image"}</button>
     <button type="button" className="st-button" onClick={()=>patch({locked:!current.locked},"Image lock")}>{current.locked?"Unlock image":"Lock image"}</button>
-    {(current.locked||!current.visible)?<p>Show and unlock this image to change it. Hiding is a display choice. Use protected access for private information.</p>:<>
+    {adding?null:(current.locked||!current.visible)?<p>Show and unlock this image to change it. Hiding is a display choice. Use protected access for private information.</p>:<>
      <label><input type="checkbox" checked={current.protected} onChange={()=>patch({protected:!current.protected},"Image protection")}/> Protected access only</label>
      <div className="flex flex-wrap gap-1">
       <button type="button" className="st-button" onClick={()=>save(moveImage(doc,current.id,1),"Raise image")}>Raise image</button>

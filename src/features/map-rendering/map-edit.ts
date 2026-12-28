@@ -54,6 +54,7 @@ export function mapMutation(draft: MapDraft) {
  function editable(layer: string, x: number, y: number) {
   const found=document.layers.find(l=>l.id===layer);
   if(!found||found.locked)throw Error("Choose an unlocked layer");
+  if(!found.visible)throw Error("Show the layer before editing it.");
   if (document.protectedAreas?.length) requireUnprotectedArea(document, layer, {x0:x,y0:y,x1:x+1,y1:y+1});
  }
  return {

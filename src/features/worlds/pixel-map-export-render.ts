@@ -1,4 +1,6 @@
 import "server-only";
+import {gridSegments} from "@/features/map-rendering/map-grid";
+import {imageTransform} from "@/features/map-rendering/map-images";
 import sharp from "sharp";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { objectDrawing, PLAN_DETAIL_PIXELS } from "@/features/map-rendering/model";
@@ -79,7 +81,19 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
     }
     return `url(#${key})`;
   }
-  for (const [index, layer] of reader.layers.entries()) {
+  if(reader.paper)layers.push(rect(area.x,area.y,area.width,area.height,reader.paper));
+  for(let index=0;index<=reader.layers.length;index++){
+    for(const plane of reader.images??[]){
+      if(plane.at!==index)continue;
+      const image=assets.get(plane.artwork);
+      if(!image)throw new WorldError("The selected image layer is unavailable for export.",409);
+      const {cx,cy,sx,sy}=imageTransform(plane);
+      const id="plane"+plane.artwork;
+      if(!defs.has(id))defs.set(id,'<image id="'+id+'" width="1" height="1" preserveAspectRatio="none" xlink:href="'+image+'"/>');
+      layers.push('<g opacity="'+plane.opacity+'" transform="translate('+cx+' '+cy+') rotate('+plane.angle+') scale('+sx*plane.width+' '+sy*plane.height+')"><use xlink:href="#'+id+'" x="-.5" y="-.5" image-rendering="'+(plane.sampling==="nearest"?"optimizeSpeed":"optimizeQuality")+'"/></g>');
+    }
+    const layer=reader.layers[index];
+    if(!layer)break;
     const tiles = [], base = [], cutouts = [], drawings = [];
     const features = reader.geography?.filter(feature => feature.layer === layer.id) ?? [];
     // Floor plans use the same wall centers and continuous floor outlines at
@@ -164,7 +178,21 @@ async function paint(source: Source, options: PixelMapExportOptions, area: Pixel
     if (drawCount > 120_000) throw new WorldError("This scene is too dense for the selected export. Use a smaller area or fewer layers.", 413);
   }
   let grid = "";
-  if (options.grid) {
+  const box={x0:area.x,y0:area.y,x1:area.x+area.width,y1:area.y+area.height};
+  if(options.information&&reader.information){
+    const cells=[];
+    for(const p of reader.information(box)){
+      if(++drawCount>120000)throw new WorldError("Choose a smaller gameplay overlay area.",413);
+      cells.push(rect(p.x,p.y,1,1,"#"+p.color.toString(16).padStart(6,"0")));
+    }
+    layers.push('<g opacity=".54">'+cells.join("")+'</g>');
+  }
+  if(options.grid&&reader.grid){
+    const g=reader.grid;
+    gridSegments(g,box,1/unit,(x,y,a,b)=>{grid+="M"+x+" "+y+"L"+a+" "+b;});
+    if(!grid)throw new WorldError("Grid spacing is too small or outside this export. Increase resolution, reduce the area or turn off the grid.",413);
+    grid='<path d="'+grid+'" stroke="'+g.color+'" fill="none" stroke-opacity="'+g.opacity+'" stroke-width="'+unit*g.thickness+'"/>';
+  }else if (options.grid) {
     for (let n = 0; n <= area.width; n++) grid += `M${area.x + n} ${area.y}V${area.y + area.height}`;
     for (let n = 0; n <= area.height; n++) grid += `M${area.x} ${area.y + n}H${area.x + area.width}`;
     grid = `<path d="${grid}" stroke="#687887" stroke-opacity=".74" stroke-width="${unit * .7}"/>`;

@@ -8,11 +8,12 @@ import styles from "./pixel-map-workspace.module.css";
 
 const secondary = "st-button";
 
-export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange }: {
+export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange, onOpacity }: {
   layers: MapDocument["layers"];
   activeId: string;
   disabled: boolean;
   onSelect: (id: string) => void;
+  onOpacity?:(opacity:number)=>void;
   onChange: (action: Parameters<typeof changeLayer>[2], name?: string) => void;
 }) {
   const [name, setName] = useState("");
@@ -43,7 +44,7 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
         <button type="button" className={secondary} onClick={() => onChange("visibility")}>{active?.visible ? "Hide layer" : "Show layer"}</button>
         <button type="button" className={secondary} onClick={() => onChange("lock")}>{active?.locked ? "Unlock layer" : "Lock layer"}</button>
       </div>
-      {full && <p className="text-sm" role="status">This map has the maximum of {MAP_LIMITS.layers} layers. Choose an existing layer to keep drawing.</p>}
+      {full && <p className="text-sm" role="status">This map has the maximum of {MAP_LIMITS.layers} drawing layers. Up to eight image layers are separate.</p>}
       {layers.length > 1 && <div role="group" aria-label="Layer order">
         <p className="mb-1 text-sm" aria-live="polite">Layer {layers.length - index} of {layers.length} from the top</p>
         {index < layers.length - 1 && <p className="mb-1 text-sm">Artwork on higher layers can cover work here.</p>}
@@ -59,7 +60,9 @@ export function PixelMapLayers({ layers, activeId, disabled, onSelect, onChange 
       <details>
         <summary>Rename or manage layer</summary>
         <div className="max-h-24 overflow-y-auto overscroll-contain">
-        <label>Layer name<input className="st-control" maxLength={80} value={name} placeholder={active?.name} onChange={event => setName(event.target.value)}/></label>
+        {onOpacity&&active&&<label>Drawing opacity {Math.round(100*active.opacity)}%<input aria-label="Drawing opacity" type="range" min={0} max={100} disabled={active.locked||!active.visible} value={Math.round(100*active.opacity)} onChange={e=>onOpacity(Number(e.target.value)/100)}/></label>}
+        <datalist id="map-layer-purposes">{["Background","Terrain","Infrastructure","Structures","Objects","Locations","Labels","Custom"].map(name=><option key={name} value={name}/>)}</datalist>
+        <label>Layer name<input list="map-layer-purposes" className="st-control" maxLength={80} value={name} placeholder={active?.name} onChange={event => setName(event.target.value)}/></label>
         <div className="flex flex-wrap gap-1">
           <button type="button" className={secondary} disabled={!entered} onClick={() => { onChange("rename", entered); setName(""); }}>Rename layer</button>
           <button type="button" className={secondary} disabled={full} onClick={() => { onChange("duplicate", entered || `${active?.name.slice(0,75)} copy`); setName(""); }}>Duplicate layer</button>

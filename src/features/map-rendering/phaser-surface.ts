@@ -321,7 +321,14 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     for (let y = b.y0; y <= b.y1; y++) lines.lineBetween(b.x0 * cell, y * cell, b.x1 * cell, y * cell);
   }
   function renderHighlights(){
-    highlights.clear();if(!selectedCells.size)return;highlights.setDepth(10001).fillStyle(0xb8a6ff,0.28).lineStyle(1/camera().zoom,0xe4dfff,0.7);
+    highlights.clear();
+    if(reader.information&&camera().zoom*cell>=6){
+      highlights.setDepth(10001);
+      const b=bounds();
+      if((b.x1-b.x0)*(b.y1-b.y0)<=LIMIT.detailCells)for(const p of reader.information(b))
+        highlights.fillStyle(p.color,.54).fillRect(p.x*cell,p.y*cell,cell,cell);
+    }
+    if(!selectedCells.size)return;highlights.setDepth(10001).fillStyle(0xb8a6ff,0.28).lineStyle(1/camera().zoom,0xe4dfff,0.7);
     if(overviewMode){if(selectedBounds){const{x0,y0,x1,y1}=selectedBounds;highlights.strokeRect(x0*cell,y0*cell,(x1-x0+1)*cell,(y1-y0+1)*cell);}return;}
     const b=bounds();for(let y=b.y0;y<b.y1;y++)for(let x=b.x0;x<b.x1;x++)if(selectedCells.has(y*reader.width+((x%reader.width)+reader.width)%reader.width))highlights.fillRect(x*cell,y*cell,cell,cell);
   }

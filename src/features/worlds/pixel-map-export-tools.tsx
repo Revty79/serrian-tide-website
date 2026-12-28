@@ -31,10 +31,11 @@ export function PixelMapExportTools(props: Props) {
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  const visualLayers=[...props.document.layers,...(props.document.images??[]).filter(p=>options.audience==="referee"||!p.protected)];
   const size = pixelExportSize(options.area, options.longEdge);
 
   function update<K extends keyof PixelMapExportOptions>(key: K, value: PixelMapExportOptions[K]) {
-    setOptions(previous => ({ ...previous, [key]: value }));
+    setOptions(previous => ({ ...previous, ...key==="audience"?{layers:[]}: {}, ...key==="audience"||key==="rendering"?{information:false}:{}, [key]: value }));
   }
 
   function chooseArea(next: AreaMode) {
@@ -122,10 +123,11 @@ export function PixelMapExportTools(props: Props) {
       </fieldset>
       <fieldset disabled={busy}>
         <legend>Layers to export</legend>
-        <label><input type="checkbox" checked={!options.layers.length} onChange={event => update("layers", event.target.checked ? [] : props.document.layers.filter(layer => layer.visible).map(layer => layer.id))}/> Use saved visible layers</label>
-        {props.document.layers.filter(layer => layer.visible || options.audience === "referee").map(layer => <label key={layer.id} className="block">
+        {options.audience==="referee"&&options.rendering==="detail"&&<label><input type="checkbox" checked={!!options.information} onChange={e=>update("information",e.target.checked)}/> Include gameplay overlay</label>}
+        <label><input type="checkbox" checked={!options.layers.length} onChange={event => update("layers", event.target.checked ? [] : visualLayers.filter(layer => layer.visible).map(layer => layer.id))}/> Use saved visible layers</label>
+        {visualLayers.filter(layer => layer.visible || options.audience === "referee").map(layer => <label key={layer.id} className="block">
           <input type="checkbox" checked={options.layers.length ? options.layers.includes(layer.id) : layer.visible} onChange={event => {
-            const current = options.layers.length ? options.layers : props.document.layers.filter(layer => layer.visible).map(layer => layer.id);
+            const current = options.layers.length ? options.layers : visualLayers.filter(layer => layer.visible).map(layer => layer.id);
             const next = event.target.checked ? [...current, layer.id] : current.filter(id => id !== layer.id);
             if (next.length) update("layers", next);
           }}/> {layer.name}

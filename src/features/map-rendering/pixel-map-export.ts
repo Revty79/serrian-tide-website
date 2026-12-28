@@ -12,7 +12,7 @@ export const pixelMapExportOptions = z.object({
   audience: z.enum(["player", "referee"]),
   area: pixelExportBounds, rendering: z.enum(["detail", "overview"]),
   format: z.enum(["png", "jpeg", "svg", "pdf"]),
-  layers: z.array(z.uuid()).max(8), longEdge: z.number().int().min(256).max(4096),
+  layers: z.array(z.uuid()).max(16), information:z.boolean().optional(), longEdge: z.number().int().min(256).max(4096),
   quality: z.number().int().min(55).max(100), grid: z.boolean(), labels: z.boolean(),
   title: z.boolean(), scale: z.boolean(), legend: z.boolean(),
   background: z.enum(["transparent", "white", "dark"]),

@@ -1,8 +1,9 @@
 import {strict as assert} from "node:assert";
 import {test} from "node:test";
 import {emptyMap,mapDocument,validTile} from "./map-document";
-import {calibration,convert,gridAddress,gridPoint,measure,snapPoint,standardGrid} from "./map-grid";
+import {alignTacticalImage,calibration,convert,gridAddress,gridPoint,measure,snapPoint,standardGrid} from "./map-grid";
 import {imageBudget,moveImage,newImagePlane,projectImages,setImages} from "./map-images";
+import {portableConstruction,instantiateTemplate,constructionDefinition} from "./map-construction-library";
 import {resizeMap} from "./map-operations";
 import {buildContextArtwork,ownArtworkLicense} from "../worlds/artwork-intake";
 import {artworkPackage} from "./artwork-package";
@@ -61,4 +62,31 @@ test("working image memory is bounded for square and layered input",()=>{
  }
  assert.equal(imageBudget([{width:4096,height:2048,detail:4096}],cap)[0].width,4096);
  assert.equal(imageBudget([{width:22,height:11,detail:4096}],cap)[0].width,22);
+});
+
+test("tactical registration preserves its first point, rules scale and all other layers",()=>{
+ const doc=emptyMap(crypto.randomUUID(),"tactical",40,40),asset=source();
+ const image=newImagePlane(doc,asset,true),original=setImages(doc,[image],asset);
+ const a={x:1.25,y:10},b={x:11.25,y:10};
+ assert.throws(()=>alignTacticalImage(original,image.id,a,b,3,5));
+ const draft=setImages(doc,[{...image,locked:false}],asset);
+ const aligned=alignTacticalImage(draft,image.id,a,b,3,5);
+ assert.equal(aligned.images[0].width,20);assert.equal(aligned.images[0].x,.625);
+ assert.equal(aligned.grid.spacing,5/3);assert.equal(aligned.grid.x,1.25);
+ assert.deepEqual(aligned.calibration,doc.calibration);assert.equal(aligned.layers,doc.layers);
+ assert.equal(draft.images![0].width,40);
+});
+
+test("image templates omit protected sources and allocate fresh independent identities",()=>{
+ const doc=emptyMap(crypto.randomUUID()),art=source(),privateArt=source();
+ const p=newImagePlane(doc,art,true),q={...newImagePlane(doc,privateArt,false),protected:true};
+ const draft=setImages(setImages(doc,[p],art),[p,q],privateArt);
+ const transfer=portableConstruction(draft,{},"template");
+ assert.equal(transfer.document.images?.length,1);
+ assert.ok(!JSON.stringify(transfer).includes(privateArt.id));
+ const def=constructionDefinition.parse({...transfer,kind:"template",id:crypto.randomUUID(),version:1,name:"Map",description:"",genres:[],creator:"Artist",source:"Owned",terms:"Owned",display:true,modify:true,recipients:false,export:true});
+ const copy=instantiateTemplate(def,{instanceId:crypto.randomUUID(),kind:"template",definitionId:def.id,definitionVersion:1,collectionId:crypto.randomUUID(),collectionVersion:1});
+ assert.notEqual(copy.document.images![0].id,p.id);
+ copy.document.images![0].x=23;
+ assert.equal(def.document.images![0].x,0);
 });
