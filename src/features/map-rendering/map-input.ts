@@ -1,6 +1,19 @@
 import type { MapPointer } from "./model";
 
 type Position = { x: number; y: number };
+// Atlas uses an unrotated, centered camera. Project from its exact center
+// before flooring a cell. Inverting a renderer matrix can place a pointer
+// at 31.999999999999996 instead of 32 after resizing a fitted canvas.
+export function mapPointerPosition(
+  cam:{width:number;height:number;scrollX:number;scrollY:number;zoom:number},
+  box:{width:number;height:number}, x:number, y:number,
+) {
+  const halfX=cam.width/2,halfY=cam.height/2;
+  return {
+    x:cam.scrollX+halfX+(x-box.width/2)*(cam.width/box.width)/cam.zoom,
+    y:cam.scrollY+halfY+(y-box.height/2)*(cam.height/box.height)/cam.zoom,
+  };
+}
 type InputActions = {
   pointer(event: PointerEvent, phase: MapPointer["phase"]): void;
   pan(dx: number, dy: number): void;

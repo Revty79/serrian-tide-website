@@ -6,7 +6,7 @@ import {floorPlanWallArtwork} from "./floor-plan-walls";
 import {gridSegments} from "./map-grid";
 import {MapImageResources} from "./map-image-resources";
 import { drawMapOverview } from "./draw-map-overview";
-import { installMapInput } from "./map-input";
+import { installMapInput, mapPointerPosition } from "./map-input";
 import { MAP_RENDER_LIMITS as LIMIT, PLAN_DETAIL_PIXELS, objectDrawing, type MapArtwork, type MapCamera, type MapPoint, type MapPointer, type MapRenderReader, type MapSurface } from "./model";
 
 export type SurfaceOptions = {
@@ -89,8 +89,7 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
     tipLines.clear();
     if(!brushTip||!hover)return;
     const cam=camera();
-    cam.preRender();
-    const world=cam.getWorldPoint(hover.x,hover.y);
+    const world=mapPointerPosition(cam,game.canvas.getBoundingClientRect(),hover.x,hover.y);
     const x=Math.floor(world.x/cell),y=Math.floor(world.y/cell);
     if(y<0||y>=reader.height||(!reader.wrapEastWest&&(x<0||x>=reader.width)))return;
     const {size,shape,erase}=brushTip;
@@ -119,11 +118,10 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   const notify = (event: PointerEvent, phase: MapPointer["phase"]) => {
     const box = game.canvas.getBoundingClientRect();
-    camera().preRender();
-    const px=(event.clientX-box.left)*camera().width/box.width,py=(event.clientY-box.top)*camera().height/box.height;
+    const px=event.clientX-box.left,py=event.clientY-box.top;
     hover=phase==="cancel"||event.pointerType==="touch"&&phase==="up"?undefined:{x:px,y:py};
     drawBrush();
-    const world = camera().getWorldPoint(px,py);
+    const world = mapPointerPosition(camera(),box,px,py);
     const projected = { x: world.x / cell, y: world.y / cell };
     const precise = { x: reader.wrapEastWest ? ((projected.x % reader.width) + reader.width) % reader.width : projected.x, y: projected.y };
     options.onPointer?.({ phase, point: { x: Math.floor(precise.x), y: Math.floor(precise.y) }, precise, projected, shiftKey: event.shiftKey, buttons: event.buttons, pointerType: event.pointerType });
@@ -157,9 +155,10 @@ export async function createMapSurface(parent: HTMLElement, initial: MapRenderRe
   }
   function zoom(factor: number, at?: { x: number; y: number }) {
     fitted=false;
-    const cam = camera(); cam.preRender(); const before = at && cam.getWorldPoint(at.x, at.y);
+    const cam = camera(),box=game.canvas.getBoundingClientRect();
+    const before=at&&mapPointerPosition(cam,box,at.x,at.y);
     cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, minZoom(), 8));
-    if (at && before) { cam.preRender(); const after = cam.getWorldPoint(at.x, at.y); cam.scrollX += before.x - after.x; cam.scrollY += before.y - after.y; }
+    if (at && before) { const after = mapPointerPosition(cam,box,at.x,at.y); cam.scrollX += before.x - after.x; cam.scrollY += before.y - after.y; }
   }
   async function loadArtwork() {
     const wanted = new Set(reader.artwork.map(art => art.id));

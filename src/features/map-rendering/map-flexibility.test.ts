@@ -7,6 +7,7 @@ import { refineTerrainOverview } from "./map-body-cache";
 import { emptyMap, mapDocument } from "./map-document";
 import { draftTile, mapMutation, paintMap, type MapDraft } from "./map-edit";
 import { containImage, type ImagePlane } from "./map-images";
+import { mapPointerPosition } from "./map-input";
 import { standardGrid } from "./map-grid";
 import { MapUndo, resizeMap, resizePlan, type ResizeAnchor } from "./map-operations";
 
@@ -102,4 +103,16 @@ test("crop review counts explicit empty overrides and removes only out-of-bounds
  const smaller=await resizeMap(erased,8,8,"north-west");
  assert.deepEqual(smaller.document.chunks,{});
  assert.equal(draftTile(erased,layer,11,10),null);
+});
+
+test("fit and fullscreen changes keep the exact center on its correct side of a cell boundary",()=>{
+ for(let height=480;height<860;height++){
+  const width=1101,cam={width,height,scrollX:2048-width/2,scrollY:2048-height/2,zoom:.94*height/4096};
+  for(const box of [{width,height},{width:width+.375,height:height+.625}]){
+   const x=box.width/2,y=box.height/2;
+   assert.deepEqual(mapPointerPosition(cam,box,x,y),{x:2048,y:2048});
+   assert.equal(Math.floor(mapPointerPosition(cam,box,x,y-.00001).y/64),31);
+   assert.equal(Math.floor(mapPointerPosition(cam,box,x+.00001,y).x/64),32);
+  }
+ }
 });
