@@ -354,7 +354,12 @@ async function main() {
       await canvas.screenshot({path:out+"/"+shape+".png"});
     }
     await label("Show grid").uncheck();
-    await section("Gameplay information").click();await button("Property line").click();
+    await section("Gameplay information").click();
+    await section("Cell properties").click();
+    assert.equal(await label("Cell passability").inputValue(),"blocked");
+    await label("Cell environmental hazard").fill("Loose stone");
+    await section("Cell properties").click();
+    await button("Property line").click();
     await clickCell(page,10,10);
     await label("Property preset").selectOption("Doorway");await clickCell(page,11,10);
     await label("Property preset").selectOption("Difficult terrain");await clickCell(page,12,10);
@@ -365,6 +370,9 @@ async function main() {
     assert.equal(battle.grid.spacing,5/3);assert.equal(battle.grid.visible,false);assert.equal(battle.grid.snap,true);
     assert.deepEqual(battle.calibration,{unit:"ft",x:3,y:3});
     const body=(await fixture.pool.query("select body from world_pixel_chunk where hash=$1",[Object.values(battle.chunks)[0]])).rows[0].body;
+    assert.equal(body.mechanics["330"].hazard,"Loose stone");
+    assert.equal(body.mechanics["330"].passability,"blocked");
+    assert.equal(body.mechanics["331"].hazard,undefined);
     assert.equal(body.runs.length,0);assert.equal(body.mechanics["330"].wall,true);assert.equal(body.mechanics["331"].door,"open");assert.equal(body.mechanics["332"].classification,"Difficult terrain");
     results.push("Tactical map keeps three-foot cells, five-foot hidden snapping and properties without paint");
     const owner=page,mapsUrl=base+"/api/worlds/"+worldId+"/pixel-maps",mapId=worldMap;

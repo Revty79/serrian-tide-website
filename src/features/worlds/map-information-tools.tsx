@@ -13,7 +13,7 @@ export function MapInformationTools({state,set,disabled,selected,paint}:{state:I
    <label>Property preset<select aria-label="Property preset" className="st-control" value={Object.keys(informationPresets).find(key=>informationPresets[key]===state.value)??""} onChange={e=>set({...state,value:informationPresets[e.target.value]??{}})}>
     <option value="">Custom</option>{Object.keys(informationPresets).map(name=><option key={name}>{name}</option>)}
    </select></label>
-   <PixelMapMechanicsFields label="Cell properties" value={state.value} onChange={value=>set({...state,value})}/>
+   <PixelMapMechanicsFields cells label="Cell properties" value={state.value} onChange={value=>set({...state,value})}/>
    {(["brush","line","erase"] as const).map(tool=><button key={tool} type="button" className={tool===state.tool?"st-button is-primary":"st-button"} aria-pressed={tool===state.tool} onClick={()=>set({...state,visible:true,tool})}>Property {tool}</button>)}
    <button type="button" className="st-button" onClick={()=>set({...state,tool:undefined})}>Return to drawing</button>
    <p>Return to drawing, select cells with a rectangle or polygon, then apply properties to that selection.</p>
