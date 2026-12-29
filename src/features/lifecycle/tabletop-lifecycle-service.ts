@@ -264,7 +264,7 @@ function preparationDependencySpecs(
   if (target.entityKind === "campaign-session") {
     return [
       { label: "Preparation, private material and handouts", blocking: true, query: countTables(["tabletop_preparation"], "campaign-session", id) },
-      { label: "Session conversation, annotations and award adjustments", blocking: true, query: countTables(["session_chat_message","tabletop_moment","tabletop_award_supplement"], "campaign-session", id) },
+      { label: "Session conversation, annotations, live decisions and award adjustments", blocking: true, query: countTables(["session_chat_message","tabletop_moment","tabletop_award_supplement","tabletop_live_decision"], "campaign-session", id) },
       { label: "Roster references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_roster", "session_id", id)]) },
       { label: "Scenes", blocking: false, query: sumCountQuery([directCountPart("campaign_session_scene", "session_id", id)]) },
       { label: "Active or completed Scenes", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_session_scene where session_id = ${id} and status <> 'planned'` },

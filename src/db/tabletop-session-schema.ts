@@ -99,3 +99,20 @@ export const tabletopAwardSupplement = pgTable("tabletop_award_supplement",{
   uniqueIndex("supplement_once").on(t.sessionId,t.characterId,t.fingerprint),
   check("supplement_valid",sql`length(${t.reason}) between 1 and 1000 and ${t.experience}>=0 and ${t.fame}>=0 and ${t.quintessence}>=0 and greatest(${t.experience},${t.fame},${t.quintessence})>0`),
 ]);
+
+// Append under the parent Session lock. Each channel has a separate revision,
+// so no private activity changes the version seen by an unrelated audience.
+export const tabletopLiveDecision = pgTable("tabletop_live_decision", {
+  ...scope(),
+  sessionId: integer("session_id").notNull(),
+  kind: text("kind").notNull(),
+  subject: text("subject").notNull(),
+  revision: integer("revision").notNull(),
+  details: jsonb("details").notNull(),
+}, t => [
+  foreignKey({name:"live_decision_session_fk",columns:[t.sessionId,t.campaignId],foreignColumns:[campaignSession.id,campaignSession.campaignId]}).onDelete("cascade"),
+  uniqueIndex("live_decision_revision").on(t.sessionId,t.kind,t.subject,t.revision),
+  index("live_decision_actor").on(t.sessionId,t.actor,t.kind),
+  check("live_decision_valid",sql`${t.kind} in ('pause','physical','submission','review','audience') and ${t.revision}>0
+    and length(${t.subject}) between 1 and 200 and jsonb_typeof(${t.details})='object'`),
+]);

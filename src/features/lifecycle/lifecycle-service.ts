@@ -280,6 +280,7 @@ function campaignDependencySpecs(campaignId: number): DependencySpec[] {
     { label: "session chat message records", blocking: false, query: sql`select count(*)::int as value from session_chat_message where campaign_id = ${campaignId}` },
     { label: "tabletop moment records", blocking: false, query: sql`select count(*)::int as value from tabletop_moment where campaign_id = ${campaignId}` },
     { label: "tabletop preparation records", blocking: false, query: sql`select count(*)::int as value from tabletop_preparation where campaign_id = ${campaignId}` },
+    { label: "live table decision records", blocking: false, query: sql`select count(*)::int as value from tabletop_live_decision where campaign_id = ${campaignId}` },
     { label: "tabletop receipt records", blocking: false, query: sql`select count(*)::int as value from tabletop_receipt where campaign_id = ${campaignId}` },
     { label: "tabletop award supplement records", blocking: false, query: sql`select count(*)::int as value from tabletop_award_supplement where campaign_id = ${campaignId}` },
     { label: "Scene and Session award history", blocking: false, query: sql<CountRow>`select ((select count(*) from tabletop_closeout_award where campaign_id = ${campaignId}) + (select count(*) from tabletop_closeout_award_decision where campaign_id = ${campaignId}))::int as value` },

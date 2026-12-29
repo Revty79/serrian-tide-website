@@ -1352,6 +1352,13 @@
       "when": 1798517634931,
       "tag": "0192_tabletop_preparation",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798531867301,
+      "tag": "0193_tabletop_live_decisions",
+      "breakpoints": true
     }
   ]
 }
