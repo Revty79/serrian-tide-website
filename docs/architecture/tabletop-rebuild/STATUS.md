@@ -5,8 +5,8 @@
 ## Current work
 
 - [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. No shared operation, Production deployment or Pass 8.
-- **Current gate** 7A and 7B implemented locally. No new migration. Signed 59408b2a is the preceding release.
-- **One next action** Bind merchant access to current authorized NPC positions and to explicit mapless appearances using the existing shop services.
+- **Current gate** Pass 7C focused commerce checks passed. Integrated release pending.
+- **One next action** Run the town journey and regressions in the [7D register](living-world.md).
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -205,3 +205,7 @@ Eleven isolated browser and database groups passed, plus nine geometry, projecti
 ### NPCs and improvisation · 7B local
 
 Ten isolated groups passed in PEOPLE, including scoped message history, actual Campaign NPC and Preparation save, reuse and bidirectional inventory. See living-world.md for failures and verification boundaries. Continue 7C and 7D, then qualify the combined source.
+
+### Merchants and transactions · 7C local
+
+The disposable commerce test and eight MARKET browser groups passed after a read-only lock correction. See the register for results, remaining tests and limitations. Ledger 196 is unchanged.

@@ -1,6 +1,8 @@
 import "server-only";
 import {readGodCalledCheckWorkspaceInTransaction} from "@/features/tabletop-operations/called-check-service";
-import type {Context,Tx} from "@/features/tabletop-session/authority";
+import {sql} from "drizzle-orm";
+import {markets} from "./market";
+import {rows,type Context,type Tx} from "@/features/tabletop-session/authority";
 import {index,type Pin,type Spot} from "@/features/tabletop-map/model";
 import type {Terrain} from "@/features/tabletop-map/terrain";
 import {type Source} from "@/features/tabletop-map/source";
@@ -18,6 +20,8 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
   const targets=data.targets.filter(t=>t.where?.map===map);
   const bag=who&&field?await pack(tx,who.id):undefined;
   const hands=who&&targets.some(t=>t.person?.handout&&canSee(t,who))?await shared(tx,{...c,user:who.owner,player:who.id}):[];
+  const available=who&&targets.some(t=>t.merchant)?await rows<{id:number}>(tx,sql`select id from shop where
+    campaign_id=${c.campaign} and archived_at is null and storefront_state='open'`):[];
   const markers=who?targets.filter(t=>canSee(t,who)&&(!field||cells(t).some(p=>field.current.has(index(p,field.area.width)))))
     .map(t=>{
       const near=(!field||t.where?.pin===field.pin.revision)&&reaches(t,who,field?.pos,field?.area,field?.current);
@@ -25,7 +29,9 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
       const handout=state?hands.find(h=>h.id===t.person?.handout):undefined;
       const talk=state?{reply:state.reply,last:state.last,manual:state.manual,handout:handout?.title,
         choices:state.manual?[]:t.person?.choices.map(choice=>choice.prompt)??[]}:undefined;
-      return {talk,role:t.person?.role,portrait:portrait(t),...playerTarget(t,who,near,!!bag?.choices.some(i=>i.item===t.key)),review:needsReview(t,control.mode)};
+      const view=playerTarget(t,who,near,!!bag?.choices.some(i=>i.item===t.key));
+      if(!available.some(s=>s.id===t.merchant?.id))view.actions=view.actions.filter(a=>a!=="Trade");
+      return {talk,role:t.person?.role,portrait:portrait(t),...view,review:needsReview(t,control.mode)};
     }):[];
   const own=who&&data.requests.find(r=>includes([r.actor],who));
   const pending=own?{action:own.intent.action,check:!!own.check}:undefined;
@@ -37,7 +43,7 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
     const inventory=t.person?.npc&&(t.take||t.lots.length)?await pack(tx,t.person.npc):undefined;
     active.push({...t,portrait:portrait(t),inventory});
   }
-  const manager=who?undefined:{control,targets:active,people:await people(tx,c,field),requests:data.requests.map(r=>({id:r.id,character:r.actor.id,action:r.intent.action,
+  const manager=who?undefined:{control,targets:active,markets:await markets(tx,c,data),people:await people(tx,c,field),requests:data.requests.map(r=>({id:r.id,character:r.actor.id,action:r.intent.action,
     name:r.drop?"On the ground":data.targets.find(t=>t.id===r.intent.id)?.name??"Removed object",check:r.check,amount:r.intent.amount??r.intent.cargo?.amount})),
     paths,catalog:await catalog(tx,c),edges:field?.pin.data.edges.map(e=>({id:e.id,label:e.label,...e.from}))??[]};
   return {markers,manager,bag,pending,reply,review:control.mode==="review"};

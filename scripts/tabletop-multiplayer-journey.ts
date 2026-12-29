@@ -5,11 +5,11 @@ import path from "node:path";
 import type { Locator,Page,Request } from "playwright-core";
 import type { RestorationHarness as Harness } from "./atlas-convergence-journey";
 
-export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:number,actors:Map<string,string>,hash:string,scale:boolean){
+export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:number,actors:Map<string,string>,hash:string,scale:boolean|number){
   const campaign=f.campaignId;
   const id=async(s:string,values:unknown[])=>Number((await pool.query(s,values)).rows[0].id);
   const characters=new Map([["player",f.heroId],["admin-player",peer]]);
-  if(scale)for(let i=3;i<=11;i++){
+  if(scale)for(let i=3;i<=(typeof scale==="number"?scale:11);i++){
     const name="extra-"+i,user="table-"+name;
     actors.set(name,user);
     await pool.query('insert into "user"(id,name,email,email_verified,username,display_username) values($1,$1,$2,true,$1,$1)',[user,user+"@example.invalid"]);
@@ -22,6 +22,11 @@ export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:n
     await pool.query("insert into campaign_character_active_health(character_id,total_damage) values($1,0)",[char]);
     characters.set(name,char);
   }
+  const shop=await id("insert into shop(campaign_id,name,category,description,storefront_state,balance_credits,character_purchase_mode) values($1,'Quay Market','Goods','One copy','open',100,'immediate') returning id",[campaign]);
+  const item=await id("insert into items(canonical_id,name,catalog_scope,record_type,family,category,description,credits,price_basis,created_by_user_id) values('FOUR-CHART','Tidal chart','inventory','misc','Supplies','Travel','Hydrography',7,'Each',$1) returning id",[f.godId]);
+  await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,90)",[campaign,item]);
+  await pool.query("insert into shop_offering(shop_id,campaign_id,item_id,fulfillment_kind,enabled,unlimited_stock,limited_quantity,sort_order) values($1,$2,$3,'inventory-transfer',true,false,1,0)",[shop,campaign,item]);
+  if(typeof scale==="number")return {session:0,first:0,second:0,characters,shop,item};
   const session=await id("insert into campaign_session(campaign_id,title,sequence_number,status,started_at) select $1,'Lantern watch',max(sequence_number)+1,'active',now() from campaign_session where campaign_id=$1 returning id",[campaign]);
   const scene=(seq:number,title:string)=>id("insert into campaign_session_scene(campaign_id,session_id,title,sequence_number,status,started_at) values($1,$2,$3,$4,'active',now()) returning id",[campaign,session,title,seq]);
   const first=await scene(1,"Harbor market"),second=await scene(2,"Lighthouse");
@@ -30,10 +35,6 @@ export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:n
     await pool.query("insert into campaign_session_roster(session_id,campaign_id,character_id,sort_order) values($1,$2,$3,$4)",[session,campaign,char,n]);
     await pool.query("insert into campaign_session_scene_member(scene_id,session_id,campaign_id,character_id,sort_order) values($1,$2,$3,$4,$5)",[first,session,campaign,char,n++]);
   }
-  const shop=await id("insert into shop(campaign_id,name,category,description,storefront_state,balance_credits,character_purchase_mode) values($1,'Quay Market','Goods','One copy','open',100,'immediate') returning id",[campaign]);
-  const item=await id("insert into items(canonical_id,name,catalog_scope,record_type,family,category,description,credits,price_basis) values('FOUR-CHART','Tidal chart','inventory','misc','Supplies','Travel','Hydrography',7,'Each') returning id",[]);
-  await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,90)",[campaign,item]);
-  await pool.query("insert into shop_offering(shop_id,campaign_id,item_id,fulfillment_kind,enabled,unlimited_stock,limited_quantity,sort_order) values($1,$2,$3,'inventory-transfer',true,false,1,0)",[shop,campaign,item]);
   await pool.query("insert into campaign_session_prepared_shop(session_id,campaign_id,shop_id) values($1,$2,$3)",[session,campaign,shop]);
   await pool.query("insert into campaign_session_scene_shop(scene_id,session_id,campaign_id,shop_id,revealed) values($1,$2,$3,$4,true)",[first,session,campaign,shop]);
   await pool.query("insert into tabletop_preparation(campaign_id,actor,session_id,scene_id,kind,title,body) values($1,$2,$3,$4,'handout','Private shipping list','Lantern-only secret')",[campaign,f.godId,session,first]);

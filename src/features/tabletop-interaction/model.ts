@@ -33,6 +33,11 @@ const source=z.discriminatedUnion("kind",[
 ]);
 export const interaction=z.discriminatedUnion("op",[
   configure,intent,
+  z.strictObject({op:z.literal("merchant"),...subject,shop:id.optional(),name:text.max(100)}),
+  z.strictObject({op:z.literal("storefront"),...subject,expected:version,open:z.boolean(),review:z.boolean(),retain:z.boolean(),reason:text.min(1)}),
+  z.strictObject({op:z.literal("stock"),...subject,item:id,offering:id.optional(),expected:version,
+    count:version.max(1000000).nullable(),sell:z.number().nonnegative().max(1e9).nullable(),buy:z.number().nonnegative().max(1e9).nullable(),
+    enabled:z.boolean(),reason:text.min(1)}),
   z.strictObject({op:z.literal("offer"),...subject,cargo:z.strictObject(stack)}),
   z.strictObject({op:z.literal("receive"),...subject,lot:uid,inventory:version,amount}),
   z.strictObject({op:z.literal("keep"),...subject}),
@@ -51,7 +56,7 @@ export type Lot={id:string;character:number;item:number;instance:number|null;cus
 export type Portrayal=z.infer<typeof portrayal>;
 export type Talk={actor:Audience;manual:boolean;last?:string;reply?:string};
 export type Target=Omit<z.infer<typeof configure>,"op"|"prior"|"readers">&{
-  id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];talks?:Talk[];saved?:number;
+  id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];talks?:Talk[];saved?:number;merchant?:{id:number;temporary:boolean;visitors:(Audience&{visit:number})[]};
 };
 export type Request={id:string;actor:Audience;intent:Intent;drop?:boolean;check?:number};
 export type Scene={targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};

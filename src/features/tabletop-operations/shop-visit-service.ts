@@ -1,5 +1,6 @@
 import { campaignCreatureWhere } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
+import {merchantGate} from "@/features/tabletop-interaction/trade-access";
 
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
@@ -652,11 +653,20 @@ export async function startOrAddShopVisitInTransaction(
     closedShopOverrideReason: string;
   },
   actor: Actor,
+  fromInteraction = false,
 ): Promise<{ visitId: number; addedCharacterIds: number[] }> {
   const context = await loadVisitContext(tx, input.sceneId, input.shopId, true);
-  assertOwner(actor, context.ownerUserId);
   assertActiveContext(context);
-  await assertEligiblePlacement(tx, context, input.placement);
+  if (fromInteraction) {
+    if (input.characterIds.length !== 1 || input.placement.kind !== "independent" || input.mode !== "shopping" ||
+      context.storefrontState !== "open" || (await merchantGate(tx, context, input.characterIds[0]))?.owner !== actor.userId)
+      throw new Error("Approach an available merchant as your own Character.");
+  } else {
+    assertOwner(actor, context.ownerUserId);
+    await assertEligiblePlacement(tx, context, input.placement);
+    for (const id of input.characterIds) if (await merchantGate(tx, context, id))
+      throw new Error("Ask the Player to choose Trade on this merchant.");
+  }
   if (input.mode !== "roleplay" && input.mode !== "shopping") throw new Error("Shop visit mode is invalid.");
   const requestedIds = [...new Set(input.characterIds.map((id) => positiveId(id, "Character")))].sort((a, b) => a - b);
   if (!requestedIds.length) throw new Error("Select at least one Player Character to enter the Shop.");
@@ -734,6 +744,7 @@ export async function startOrAddShopVisitInTransaction(
       throw new Error("A selected Character entered another Shop concurrently. Leave that visit before moving Shops.");
     }
   }
+  if (fromInteraction && visit.mode !== input.mode) throw new Error("The G.O.D. has paused shopping.");
   if (visit.mode !== input.mode || (context.storefrontState === "closed" && !visit.closedShopOverride)) {
     await tx.update(campaignSessionSceneShopVisit).set({
       mode: input.mode,
@@ -997,7 +1008,7 @@ export async function readPlayerShopVisitInTransaction(
     ? { kind: "town", townId: visit.townId! }
     : { kind: "independent" };
   try {
-    await assertEligiblePlacement(tx, context, placement);
+    if (!await merchantGate(tx,context,characterId,visit.id)) await assertEligiblePlacement(tx, context, placement);
   } catch {
     return null;
   }

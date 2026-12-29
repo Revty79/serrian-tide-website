@@ -32,6 +32,7 @@ export function verbs(t:Target,hasKey:boolean):Action[]{
   if(t.type==="object")result.push("Use");
   if(["lever","switch"].includes(t.type))result.push(t.open?"Deactivate":"Activate");
   if(t.type==="person")result.push("Talk");
+  if(t.merchant)result.push("Trade");
   if(holds(t)&&(!closable(t)||t.open)){
     if(t.deposit)result.push("Place");
     if(t.take&&t.lots.length)result.push("Take");

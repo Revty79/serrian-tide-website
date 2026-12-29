@@ -236,3 +236,80 @@ export async function people(h:Harness,t:Table,{god,player,peer,api,mine,shot}:G
   assert.doesNotMatch(JSON.stringify(await get(player,mine)),/Iona|The crown/);
   complete("Removing an occurrence withdraws its sprite and interaction. The saved NPC is retained");
 }
+
+export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
+  const {fixture:f,pool,complete}=h;
+  const {executeCommand}=await import("../src/features/tabletop-session/service");
+  const scope={campaign:f.campaignId,session:t.session,scene:t.first,playRevision:0};
+  const get=async(p:Page,url:string):Promise<Board>=>{
+    const r=await p.request.get(url);assert.equal(r.status(),200);
+    const data=await r.json();assert.equal(data.kind,"map");return data;
+  };
+  const owner=(operation:Command)=>executeCommand(f.godId,{...scope,request:randomUUID(),action:{kind:"interact",operation}});
+  const panel=god.locator(".tt-actions"),tools=player.locator(".tt-actions");
+  const click=async(p:typeof panel|Page,name:string)=>p.getByRole("button",{name,exact:true}).first().click();
+  await god.getByRole("button",{name:/^Automatic ·/}).click();
+  await click(panel,"Quick Add");
+  await panel.locator("select[name=type]").selectOption("person");
+  await panel.locator("input[name=title]").fill("Seafarer");
+  await panel.locator("input[name=role]").fill("Merchant");
+  await click(panel,"Add to Scene");await panel.waitFor({state:"detached"});
+  await click(god,"Select Seafarer");
+  await panel.getByText("Make a merchant").click();
+  await click(panel,"Attach shop");
+  const storeDetails=panel.getByText(/Seafarer · Closed/);
+  await storeDetails.waitFor();
+  if(!await panel.getByText("Add merchandise").isVisible())await storeDetails.click();
+  await panel.getByText("Add merchandise").click();
+  await panel.locator("select[name=item]").selectOption(String(t.item));
+  const add=panel.locator("form").filter({hasText:"Add item"});
+  await add.locator("[name=count]").fill("2");await add.locator("[name=sell]").fill("5");
+  await click(add,"Add item");
+  await panel.getByText(/Tidal chart · 2/).waitFor();
+  const settings=panel.locator("form").filter({hasText:"Update shop"});
+  await settings.locator("[name=open]").check();await settings.locator("[name=review]").uncheck();
+  await click(settings,"Update shop");
+  await panel.getByText(/Seafarer · Open/).waitFor();
+  const info=async()=>{
+    const data=(await get(god,api)).activity.manager!,merchant=data.targets.find(o=>o.name==="Seafarer")!;
+    const store=data.markets.find(s=>s.id===merchant.merchant!.id)!;return {merchant,store};
+  };
+  const {store,merchant}=await info();
+  assert.equal(store.stock[0].sell,5);assert.equal(store.review,false);assert.equal(store.open,true);
+  await shot(god,"04-market");
+  complete("Created an improvised NPC shop, listed an actual Campaign item and set price, stock and automatic access through active controls");
+  const before=(await get(player,mine));
+  assert.doesNotMatch(JSON.stringify(before),/Tidal chart|storefront_state|Merchant selected/);
+  await click(player,"Select Seafarer");
+  await click(tools,"Trade");
+  await click(player,"In Seafarer");
+  await click(player,"Buy");
+  const buy=player.getByRole("dialog").filter({hasText:"Buy from Seafarer"});
+  await buy.getByLabel(/Tidal chart/).fill("1");
+  await player.screenshot({path:(await import("node:path")).join(h.out,"05-checkout.png")});
+  await click(buy,"Complete Purchase");
+  await player.getByText(/Receipt #.*purchase|Purchase completed. Receipt/).first().waitFor();
+  const after=await info();
+  assert.equal(after.store.stock[0].count,1);assert.equal(after.store.balance,5);
+  assert.equal(Number((await pool.query("select credits_remaining from campaign_character_profile where character_id=$1",[f.heroId])).rows[0].credits_remaining),95);
+  assert.equal((await pool.query("select quantity from campaign_character_item where character_id=$1 and item_id=$2",[f.heroId,t.item])).rows[0].quantity,1);
+  complete("Real Trade and Buy with receipt, exact quantity, both balances and persistent stock");
+  const listing=store.stock[0];
+  await assert.rejects(owner({op:"stock",id:merchant.id,version:merchant.version,item:t.item,offering:listing.id,expected:listing.version,
+    count:99,sell:1,buy:1,enabled:true,reason:"Stale window"}),/Stock or terms changed/);
+  await owner({op:"mode",expected:0,mode:"review"});
+  const {db}=await import("../src/db");
+  const {submitPlayerPurchaseInTransaction}=await import("../src/features/tabletop-operations/shop-commerce-service");
+  const visitId=(await pool.query("select id from campaign_session_scene_shop_visit where shop_id=$1 and status='active'",[store.id])).rows[0].id;
+  const request={visitId,characterId:f.heroId,submissionKey:randomUUID(),lines:[{offeringId:listing.id,quantity:1,
+    expectedOfferingVersion:after.store.stock[0].version,quotedUnitPriceCredits:5,quotedFulfillmentKind:"inventory-transfer" as const}]};
+  const purchase=()=>db.transaction(tx=>submitPlayerPurchaseInTransaction(tx,request,f.playerId));
+  const pending=await purchase();assert.equal(pending.status,"pending");
+  assert.deepEqual(await purchase(),pending);
+  await owner({op:"storefront",id:merchant.id,version:merchant.version,expected:after.store.version,open:false,review:false,retain:true,reason:"Pause for inventory"});
+  const final=await info();
+  assert.equal(final.store.balance,5);assert.equal(final.store.stock[0].count,1);assert.equal(final.merchant.merchant?.temporary,false);
+  assert.equal((await pool.query("select status from shop_transaction_request where id=$1",[pending.requestId])).rows[0].status,"cancelled");
+  await assert.rejects(purchase());
+  complete("Stale stock refused, G.O.D. control during purchase, same request repeated once, suspension cancels pending purchase and preserves first receipt");
+}

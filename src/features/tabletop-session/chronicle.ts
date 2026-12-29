@@ -74,6 +74,10 @@ export async function recordParticipation(tx:Tx,campaign:number,session:number,u
 // Older records with no event continue to use their original timestamp above.
 export async function recordTransition(tx:Tx, campaign:number, session:number, actor:string,
   category:"Session"|"Scene"|"Encounter", id:number, title:string, change:"start"|"complete"|"reopen"){
+  if(category==="Session"&&change==="complete"){
+    const {retireSessionShops}=await import("@/features/tabletop-interaction/market");
+    await retireSessionShops(tx,campaign,session,actor);
+  }
   const prefix=category==="Session"?"start":category.toLowerCase();
   const anchor=change==="complete"?(category==="Session"?"finish":prefix+"-end"):change==="reopen"?prefix+"-reopen":prefix;
   const caption={start:"Started",complete:"Completed",reopen:"Reopened"}[change];

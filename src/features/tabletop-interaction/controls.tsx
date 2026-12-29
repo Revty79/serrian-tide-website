@@ -1,4 +1,5 @@
 "use client";
+import {useRouter} from "next/navigation";
 import {useState,type ReactNode} from "react";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
@@ -59,6 +60,7 @@ function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
           {s.manual&&<Action ctx={p} submit="Return to prepared dialogue" command={{...cmd,say:"",returnToScript:true}}/>}
         </section>;
       })}
+      <Merchant p={p} m={m} t={t}/>
       <Exchange ctx={p} m={m} t={t}/>
       {!t.saved&&<Action ctx={p} submit="Save NPC to Prep" command={{op:"keep",id:t.id,version:t.version}}/>}
       {t.person.npc&&<a className="st-button" target="_blank" rel="noopener" href={`/heavens/npcs?campaign=${p.scope.campaign}&npc=${t.person.npc}`}>Edit Campaign NPC ↗</a>}
@@ -162,6 +164,7 @@ function Amount({max}:{max:number}){
   return <label className="st-field">Quantity<input name="quantity" className="st-control" type="number" min="1" max={Math.min(max,1000)} defaultValue="1" required/></label>;
 }
 function Player({p}:{p:Props}){
+  const router=useRouter();
   const {bag,markers,pending}=p.activity;
   const t=markers.find(o=>o.id===p.selected);
   const position={pin:p.selection?.pin??0,step:p.step??0};
@@ -190,7 +193,7 @@ function Player({p}:{p:Props}){
         {!t.near&&<p>Move closer to interact.</p>}
         {t.description&&<p>{t.description}</p>}{t.contents&&<p>{t.contents}</p>}
         {t.actions.filter(k=>!["Place","Take"].includes(k)&&!(k==="Talk"&&t.talk)).map(action=>
-          <Action key={action} ctx={ctx} submit={ask+action} command={{...act,action}}/>)}
+          <Action key={action} ctx={ctx} submit={ask+action} after={action==="Trade"?()=>{p.select("");router.refresh();}:undefined} command={{...act,action}}/>)}
         {t.lots.map(l=><Action key={l.id} ctx={ctx} submit={ask+"Take"} command={f=>({...act,action:"Take",amount:Number(f.get("quantity")),lot:l.id,inventory:bag?.version})}>
           <strong>{l.label} × {l.quantity}</strong><Amount max={l.quantity}/>
         </Action>)}
@@ -246,5 +249,53 @@ function Exchange({ctx,m,t}:{ctx:Props;m:Manager;t:Target}){
       command={f=>({...who,op:"receive",inventory:inventory.version,lot:l.id,amount:Number(f.get("quantity"))})}>
       <span>{l.label} × {l.quantity}</span><Amount max={l.quantity}/>
     </Action>)}
+  </details>;
+}
+
+function Merchant({p,m,t}:{p:Props;m:Manager;t:Target}){
+  const who={id:t.id,version:t.version};
+  const source=m.markets.find(s=>s.id===t.merchant?.id);
+  if(!source)return <details><summary>Make a merchant</summary>
+    <Action ctx={p} submit="Attach shop" command={f=>({...who,op:"merchant",shop:Number(f.get("shop"))||undefined,name:f.get("name")})}>
+      <label className="st-field">Shop<select name="shop" className="st-control">
+        <option value="">New for this Session</option>{m.markets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+      </select></label>
+      {field("name","New shop name",t.name,100)}
+      <small>A new shop starts closed and empty. It will be archived at Session close unless you keep it.</small>
+    </Action>
+  </details>;
+  const listed=new Set(source.stock.map(o=>o.item));
+  const changes=(row?:typeof source.stock[number])=>{
+    const money=(form:FormData,k:string)=>form.get(k)===""?null:Number(form.get(k));
+    return <Action key={row?row.id+"-"+row.version:"new"} ctx={p} reset={!row} guard submit={row?"Apply adjustment":"Add item"}
+      command={f=>({...who,op:"stock",item:row?.item??Number(f.get("item")),offering:row?.id,expected:row?.version??0,
+        sell:money(f,"sell"),buy:money(f,"buy"),count:money(f,"count"),enabled:f.has("enabled"),reason:f.get("reason")})}>
+      {!row&&<label className="st-field">Campaign item<select className="st-control" name="item" required defaultValue="">
+        <option value="">Choose merchandise</option>{m.catalog.filter(i=>!listed.has(i.id)).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}
+      </select></label>}
+      {row&&<small>Base price · {row.price??"Not set"} credits</small>}
+      <label className="st-field">Quantity available<input type="number" className="st-control" min="0" name="count"
+        defaultValue={row?row.count??"":1}/></label>
+      <small>Blank quantity allows unlimited purchases. Zero holds the listing out of stock.</small>
+      <div className="tt-pair">{(["sell","buy"] as const).map(k=><label key={k} className="st-field">{k==="sell"?"Shop sells for":"Shop pays"}
+        <input className="st-control" name={k} type="number" step="any" min={0} defaultValue={row?.[k]??""}/></label>)}</div>
+      <small>Credits per item. Blank uses the catalog price. Zero is free.</small>
+      {check("enabled","Available for trade",row?.enabled??true)}
+      {field("reason","Reason for the record",row?"Quantity or price adjustment":"Stocked during play")}
+    </Action>;
+  };
+  return <details><summary>{source.name} · {source.open?"Open":"Closed"} · {source.balance} credits</summary>
+    <Action key={source.id+"-"+source.version} ctx={p} guard submit="Update shop"
+      command={f=>({...who,op:"storefront",expected:source.version,review:f.has("review"),open:f.has("open"),retain:f.has("retain"),reason:f.get("reason")})}>
+      {check("open","Open for trade",source.open)}
+      {check("review","Approve each purchase",source.review)}
+      {t.merchant?.temporary&&check("retain","Keep shop in the Campaign after this Session")}
+      <small>Closing ends current visits and cancels pending requests. Shop settings and stock apply across the Campaign.</small>
+      {field("reason","Reason for the record","Storefront change")}
+    </Action>
+    {source.stock.map(o=><details key={o.id}><summary>{o.name} · {o.enabled?o.count??"Unlimited":"Unavailable"}</summary>{changes(o)}</details>)}
+    <details><summary>Add merchandise</summary>{changes()}
+    </details>
+    <small>Use Shops &amp; Loot to review requests, negotiate terms and check receipts.</small>
   </details>;
 }

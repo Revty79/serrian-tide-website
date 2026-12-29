@@ -3,13 +3,14 @@ import {sql} from "drizzle-orm";
 import {rows,ensure,type Tx,type Context} from "@/features/tabletop-session/authority";
 import type {Access,Scene,Mode} from "./model";
 
-async function read<T>(tx:Tx,c:Context,subject:string,initial:T){
+type Scope=Pick<Context,"scene"|"session"|"campaign">;
+async function read<T>(tx:Tx,c:Scope,subject:string,initial:T){
   ensure(c.session&&c.scene);
   const [item]=await rows<{revision:number;data:T}>(tx,sql`select revision,details as data from tabletop_map_state
     where campaign_id=${c.campaign} and session_id=${c.session} and subject=${subject}`);
   return item??{revision:0,data:initial};
 }
-export function interactions(tx:Tx,c:Context){
+export function interactions(tx:Tx,c:Scope){
   return read<Scene>(tx,c,"scene:"+c.scene+":interactions",{targets:[],requests:[]});
 }
 export async function access(tx:Tx,c:Context):Promise<Access>{

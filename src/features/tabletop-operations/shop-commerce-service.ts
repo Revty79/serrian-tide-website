@@ -2,6 +2,7 @@ import { assertCampaignCreature } from "@/features/campaigns/campaign-creature-s
 import { assertCreatureVesselsUnboundInTransaction } from "@/features/creatures/creature-vessel-guards";
 import { assertExactInventoryAvailable, assertLooseStackAvailable } from "@/features/items/inventory-access-service";
 import "server-only";
+import {merchantGate} from "@/features/tabletop-interaction/trade-access";
 
 import { createHash } from "node:crypto";
 
@@ -304,14 +305,15 @@ async function claimOperation(
   return { id: existing.id, reused: true };
 }
 
-async function loadCurrencySnapshot(tx: ShopCommerceTransaction, campaignId: number) {
-  const [campaignRow] = await tx.select({
+async function loadCurrencySnapshot(tx: ShopCommerceTransaction, campaignId: number, mode: "update" | "read" = "update") {
+  const query = tx.select({
     id: campaign.id,
     name: campaign.name,
     ownerUserId: campaign.createdByUserId,
     currencySystem: campaign.currencySystem,
     archivedAt: campaign.archivedAt,
-  }).from(campaign).where(eq(campaign.id, positiveId(campaignId, "Campaign"))).limit(1).for("update");
+  }).from(campaign).where(eq(campaign.id, positiveId(campaignId, "Campaign"))).limit(1);
+  const [campaignRow] = await (mode === "update" ? query.for("update") : query);
   if (!campaignRow) throw new Error("Campaign not found.");
   const derivedCurrencies = campaignRow.currencySystem === "Derived Currency"
     ? await tx.select({
@@ -633,6 +635,7 @@ function assertActiveCommerceContext(context: LockedCommerceContext): void {
 }
 
 type LockedVisitMembership = Readonly<{
+  needsReview?: boolean;
   visitId: number;
   memberId: number;
   campaignId: number;
@@ -737,6 +740,8 @@ async function lockActiveVisitMembership(
     placementKind: visit.placementKind,
     townId: visit.townId,
   };
+  const gate = await merchantGate(tx,locked,characterId,visit.id);
+  if (gate) return { ...locked, needsReview: gate.review };
   await assertPlacementStillEligible(tx, locked);
   return locked;
 }
@@ -1686,7 +1691,7 @@ export async function submitPlayerPurchaseInTransaction(
   if (built.termsChanged) {
     return { requestId, transactionId: null, status: "owner-review" };
   }
-  if (context.characterPurchaseMode === "god-approval-required") {
+  if (visit.needsReview || context.characterPurchaseMode === "god-approval-required") {
     return { requestId, transactionId: null, status: "pending" };
   }
   const [request] = await tx.select().from(shopTransactionRequest)
@@ -2145,7 +2150,7 @@ export async function acceptShopRequestTermsInTransaction(
       return { requestId: request.id, transactionId: null, status: "owner-review" };
     }
   }
-  const requiresGodApproval = request.kind === "sale"
+  const requiresGodApproval = locked.visit?.needsReview || request.kind === "sale"
     || context.characterPurchaseMode === "god-approval-required";
   await tx.update(shopTransactionRequest).set({
     ownerAcceptedTermsVersion: request.termsVersion,
@@ -2427,7 +2432,7 @@ export async function readShopCommerceInTransaction(
     )).limit(1);
     if (!membership) throw new Error("You no longer have access to this Campaign.");
   }
-  const currency = await loadCurrencySnapshot(tx, root.campaignId);
+  const currency = await loadCurrencySnapshot(tx, root.campaignId, "read");
   const ownedStacks = await tx.select({
       itemId: campaignCharacterItem.itemId,
       canonicalId: item.canonicalId,

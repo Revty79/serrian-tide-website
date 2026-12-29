@@ -87,16 +87,17 @@ export default async function PlayerTabletopPage({
     getCharacter(characterId, false),
     readPlayerTabletopState(characterId),
   ]);
-  const shopVisit = await db.transaction((tx) => readPlayerShopVisitInTransaction(tx, characterId, access.user.id));
-  const shopCommerce = shopVisit
-    ? await db.transaction((tx) => readShopCommerceInTransaction(tx, {
-        campaignId: shopVisit.campaignId,
-        shopId: shopVisit.shop.id,
-        characterId,
-        viewerUserId: access.user.id,
-        godView: false,
-      }))
-    : null;
+  const { shopVisit, shopCommerce } = await db.transaction(async tx => {
+    const shopVisit = await readPlayerShopVisitInTransaction(tx, characterId, access.user.id);
+    const shopCommerce = shopVisit ? await readShopCommerceInTransaction(tx, {
+      campaignId: shopVisit.campaignId,
+      shopId: shopVisit.shop.id,
+      characterId,
+      viewerUserId: access.user.id,
+      godView: false,
+    }) : null;
+    return { shopVisit, shopCommerce };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
   const presence = resolvePlayerTabletopPresence({
     hasActiveSession: runtime.hierarchy.session !== null,
     rostered: runtime.hierarchy.rostered,

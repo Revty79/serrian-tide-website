@@ -5,7 +5,7 @@
 ## Entry and sequence
 
 - [x] Predecessors delivered. Exact release 59408b2a, ledger 196. Keep the signed 5/6 and Maps and Creatures receipts in STATUS. Use private, disposable PostgreSQL 18, file trees and browser clients. No shared migrations or service control, no deployment, no live combat or Pass 8.
-- [x] Read the supplied assignment (SHA-256 64fdcd63b733013ccd7b22148b169c1e26afb1803aa2fbedf18e81f66dded2e6), master plan including ``19 and 24–26, current roadmap, decisions, ten-page theme guide and predecessor reports. Map publication, movement and recovery are available. The existing code only crosses at a published link. It does not yet enforce a runtime door, alternate audience or request at that link.
+- [x] Read the supplied assignment (SHA-256 64fdcd63b733013ccd7b22148b169c1e26afb1803aa2fbedf18e81f66dded2e6), master plan including §§19 and 24–26, current roadmap, decisions, ten-page theme guide and predecessor reports. Map publication, movement and recovery are available. The existing code only crosses at a published link. It does not yet enforce a runtime door, alternate audience or request at that link.
 - [x] Trace the write and read boundaries below. Keep the 7A, 7B, 7C and 7D implementation commits separate. Test each locally and qualify the integrated final source once. After interruption compare this register, STATUS, actual Git state and the last receipts before resuming.
 
 ## 7A · Environmental interactions
@@ -26,8 +26,8 @@
 
 ## 7C · Merchants and commerce
 
-- [ ] Use existing shop definitions, offerings, independent and town placements, visits, Player and G.O.D. commerce views, balance and transaction services. Configure an improvised merchant in play, attach an NPC, adjust or suspend stock and prices with audit, continue explicitly. No permanent World changes or automatic restock.
-- [ ] Bind access to authorized participants and current proximity or explicit mapless permission. Enforce again during browse, sale, purchase, review, change of terms and completion. Preserve quantity, item, price, currency, capacity, last-stock contention and duplicate controls through every entry point.
+- [x] Use existing shop definitions, offerings, independent and town placements, visits, Player and G.O.D. commerce views, balance and transaction services. Configure an improvised merchant in play, attach an NPC, adjust or suspend stock and prices with audit, continue explicitly. No permanent World changes or automatic restock.
+- [x] Bind access to authorized participants and current proximity or explicit mapless permission. Enforce again during browse, sale, purchase, review, change of terms and completion. Preserve quantity, item, price, currency, capacity, last-stock contention and duplicate controls through every entry point.
 - [ ] Test negotiations, denial, gifts, adjustments, individual visits, closing, tab races, stale stock, pause, disconnect, lost response and restart. Preserve source and receipt identity. No new currency or resale rules.
 - Depends on 7A and 7B. Next inspect tabletop-operations/shop-visit-service and shop-commerce-service at write time and extend the existing active workspaces. Untested at entry.
 
@@ -71,3 +71,15 @@ The corrected browser used the visible Scenes button. door-d passed all eleven g
 ### 7B · working checkpoint
 
 people-d passed ten isolated development browser and database groups with exit zero. A saved NPC offered two actual items, a Player claimed and returned one, and the G.O.D. received both remaining lots as that NPC. The three original items remained accounted for, with no extra Character inventory or custody residue. Removing the map occurrence withdrew the sprite and talk affordance without deleting the saved NPC. Starter appearance and text dialogue were reviewed in the browser. Advanced editor, private handouts and integrated mapless use retain their own acceptance checks. No schema or shared service change. Next bind existing visits and signed-in commerce checks for 7C.
+
+### 7C · implementation underway
+
+7B commit e923ee9d9d75ab54f798130192bb932542ca2716. Market work uses the shop and offering constructors, Campaign-specific stock, real visits, shop-commerce-service, PlayerShopVisit and Shops & Loot. An independent shop placement may be private. The Scene occurrence authorizes a specific Player to start a visit without granting a global reveal. Recheck visitor identity, position, source rights and shop availability in the visit reader and common transaction lock. Explicit G.O.D. review must still be required when the Shop normally permits immediate purchases. Existing prepared shops without an occurrence retain ordinary authorization.
+
+Use exact quantities, listing versions, shop balance versions, notes and Chronicle adjustments. No monetary defaults except the existing empty closed shop. Existing checkout, requests, prices, gifts and negotiations remain authoritative. Session shops use the actual Shop record and an explicit keep choice. Archive temporary shops on completion with a lifecycle record, retaining receipts and checking for other uses. New work in market.ts, trade-access.ts, commands, controls, projection, Chronicle and shop visit and commerce services. No historical schema edit. Thirty-four commerce, placement and interaction tests pass in visits-unit. First browser and compiler checks underway. Next inspect actual G.O.D. and Player journeys, contention, review and correction cases.
+
+### 7C · merchant checkpoint
+
+- market-a collapsed an already open section. market-b proved the unowned, unofficial fixture item was absent from the authorized catalog. Set the owner only in the disposable fixture. market-c exposed a real SELECT FOR UPDATE on the read-only player snapshot. Read currency without a lock in this view and preserve the lock in every money operation. Keep all three attempts.
+- market-d passed eight groups, zero browser errors, isolated ledger 196. Active Quick Add, item catalog, private placement, immediate purchase, stock and both balances, replay while awaiting approval, refusal of stale terms and cancellation on suspension. See 04-market and 05-checkout. Restored archived shops no longer inherit temporary placement restrictions from completed Sessions. The harness can now seed four independent Players without an existing Session.
+- The full disposable commerce integration test passed with exit zero including sale and purchase policy, approvals, privacy, precision, concurrency and state protection. Changed-file lint and focused compilation passed. No additional schema. Next integrate town movement, competing purchases, disconnect, mapless play, recovery, closeout and the signed release in 7D.
