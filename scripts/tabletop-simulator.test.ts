@@ -33,7 +33,7 @@ const attempt=(command:Intent,revision:number,encounter=1):Request=>({command,re
 function run(s:Scenario){
   let state=initialize(s);
   function send(cmd:Intent){
-    const id=cmd.kind==="choose"?cmd.choice.actor:cmd.kind==="respond"?cmd.actor:undefined;
+    const id=cmd.kind==="choose"?cmd.choice.actor:cmd.kind==="respond"||cmd.kind==="disposition"||cmd.kind==="escape"?cmd.actor:undefined;
     state=transition(s,state,id===undefined?ref:actorAt(state,id).owner,cmd);
     return state;
   }
@@ -85,11 +85,10 @@ test("ordinary capacity, faster repeat, signed debt and a present condition reta
   assert.throws(r.round,/cannot advance/);
   const debt=run(scenario([derived]));
   debt.send({kind:"adjust",actor:1,delta:-26,reason:"Explicit existing penalty"});
-  assert.throws(debt.round,/019/);
-  const signed:Intent={kind:"round",reviewedCarry:{actors:[1],reason:"Fixture retains existing signed debt"}};
+  const signed:Intent={kind:"round"};
   for(const expected of [-2,10])assert.equal(balance(debt.send(signed),1),expected);
   const present=run(scenario([derived]));
-  present.send({kind:"condition",actor:1,reason:"Paralyzed but present"});
+  present.send({kind:"condition",actor:1,reason:"Unspecified incapacitation"});
   assert.throws(present.round,/accrual ruling/);
   assert.equal(balance(present.state,1),12);
 });
@@ -108,8 +107,7 @@ test("Bull and Ysra cannot begin 4 and 5 with 2 left, including a cast and injur
   }
   const bank=run(scenario([person(1,2)]));
   bank.choose(1,"pass");
-  assert.throws(bank.round,/019/);
-  assert.equal(balance(bank.send({kind:"round",reviewedCarry:{actors:[1],reason:"Explicit Bull/Ysra carry example"}}),1),4);
+  assert.equal(balance(bank.send({kind:"round"}),1),4);
 });
 
 test("two independent sign-ins seal competing choices, replay after disconnect, deny foreign scope and revoked control",async()=>{
@@ -244,8 +242,7 @@ test("successful Block extends affordable commitment across a separately advance
   assert.throws(r.round,/cannot advance/);
   // An explicit Pass releases the retained Hold.
   r.choose(2,"pass");
-  assert.throws(r.round,/019/);
-  const next=r.send({kind:"round",reviewedCarry:{actors:[1,2],reason:"Existing forced extension and paid Block retained"}});
+  const next=r.send({kind:"round"});
   assert.equal(next.engine.pendingActions[0].remainingInitiativeCost,3);
   assert.equal(next.engine.pendingActions[0].expectedCompletionInitiative,1);
   assert.equal(next.engine.runtime.roundNumber,2);
@@ -403,7 +400,7 @@ test("pending choices, invisible defender, authority and missing mechanics stop 
 });
 
 test("isolated modules cannot acquire a database, routes, live service or networking capability",()=>{
-  for(const name of ["board","encounter","service"]){
+  for(const name of ["board","encounter","service","continuation"]){
     const source=readFileSync("src/features/tabletop-simulator/"+name+".ts","utf8");
     assert.doesNotMatch(source,/from [^\n]*(?:@\/db|@\/app|\bpg\b|-service|node:fs|node:net|node:http)|\bfetch\(|process\.env/);
   }
@@ -502,7 +499,7 @@ test("repeated receipts on a resumed firearm, delayed step and an explicit unres
   assert.equal(critical.state.actors[0].ammo,6);
 });
 
-test("unknown inactivity, busy defense and partial authored facts never receive default results",()=>{
+test("banked passes, busy defense and partial authored facts never receive default results",()=>{
   const s=scenario([person(1,5),person(2,5)],[{...work(1,4),kind:"weapon",target:2,check:check(68)},work(2,3)]);
   const r=run(s);
   r.choose(1,0);r.choose(2,1);
@@ -511,8 +508,8 @@ test("unknown inactivity, busy defense and partial authored facts never receive 
   assert.equal(r.state.rolls.length,1);
   const empty=run(scenario([person(1,2),person(2,2)]));
   empty.choose(1,"pass");empty.choose(2,"pass");
-  for(const actors of [[],[1],[1,1],[1,2,3]])assert.throws(()=>empty.send({kind:"round",reviewedCarry:{actors,reason:"Missing scope"}}),/019/);
-  assert.deepEqual(empty.state.engine.participants.map(a=>a.currentInitiative),[2,2]);
+  empty.round();
+  assert.deepEqual(empty.state.engine.participants.map(a=>a.currentInitiative),[4,4]);
   const missing=run(scenario([person(1,7,{mana:3})],[{...work(1,4),kind:"spell",check:check(60)},
     {...work(1,4),kind:"spell",mana:4,check:check(60)},{...work(1,4),kind:"weapon"}]));
   for(const i of [0,1,2])assert.throws(()=>missing.choose(1,i),/Mana|Missing governing roll/);
@@ -535,4 +532,212 @@ test("a departure preserves negative balance and deferrals while a present actor
   assert.equal(balance(game.state,1),-2);
   assert.equal(game.state.engine.participants[0].deferredInitiativeCost,1.5);
   assert.equal(game.state.engine.runtime.timelineInitiative,6);
+});
+
+const proportion=(round:number,remaining=1,parts=2)=>({round,remaining,parts});
+const freeze=(actor=1,awareness:"aware"|"unaware"="aware"):Intent=>({kind:"freeze",actor,effect:"Synthetic stasis",awareness,reason:"Verified effect"});
+const recover=(round:number,mayStop=false,actor=1):Intent=>({kind:"recover",actor,point:proportion(round),mayStop,reason:"Stasis ends"});
+
+test("019. Explicit closure retains every Hold, Pass, defense remainder and signed debt",()=>{
+  const r=run(scenario([person(1,12)]));
+  for(let i=2;i<=101;i++){
+    r.choose(1,"hold");assert.throws(r.round,/cannot advance/);
+    assert.equal(balance(r.send({kind:"round",closeHolds:true}),1),12*i);
+  }
+  const d=run(scenario([person(1,12)]));
+  d.send({kind:"adjust",actor:1,delta:-14,reason:"Outstanding debt"});
+  assert.equal(balance(d.round(),1),10);
+  const duel=scenario([person(1,12),person(2,12)],[{...work(1,2),kind:"weapon",target:2,check:check(8)}]);
+  duel.responses=[{actor:2,kind:"block",weaponCost:5,check:check(65)}];
+  const b=run(duel);b.choose(1,0);b.choose(2,"hold");b.offer(2,1);b.answer(2,0);
+  assert.equal(balance(b.state,2),7);b.step();b.choose(1,"pass");b.choose(2,"pass");
+  assert.equal(balance(b.round(),2),19);
+});
+
+test("paralysis freezes debt, shared proportions round half up, replay and repeated recovery do not add twice",async()=>{
+  const lab=await laboratory(new Map([[ref,"synthetic"]]));
+  const host=await lab.login(ref,"synthetic");
+  const s=scenario([person(1,12),person(2,5)]);
+  const game=lab.open(s);
+  const send=(intent:Intent)=>game.submit(host,attempt(intent,game.read(host).revision));
+  await send({kind:"adjust",actor:1,delta:-14,reason:"Debt"});
+  await send(freeze());await send(freeze(2));await send({kind:"round"});await send({kind:"round"});
+  assert.deepEqual(game.review(host).engine.participants.map(p=>p.currentInitiative),[-2,5]);
+  const retry=attempt(recover(3),game.read(host).revision);
+  await game.submit(host,retry);
+  await send(recover(3,false,2));await send(freeze());await send(recover(3));
+  const replay=lab.open(s,JSON.parse(JSON.stringify(game.save(host))));
+  await replay.submit(host,retry);
+  assert.deepEqual(replay.review(host),game.review(host));
+  assert.deepEqual(replay.review(host).engine.participants.map(p=>p.currentInitiative),[4,8]);
+  await assert.rejects(send(recover(3)),/No active/);
+  await assert.rejects(send({kind:"progress",point:proportion(3,3,4)}),/rewind/);
+  await assert.rejects(send({kind:"progress",point:proportion(3,0,0)}),/proportion/);
+});
+
+test("boundary recovery is a single allocation, zero remaining does not credit the previous Round",()=>{
+  for(const atStart of [true,false]){
+    const r=run(scenario([person(1,12)]));r.send(freeze());if(atStart)r.round();
+    r.send({kind:"recover",actor:1,point:proportion(atStart?2:1,atStart?1:0,1),reason:"Boundary"});
+    if(!atStart){r.choose(1,"pass");r.round();}
+    assert.equal(balance(r.state,1),24);assert.equal(r.state.engine.runtime.roundNumber,2);
+  }
+});
+
+function interruptedCast(awareness:"aware"|"unaware"){
+  const s=scenario([person(1,12,{mana:5}),person(2,9)],[{...work(1,8),kind:"spell",mana:3,check:check(55)}]);
+  const r=run(s);r.choose(1,0);r.step();
+  assert.equal(r.state.engine.pendingActions[0].initiativeSpent,3);
+  r.send(freeze(1,awareness));r.choose(2,"pass");r.round();
+  assert.equal(balance(r.state,1),9);
+  assert.throws(()=>r.send({kind:"resume",action:1}),/frozen/);
+  assert.throws(()=>r.send({kind:"abandon",action:1}),/frozen/);
+  return r;
+}
+test("eight point cast keeps its first three and remaining five in sequence, with no second Mana or Roll",()=>{
+  const r=interruptedCast("unaware");r.send(recover(2,true));
+  assert.equal(r.state.engine.pendingActions[0].remainingInitiativeCost,5);
+  assert.deepEqual(r.state.continuity.choices,[]);
+  r.choose(2,"pass");r.step();assert.equal(r.state.engine.pendingActions[0].status,"completed");
+  assert.equal(r.state.actors[0].mana,2);assert.equal(r.state.rolls.length,1);
+});
+test("aware actor needs physical permission, post-combat choice waits for capability, no refund",()=>{
+  const no=interruptedCast("aware");no.send(recover(2));assert.deepEqual(no.state.continuity.choices,[]);
+  const unknown=run(scenario([person(1,12)]));
+  assert.throws(()=>unknown.send({kind:"freeze",actor:1,effect:"Undefined",reason:"Test"}),/awareness/);
+  for(const ended of [true,false]){
+    const r=interruptedCast(ended?"unaware":"aware");
+    if(ended)r.send({kind:"end-fight",reason:"Combat resolved"});
+    r.send(recover(2,!ended));
+    assert.throws(r.step,/Decide/);
+    r.send({kind:"disposition",actor:1,choice:"abandon"});
+    assert.equal(balance(r.state,1),15);assert.equal(r.state.engine.pendingActions[0].status,"abandoned");
+    assert.equal(r.state.actors[0].mana,2);
+  }
+});
+
+test("released spell discharges once on shared progress while caster stays frozen",()=>{
+  const r=run(scenario([person(1,6,{mana:3})],[{...work(1,2),mana:2,kind:"spell",check:check(68),discharge:proportion(2)}]));
+  r.choose(1,0);r.step();r.send(freeze());r.round();
+  const tick:Intent={kind:"progress",point:proportion(2)};
+  assert.equal(r.state.continuity.effects[0].discharged,false);r.send(tick);r.send(tick);
+  assert.deepEqual(r.state.continuity.effects,[{action:1,due:proportion(2),discharged:true}]);
+  assert.equal(balance(r.state,1),4);
+});
+
+test("a committed swing follows its path, can cross an empty cell or face an ally's normal Dodge",()=>{
+  for(const replacement of [true,false]){
+    const s=scenario([person(1,10),person(2,7),person(3,7)],[{...work(1,9),kind:"weapon",target:2,pathCell:"arch",check:check(55)}]);
+    s.positions=[{actor:2,cell:"arch"},{actor:3,cell:"lane"}];
+    s.responses=[{actor:3,kind:"dodge",check:check(85)}];
+    s.conditions=[{name:"Synthetic stasis",awareness:"unaware"}];
+    const r=run(s);r.choose(1,0);r.step();r.send(freeze());
+    r.send({kind:"place",actor:2,cell:"outside",reason:"Left the path"});
+    if(replacement)r.send({kind:"place",actor:3,cell:"arch",reason:"Ally in path"});
+    r.send(recover(1,true));assert.equal(r.state.continuity.choices.length,0);
+    assert.throws(()=>r.offer(2,1),/No incoming/);
+    r.choose(2,"pass");r.choose(3,replacement?"hold":"pass");
+    if(replacement){assert.throws(r.step,/awareness/);r.offer(3,1);r.answer(3,0);assert.equal(r.state.responses[0].actor,3);}
+    r.step();assert.equal(r.state.actions[0].contact,replacement?"checked":"empty");
+  }
+});
+
+test("partial diagonal charges the exact interrupted step only. Matching Grappling and Strength use the same initiation timing",()=>{
+  const stop:Extract<Intent,{kind:"stop-step"}>={kind:"stop-step",actor:1,reason:"Held mid-step",movement:{
+    board:{width:5,height:5,feet:3,footprint:{width:1,height:1},obstacles:[]},
+    path:[{x:0,y:0},{x:1,y:1},{x:2,y:2}],step:0,fraction:0.5,limbs:[],
+    grapple:{grappler:2,limbs:[],checks:{Grappling:{attempt:check(60),resistance:check(60)},Strength:{attempt:check(80),resistance:check(20)}}}}};
+  for(const method of ["Grappling","Strength"] as const){
+    const s=scenario([person(1,12,{movement:2}),person(2,4)]);
+    const r=run(s);r.send(stop);
+    const pos=r.state.continuity.stops[0];assert.deepEqual(pos.location,{x:0.5,y:0.5});
+    assert.equal(pos.feet,3*Math.SQRT2/2);assert.equal(pos.paid,3);assert.equal(balance(r.state,1),9);
+    assert.throws(()=>r.send({kind:"escape",actor:1,method}),/opportunity/);r.step();
+    assert.throws(()=>transition(s,r.state,"player2",{kind:"escape",actor:1,method}),/denied/);
+    r.send({kind:"escape",actor:1,method});assert.equal(balance(r.state,1),7);
+    assert.equal(!!r.state.continuity.stops[0].grapple,method==="Grappling");
+    assert.equal(r.state.rolls.length,2);assert.throws(()=>r.send(stop),/resolution/);
+  }
+  const g=stop.movement.grapple!;g.hands="two-handed";g.limbs=[{key:"1",name:"Left arm",disabled:true},{key:"2",name:"Right arm",disabled:false}];
+  const modified=run(scenario([person(1,12,{movement:2}),person(2,4)]));modified.send(stop);modified.step();
+  modified.send({kind:"escape",actor:1,method:"Grappling"});assert.equal(balance(modified.state,1),5);
+});
+
+test("G.O.D. sequencing retains lighthouse decisions, prevents phantom accrual and synchronizes one period once",async()=>{
+  const s=scenario([person(1,12)]);
+  s.reserves=[person(2,8)];s.waiting=[{name:"Lighthouse",locations:[{actor:2,place:"Stairs",pending:["Inspect lens"]}]}];
+  const lab=await laboratory(new Map([[ref,"test"],["player2","test"]]));
+  const gm=await lab.login(ref,"test"),other=await lab.login("player2","test");
+  const game=lab.open(s);
+  assert.match(game.read(other).sceneStatus!,/paused/);
+  const before=game.read(other);
+  await game.submit(gm,attempt({kind:"adjust",actor:1,delta:-1,reason:"Not visible in the lighthouse"},0));
+  assert.deepEqual(game.read(other),before);
+  assert.deepEqual(before.actors,[]);
+  const r=run(s);const scene=(operation:"focus"|"resume"|"pause"|"sync",override=false):Intent=>({kind:"scene",scene:"Lighthouse",operation,reason:"Order",override});
+  const tick:Intent={kind:"elapsed",scene:"Lighthouse",event:"tide",reason:"One shared interval"};
+  r.send(scene("focus"));assert.throws(()=>r.send(tick),/Paused/);assert.throws(()=>r.send(scene("resume")),/override/);
+  assert.throws(()=>r.send({kind:"reinforce",actor:2,reason:"Join"}),/Synchronize/);
+  r.choose(1,"pass");r.round();assert.equal(r.state.engine.participants.length,1);
+  r.send(scene("resume",true));assert.throws(r.round,/Other scene/);r.send(scene("pause"));
+  r.send({kind:"end-fight",reason:"Harbor quiet"});r.send(scene("resume"));r.send(tick);
+  assert.throws(()=>r.send(tick),/already/);r.send(scene("sync"));assert.throws(()=>r.send(scene("sync")),/synchronized/);
+  assert.deepEqual(r.state.continuity.scenes[0].locations,s.waiting[0].locations);
+});
+
+test("opposed same-point custody ignores submission order, keeps costs and records one result across recovery",async()=>{
+  const lab=await laboratory(new Map([[ref,"gm"],["player1","a"],["player2","b"]]));
+  const host=await lab.login(ref,"gm"),a=await lab.login("player1","a"),b=await lab.login("player2","b");
+  for(const [first,second,defender,winner] of [[68,57,2,1],[46,66,2,2],[50,50,2,2],[50,50,undefined,undefined]] as const){
+    const s=scenario([person(1,8),person(2,8)],[{...work(1,2),claim:"key"},{...work(2,2),claim:"key"}]);
+    s.conflicts=[{item:"key",by:1,against:2,defender,check:"Custody",rolls:{attempt:check(first),resistance:check(second)}}];
+    if(defender===undefined)delete s.conflicts[0].defender;
+    for(const reverse of [false,true]){
+      const game=lab.open(s);
+      const inputs=[[a,attempt(pick(1,0),0)],[b,attempt(pick(2,1),0)]] as const;
+      for(const [token,intent] of reverse?[...inputs].reverse():inputs)await game.submit(token,intent);
+      const advance=attempt({kind:"advance"},1);await game.submit(host,advance);
+      const replay=lab.open(s,JSON.parse(JSON.stringify(game.save(host))));await replay.submit(host,advance);
+      assert.deepEqual(game.review(host),replay.review(host));
+      const state=game.review(host);
+      assert.deepEqual(state.engine.participants.map(p=>p.currentInitiative),[6,6]);
+      assert.equal(state.continuity.outcomes.length,1);assert.equal(state.continuity.outcomes[0].winner,winner);
+      assert.equal(state.rolls.length,2);
+      if(!winner){
+        await assert.rejects(game.submit(a,attempt(pick(1,"hold"),2)),/adjudication/);
+        await game.submit(host,attempt({kind:"settle-tie",item:"key",winner:2,reason:"Keeper"},2));
+        assert.equal(game.review(host).continuity.outcomes[0].winner,2);
+      }
+    }
+  }
+});
+
+test("instant retention competes at completion without a synthetic retrieval cost",()=>{
+  const s=scenario([person(1,5),person(2,3)],[{...work(1,2),claim:"pack"}]);
+  s.conflicts=[{item:"pack",by:1,against:2,defender:2,instantRetention:true,check:"Possession",rolls:{attempt:check(55),resistance:check(55)}}];
+  const r=run(s);r.choose(1,0);r.step();
+  assert.equal(r.state.continuity.outcomes[0].winner,2);
+  assert.deepEqual(r.state.engine.participants.map(p=>p.currentInitiative),[3,3]);
+});
+
+test("duplicate boundary recovery cannot double the current Round and a missing method never spends Initiative",()=>{
+  const s=scenario([person(1,9)]);
+  const r=run(s);r.choose(1,"pass");r.round();r.send(freeze());
+  r.send({kind:"recover",actor:1,point:proportion(2,1,1),reason:"Already granted at start"});
+  assert.equal(balance(r.state,1),18);
+  assert.throws(()=>r.send({kind:"escape",actor:1,method:"Grappling"}),/No such/);
+  assert.equal(balance(r.state,1),18);
+});
+
+test("original reload, firearm, skill and movement commitments keep their elapsed portion through suspension",()=>{
+  for(const src of [work(1,5),{...work(1,5),label:"Reload"}, {...work(1,5),kind:"travel" as const},
+    {...work(1,5),kind:"firearm" as const,roundsPerCadence:1,check:check(66)}]){
+    const s=scenario([person(1,8,{ammo:5}),person(2,6)],[src]);
+    const r=run(s);r.choose(1,0);r.step();if(src.kind==="firearm")r.step();
+    assert.equal(r.state.engine.pendingActions[0].initiativeSpent,2);r.send(freeze());
+    r.choose(2,"pass");r.round();r.send(recover(2));
+    const span=r.state.engine.pendingActions[0];
+    assert.equal(span.initiativeSpent,2);assert.equal(span.remainingInitiativeCost,3);
+    assert.equal(span.label,src.label);assert.equal(r.state.actors[0].ammo,src.kind==="firearm"?3:5);
+  }
 });

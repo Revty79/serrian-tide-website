@@ -31,7 +31,7 @@ export async function laboratory(accounts:ReadonlyMap<string,string>){
       const log:Entry[]=[];
       function authenticate(token:string){
         const user=sessions.get(token);
-        requireFact(user&&(user===spec.referee||current.actors.some(a=>a.owner===user&&!current.revoked.includes(a.id))),"Access refused.");
+        requireFact(user&&(user===spec.referee||current.continuity.scenes.some(w=>w.locations.some(loc=>spec.reserves?.some(a=>a.id===loc.actor&&a.owner===user&&!current.revoked.includes(a.id))))||current.actors.some(a=>a.owner===user&&!current.revoked.includes(a.id))),"Access refused.");
         return user;
       }
       // No await between current authority, version check, staged clone and
@@ -39,7 +39,7 @@ export async function laboratory(accounts:ReadonlyMap<string,string>){
       function apply(actor:string,request:Request){
         const {key,command}=request;
         requireFact(request.encounter===spec.id&&key.trim()&&key.length<=100,"Wrong encounter or request.");
-        if(command.kind==="choose"||command.kind==="respond"){
+        if(command.kind==="choose"||command.kind==="respond"||command.kind==="escape"||command.kind==="disposition"){
           const id=command.kind==="choose"?command.choice.actor:command.actor;
           requireFact(!current.revoked.includes(id)&&current.actors.some(a=>a.id===id&&a.owner===actor),"Control denied.");
         }
@@ -82,7 +82,11 @@ export async function laboratory(accounts:ReadonlyMap<string,string>){
             return [{actor:r.actor,faces:r.faces,corrections:current.amendments.filter(a=>a.roll===i).map(a=>a.faces)}];
           });
           const question=current.decision;
-          return structuredClone({revision,actors:actors.map(a=>a.id),rolls,
+          const scene=current.continuity.scenes.find(w=>w.locations.some(loc=>spec.reserves?.some(a=>a.id===loc.actor&&a.owner===user)));
+          if(scene&&!mine.length)return {revision:0,sceneStatus:scene.status==="paused"?"Exploration paused. Chat and sheets remain available.":scene.status,
+            decision:false,actors:[] as number[],rolls:[],own:[],waitingForResponse:false,locked:[]};
+          return structuredClone({revision,sceneStatus:scene?.status==="paused"?"Exploration paused. Chat and sheets remain available.":scene?.status,
+            decision:current.continuity.choices.some(a=>mine.includes(a.actor)),actors:actors.map(a=>a.id),rolls,
             own:current.engine.participants.filter(a=>mine.includes(a.characterId)),
             waitingForResponse:!!question&&mine.includes(question.actor),
             locked:current.sealed.filter(c=>mine.includes(c.actor))});

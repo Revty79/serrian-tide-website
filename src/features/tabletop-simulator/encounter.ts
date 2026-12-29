@@ -1,4 +1,5 @@
 // Pure, synthetic state. No application route, table writer or live authorization.
+import { continuation, processContinuation, frozen, target as effectiveTarget, progress, completions, type Continuation, type Fixtures } from "./continuation";
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
 import { getDefenseInitiativeCommitment, resolveDefenseGroup } from "@/features/tabletop-operations/defense-intervention";
 import { allocateCreatureExperience } from "@/features/tabletop-operations/combat-xp";
@@ -16,26 +17,28 @@ export type Actor = {
   fixtureOverride?:number; mana:number; ammo:number; equipped:string[];
   hidden?:boolean; defeatValue?:number;
 };
-type Check = {total:number; threshold:number; private?:boolean};
+export type Check = {total:number; threshold:number; private?:boolean};
 export type Source = {
   actor:number; label:string; cost:number; kind:"weapon"|"spell"|"travel"|"flee"|"firearm"|"work";
+  pathCell?:string; claim?:string; discharge?:{round:number;remaining:number;parts:number};
   requires?:string; mana?:number; check?:Check; target?:number;
   // Only a source with confirmed ammunition per elapsed portion is admissible.
   roundsPerCadence?:number;
 };
 export type Response = {actor:number; kind:"block"|"dodge"|"parry"; check:Check; weaponCost?:number; requires?:string};
-export type Scenario = {
+export type Scenario = Fixtures & {
   id:number; referee:string; roster:Actor[]; reserves?:Actor[]; sources:Source[]; responses:Response[];
 };
 export type Choice = {actor:number; select:"hold"|"pass"|number};
-export type Intent =
+export type Intent = Continuation
   | {kind:"choose"; choice:Choice}
   | {kind:"advance"}
-  | {kind:"round"; reviewedCarry?:{actors:number[]; reason:string}}
+  | {kind:"round";closeHolds?:true}
   | {kind:"offer"; actor:number; action:number; aware:boolean}
   | {kind:"respond"; actor:number; response:number|"no-reaction"}
   | {kind:"interrupt"|"resume"|"abandon"; action:number}
-  | {kind:"leave"|"return"|"reinforce"|"revoke"|"condition"|"defeat"; actor:number; reason:string}
+  | {kind:"revoke"; actor:number; reason:string}
+  | {kind:"leave"|"return"|"reinforce"|"condition"|"defeat"; actor:number; reason:string}
   | {kind:"adjust"; actor:number; delta:number; reason:string}
   | {kind:"amend"; roll:number; total:number; reason:string}
   | {kind:"award"; actor:number; recipients:number[]; killer:number; reason:string}
@@ -54,8 +57,9 @@ function entrant(a:Actor){
   return {characterId:a.id,normalTotalInitiative:normal,movementMode:"fixture"};
 }
 
-type RecordOfAction = {id:number; source:number; roll?:number; fired:number; responded:boolean};
+type RecordOfAction = {id:number; source:number; roll?:number; fired:number; responded:boolean; occupant?:number;contact?:"checked"|"pending"|"empty"};
 export type Simulation = {
+  continuity:ReturnType<typeof continuation>;
   engine:clock.InitiativeEngineState; actors:Actor[]; absent:number[]; revoked:number[]; disabled:number[]; defeated:number[];
   sealed:Choice[]; actions:RecordOfAction[]; rolls:ReturnType<typeof evidence>[];
   awards:{occurrence:number; shares:ReturnType<typeof allocateCreatureExperience>}[];
@@ -67,6 +71,7 @@ export type Simulation = {
 export function initialize(s:Scenario):Simulation{
   requireFact(s.referee && new Set([...s.roster,...(s.reserves??[])].map(a=>a.id)).size===s.roster.length+(s.reserves?.length??0),"Missing referee or repeated actor.");
   return {
+    continuity:continuation(s),
     engine:clock.initializeInitiativeRuntime(s.id,s.roster.map(entrant),new Date(0)),
     actors:structuredClone(s.roster),absent:[],revoked:[],disabled:[],defeated:[],
     sealed:[],actions:[],rolls:[],responses:[],awards:[],amendments:[],
@@ -83,7 +88,7 @@ export function balance(state:Simulation,id:number){
   return row.currentInitiative;
 }
 function available(state:Simulation,id:number){
-  return !state.absent.includes(id)&&!state.disabled.includes(id)&&!state.defeated.includes(id);
+  return !frozen(state,id)&&!state.absent.includes(id)&&!state.disabled.includes(id)&&!state.defeated.includes(id);
 }
 function actionAt(state:Simulation,id:number) {
   const entry=state.actions.find(a=>a.id===id);
@@ -106,6 +111,9 @@ function commit(s:Scenario,state:Simulation,{actor:id,select}:Choice){
   const src=s.sources[select];
   requireFact(src?.actor===id&&Number.isSafeInteger(select),"Invalid source.");
   requireFact(!src.requires||actor.equipped.includes(src.requires),"Required equipment unavailable.");
+  if(src.claim)requireFact(s.conflicts?.some(c=>c.item===src.claim&&[c.by,c.against].includes(id)),"Missing contest.");
+  if(src.pathCell)requireFact(src.kind==="weapon"&&src.target!==undefined&&state.continuity.positions.some(p=>p.actor===src.target&&p.cell===src.pathCell),"Missing committed path.");
+  if(src.kind==="travel"||src.kind==="flee")requireFact(!state.continuity.stops.some(x=>x.actor===id),"Resolve partial occupancy first.");
   if(src.target!==undefined){
     actorAt(state,src.target);
     requireFact(available(state,src.target),"Target unavailable.");
@@ -122,7 +130,7 @@ function commit(s:Scenario,state:Simulation,{actor:id,select}:Choice){
   state.engine=clock.startInitiativeAction(state.engine,{id:next,actorCharacterId:id,label:src.label,
     actionKind:src.kind==="firearm"?"firearm-attack:fixture":src.kind,initiativeCost:src.cost,allowsMultiRound:false});
   actor.mana=decimalSubtract(actor.mana,mana);
-  state.actions.push({id:next,source:select,roll:src.check?record(state,id,src.check):undefined,fired:0,responded:false});
+  state.actions.push({id:next,source:select,roll:src.check?record(state,id,src.check):undefined,fired:0,responded:false,occupant:src.target});
 }
 
 function choose(s:Scenario,state:Simulation,choice:Choice){
@@ -146,8 +154,10 @@ function choose(s:Scenario,state:Simulation,choice:Choice){
 }
 
 function advance(s:Scenario,state:Simulation){
-  requireFact(!state.engine.pendingActions.some(a=>a.status==="interrupted"),"Resolve interrupted work first.");
+  requireFact(!state.engine.pendingActions.some(a=>a.status==="interrupted"&&!frozen(state,a.actorCharacterId)),"Resolve interrupted work first.");
+  const active=state.engine.pendingActions.filter(x=>x.status==="active").map(x=>x.id);
   state.engine=clock.advanceInitiativeToNextEvent(state.engine);
+  completions(state,s,state.engine.pendingActions.filter(x=>x.status==="completed"&&active.includes(x.id)).map(x=>x.id),record);
   for(const span of state.engine.pendingActions){
     const {entry}=actionAt(state,span.id);
     const src=s.sources[entry.source];
@@ -160,27 +170,18 @@ function advance(s:Scenario,state:Simulation){
   }
 }
 
-function nextRound(state:Simulation,review?:{actors:number[];reason:string}){
+function nextRound(state:Simulation,closeHolds?:true){
   requireFact(!state.disabled.length,"Present condition needs an accrual ruling.");
-  requireFact(!state.engine.pendingActions.some(a=>a.status==="interrupted"),"Resolve interrupted work first.");
-  const before=state.engine;
+  requireFact(!state.engine.pendingActions.some(a=>a.status==="interrupted"&&!frozen(state,a.actorCharacterId)),"Resolve interrupted work first.");
+  const before=structuredClone(state.engine);
+  // Explicitly closing the Round banks a Hold. Simply holding never changes the Round.
+  if(closeHolds)for(const p of before.participants)if(p.participationStatus==="holding")p.participationStatus="passed";
   requireFact(clock.canAdvanceInitiativeRound(before),"Round cannot advance yet.");
-  // Decision 019 has no approved definition of qualifying inactivity. Do
-  // not silently run legacy unlimited carry or erase debt. The referee's
-  // explicit, per-boundary fixture fact is logged with the command.
-  const needsReview=before.participants.filter(p=>available(state,p.characterId)&&
-    (p.currentInitiative!==0||p.deferredInitiativeCost!==0||
-      clock.hasUnfinishedInitiativeAction(before.pendingActions,p.characterId)));
-  if(needsReview.length||review){
-    requireFact(review?.reason.trim()&&review.actors.length===needsReview.length&&
-      needsReview.every(p=>review.actors.includes(p.characterId)),"Decision 019 requires a reviewed carry allocation.");
-  }
   const reset=clock.advanceInitiativeRound(before);
-  // No absent participant has unfinished work. Preserve the entire row, including
-  // signed balance and deferred costs. Suspended actors are excluded from time.
-  reset.participants=reset.participants.map((p,i)=>state.absent.includes(p.characterId)||state.defeated.includes(p.characterId)
-    ?before.participants[i]:p);
+  reset.participants=reset.participants.map((p,i)=>available(state,p.characterId)?p:state.engine.participants[i]);
+  state.continuity.allocated=reset.participants.filter(p=>available(state,p.characterId)).map(p=>p.characterId);
   state.engine=reset;
+  progress(state,{round:reset.runtime.roundNumber,remaining:1,parts:1});
 }
 
 function answer(s:Scenario,state:Simulation,actor:number,selection:number|"no-reaction"){
@@ -216,7 +217,7 @@ function withdraw(s:Scenario,state:Simulation,actor:number,mode:"leave"|"conditi
   for(const span of state.engine.pendingActions){
     if(span.status!=="active"&&span.status!=="interrupted")continue;
     if(span.actorCharacterId===actor)state.engine=clock.endPendingInitiativeAction(state.engine,span.id);
-    else if(s.sources[actionAt(state,span.id).entry.source].target===actor)
+    else if(!s.sources[actionAt(state,span.id).entry.source].pathCell&&s.sources[actionAt(state,span.id).entry.source].target===actor)
       state.ruling="Incoming work has lost its target";
   }
   state.engine=clock.setInitiativeParticipationStatus(state.engine,actor,"suspended");
@@ -235,7 +236,7 @@ export function transition(s:Scenario,prior:Simulation,user:string,cmd:Intent):S
   const owner=user===s.referee;
   const controller=(id:number)=>actorAt(state,id).owner===user&&!state.revoked.includes(id);
   if(cmd.kind==="choose")requireFact(controller(cmd.choice.actor),"Control denied.");
-  else if(cmd.kind==="respond")requireFact(controller(cmd.actor),"Control denied.");
+  else if(cmd.kind==="respond"||cmd.kind==="disposition"||cmd.kind==="escape")requireFact(controller(cmd.actor),"Control denied.");
   else requireFact(owner,"Referee only.");
   if("reason" in cmd)requireFact(cmd.reason.trim(),"Record the reason.");
   if(cmd.kind==="revoke"){
@@ -248,14 +249,21 @@ export function transition(s:Scenario,prior:Simulation,user:string,cmd:Intent):S
   requireFact(!state.ruling,"Awaiting ruling: "+state.ruling);
   requireFact(!state.decision||cmd.kind==="respond","An answer is pending.");
   requireFact(!state.sealed.length||cmd.kind==="choose","Choices are still sealed.");
+  const c=state.continuity;
+  requireFact(!c.choices.length||cmd.kind==="disposition","Decide on the suspended commitment.");
+  requireFact(!c.outcomes.some(r=>r.winner===undefined)||cmd.kind==="settle-tie","Tie requires G.O.D. adjudication.");
+  if(c.ended)requireFact(["recover","disposition","scene","elapsed","progress"].includes(cmd.kind),"Combat ended.");
+  if(c.scenes.some(x=>x.status==="resumed"))requireFact(cmd.kind==="scene"||cmd.kind==="elapsed","Other scene is active.");
+  if(cmd.kind==="resume"||cmd.kind==="abandon")
+    requireFact(!frozen(state,actionAt(state,cmd.action).span.actorCharacterId),"Work is frozen.");
   switch(cmd.kind){
     case "choose":choose(s,state,cmd.choice);break;
     case "respond":answer(s,state,cmd.actor,cmd.response);break;
     case "advance":{
       for(const a of state.actions){
-        const target=s.sources[a.source].target;
+        const target=effectiveTarget(state,s,a.id);
         const {span}=actionAt(state,a.id);
-        if(target===undefined||a.responded||span.status!=="active")continue;
+        if(target===undefined||a.responded||span.status!=="active"||frozen(state,target))continue;
         if(!clock.hasUnfinishedInitiativeAction(state.engine.pendingActions,target)
           &&balance(state,target)>=state.engine.runtime.timelineInitiative
           &&clock.canParticipantReactToAction(span,balance(state,target)))
@@ -263,10 +271,10 @@ export function transition(s:Scenario,prior:Simulation,user:string,cmd:Intent):S
       }
       advance(s,state); break;
     }
-    case "round":nextRound(state,cmd.reviewedCarry);break;
+    case "round":nextRound(state,cmd.closeHolds);break;
     case "offer":{
       const {entry,span}=actionAt(state,cmd.action);
-      requireFact(span.status==="active"&&!entry.responded&&s.sources[entry.source].target===cmd.actor&&available(state,cmd.actor),"No incoming action.");
+      requireFact(span.status==="active"&&!entry.responded&&effectiveTarget(state,s,entry.id)===cmd.actor&&available(state,cmd.actor),"No incoming action.");
       requireFact(!clock.hasUnfinishedInitiativeAction(state.engine.pendingActions,cmd.actor),"Busy responder.");
       const p=state.engine.participants.find(x=>x.characterId===cmd.actor)!;
       requireFact((p.participationStatus==="active"||p.participationStatus==="holding")&&p.currentInitiative>0
@@ -283,6 +291,7 @@ export function transition(s:Scenario,prior:Simulation,user:string,cmd:Intent):S
     case "abandon":state.engine=clock.abandonPendingInitiativeAction(state.engine,cmd.action);break;
     case "leave":case "condition":case "defeat":withdraw(s,state,cmd.actor,cmd.kind);break;
     case "reinforce":{
+      requireFact(!c.scenes.some(scene=>scene.status!=="synchronized"&&scene.locations.some(a=>a.actor===cmd.actor)),"Synchronize scenes first.");
       const reserve=s.reserves?.find(r=>r.id===cmd.actor);
       requireFact(reserve,"Not a fresh occurrence.");
       state.engine=clock.enrollLateInitiativeParticipant(state.engine,entrant(reserve));
@@ -312,7 +321,7 @@ export function transition(s:Scenario,prior:Simulation,user:string,cmd:Intent):S
         value,recipientCharacterIds:cmd.recipients,killerCharacterId:cmd.killer})});break;
     }
     case "unresolved":state.ruling=cmd.topic;break;
-    default:throw new Error("Unsupported command.");
+    default:processContinuation(s,state,cmd,record);
   }
   return state;
 }

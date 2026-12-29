@@ -4,6 +4,23 @@
 
 [Status](STATUS.md) · [Requirements](overnight-04-05-06a.md#pass-5--isolated-combat-simulator-and-continuous-initiative) · [Rule audit](combat.md) · [Ruling inventory](rulings.md)
 
+## December 29 continuation
+
+The isolated command now passes 31 scenarios. The authoritative [rulings](../../rules/tabletop-continuation.md) control every earlier case below. No live caller. The service stores synthetic spec and command receipts, replays into a fresh state and refuses changed retries. The dependency walk still rejects database, network and live writer imports.
+
+| Scenario | Evidence and boundary |
+|---|---|
+| Allocation | 100 successive held Rounds from 12 to 1,212. Hold stays available until explicit closure. Defense 12 → 7 → 19. Debt −2 → 10. Actual departure retains the original row and deferred costs. |
+| Paralysis | Freeze preserves −2 over two boundaries. Half of 12 gives four after debt. Half of five rounds up to three. The simulator accepts the shared Round's remaining fraction as an explicit referee fact. Sections 41–44 provide no fixed total duration. Rewind, missing proportions, repeated awards and a second full grant at the same boundary are refused or deduplicated. |
+| Work and awareness | Active commitments retain their original order, roll, previous three and remaining five of an eight-point spell, ammunition and Mana. Travel, skill, reload and firearm work retain progress. A released spell reaches its independently supplied discharge point. A fixed swing cell can be empty or intersect a friend, using the existing normal defense window. Missing awareness stops. A sourced unaware effect automatically resumes. A capable conscious actor can choose when the G.O.D. permits. After combat the decision is retained for continuation or abandonment. No world-space physics, automatic damage or effect catalog inference. |
+| Grapple | A half-diagonal is retained at (0.5, 0.5) with three paid and no further charge. The square fixture cannot adjudicate fractional occupancy. Further travel stops pending placement. Both escape checks use matching authored facts, existing opposition and Grapple initiation timing. A matching failure retains restraint. An explicitly two-handed example with one disabled arm costs four. No assumed handedness. |
+| Other Scenes | Uninvolved actors are outside the combat roster. The waiting client sees the pause without combat data or changes in revision. The G.O.D. can inspect, override, resume and reconcile once. Pending facts and location survive. Chat and sheets remain outside this isolated clock. |
+| Direct conflict | Two authenticated actors submit sealed actions in either order. Both pay. At common completion the controlling higher percentile wins, with priority to an identified defender on equality. A tie without a defender stops for an explicit ruling. Checkpoint replay preserves one outcome per item. Instant retention does not create a second cost. The separate mutual defeat and award tests still apply. |
+
+Unrelated authored effects, prone and forced motion, crit collisions, incomplete or ambiguous anatomy and actual continuous occupancy remain outside automatic resolution. No public combat, Character mutation or new schema in this checkpoint.
+
+## Historical initial run
+
 **Partial.** The isolated service executes a bounded set of confirmed mechanics. No public combat UI, live mutation, application session credentials, queue, voice, scheduled job, environment override or schema change. Material unresolved rules limit 6A to read-only analysis. The old execution paths stay retired.
 
 ## Replay

@@ -5,8 +5,8 @@
 ## Current work
 
 - [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, Pass 7, owner records, shared DEV or Production operations.
-- **Current gate** A complete. B isolated simulator next.
-- **One next action** Trace the simulator's reset, suspended action and replay paths.
+- **Current gate** A committed at 87c62b4fcc6a07e97a290d049465d6eff7402c2d. B focused validation passed. C map binding and storage next.
+- **One next action** Trace Campaign World authority, revision and artwork services before adding the reviewed map state schema.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -17,7 +17,7 @@
 | 2 | Navigation and website theme | Qualified `4b871398`. Favorites and richer pop-outs still tracked. |
 | 3 | Preparation, mapless, communication and Chronicle | Qualified below. Independent review open. |
 | 4 | Concurrent play, access, recovery, roll policy and pause | Qualified at c43226ae. |
-| 5 | Server-only simulation and continuous Initiative | 18 baseline cases. Five rulings received. Extend and verify. |
+| 5 | Server-only simulation and continuous Initiative | 31 isolated cases after continuation. See evidence and remaining source limits. |
 | 6 | Conditional 6A preview, later equipment, map travel and movement | 6A corrections and mapped 6 authorized in order. |
 | 7 | Live interactions, merchants and improvisation | Not authorized. Preserve source and Campaign commerce isolation. |
 | 8 | Tactical play and automation | Not authorized. No live combat. |
@@ -101,7 +101,11 @@ Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --cond
 ## Pass 5 completion and Pass 6 continuation
 
 - [x] A · Record all five rulings before implementation. Updated the master plan, decision register, Initiative and combat rules, historical links and summary. Baseline matches origin/main. Remaining gaps include effect-specific awareness, a numerical Round fraction where no shared value exists, unresolved source values, posture and forced motion. Never infer them.
-- [ ] B · Test unlimited signed carry, paralysis, recovery, unfinished and released effects, trajectories, escape, interrupted steps, sequencing, conflicting and independent completions, persistence and retries. Keep legacy and live combat closed.
+- [x] B · Test unlimited signed carry, paralysis, recovery, unfinished and released effects, trajectories, escape, interrupted steps, sequencing, conflicting and independent completions, persistence and retries. Keep legacy and live combat closed.
 - [ ] C · Verify grant, pin, ordinary projection, media, revocation, updates and compatibility with two accounts, immutable source and rollback. Use isolated databases only.
 - [ ] D · Authorized mapped Quick Start, equipped sprites, camera and free roaming, server validation, transitions, recovery and privacy. Compare both presets and scoped appearance with screenshots. Preserve existing mapless multiplayer.
 - [ ] Release · Run repository regression checks and upgrade proof from 194 as applicable. Verify signed combined publication, updater selection and actual installed rehearsal. Independent owner review separate. Stop before 7.
+
+### B · Isolated simulator checkpoint
+
+31/31 scenarios, isolated TypeScript and affected ESLint passed. [Evidence and limits](simulator.md). Changed tabletop-simulator continuation, encounter, service and scripts/tabletop-simulator.test.ts only plus audit docs. Early failures retained in tabletop-p6. Require explicit closure of held actors and use an actually open ally response window. The original whole compiler run caught BigInt syntax and union discrimination. Replaced literals with supported BigInt calls and split revoke into its own command type. Fresh focused compile passed. Whole repository rerun required on combined input. No live combat.
