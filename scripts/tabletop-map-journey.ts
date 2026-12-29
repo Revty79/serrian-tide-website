@@ -80,7 +80,17 @@ export async function mapJourney(h:Harness,t:Table){
   const [god,player,peer,outsider]=await Promise.all(["god","player","admin-player","outsider"].map(key=>h.contexts.get(key)!.newPage()));
   const pages=[god,player,peer,outsider];
   for(const p of pages){p.setDefaultNavigationTimeout(115000);p.setDefaultTimeout(32000);}
-  const shot=async(p:Page,file:string)=>{await p.screenshot({path:path.join(out,file+".png")});};
+  const shot=async(p:Page,file:string)=>{
+    if(!file.startsWith("attempt")&&await p.locator(".tt-viewport").count()){
+      await p.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+      if(await p.locator(".tt-sprite").count())await p.locator(".tt-sprite:visible img").first().waitFor();
+      await p.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      const frame=await p.locator(".tt-viewport").screenshot();
+      const stats=await sharp(frame).stats();
+      assert.ok(stats.channels.slice(0,3).some(c=>c.stdev>12),"The projected map should be visible in "+file);
+    }
+    await p.screenshot({path:path.join(out,file+".png")});
+  };
   const campaign="?campaign="+f.campaignId,scope=campaign+"&session="+t.session+"&scene="+t.first;
   const prepare=base+"/convergence/god/prepare"+campaign;
   const run=base+"/convergence/god/run-active"+scope+"&workspace=live";

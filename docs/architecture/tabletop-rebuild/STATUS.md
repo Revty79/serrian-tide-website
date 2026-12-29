@@ -5,8 +5,8 @@
 ## Current work
 
 - [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, owner records, shared DEV or Production operations. Pass 7 is queued behind complete verification and reporting.
-- **Current gate** D implemented locally. Final optimized regression, hosted publication and signed acceptance pending.
-- **One next action** Use the new optimized checkout for mapped and multiplayer verification. Complete the combined Pass 5/6 checks and delivery before the queued Pass 7.
+- **Current gate** Local verification passed. Pass 7 remains queued. The exact delivered source still requires release confirmation.
+- **One next action** Publish the clean combined main, confirm all four workflows, verify the signed digest and updater selection and complete installed acceptance. Record delivery before starting 7.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -103,7 +103,7 @@ Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --cond
 - [x] A · Record all five rulings before implementation. Updated the master plan, decision register, Initiative and combat rules, historical links and summary. Baseline matches origin/main. Remaining gaps include effect-specific awareness, a numerical Round fraction where no shared value exists, unresolved source values, posture and forced motion. Never infer them.
 - [x] B · Test unlimited signed carry, paralysis, recovery, unfinished and released effects, trajectories, escape, interrupted steps, sequencing, conflicting and independent completions, persistence and retries. Keep legacy and live combat closed.
 - [x] C · Verify grant, pin, ordinary projection, media, revocation, updates and compatibility with two accounts, immutable source and rollback. Use isolated databases only.
-- [ ] D · Authorized mapped Quick Start, equipped sprites, camera and free roaming, server validation, transitions, recovery and privacy. Compare both presets and scoped appearance with screenshots. Preserve existing mapless multiplayer.
+- [x] D · Authorized mapped Quick Start, equipped sprites, camera and free roaming, server validation, transitions, recovery and privacy. Compare both presets and scoped appearance with screenshots. Preserve existing mapless multiplayer.
 - [ ] Release · Run repository regression checks and upgrade proof from 194 as applicable. Verify signed combined publication, updater selection and actual installed rehearsal. Independent owner review separate. Stop before 7.
 
 ### B · Isolated simulator checkpoint
@@ -137,3 +137,9 @@ All 3,215 TypeScript roots and 31 simulator cases passed. Five new travel and ro
 ### D · Corrections
 
 Full rerun passed all 3,367 tests across 448 files, all 3,215 TypeScript roots and focused lint. The earlier optimized F1 input matched B5 and passed 36 groups. The O1 reuse guard refused a changed workspace after the template and theme correction as intended. No earlier build is release evidence. F2 rebuild started on final application inputs. Typed files include mapped-play and security services, the shared shell, controls, access events and the browser journey. Updated notes follow in the final qualification record.
+
+### D · Local verification and publication checkpoint
+
+Implemented in 7ffbf6e3803200b15aa83058ce462635778ea4a9. Corrected input 7b1a2d733cc13dea73f24debcb6370dd33d453bc4391848d310997be8494b7ff produced optimized build RzK3L2ONTLWHIhd7sPcG9. F2 passed 36 groups including 78 stale combat HTTP refusals. N2 passed 10 multiplayer groups on the same build. O2 passed 12 but a screenshot preceded drawing. A capture-only change now waits for a ready canvas, sprite, animation frames and pixel variation. Checked source and reused the exact same build for O3, 12 groups passed again, observer input 2fcd7901cf45902a2ad2c8a50a4ab9336657581677edfb0244c685bbe0529629. No client errors. Optimized F2, N2 and O3 logged 20, 2 and 3 early stream closures respectively, all within 150 ms of an observed cancellation. Some development closures have no correlated cancellation. Preserve warnings and failed checks. Full lint passed with one existing unused LoreFamily warning in scripts/worlds-stories-checks.ts. Observer-only type and lint also passed. Local gallery at artifacts/phase0-convergence/tabletop-p6/index.html contains 117 synthetic captures, excluding two premature development frames. Reviewed placement, Player and preview, split focus, mobile viewport and theme captures. Device, artistic and owner acceptance remain independent.
+
+This is a pre-publication record. Check the exact GitHub main source, required jobs, immutable image, installed acceptance and the local tabletop-p6/release.md receipt before treating it as eligible. No shared DEV or Production migration, restart or deployment. A later Pass 7 commit can record that prior source's delivered results without changing its identity.
