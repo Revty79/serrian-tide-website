@@ -5,8 +5,8 @@
 ## Current work
 
 - [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. No shared operation, Production deployment or Pass 8.
-- **Current gate** Pass 7A local implementation. Pass 7B authorized next. Exact prior release 59408b2a, ledger 196.
-- **One next action** Implement Quick Add NPCs, authorized sources, private conversation and save for later in the current interaction service.
+- **Current gate** 7A and 7B implemented locally. No new migration. Signed 59408b2a is the preceding release.
+- **One next action** Bind merchant access to current authorized NPC positions and to explicit mapless appearances using the existing shop services.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -201,3 +201,7 @@ The [interaction register](living-world.md) tracks the command, map, custody, pr
 ### Environmental interactions · 7A local
 
 Eleven isolated browser and database groups passed, plus nine geometry, projection and travel tests. Focused types and lint passed. The [register](living-world.md) records failures, reruns, coverage and unresolved integration. An actual Scene close allowed normal owner inventory recovery. Keep the shared migration and deployment boundaries unchanged.
+
+### NPCs and improvisation · 7B local
+
+Ten isolated groups passed in PEOPLE, including scoped message history, actual Campaign NPC and Preparation save, reuse and bidirectional inventory. See living-world.md for failures and verification boundaries. Continue 7C and 7D, then qualify the combined source.

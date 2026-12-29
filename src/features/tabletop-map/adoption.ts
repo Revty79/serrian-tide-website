@@ -29,7 +29,7 @@ export async function worldDirectory(tx:Tx,world:string,source:Source,geography:
 }
 
 type Place={id:string;name:string;kind:string;town:number|null;shop:number|null};
-type Contact={name:string;role:string;place:string};
+type Contact={id:string;name:string;role:string;place:string};
 
 // Follow explicit World relationships one level down. A shop on another map
 // with the same name is unrelated. Never open a visit or copy funds, inventory,
@@ -60,7 +60,7 @@ async function linkedLocations(tx:Tx,world:string,context:string|null,ids:string
       join world_timeline t on t.id=h.timeline_id and t.is_primary
       join world_lore_version v on v.id=h.version_id join world_individual_version i on i.version_id=v.id
       where h.world_id=${world} and h.mode in ('authored','inherited','interpretation') and not v.archived and v.visibility='ordinary')
-    select coalesce(i.name,r.name) name,p.role,g.name as place from world_place_person p
+    select p.id,coalesce(i.name,r.name) name,p.role,g.name as place from world_place_person p
     join world_geography g on g.id=p.geography_id and g.world_id=p.world_id
     left join world_town_resident r on r.id=p.resident_id and r.world_id=p.world_id
     left join people i on i.entity_id=coalesce(p.individual_id,r.lore_id)

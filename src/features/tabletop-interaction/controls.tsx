@@ -12,9 +12,9 @@ type Props={activity:Activity;scope:AtTable;refresh:()=>void;disabled:boolean;pa
 type Manager=NonNullable<Activity["manager"]>;
 type Context=Pick<Props,"scope"|"refresh"|"disabled">;
 const titles={person:"NPC",ground:"Loot",search:"Searchable place",entrance:"Linked entrance",object:"Usable object"};
-function Action({ctx,submit,command,children,after,guard=false}:{ctx:Context;submit:string;children?:ReactNode;after?:()=>void;guard?:boolean;
+function Action({ctx,submit,command,children,after,guard=false,reset=false}:{ctx:Context;submit:string;children?:ReactNode;after?:()=>void;guard?:boolean;reset?:boolean;
   command:object|((f:FormData)=>object)}){
-  return <Task scope={ctx.scope} submit={submit} disabled={ctx.disabled} guard={guard}
+  return <Task scope={ctx.scope} submit={submit} disabled={ctx.disabled} guard={guard} reset={reset}
     action={form=>({kind:"interact",operation:typeof command==="function"?command(form):command})}
     after={()=>{ctx.refresh();after?.();}}>{children}</Task>;
 }
@@ -26,30 +26,81 @@ const field=(key:string,title:string,value?:string,max=1000)=><label className="
 const check=(key:string,title:string,value?:boolean)=><label><input type="checkbox" name={key} defaultChecked={value}/> {title}</label>;
 function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
   const [type,choose]=useState<Target["type"]>(t?.type??(p.point?"sign":"person"));
+  const [from,source]=useState("");
+  const ref=m.people.records.find(i=>"c"+i.id===from);
+  const contact=m.people.contacts.find(i=>"w"+i.id===from);
+  const script=ref?.script,person=t?.person??script?.person;
   const point=p.point??t?.where;
-  const exit=type==="entrance",door=type==="door",box=["chest","container","ground"].includes(type);
+  const npc=type==="person";
+  const exit=type==="entrance",door=type==="door",box=["chest","container","ground"].includes(type)||npc&&!!t?.person?.npc;
   const linked=m.edges.filter(e=>point&&e.x===point.x&&e.y===point.y);
   function command(f:FormData){
     const text=(key:string)=>String(f.get(key)??"");
-    return {op:"configure",prior:t&&{id:t.id,version:t.version},type,name:text("title")||label(type),
-      where:p.selection&&point?{...p.selection,x:point.x,y:point.y}:undefined,
+    const portrayal=npc?{npc:ref?.id??person?.npc,contact:contact?.id??person?.contact,look:text("look")||undefined,
+      role:text("role"),relationships:text("relationships"),handout:Number(text("handout"))||undefined,
+      choices:[0,1,2,3,4].map(i=>({prompt:text("prompt"+i),answer:text("answer"+i)})).filter(o=>o.prompt||o.answer)}:undefined;
+    return {op:"configure",person:portrayal,prior:t&&{id:t.id,version:t.version},type,name:text("title")||(npc?"Stranger":label(type)),
+      where:p.selection&&point?{...p.selection,x:Number(text("x")||point.x),y:Number(text("y")||point.y)}:undefined,
       description:text("description"),contents:text("contents"),notes:text("notes"),visibility:text("visibility"),
       readers:f.getAll("characters").map(Number),control:text("control"),width:Number(f.get("width")||1),height:Number(f.get("height")||1),
       edge:text("link")||undefined,automatic:f.has("automatic"),key:Number(f.get("key"))||undefined,
       locked:f.has("locked"),open:f.has("open"),deposit:f.has("deposit"),take:f.has("take"),discoverAt:text("discoverAt")||undefined};
   }
   return <>
+    {t?.person&&<>
+      {t.talks?.map(s=>{
+        const listener=p.party?.find(m=>m.id===s.actor.id);if(!listener)return null;
+        const cmd={op:"speak",id:t.id,version:t.version,listener:s.actor.id};
+        return <section key={listener.id}><strong>{listener.name} · private conversation</strong>
+          {s.last&&<p>{s.last}</p>}{s.reply&&<small>{t.name} · {s.reply}</small>}
+          <Action ctx={p} reset submit={"Speak as "+t.name} command={f=>({...cmd,say:f.get("speech"),returnToScript:false})}>
+            {field("speech","Reply or leave blank to speak aloud")}
+          </Action>
+          {s.manual&&<Action ctx={p} submit="Return to prepared dialogue" command={{...cmd,say:"",returnToScript:true}}/>}
+        </section>;
+      })}
+      <Exchange ctx={p} m={m} t={t}/>
+      {!t.saved&&<Action ctx={p} submit="Save NPC to Prep" command={{op:"keep",id:t.id,version:t.version}}/>}
+      {t.person.npc&&<a className="st-button" target="_blank" rel="noopener" href={`/heavens/npcs?campaign=${p.scope.campaign}&npc=${t.person.npc}`}>Edit Campaign NPC ↗</a>}
+    </>}
     <Action ctx={p} submit={t?"Save changes":"Add to Scene"} command={command} after={()=>p.select("")} guard>
       <h3>{t?"Edit "+t.name:"Quick Add"}{point?" · "+point.x+", "+point.y:""}</h3>
-      {!t&&p.selection&&<label className="st-field">Add a<select className="st-control" value={type} onChange={e=>choose(e.target.value as typeof type)}>
+      {!t&&p.selection&&<label className="st-field">Add a<select name="type" className="st-control" value={type} onChange={e=>choose(e.target.value as typeof type)}>
         {objectTypes.filter(k=>k!=="entrance"||linked.length).map(k=><option key={k} value={k}>{label(k)}</option>)}
       </select></label>}
-      {field("title","Name",t?.name,100)}
+      {npc&&!t&&<label className="st-field">Introduce<select name="source" className="st-control" value={from} onChange={e=>source(e.target.value)}>
+        <option value="">Someone new · this Scene only</option>
+        <optgroup label="Campaign and Preparation">{m.people.records.map(n=><option key={n.id} value={"c"+n.id}>
+          {n.name}{n.prepared?" · prepared":""}{n.script?" · saved dialogue":""}</option>)}</optgroup>
+        {!!m.people.contacts.length&&<optgroup label="From this World map">{m.people.contacts.map(n=><option key={n.id} value={"w"+n.id}>{n.name} · {n.place}</option>)}</optgroup>}
+      </select></label>}
+      <div className="tt-fields" key={from}>
+      {field("title","Name",t?.name??ref?.name??contact?.name,100)}
+      {npc&&<>
+        {field("role","Role",person?.role??ref?.role??contact?.role,80)}
+        <label className="st-field">Appearance<select name="look" className="st-control" defaultValue={person?.look}>
+          <option value="">Initial only</option>
+          {m.people.looks.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+        </select></label>
+        {point&&<div className="tt-pair">{(["x","y"] as const).map(key=><label className="st-field" key={key}>Map {key.toUpperCase()}
+          <input className="st-control" type="number" min={0} name={key} defaultValue={point[key]} required/></label>)}</div>}
+      </>}
       {exit&&<><label className="st-field">Atlas entrance<select className="st-control" required name="link" defaultValue={t?.edge}>
         {linked.map(e=><option value={e.id} key={e.id}>{e.label}</option>)}</select></label>
         {check("automatic","Enter when stepping here",t?.automatic)}</>}
-      {field("description","When examined",t?.description)}
-      {field("contents",["book","letter","sign"].includes(type)?"Text to read":"What they find",t?.contents)}
+      {field("description","When examined",t?.description??script?.description)}
+      {field("contents",npc?"Opening line (optional)":["book","letter","sign"].includes(type)?"Text to read":"What they find",t?.contents??script?.contents)}
+      {npc&&<details><summary>Dialogue and relationships</summary>
+        {field("relationships","Private relationships",person?.relationships)}
+        <label className="st-field">Related handout<select className="st-control" name="handout" defaultValue={person?.handout}>
+          <option value="">None</option>
+          {m.people.handouts.map(h=><option key={h.id} value={h.id}>{h.title}</option>)}
+        </select></label><small>Share the handout with its audience in Handouts. Only those readers will see the link.</small>
+        {[0,1,2,3,4].map(i=><details key={i}><summary>Choice {i+1}</summary>
+          {field("prompt"+i,"Player question",person?.choices[i]?.prompt,120)}
+          {field("answer"+i,"NPC answer",person?.choices[i]?.answer)}
+        </details>)}
+      </details>}</div>
       <label className="st-field">Who can see it?<select className="st-control" name="visibility" defaultValue={t?.visibility}>
         <option value="public">Everyone in sight</option><option value="hidden">Hidden until revealed below</option>
         <option value="discoverable">Discoverable</option><option value="selected">Selected Characters</option>
@@ -63,13 +114,13 @@ function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
             <option key={o.id} value={o.id}>{o.name}</option>)}
         </select></label>
       </details>
-      {(door||exit||box)&&<>{check("locked","Locked",t?.locked)}
+      {(door||exit||box&&!npc)&&<>{check("locked","Locked",t?.locked)}
         <label className="st-field">Key<select className="st-control" name="key" defaultValue={t?.key}>
           <option value="">G.O.D. unlocks</option>
           {m.catalog.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}
         </select></label></>}
       {(door||["chest","container","lever","switch"].includes(type))&&check("open",["lever","switch"].includes(type)?"Active":"Open",t?.open)}
-      {box&&<>{check("take","Allow pickup",t?.take??true)}{check("deposit","Allow deposits",t?.deposit??true)}
+      {box&&<>{check("take","Allow pickup",t?.take??!npc)}{check("deposit","Allow deposits",t?.deposit??!npc)}
         {t?.lots.map(l=><small key={l.id}>{l.quantity} × {l.label}</small>)}</>}
       <details><summary>Size, control and private notes</summary>
         {!exit&&<div className="tt-pair">{(["width","height"] as const).map(k=><label key={k} className="st-field">{k==="width"?"Width":"Height"}
@@ -125,9 +176,20 @@ function Player({p}:{p:Props}){
     {pending&&<small>{pending.action} · {pending.check?"Check requested":"Awaiting a ruling"}</small>}
     {!t?markers.filter(o=>o.near).map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name}</button>):
       <><h3>{t.name} {t.state&&"· "+t.state}</h3>
+        {t.role&&<small>{t.role}</small>}
+        {t.talk&&<>
+          <p>Private conversation · {t.talk.manual?"The G.O.D. is speaking":"Speak aloud or write a reply"}</p>
+          {t.talk.last&&<small>You · {t.talk.last}</small>}
+          {t.talk.reply&&<p>{t.name} · {t.talk.reply}</p>}
+          {t.talk.handout&&<small>Shared in Handouts · {t.talk.handout}</small>}
+          {t.talk.choices.map((choice,i)=><Action key={i} ctx={ctx} submit={choice} command={{...act,action:"Talk",answer:i}}/>)}
+          <Action ctx={ctx} reset submit="Send privately" command={f=>({...act,action:"Talk",say:f.get("speech")})}>
+            {field("speech","Reply")}
+          </Action>
+        </>}
         {!t.near&&<p>Move closer to interact.</p>}
         {t.description&&<p>{t.description}</p>}{t.contents&&<p>{t.contents}</p>}
-        {t.actions.filter(k=>!["Place","Take"].includes(k)).map(action=>
+        {t.actions.filter(k=>!["Place","Take"].includes(k)&&!(k==="Talk"&&t.talk)).map(action=>
           <Action key={action} ctx={ctx} submit={ask+action} command={{...act,action}}/>)}
         {t.lots.map(l=><Action key={l.id} ctx={ctx} submit={ask+"Take"} command={f=>({...act,action:"Take",amount:Number(f.get("quantity")),lot:l.id,inventory:bag?.version})}>
           <strong>{l.label} × {l.quantity}</strong><Amount max={l.quantity}/>
@@ -156,11 +218,33 @@ export function InteractionPanel(p:Props){
         submit={m.control.mode==="review"?"Switch to automatic":"Require G.O.D. approval"}/>
       <Requests p={p} m={m}/>
       <button className="st-button is-primary" onClick={()=>p.select("add")}>Quick Add</button>
-      {m.targets.map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name} · {label(o.type)}</button>)}
+      {m.targets.map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name} · {label(o.type)}{o.talks?.length?" · speaking":""}</button>)}
     </>:<Player key={p.selected} p={p}/>}
   </aside>;
 }
 export function interactionLabel(a:Activity){
   return a.manager?(a.manager.control.mode==="review"?"G.O.D. control":"Automatic")+" · "+a.manager.requests.length+(a.manager.requests.length===1?" request":" requests"):
     a.pending?"Waiting · "+a.pending.action:"Nearby · "+a.markers.filter(t=>t.near).length+" (E)";
+}
+
+function Exchange({ctx,m,t}:{ctx:Props;m:Manager;t:Target}){
+  const [index,choose]=useState("");
+  const inventory=m.targets.find(o=>o.id===t.id)?.inventory;
+  if(!inventory)return null;
+  const row=inventory.choices.find(i=>i.item+"/"+i.instance===index);
+  const who={id:t.id,version:t.version};
+  return <details><summary>Give and receive items</summary>
+    {t.take&&<Action ctx={{...ctx,disabled:ctx.disabled||!row}} submit="Offer for pickup"
+      command={f=>({...who,op:"offer",cargo:{inventory:inventory.version,item:row?.item,instance:row?.instance,amount:Number(f.get("quantity"))}})}>
+      <label className="st-field">Offer from inventory<select className="st-control" value={index} onChange={e=>choose(e.target.value)}>
+        <option value="">Choose an inactive item</option>
+        {inventory.choices.map(i=><option value={i.item+"/"+i.instance} key={i.item+"/"+i.instance}>{i.label} × {i.quantity}</option>)}
+      </select></label>
+      {row&&<Amount max={row.quantity}/>}
+    </Action>}
+    {t.lots.map(l=><Action key={l.id} ctx={ctx} submit={"Receive as "+t.name}
+      command={f=>({...who,op:"receive",inventory:inventory.version,lot:l.id,amount:Number(f.get("quantity"))})}>
+      <span>{l.label} × {l.quantity}</span><Amount max={l.quantity}/>
+    </Action>)}
+  </details>;
 }

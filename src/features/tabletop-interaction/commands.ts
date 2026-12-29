@@ -9,6 +9,7 @@ import {same,type Spot} from "@/features/tabletop-map/model";
 import {access,interactions,logEvent,save} from "./records";
 import {defaultEntrance,reaches,verbs} from "./access";
 import {cells,covers,includes,needsReview,type Scene,type Target,type Audience,type Intent,type Command} from "./model";
+import {keep,reply,talk,validatePerson} from "./people";
 import {catalog,deposit,pack,take} from "./inventory";
 
 export function findTarget(data:Scene,a:{id:string;version:number}){
@@ -39,8 +40,10 @@ async function configure(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"confi
     p.where?.map===t.where?.map&&["search","furniture","chest","container"].includes(p.type)),"Choose a searchable object on this map.");
   ensure(!!t.edge===(t.type==="entrance")&&(!t.edge||!data.targets.some(other=>other.id!==t.id&&other.where?.map===t.where?.map&&other.edge===t.edge)),
     "Choose an unused Atlas entrance.");
+  let field:Awaited<ReturnType<typeof selected>>|undefined;
   if(a.where&&board){
-    const {area,pin,source}=await selected(tx,c,a.where);
+    field=await selected(tx,c,a.where);
+    const {area,pin,source}=field;
     const footprint=cells(t);
     ensure(footprint.every(p=>area.inside(p)),"Keep the object on the map.");
     if(t.type==="entrance"){
@@ -57,6 +60,7 @@ async function configure(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"confi
       ensure(t.open||empty(t,board.data.locations),"A Character occupies this door.");
     }else ensure(footprint.every(p=>!area.cell(p).barrier),"Choose a location without a wall.");
   }else ensure(t.type==="person","Open a map before placing this object.");
+  await validatePerson(tx,c,t,data,old,field);
   if(old)data.targets[data.targets.indexOf(old)]=t;else data.targets.push(t);
   await logEvent(tx,c,old?"Updated "+t.name:"Introduced "+t.name,t.visibility);
   return t;
@@ -94,6 +98,7 @@ async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
   }
   const learn=()=>{grant(t.inspected,actor);grant(t.learned,actor);};
   switch(a.action){
+    case "Talk":await talk(tx,c,t,actor,a);break;
     case "Enter":{
       const edge=field?.pin.data.edges.find(e=>e.id===t.edge);
       ensure(pos&&edge);
@@ -120,7 +125,7 @@ async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
       break;
     default:ensure(false);
   }
-  if(!["Examine","Read","Enter","Place","Take"].includes(a.action))await logEvent(tx,c,t.name,a.action);
+  if(!["Examine","Talk","Read","Enter","Place","Take"].includes(a.action))await logEvent(tx,c,t.name,a.action);
   return "Done.";
 }
 async function drop(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
@@ -189,7 +194,28 @@ export async function interact(tx:Tx,c:Context,a:Command){
     await logEvent(tx,c,"Interaction control",a.mode);
     return {message:"Interaction control updated."};
   }else if(a.op==="configure")await configure(tx,c,data,a);
-  else if(a.op==="remove"){
+  else if(a.op==="offer"||a.op==="receive"){
+    const t=findTarget(data,a),npc=t.person?.npc;
+    ensure(npc&&!t.locked);
+    await one(tx,sql`select 1 from campaign_character where id=${npc} and campaign_id=${c.campaign} and is_npc and archived_at is null for update`);
+    if(t.where)await selected(tx,c,t.where,data);
+    const receiver={...c,player:npc};
+    if(a.op==="offer"){
+      ensure(t.take,"Allow pickup before offering inventory.");
+      await deposit(tx,receiver,t,a.cargo);
+    }else await take(tx,receiver,t,{...a,action:"Take",op:"act",step:0,pin:0});
+    t.version++;
+  }else if(a.op==="keep"){
+    await keep(tx,c,findTarget(data,a));message="Saved for future Sessions.";
+  }else if(a.op==="speak"){
+    const t=findTarget(data,a),member=(await roster(tx,c,c.scene)).find(m=>m.id===a.listener&&!m.npc);
+    ensure(member);
+    const board=await room(tx,c),pos=board?.data.locations[member.id];
+    const field=t.where?await selected(tx,c,t.where,data):undefined;
+    ensure(!!board===!!t.where&&reaches(t,member,pos,field?.area),"The listener has moved or can no longer see this NPC.");
+    await reply(tx,c,t,a,{id:member.id,owner:member.owner});
+    message=a.returnToScript?"Prepared replies resumed.":"You are speaking for "+t.name+".";
+  }else if(a.op==="remove"){
     const t=findTarget(data,a);
     ensure(!t.lots.length&&!data.targets.some(o=>o.discoverAt===t.id),"Empty the container or unlink its discoveries first.");
     if(t.type==="door"&&t.open){

@@ -41,7 +41,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   const {terrain:v,center,activity}=data;
   const [opened,select]=useState("");
   const [location,setLocation]=useState<Point>();
-  const choices=activity.manager?.targets.map(t=>({id:t.id,name:t.name,x:t.where?.x,y:t.where?.y,near:true,type:t.type}))??activity.markers;
+  const choices=activity.manager?.targets.map(t=>({id:t.id,name:t.name,x:t.where?.x,y:t.where?.y,near:true,type:t.type,portrait:t.portrait}))??activity.markers;
   const nearby=choices.filter(t=>t.near);
   function open(id:string){setLocation(undefined);select(id);}
   const reader=useMemo(()=>asReader(v),[v]);
@@ -134,7 +134,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
     {mode==="walk"&&choices.map(t=>t.x!==undefined&&t.y!==undefined&&
       <button type="button" className="tt-action-dot" key={t.id} aria-label={"Select "+t.name} title={t.name} data-near={t.near}
         style={{left:`calc(50% + ${(t.x+.7-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.25-camera.y)*cell}px)`}}
-        onClick={()=>open(t.id)}>{t.type==="person"?t.name.slice(0,1):t.near?"E":"·"}</button>)}
+        onClick={()=>open(t.id)}>{t.portrait?<Image alt="" src={t.portrait} width={35} height={35} unoptimized/>:t.type==="person"?t.name.slice(0,1):t.near?"E":"·"}</button>)}
     <InteractionPanel activity={activity} scope={scope} party={party} selection={data.selection} step={data.step}
       disabled={travel.busy||data.play.paused} point={location??(opened==="add"?center:undefined)}
       selected={opened} select={open} refresh={refresh}/>
@@ -243,4 +243,26 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
     {data?.kind==="map"&&<footer className="tt-bar"><small>{preview?"Player preview · ":null}{data.center.x}, {data.center.y} · {data.terrain.calibration?
       data.terrain.calibration.x+" × "+data.terrain.calibration.y+" "+data.terrain.calibration.unit+" per cell":"Uncalibrated map"}</small></footer>}
   </div>;
+}
+
+export function Nearby({scope,party,showMap}:{scope:AtTable;party?:Member[];showMap:()=>void}){
+  const [panel,open]=useState("");
+  const [epoch,refresh]=useState(0);
+  const path=panel&&scope.session&&scope.scene?"/api/tabletop/atlas?"+new URLSearchParams({
+    campaign:String(scope.campaign),session:String(scope.session),scene:String(scope.scene),
+    ...scope.player?{player:String(scope.player)}:{}
+  }).toString():"";
+  const data=useBoard(path,epoch);
+  if(!scope.session||!scope.scene)return null;
+  return <>
+    <button className="st-button tt-nearby" onClick={()=>open(panel?"":"list")}>{scope.player?"Talk or trade":"NPCs and interactions"}</button>
+    {panel&&(data?.kind==="mapless"||data?.kind==="map")&&data.activity?
+      <InteractionPanel activity={data.activity} scope={scope} party={party} disabled={data.kind==="map"&&data.play.paused}
+        refresh={()=>refresh(n=>n+1)} selected={panel} select={open}
+        selection={data.kind==="map"?data.selection:undefined} step={data.kind==="map"?data.step:undefined}
+        point={data.kind==="map"&&panel==="add"?data.center:undefined}/>:
+      panel&&<div className="tt-actions"><p>{data===undefined?"Checking nearby…":"Choose an active Scene or enter the map first."}</p>
+        <button className="st-button" onClick={showMap}>View map</button>
+        <button className="st-button" onClick={()=>open("")}>Close panel</button></div>}
+  </>;
 }

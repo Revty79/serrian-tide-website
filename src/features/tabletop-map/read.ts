@@ -101,7 +101,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
   return {kind:"map" as const,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
-    terrain:result.publicView,tokens,doors,activity:await activity(tx,c,runtime,who,{pin,area,current,pos})};
+    terrain:result.publicView,tokens,doors,activity:await activity(tx,c,runtime,who,{source,pin,area,current,pos})};
 }
 export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"|"pose"}>;
 

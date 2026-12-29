@@ -13,22 +13,30 @@ const subject={id:uid,version:id};
 const location={where:selection.extend(point.shape).strict().optional()};
 const amount=z.int().positive().max(1000);
 const stack={item:id,instance:id.nullable(),amount,inventory:version};
+const portrayal=z.strictObject({
+  npc:id.optional(),contact:uid.optional(),look:uid.optional(),role:text.max(80),relationships:text,
+  handout:id.optional(),choices:z.array(z.strictObject({prompt:text.min(1).max(120),answer:text.min(1)})).max(5)
+});
 const configure=z.strictObject({
   op:z.literal("configure"),prior:z.strictObject(subject).optional(),...location,
   type:z.enum(objectTypes),name:z.string().trim().min(1).max(100),description:text,
   contents:text,notes:text,visibility:audience,readers:z.array(id).max(300),
   control:z.enum(["default",...modes]),width:id.max(12),height:id.max(12),
   edge:uid.optional(),automatic:z.boolean(),key:id.optional(),locked:z.boolean(),open:z.boolean(),
-  deposit:z.boolean(),take:z.boolean(),discoverAt:uid.optional()
+  deposit:z.boolean(),take:z.boolean(),discoverAt:uid.optional(),person:portrayal.optional()
 });
 const intent=z.strictObject({op:z.literal("act"),...subject,action:z.enum(actions),
-  step:version,pin:version,inventory:version.optional(),lot:uid.optional(),cargo:z.strictObject(stack).optional(),amount:amount.optional()});
+  step:version,pin:version,answer:z.int().min(0).max(4).optional(),say:text.optional(),inventory:version.optional(),lot:uid.optional(),cargo:z.strictObject(stack).optional(),amount:amount.optional()});
 const source=z.discriminatedUnion("kind",[
   z.strictObject({kind:z.literal("attribute"),attributeKey:z.enum(["STR","DEX","CON","INT","WIS","CHR"])}),
   z.strictObject({kind:z.literal("skill"),endpointSkillId:id,rootToEndpointSkillIds:z.array(id).min(1).max(100)})
 ]);
 export const interaction=z.discriminatedUnion("op",[
   configure,intent,
+  z.strictObject({op:z.literal("offer"),...subject,cargo:z.strictObject(stack)}),
+  z.strictObject({op:z.literal("receive"),...subject,lot:uid,inventory:version,amount}),
+  z.strictObject({op:z.literal("keep"),...subject}),
+  z.strictObject({op:z.literal("speak"),...subject,listener:id,say:text,returnToScript:z.boolean()}),
   z.strictObject({op:z.literal("mode"),expected:version,mode:z.enum(modes)}),
   z.strictObject({op:z.literal("remove"),...subject}),
   z.strictObject({op:z.literal("rule"),request:uid,result:z.enum(["allow","deny","manual"]),note:text}),
@@ -40,8 +48,10 @@ export type Intent=z.infer<typeof intent>;
 export type Action=typeof actions[number];
 export type Audience={id:number;owner:string};
 export type Lot={id:string;character:number;item:number;instance:number|null;custody:number|null;quantity:number;label:string};
+export type Portrayal=z.infer<typeof portrayal>;
+export type Talk={actor:Audience;manual:boolean;last?:string;reply?:string};
 export type Target=Omit<z.infer<typeof configure>,"op"|"prior"|"readers">&{
-  id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];
+  id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];talks?:Talk[];saved?:number;
 };
 export type Request={id:string;actor:Audience;intent:Intent;drop?:boolean;check?:number};
 export type Scene={targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};

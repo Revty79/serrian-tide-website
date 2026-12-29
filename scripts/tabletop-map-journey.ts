@@ -258,6 +258,10 @@ export async function mapJourney(h:Harness,t:Table){
     complete("Visible imported frame, zeroed hidden frame, media isolation, private history, window, metadata and file denial");
     assert.deepEqual(await original(),before);
     complete("G.O.D. approval, active Scene binding, two Characters, private fog, source equality, preview and unauthorized requests");
+    if(h.stage==="PEOPLE"){
+      await (await import("./tabletop-living-journey")).people(h,t,{god,player,peer,api,mine,shot});
+      return;
+    }
     if(h.stage==="DOOR"){
       await (await import("./tabletop-living-journey")).doors(h,t,{god,player,peer,api,mine,shot});
       return;

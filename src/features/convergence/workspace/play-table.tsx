@@ -1,5 +1,5 @@
 "use client";
-import {SceneMap} from "@/features/tabletop-map/board";
+import {SceneMap,Nearby} from "@/features/tabletop-map/board";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {MapChoice} from "@/features/tabletop-map/publication";
 
@@ -141,6 +141,7 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
       <div ref={area} className="ct-area" onKeyDown={e=>{if (e.key==="Escape" && menu) {show(null);toolbar.current?.focus();}}}>
         <div className="ct-board" data-inspector={!!inspector}>
           <section className="ct-stage ct-glass" aria-label={`${layout.view} view`}>
+            {layout.view!=="Map"&&<Nearby key={[scope.campaign,scope.session,scope.scene,scope.player].join(":")} scope={scope} party={party} showMap={()=>update({view:"Map"})}/>}
             {layout.view==="Narrative" ? <div className="ct-story">{story}</div>
               : layout.view==="Table" ? <div className="ct-materials">
                 <span className="ct-kicker">At the table</span>{materials}

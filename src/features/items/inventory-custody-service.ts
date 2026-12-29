@@ -66,7 +66,18 @@ export async function handleInventoryInTransaction(tx: Tx, userId: string, comma
   const selected = command.instanceId === null ? { itemId: command.itemId, containerInstanceId: null, ...(command.custodyId === undefined ? {} : { custodyId: command.custodyId }) } : { instanceId: command.instanceId };
   const availability = resolveInventoryAvailability(graph, selected);
   const scenes = await inventoryScenes(tx, command.characterId);
-  const scene = command.sceneId ? scenes.find(row => row.sceneId === command.sceneId) : scenes.length === 1 ? scenes[0] : undefined;
+  let scene = command.sceneId ? scenes.find(row => row.sceneId === command.sceneId) : scenes.length === 1 ? scenes[0] : undefined;
+  // A placed NPC need not be on the public roster. Only a deposit from
+  // the server-side Scene service, authorized by the actual Campaign owner,
+  // can use this path. Never infer membership from an inventory form.
+  if (!scene && god && command.sceneId && sceneLot) {
+    [scene] = await tx.select({ sceneId: campaignSessionScene.id, sessionId: campaignSession.id,
+      contextLabel: sql<string>`${campaignSession.title} || ' / ' || ${campaignSessionScene.title}` })
+      .from(campaignCharacter).innerJoin(campaignSession, eq(campaignSession.campaignId,campaignCharacter.campaignId))
+      .innerJoin(campaignSessionScene, eq(campaignSessionScene.sessionId, campaignSession.id))
+      .where(and(eq(campaignCharacter.id,command.characterId),eq(campaignCharacter.isNpc,true),eq(campaignSessionScene.id,command.sceneId),
+        eq(campaignSession.status,"active"),eq(campaignSessionScene.status,"active")));
+  }
   if (command.sceneId && !scene) throw new Error("Choose a current active Scene containing this Character.");
   const location = { sessionId: scene?.sessionId ?? null, sceneId: scene?.sceneId ?? null, contextLabel: scene?.contextLabel ?? "",
     note: command.note?.trim() ?? "", reason: command.reason?.trim() ?? "", actorUserId: userId, updatedAt: new Date() };

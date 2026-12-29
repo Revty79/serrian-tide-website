@@ -19,7 +19,7 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
-const living=pass6&&["DOOR","TOWN","TOWNOPT"].includes(stage);
+const living=pass6&&["DOOR","PEOPLE","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));

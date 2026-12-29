@@ -138,3 +138,101 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   await recover(f.godId);
   complete("Active location recovery refused on ordinary inventory and normal G.O.D. recovery succeeds after actual Scene close");
 }
+
+export async function people(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Game){
+  const {fixture:f,pool,complete}=h;
+  const {executeCommand}=await import("../src/features/tabletop-session/service");
+  const scope={campaign:f.campaignId,session:t.session,scene:t.first,playRevision:0};
+  const get=async(p:Page,url:string):Promise<Board>=>{
+    const r=await p.request.get(url);assert.equal(r.status(),200);
+    const data=await r.json();assert.equal(data.kind,"map");return data;
+  };
+  const other=()=>get(peer,api+"&player="+h.peerCharacterId);
+  const panel=god.locator(".tt-actions"),tools=player.locator(".tt-actions");
+  const click=async(p:typeof panel,name:string)=>p.getByRole("button",{name,exact:true}).click();
+  await god.getByRole("button",{name:/^Automatic ·/}).click();
+  await click(panel,"Quick Add");
+  await panel.locator("select[name=type]").selectOption("person");
+  await panel.locator("select[name=source]").selectOption({label:"Iona · Pier Supply"});
+  assert.equal(await panel.getByLabel("Name",{exact:true}).inputValue(),"Iona");
+  await panel.locator("select[name=look]").selectOption({label:"Village gardener"});
+  await panel.getByLabel("Opening line (optional)").fill("The post has arrived.");
+  await panel.getByText("Dialogue and relationships").click();
+  await panel.getByText("Choice 1",{exact:true}).click();
+  await panel.getByLabel("Player question").first().fill("Whose seal?");
+  await panel.getByLabel("NPC answer").first().fill("The crown.");
+  await shot(god,"04-people");
+  await click(panel,"Add to Scene");await panel.waitFor({state:"detached"});
+  await player.getByRole("button",{name:"Select Iona"}).click();
+  assert.doesNotMatch(JSON.stringify(await get(player,mine)),/The crown|post has arrived|PRIVATE-|Whose seal/);
+  await click(tools,"Talk");
+  await tools.getByText("Iona · The post has arrived.").waitFor();
+  const {CHAT_RATE_MIN_INTERVAL_MS}=await import("../src/features/chat/chat");
+  await player.waitForTimeout(CHAT_RATE_MIN_INTERVAL_MS+50);
+  await click(tools,"Whose seal?");
+  await tools.getByText("Iona · The crown.").waitFor();
+  await shot(player,"05-dialogue");
+  await god.getByRole("button",{name:"Select Iona"}).click();
+  await panel.getByLabel("Reply or leave blank to speak aloud").fill("Meet at sundown.");
+  await click(panel,"Speak as Iona");
+  await tools.getByText("Iona · Meet at sundown.").waitFor();
+  assert.equal(await tools.getByText("Whose seal?",{exact:true}).count(),0);
+  await tools.getByLabel("Reply",{exact:true}).fill("I will be there.");
+  await click(tools,"Send privately");
+  await panel.getByText("I will be there.",{exact:true}).waitFor();
+  await shot(god,"06-takeover");
+  const privateText=/Meet at sundown|post has arrived|crown|Whose seal|I will be there/;
+  assert.doesNotMatch(JSON.stringify(await other()),privateText);
+  assert.doesNotMatch(JSON.stringify(await get(god,api+"&preview="+h.peerCharacterId)),privateText);
+  const lines=(await pool.query("select audience,speaker from session_chat_message where session_id=$1 order by id",[t.session])).rows;
+  assert.equal(lines.length,5);
+  for(const l of lines)assert.deepEqual(l.audience,[{id:f.heroId,owner:f.playerId}]);
+  complete("World contact, starter appearance, real prepared dialogue and takeover. Five lines with exclusive Player account and Character audience");
+  await click(panel,"Save NPC to Prep");
+  await panel.getByRole("link",{name:/Edit Campaign NPC/}).waitFor();
+  const npc=(await get(god,api)).activity.manager!.targets.find(o=>o.name==="Iona")!;
+  assert.ok(npc.saved&&npc.person?.npc);
+  const char=npc.person.npc;
+  const [row]=(await pool.query("select race_id,credits_remaining from campaign_character_profile where character_id=$1",[char])).rows;
+  assert.equal(row.race_id,null);assert.equal(row.credits_remaining,0);
+  assert.equal((await pool.query("select 1 from campaign_character_attribute where character_id=$1",[char])).rowCount,0);
+  assert.equal((await pool.query("select 1 from tabletop_preparation where id=$1 and session_id is null and kind='note'",[npc.saved])).rowCount,1);
+  await assert.rejects(executeCommand(f.godId,{...scope,request:randomUUID(),action:{kind:"interact",operation:{op:"keep",id:npc.id,version:npc.version}}}));
+  complete("Saved to Campaign and Prep once with no physical stats, origin Race or money invented");
+  const send=(operation:Command)=>executeCommand(f.godId,{...scope,scene:t.second,request:randomUUID(),action:{kind:"interact",operation}});
+  await send({op:"configure",name:"Iona",type:"person",person:npc.person,description:"",contents:"",visibility:"public",notes:"",
+    readers:[],width:1,height:1,control:"default",locked:false,open:false,automatic:false,take:false,deposit:false});
+  const r=await god.request.get(api.replace("scene="+t.first,"scene="+t.second));
+  assert.equal(r.status(),200);
+  const mapless=await r.json();assert.equal(mapless.kind,"mapless");
+  assert.equal(mapless.activity.manager.targets[0].person.npc,char);
+  complete("Reused same saved Character in a second explicitly mapless Scene");
+  const owner=(operation:Command)=>executeCommand(f.godId,{...scope,request:randomUUID(),action:{kind:"interact",operation}});
+  const pc=(operation:Command)=>executeCommand(f.playerId,{...scope,player:f.heroId,request:randomUUID(),action:{kind:"interact",operation}});
+  const target=async()=>(await get(god,api)).activity.manager!.targets.find(o=>o.id===npc.id)!;
+  const stock=await pool.query("insert into campaign_character_item(character_id,item_id,quantity,unit_cost_credits) values($1,$2,3,7)",[char,t.item]);
+  assert.equal(stock.rowCount,1);
+  await owner({op:"configure",name:"Iona",type:"person",person:npc.person,description:"",contents:"",visibility:"public",notes:"",
+    readers:[],width:1,height:1,control:"default",locked:false,open:false,automatic:false,take:true,deposit:true,where:npc.where,prior:{id:npc.id,version:npc.version}});
+  const a=await target();
+  await owner({op:"offer",id:a.id,version:a.version,cargo:{item:t.item,instance:null,amount:2,inventory:a.inventory!.version}});
+  const b=await target();
+  const bag=await get(player,mine);
+  const visit={op:"act" as const,step:bag.step!,pin:bag.selection.pin,id:a.id};
+  await pc({...visit,action:"Take",version:b.version,inventory:bag.activity.bag!.version,lot:b.lots[0].id,amount:1});
+  const c=await target();
+  const next=await get(player,mine);
+  await pc({...visit,action:"Place",version:c.version,cargo:{item:t.item,instance:null,amount:1,inventory:next.activity.bag!.version}});
+  const d=await target();
+  for(const l of d.lots){
+    const current=await target();
+    await owner({op:"receive",id:a.id,version:current.version,inventory:current.inventory!.version,lot:l.id,amount:l.quantity});
+  }
+  assert.equal((await target()).lots.length,0);
+  const received=await pool.query("select character_id,quantity from campaign_character_item where character_id=any($1) and item_id=$2",[[char,f.heroId],t.item]);
+  assert.deepEqual(received.rows,[{character_id:char,quantity:3}]);
+  complete("Saved NPC offered two, Player took one, returned it, NPC recovered both lots without changing total ownership");
+  await owner({op:"remove",id:a.id,version:(await target()).version});
+  assert.doesNotMatch(JSON.stringify(await get(player,mine)),/Iona|The crown/);
+  complete("Removing an occurrence withdraws its sprite and interaction. The saved NPC is retained");
+}

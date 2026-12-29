@@ -19,10 +19,10 @@
 
 ## 7B · NPCs and improvisation
 
-- [ ] Place existing authorized Campaign NPCs, prepared and World occurrences. Recheck Campaign Creature selection on new use. Use the original definition and continuity services. Never edit source Worlds or fabricate a mechanical profile to name a stranger.
-- [ ] Quick Add at the focused map or mapless table, optional name, look and role. Edit, move, introduce, hide, remove and retain identity on explicit save to Preparation. Keep notes private, preserve links to real records, equipment, appearance, relationships and inventory.
-- [ ] Reuse tabletop-session conversation audience snapshots, chat policy, Chronicle, handouts and checks for spoken or written scenes, prepared text and choices, rumors and G.O.D. takeover. Test nonparticipants, discovery, reconnect, promotion, reuse, withdrawal and no combat activation.
-- Depends on 7A projection, requests and custody. Review campaigns/definition-constructor-service, worlds/world-gameplay-service, Session materials and appearance service at implementation. Next step after 7A is progressive creation and conversation. Untested at entry.
+- [x] Place existing authorized Campaign NPCs, prepared and World occurrences. Recheck Campaign Creature selection on new use. Use the original definition and continuity services. Never edit source Worlds or fabricate a mechanical profile to name a stranger.
+- [x] Quick Add at the focused map or mapless table, optional name, look and role. Edit, move, introduce, hide, remove and retain identity on explicit save to Preparation. Keep notes private, preserve links to real records, equipment, appearance, relationships and inventory.
+- [x] Reuse tabletop-session conversation audience snapshots, chat policy, Chronicle, handouts and checks for spoken or written scenes, prepared text and choices, rumors and G.O.D. takeover. Test nonparticipants, discovery, reconnect, promotion, reuse, withdrawal and no combat activation.
+- Initial local implementation and results below. Retain all integrated checks.
 
 ## 7C · Merchants and commerce
 
@@ -60,3 +60,14 @@ First interaction, command, control and journey compiler runs passed. Nine focus
 ### 7A · working checkpoint
 
 The corrected browser used the visible Scenes button. door-d passed all eleven groups with exit zero on an isolated 196-entry PG18 and development Next build. Active Scene recovery was refused through ordinary inventory. After closing the Scene through the website, the Campaign G.O.D. could recover that same deposit normally. See DOOR/results.json, retained screenshots and attempt folders. Focused typechecking, changed-file lint and diff checks passed. Access and geometry tests passed 9/9. No new migration. Keep exact-copy, content and check coverage, stale publications and additional end-to-end cases in integrated verification. No independent owner, physical-device, release or shared deployment claim. Next implement 7B in the existing NPC and communication services.
+
+### 7B · NPC occurrence checkpoint
+
+- 7A implementation commit 8f1acff795f1b66a78989c1584be506422c640eb. The new people.ts reuses ordinary, current World directory contacts from the selected Atlas publication, Campaign Characters and saved private Preparation notes. A placed NPC has its own Scene identity and optional authorized source, starter portrait, role, location, text, private relationships, handout reference and dialogue. No source edit, AI or combat action. New Creature use checks Campaign selection. An explicit Save NPC to Prep creates a native simple NPC with incomplete Race, no attributes and no starting credit grant. Existing NPCs retain their own identities. Reuse the normal simple and detailed editors for further mechanical authoring. Session-specific handout rights never carry to the next Session.
+- Private conversations use the existing Chat actor, rate policy, Session messages, frozen Character and account audience and Chronicle. Taking over disables prepared choices for that conversation. An approved related handout is named only for actual readers. There is no implied share.
+- PEOPLE first missed a labelled select, then exposed a genuine refusal when a single prepared response tried to send a second line immediately. One input now reserves two lines in the actual rate quota and uses the ordinary interval between inputs. Retain people-a/b. people-c verified eight groups, including five private lines, source linkage, G.O.D. takeover, save once, missing origin and stats, reuse in a mapless Scene and no page errors. The next run uses an explicit line count in checkMessageRate, with direct NPC give and receive tests. Focused compilation passed including the added tests.
+- Next inspect the real item exchange and retest through 7D. Final cross-phase qualification, merchant behavior, pause/rejoin and real mapless play are still pending.
+
+### 7B · working checkpoint
+
+people-d passed ten isolated development browser and database groups with exit zero. A saved NPC offered two actual items, a Player claimed and returned one, and the G.O.D. received both remaining lots as that NPC. The three original items remained accounted for, with no extra Character inventory or custody residue. Removing the map occurrence withdrew the sprite and talk affordance without deleting the saved NPC. Starter appearance and text dialogue were reviewed in the browser. Advanced editor, private handouts and integrated mapless use retain their own acceptance checks. No schema or shared service change. Next bind existing visits and signed-in commerce checks for 7C.

@@ -11,3 +11,9 @@
 .tt-action-dot[data-near=true]{color:var(--st-primary);border-color:currentColor;box-shadow:0 0 .4rem var(--st-shadow)}
 .tt-action-dot:focus-visible,.tt-actions summary:focus-visible{outline:2px solid var(--st-primary);outline-offset:3px}
 @media(pointer:coarse){.tt-action-dot{min-width:2.25rem;min-height:2.25rem}}
+.tt-actions .tt-fields{display:grid;gap:.6rem;min-width:0}
+.tt-action-dot:has(img){padding:0;border-radius:35%}
+.tt-action-dot img{width:2rem;height:2rem;image-rendering:pixelated;object-fit:contain}
+.ct-stage:has(>.tt-nearby){position:relative}
+.ct-stage>.tt-nearby{position:absolute;right:.55rem;top:.45rem;z-index:2}
+.tt-action-dot,.tt-actions,.tt-actions *{box-sizing:border-box}

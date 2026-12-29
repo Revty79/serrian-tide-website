@@ -519,7 +519,7 @@ async function enforcePostRateLimit(tx: ChatTransaction, actorUserId: string): P
   checkMessageRate(recent);
 }
 
-export function checkMessageRate(recent: Array<{ageMilliseconds: string}>) {
+export function checkMessageRate(recent: Array<{ageMilliseconds: string}>, lineCount: 1 | 2 = 1) {
   const latestAge = recent[0] ? Number(recent[0].ageMilliseconds) : null;
   if (latestAge !== null) {
     const retryAfterMs = Math.max(
@@ -534,7 +534,7 @@ export function checkMessageRate(recent: Array<{ageMilliseconds: string}>) {
     }
   }
 
-  if (recent.length >= CHAT_RATE_WINDOW_MAX_MESSAGES) {
+  if (recent.length + lineCount > CHAT_RATE_WINDOW_MAX_MESSAGES) {
     const oldestAge = Number(recent.at(-1)!.ageMilliseconds);
     throw new ChatError("RATE_LIMITED", "Too many messages were sent recently. Please try again shortly.", {
       retryable: true,

@@ -19,21 +19,29 @@ export async function lines(tx:Tx,c:Context,history=false){
 export async function speak(tx:Tx,c:Context,a:Extract<Operation,{kind:"say"}>){
   ensure(c.session && c.scene && c.sceneStatus==="active" && c.status==="active","Select an active Scene.");
   ensure(!!c.player===(a.speaker==="player") && !!a.npc===(a.speaker==="npc"));
-  const actor=await resolveChatActor(tx,c.user,true);
   const characters=await roster(tx,c,c.scene);
   const speaker=characters.find(p=>p.id===(c.player??a.npc));
-  if(c.player)ensure(speaker && !speaker.npc && speaker.owner===actor.userId);
+  if(c.player)ensure(speaker && !speaker.npc && speaker.owner===c.user);
   if(a.npc)ensure(speaker?.npc,"Select an NPC participating in this Scene.");
   const audience=characters.filter(p=>!p.npc).map(({id,owner})=>({id,owner}));
+  const name=speaker?.name || (a.speaker==="narration"?"Narrator":"G.O.D.");
+  await writeLine(tx,c,{speaker:name,character:speaker?.id,kind:a.speaker,body:a.body},audience);
+  return {message:"Sent to the current Scene."};
+}
+// Callers resolve the speaker and audience from current participation.
+// This helper has no client command and accepts no untrusted audience.
+export async function writeLine(tx:Tx,c:Context,line:{speaker:string;character?:number;kind:string;body:string},
+  audience:{id:number;owner:string}[],prepared?:{speaker:string;character?:number;kind:"npc";body:string}){
+  const actor=await resolveChatActor(tx,c.user,true);
   const recent=await rows<{ageMilliseconds:string}>(tx,sql`select extract(epoch from (clock_timestamp()-sent))*1000 as "ageMilliseconds"
     from (select created_at as sent from session_chat_message where actor=${c.user}
       union all select created_at from chat_message where author_user_id=${c.user}) history
     where sent>clock_timestamp()-interval '60 seconds' order by sent desc limit ${CHAT_RATE_WINDOW_MAX_MESSAGES}`);
-  checkMessageRate(recent);
-  const name=speaker?.name || (a.speaker==="narration"?"Narrator":"G.O.D.");
-  await tx.execute(sql`insert into session_chat_message(campaign_id,session_id,scene_id,actor,character_id,author_name,speaker,kind,content,audience,created_at)
-    values(${c.campaign},${c.session},${c.scene},${actor.userId},${speaker?.id??null},${actor.displayName},${name},${a.speaker},
-      ${normalizeChatContent(a.body)},${JSON.stringify(audience)}::jsonb,clock_timestamp())`);
+  // One input may have one server-selected prepared reply. Enforce spacing
+  // between inputs and reserve space for both lines in the shared quota.
+  checkMessageRate(recent,prepared?2:1);
+  for(const entry of prepared?[line,prepared]:[line])await tx.execute(sql`insert into session_chat_message(campaign_id,session_id,scene_id,actor,character_id,author_name,speaker,kind,content,audience,created_at)
+    values(${c.campaign},${c.session},${c.scene},${actor.userId},${entry.character??null},${actor.displayName},${entry.speaker},${entry.kind},
+      ${normalizeChatContent(entry.body)},${JSON.stringify(audience)}::jsonb,clock_timestamp())`);
   await notify(tx,c,audience.map(p=>p.id),!audience.length);
-  return {message:"Sent to the current Scene."};
 }
