@@ -1,6 +1,6 @@
 # Serrian Tide Tabletop rebuild · Major Pass 1 of 16
 
-**Current work** · [Progress and release checkpoints](STATUS.md) · [Owner's overnight assignment](overnight-04-05-06a.md) · [Pass 2](workspace.md) · [Pass 3](preparation.md) · [Pass 4](live-table.md) · [Isolated Pass 5](simulator.md). The December 29, 2026 schedule in [§20.6 and §25](../../design/tabletop/serrian-tide-tabletop-master-plan-v2.md#206-current-implementation-passes) controls later numbering. Earlier records below are historical.
+**Current work** · [Progress and release checkpoints](STATUS.md) · [Owner's overnight assignment](overnight-04-05-06a.md) · [Pass 2](workspace.md) · [Pass 3](preparation.md) · [Pass 4](live-table.md) · [Isolated Pass 5](simulator.md) · [Pass 6A review](atlas-preview-audit.md). The December 29, 2026 schedule in [§20.6 and §25](../../design/tabletop/serrian-tide-tabletop-master-plan-v2.md#206-current-implementation-passes) controls later numbering. Earlier records below are historical.
 
 Audit baseline on synchronized `main` at `9300eb137d15a48a3b094252351aac17513fa04b` following the [final Atlas corrections](../../operations/atlas-v2-flexible.md). This is an architectural review and test foundation for owner and independent assessment. No new live gameplay, schema, commercial terms or deployment. No Pass 2 authorization.
 
