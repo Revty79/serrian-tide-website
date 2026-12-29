@@ -7,7 +7,7 @@ import type { AtTable, Result } from "./commands";
 import type { Member } from "./authority";
 import "./session.css";
 
-function newRequest(){
+export function newRequest(){
   const b=crypto.getRandomValues(new Uint8Array(16));
   b[6]=(b[6]&15)|64;
   b[8]=(b[8]&63)|128;

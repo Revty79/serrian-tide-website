@@ -4,9 +4,9 @@
 
 ## Current work
 
-- [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, Pass 7, owner records, shared DEV or Production operations.
-- **Current gate** C browser and service proof passed on owned fixtures. D authorized. No shared migration or deployment.
-- **One next action** Implement verified free roaming, camera and Character sprites, including mapped Quick Start and theme checks.
+- [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, owner records, shared DEV or Production operations. Pass 7 is queued behind complete verification and reporting.
+- **Current gate** D implemented locally. Final optimized regression, hosted publication and signed acceptance pending.
+- **One next action** Use the new optimized checkout for mapped and multiplayer verification. Complete the combined Pass 5/6 checks and delivery before the queued Pass 7.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -89,12 +89,12 @@ All passed against `d6221d492e59c1cfbf767d37e3c57d0cdedfed84` after the initial 
 
 Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --conditions=react-server --import tsx --test scripts/tabletop-simulator.test.ts`. 18 tests passed including both actual sign-ins, sealed decisions, departure, saved defense, replay, fractional path, correction history, resource safety and the fixed sequence. The first static dependency check failed to resolve a directory barrel. Walk actual index files as well as direct modules. Isolated PG18 command `node --conditions=react-server --import tsx scripts/inventory-containment-disposable.test.ts --tabletop-custody` passed three TAP cases. Both historical commands rejected Combat — Coming Soon. Outside combat, one legal command succeeded and replayed with one audit. Retain Pass 1 failure. No live caller. [Source matrix and replay](simulator.md) records 019, 037, fixed trace and independent tests. 1,035 focused regressions, including all 180 retired calls in six role states, and targeted lint passed. Final types passed all 3,194 roots, units passed 3,362/3,362, final changed-file lint and 18 simulator scenarios passed. A new isolated production build after sharing ordinary arithmetic passed 36 groups, 78 stale denials, eight mixed paths and 43 unchanged legacy tables. Input `0530231fbebd6614a2152f01d9db4f910431a09cc78449aadc8386f8b6ebd5a6`, build `j44f1DJy6xPCCEqN51U86`. 16 early closures within 150 ms of observed cancellations, no client errors. Later changes to stand-alone simulation carry review and tests are covered by the final types and isolated rerun. The browser results apply to unchanged web paths only. The gallery now includes 39 additional regression captures. Hosted publication still pending.
 
-## Pass 6A · analysis complete, preview blocked
+## Earlier Pass 6A · audit only, superseded by the continuation below
 
 - [x] Checked the [three Atlas blockers](atlas-preview-audit.md) on the Pass 5 checkpoint. The existing reader checks World access, rejects an old ordinary revision after a new head and cannot restrict the entire artwork delivery path by Session and Character. 95 existing contract checks passed. No new map reader or live data exercise. The only changes here are this checklist, the audit and the README link.
 - [ ] Future dependency only. Resolve the simulator rulings and obtain an approved grant, exact pin and restricted artwork contract before exercising separate Player and G.O.D. views. Preserve mapless Sessions. No further implementation in this assignment.
 
-## Conditional checks
+## Earlier conditional checks
 
 5 requires the entire 4 gate. Preserve authoritative evidence, unresolved timing decisions and the historical denial matrix. Follow the assignment's eight simulator checks including departure over two boundaries, signed balances, per-step fractional rounding, split clocks, two authenticated writers, deterministic replay, real source functions and inventory rejection causes. No live writes. 6A requires verified rules, permissioned pinned map and artwork, current entitlement checks and safe redaction. Fail closed at any missing grant. If material rules are unresolved, analyze only. No 6B or 7. Keep separate commits, release receipts, unresolved decisions with concrete gameplay examples and an owner walkthrough.
 
@@ -121,3 +121,19 @@ Prepare, Session launch, PlayTable, the protected /api/tabletop/atlas route, Wor
 ### C · Campaign independence
 
 A4 exited 0. Six browser/service groups passed in scripts/tabletop-map-journey.ts. Added a real second World, source release and independent Campaign continuity. The owner saw the later release without a pin switch. A nonexistent revision and Player approval were denied. Local draft stayed isolated. Explicit publication advanced the Campaign, then a width change retained the safe pin. No page errors. Retained aborted stream diagnostics during navigation/teardown, including a Next destination closed warning after final response. Focused compiler and lint passed. [Contract and limits](atlas.md). Still need D and final regressions, themes, release, signed updater and stop before 7.
+
+### D · First traversal and new queue
+
+Implemented single-step free travel, line-of-sight click routes, both diagonal flanks, current occupancy, pending decision and pause interlocks, reciprocal links, focus and preview, placement, grid and distance/range/rectangle measurements under tabletop-map. No Initiative cost or tactical execution. Added authorized flattened Character composition from the appearance and actual equipped item services. Withdrawn and missing access remains unavailable.
+
+B1 reached movement, independent travel, pause and reconnect but failed on a stale setup stamp when binding another Scene. Preserve refusal. Setup now reads the current stamp. B2 proved direct composition changed with wielded state but failed to display the lazy image inside its initially hidden wrapper. Changed to eager loading and wait for rendered canvas. Fixed the scoped Sharp type failure. Neither run qualifies. Recheck browser, themes, full regressions and release. Owner queued Pass 7 behind successful completion, installed-updater rehearsal and reporting of this assignment. Do not begin it before that gate. No Pass 8.
+
+### D · Browser and regression checkpoint
+
+[Playtest and limits](mapped-play.md). B3 corrected a browser-only test helper scope. B4 passed 11 groups, B5 passed 12 including explicit placement and preview. B5 development input 2a573ff37ba0054685f2d4852d9c218a557dc1b2e804b64c167c05393575a38f. E1 passed 27 earlier development regression groups. Tested physical wielded state, rendered frames, cross-user denials, navigation, out-of-sight removal, both presets and custom scope, 390px emulation, measured distance, linked maps, admissions and closeout. Server lock applies across active combat and Initiative. G.O.D. general pause remains available during social play. No live simulator. Some canceled stream diagnostics persist at navigation. Gallery generation uses local tabletop-p6/gallery.cjs.
+
+All 3,215 TypeScript roots and 31 simulator cases passed. Five new travel and rotated image tests passed. First full feature run failed 3/3,367. Reordered PlayTable attributes to meet both existing screen contracts, replaced the sprite shadow literal with the shared variable, and use --st-page for fog. 38/38 affected tests passed unchanged. Requalify final source, including a fresh optimized build. The first optimized build began on the prior inputs. Do not transfer its results. No publication yet.
+
+### D · Corrections
+
+Full rerun passed all 3,367 tests across 448 files, all 3,215 TypeScript roots and focused lint. The earlier optimized F1 input matched B5 and passed 36 groups. The O1 reuse guard refused a changed workspace after the template and theme correction as intended. No earlier build is release evidence. F2 rebuild started on final application inputs. Typed files include mapped-play and security services, the shared shell, controls, access events and the browser journey. Updated notes follow in the final qualification record.

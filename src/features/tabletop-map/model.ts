@@ -14,7 +14,7 @@ export const settings=z.strictObject({
 export type Settings=z.infer<typeof settings>;
 export type Edge={id:string;revision:number;from:Point;to:Point;destination:string;label:string};
 export type Publication=Settings&{edges:Edge[];approval:string;active:boolean;context:string|null;blocked?:number};
-export type Spot=Point&{map:string;facing:"north"|"east"|"south"|"west";step:number;owner:string;seen:Record<string,number[]>};
+export type Spot=Point&{map:string;facing:import("@/features/appearances/sprite-artwork").SpriteDirection;step:number;owner:string;seen:Record<string,number[]>};
 export type Room={entry:string;locations:Record<string,Spot>};
 export type Pin={revision:number;data:Publication};
 export type Stored<T>={revision:number;data:T};
@@ -25,7 +25,7 @@ export const mapOperation=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("arrive"),...selection.shape}),
   z.strictObject({op:z.literal("place"),...selection.shape,expected:version,character:id,at:point}),
   z.strictObject({op:z.literal("move"),...selection.shape,step:version,from:point,to:point}),
-  z.strictObject({op:z.literal("cross"),...selection.shape,step:version,from:point,edge:z.uuid()}),
+  z.strictObject({op:z.literal("cross"),...selection.shape,step:version,from:point,edge:z.uuid(),targetPin:id}),
 ]);
 export type MapOperation=z.infer<typeof mapOperation>;
 export const requestScope=z.strictObject({campaign:id,session:id.optional(),scene:id.optional(),player:id.optional(),preview:id.optional(),focus:id.optional()});

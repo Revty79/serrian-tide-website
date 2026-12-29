@@ -1,11 +1,14 @@
 import "server-only";
+import {sql} from "drizzle-orm";
+import {renderPose} from "./costume";
 import {db} from "@/db";
 import {and,eq,gt} from "drizzle-orm";
 import {session as authSession} from "@/db/auth-schema";
-import {authorize,ensure,roster,type Tx} from "@/features/tabletop-session/authority";
+import {authorize,ensure,roster,rows,type Tx} from "@/features/tabletop-session/authority";
 import {pauseState} from "@/features/tabletop-multiplayer/state";
 import {index,requestScope,same} from "./model";
 import {room,loadPin} from "./records";
+import {aligned,combatLocked} from "./binding";
 import {terrain} from "./terrain";
 import {readPublished,entrances} from "./source";
 import {visual,boundedArea} from "./view";
@@ -45,32 +48,49 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   for(const [k,v] of Object.entries(input))if(v!==undefined)query.set(k,String(v));
   const scopeKey=JSON.stringify([user,login,query.toString(),map,pin.revision]);
   const result=visual(source,known,current,scopeKey,query);
-  if(image){
-    ensure(result.digest===image.proof);
+  if(image)ensure(result.digest===image.proof);
+  if(image&&!image.resource.startsWith("pose-")){
     const bytes=await safeImage(source,result,image.resource,image.edge);
     return {kind:"image" as const,bytes};
   }
+  const appearances=await rows<{id:number;revision:number}>(tx,sql`select character_id id,revision from sprite_appearance_target
+    where character_id=any(${sql.param(party.map(m=>m.id))}::int[])`);
   const tokens=party.flatMap(m=>{
     const p=positions[m.id];
     if(!p||p.map!==map||p.owner!==m.owner||!current.has(index(p,area.width)))return [];
-    return [{id:m.id,name:m.name,x:p.x,y:p.y,facing:p.facing,mine:viewer===m.id}];
+    const rev=appearances.find(a=>a.id===m.id)?.revision;
+    const resource=rev?"pose-"+m.id+"-"+p.facing+"-"+rev:undefined;
+    const sprite=resource?"/api/tabletop/atlas?"+query+"&proof="+result.digest+"&resource="+resource:undefined;
+    return [{id:m.id,name:m.name,x:p.x,y:p.y,facing:p.facing,mine:viewer===m.id,sprite}];
   });
-  const doors:{id:string;label:string}[]=[];
+  if(image){
+    const actor=tokens.find(t=>t.sprite?.endsWith("&resource="+image.resource));
+    ensure(actor&&image.edge===null);
+    return {kind:"pose" as const,pose:{id:actor.id,owner:positions[actor.id].owner,facing:actor.facing,
+      revision:appearances.find(a=>a.id===actor.id)!.revision}};
+  }
+  const doors:{id:string;label:string;targetPin:number}[]=[];
   if(pos&&viewer){
     const links=await entrances(tx,pin.data.world,map);
     for(const e of pin.data.edges){
       if(same(e.from,pos)&&links.some(d=>d.id===e.id&&d.revision===e.revision)){
         const target=await loadPin(tx,c.campaign,e.destination);
-        if(target?.data.active&&target.data.world===pin.data.world)doors.push({id:e.id,label:e.label});
+        if(target?.data.active&&target.data.world===pin.data.world){
+          try{
+            await readPublished(tx,c.campaign,target.data);
+            doors.push({id:e.id,label:e.label,targetPin:target.revision});
+          }catch{ /* No destination information when a required right or file is missing. */ }
+        }
       }
     }
   }
-  const play=await pauseState(tx,scope.session);
-  return {kind:"map" as const,selection,play,center,step:pos?.step,revision:viewer?undefined:state.revision,
+  const pause=await pauseState(tx,scope.session);
+  const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
+  return {kind:"map" as const,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
     terrain:result.publicView,tokens,doors};
 }
-export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"}>;
+export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"|"pose"}>;
 
 export async function mapRequest(user:string,login:string,params:URLSearchParams){
   const {proof,resource,edge,sampling,...raw}=Object.fromEntries(params);
@@ -88,14 +108,18 @@ export async function mapRequest(user:string,login:string,params:URLSearchParams
   }
   const response=await db.transaction(load,{isolationLevel:"repeatable read",accessMode:"read only"});
   if(media){
-    ensure(response.kind==="image");
+    ensure(response.kind==="image"||response.kind==="pose");
+    const bytes=response.kind==="image"?response.bytes:await renderPose(response.pose);
     // A slow decode must not outlive a Session, role, pin or visibility change.
     await db.transaction(async tx=>{
       const [current]=await tx.select({id:authSession.id}).from(authSession)
         .where(and(eq(authSession.userId,user),eq(authSession.id,login),gt(authSession.expiresAt,new Date())));
       ensure(current);
       const fresh=await read(tx,user,login,input);ensure(fresh.kind==="map"&&fresh.terrain.revision===media.proof);
+      if(response.kind==="pose")ensure(fresh.tokens.some(t=>t.id===response.pose.id&&t.sprite?.endsWith("&resource="+media.resource)));
     },{isolationLevel:"repeatable read",accessMode:"read only"});
+    return {kind:"image" as const,bytes};
   }
+  ensure(response.kind!=="pose");
   return response;
 }

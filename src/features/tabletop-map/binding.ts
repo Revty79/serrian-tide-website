@@ -6,13 +6,21 @@ import {type Room,type Spot,type Pin,type Point,type Selection,type MapOperation
 import {loadPin,room,store} from "./records";
 import {readPublished} from "./source";
 import {terrain,type Terrain} from "./terrain";
+import {entrances} from "./source";
+import {clearStep,facing,stepVector} from "./travel";
 import {changePublication} from "./publication";
 
+export async function combatLocked(tx:Tx,session:number){
+  const active=await rows(tx,sql`select 1 from campaign_session_encounter
+    where session_id=${session} and status='active' and encounter_type='combat'
+    union all select 1 from campaign_session_encounter_initiative
+    where session_id=${session} and status='active' limit 1`);
+  return active.length>0;
+}
 export async function playable(tx:Tx,c:Context){
   ensure(c.session&&c.scene&&c.status==="active"&&c.sceneStatus==="active","Choose an active Scene first.");
   await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
-  ensure(!(await rows(tx,sql`select 1 from campaign_session_encounter where session_id=${c.session}
-    and scene_id=${c.scene} and status='active' limit 1`)).length,"Finish the existing encounter first.");
+  ensure(!await combatLocked(tx,c.session),"Exploration is paused until combat is resolved.");
 }
 export function unoccupied(data:Room,map:string,p:Point,except?:number){
   return !Object.entries(data.locations).some(([key,s])=>Number(key)!==except&&s.map===map&&same(p,s));
@@ -55,6 +63,22 @@ export async function bind(tx:Tx,c:Context,choice:Selection){
   for(const m of await roster(tx,c,c.scene))if(!m.npc)add(area,data,pin,m);
   await store(tx,c,"scene",0,data);await notify(tx,c);
 }
+export function aligned(doc:{grid?:{shape:string;spacing:number;x:number;y:number}}){
+  const grid=doc.grid;
+  return !grid||grid.shape==="square"&&grid.spacing===1&&Number.isInteger(grid.x)&&Number.isInteger(grid.y);
+}
+async function freeToGo(tx:Tx,c:Context,id:number){
+  const pending=await rows(tx,sql`select 1 from campaign_session_scene_shop_visit_member
+      where session_id=${c.session} and scene_id=${c.scene} and character_id=${id} and status='active'
+    union all select 1 from campaign_session_called_check_request
+      where session_id=${c.session} and scene_id=${c.scene} and recipient_character_id=${id} and status='pending'
+    union all select 1 from campaign_session_high_low_request where session_id=${c.session} and scene_id=${c.scene}
+      and participant_character_id=${id} and status='pending'
+    union all select 1 from tabletop_live_decision d where session_id=${c.session} and kind='submission'
+      and details->>'player'=${String(id)} and details->>'scene'=${String(c.scene)}
+      and not exists(select 1 from tabletop_live_decision r where r.session_id=d.session_id and r.kind='review' and r.subject=d.subject) limit 1`);
+  ensure(!pending.length,"Finish open checks, confirmations or shop visits before moving.");
+}
 export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
   if(op.op==="approve"||op.op==="withdraw")return changePublication(tx,c,op);
   await playable(tx,c);
@@ -63,16 +87,41 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
   }
   const saved=await room(tx,c);ensure(saved);
   const {revision,data}=saved;
-  const {pin,area}=await selected(tx,c,op);
+  const {pin,area,source}=await selected(tx,c,op);
   const member=(await roster(tx,c,c.scene)).find(m=>!m.npc&&m.id===(op.op==="place"?op.character:c.player));
   ensure(member);
+  await freeToGo(tx,c,member.id);
   if(op.op==="place"){
     ensure(!c.player&&revision===op.expected);
     add(area,data,pin,member,op.at);
   }else if(op.op==="arrive"){
     ensure(c.player&&op.map===data.entry&&!data.locations[c.player]);
     add(area,data,pin,member);
-  }else ensure(false);
-  await store(tx,c,"scene",revision,data);await notify(tx,c);
+  }else{
+    const here=data.locations[member.id];
+    ensure(c.player&&here&&here.owner===member.owner&&here.map===op.map&&here.step===op.step&&same(here,op.from),
+      "Your position changed. Check the map before moving.");
+    ensure(area.cell(here).clear&&unoccupied(data,op.map,here,member.id));
+    const wrap=!!source.document.wrapEastWest;
+    if(op.op==="move"){
+      ensure(aligned(source.document),"Ask your G.O.D. for placement on this grid.");
+      const free=(p:Point)=>area.cell(p).clear&&unoccupied(data,op.map,p,member.id);
+      ensure(clearStep(here,op.to,area.width,wrap,free)&&area.visible(here).has(index(op.to,area.width)),
+        "Movement stopped. Choose another route or ask your G.O.D.");
+      here.facing=facing(stepVector(here,op.to,area.width,wrap));
+      here.x=op.to.x;here.y=op.to.y;here.step++;
+      remember(here,area);
+    }else{
+      const edge=pin.data.edges.find(e=>e.id===op.edge&&same(e.from,here));
+      ensure(edge&&(await entrances(tx,pin.data.world,op.map)).some(e=>e.id===edge.id&&e.revision===edge.revision),
+        "That entrance changed. Ask your G.O.D. to review it.");
+      const target=await selected(tx,c,{map:edge.destination,pin:op.targetPin});
+      ensure(target.pin.data.world===pin.data.world);
+      add(target.area,data,target.pin,member,edge.to);
+    }
+  }
+  await store(tx,c,"scene",revision,data);
+  // Peers recheck on a fixed cadence. A move outside sight must not cause
+  // a private event to be broadcast to the rest of the Campaign.
   return {message:"Position saved."};
 }

@@ -66,10 +66,14 @@ export function TabletopLiveRefresh(props: TabletopLiveRefreshProps & { onRefres
         callbacks.current.onStatus?.("live");
         refresh();
       });
-      source.addEventListener("invalidation", refresh);
+      source.addEventListener("invalidation", () => {
+        window.dispatchEvent(new Event("tabletop-outfit"));
+        refresh();
+      });
       source.addEventListener("heartbeat", () => { last = Date.now(); });
       source.addEventListener("presence", (event) => presence(JSON.parse(event.data)));
       source.addEventListener("revoked", () => {
+        window.dispatchEvent(new Event("tabletop-access"));
         source.close();
         presence(null);
         // Discard the old React tree including secondary windows and client caches.

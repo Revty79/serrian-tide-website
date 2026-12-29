@@ -7,6 +7,7 @@ import path from "node:path";
 import type {Page,Locator} from "playwright-core";
 import type {RestorationHarness as Harness} from "./atlas-convergence-journey";
 import type {TableView} from "../src/features/tabletop-map/read";
+import {APPEARANCE_PRESETS,getAppearanceCssVariables,parseSiteAppearance,contrastRatio} from "../src/features/appearance/appearance";
 import {emptyMap,mapChunk} from "../src/features/map-rendering/map-document";
 import {worldContentHash} from "../src/features/worlds/world-continuity-codec";
 
@@ -44,7 +45,14 @@ export async function mapJourney(h:Harness,t:Table){
   const map=randomUUID(),layer=randomUUID(),document=emptyMap(layer,"tactical",32,24);
   const asset=await sheet(h);
   document.artwork.push({id:asset,version:1,framePixels:64,columns:2,rows:1});
-  const body=mapChunk.parse({version:1,runs:[[0,1,{artwork:asset,frame:1}],[1,401,{artwork:"starter",frame:0}],[402,1,{artwork:asset,frame:0}],[403,365,{artwork:"starter",frame:0}]],mechanics:{
+  const body=mapChunk.parse({version:1,runs:Array.from({length:768},(_,i)=>{
+    if(!i||i===402)return [i,1,{artwork:asset,frame:i===402?0:1}];
+    const x=i%32,y=Math.floor(i/32);
+    const frame=x<10?4:x===10?6:i===367?36:x===13&&y===12?47:y===12||y===13||x===16&&y>=14?3:
+      y===9&&x>=17&&x<=20?33:y===10&&x>=17&&x<=20?x===18?43:42:
+      y===11&&x===20?26:y===11&&x===19?25:(i*13%37===3||y===8&&x%3===1)?16:i%21===3?19:0;
+    return [i,1,{artwork:"starter",frame}];
+  }),mechanics:{
     "400":{notes:"PRIVATE-DOCK-GOD",classification:"grass"},"367":{wall:true}}});
   const hash=worldContentHash(body);
   document.chunks[layer+":0:0"]=hash;
@@ -53,6 +61,20 @@ export async function mapJourney(h:Harness,t:Table){
   const save=(revision:number)=>changePixelMap(f.godId,worldId,{...config,action:revision?"save":"create",requestId:randomUUID(),
     ...(revision?{revision}:{}),document,bodies:revision?{}:{[hash]:body}});
   await save(0);
+  const roaming=h.stage!=="A";
+  const inn=randomUUID(),link=randomUUID();
+  const {executeCommand}=await import("../src/features/tabletop-session/service");
+  const gear=roaming?await wardrobe(h):null;
+  if(roaming){
+    const inside=emptyMap(randomUUID(),"tactical",24,18);
+    inside.layers[0].background={artwork:"starter",frame:1};
+    await changePixelMap(f.godId,worldId,{...config,name:"Lantern Room",action:"create",requestId:randomUUID(),mapId:inn,document:inside,bodies:{}});
+    const {changeMapTransition}=await import("../src/features/worlds/pixel-map-transitions");
+    await changeMapTransition(f.godId,worldId,{action:"create",requestId:randomUUID(),id:link,name:"Lantern arch",classification:"stairs",reciprocal:true,
+      protected:false,source:{mapId:map,x:13,y:12},destination:{mapId:inn,x:3,y:3}});
+    await executeCommand(f.godId,{campaign:f.campaignId,request:randomUUID(),action:{kind:"atlas",operation:{op:"approve",expected:0,confirm:true,
+      settings:{world:worldId,map:inn,revision:1,entry:{x:3,y:3},sight:6,floor:"open",camera:"explore",label:"Lantern Room"}}}});
+  }
   const original=async()=>(await pool.query("select to_jsonb(m) as snapshot from world_pixel_map m where id=$1",[map])).rows[0].snapshot;
   const before=await original();
   const [god,player,peer,outsider]=await Promise.all(["god","player","admin-player","outsider"].map(key=>h.contexts.get(key)!.newPage()));
@@ -106,14 +128,15 @@ export async function mapJourney(h:Harness,t:Table){
     await shot(god,"02-director");
     await table(player,play(f.heroId));
     await player.locator(".tt-token").first().waitFor();
-    await player.waitForFunction(()=>window.document.querySelectorAll(".tt-viewport canvas").length>=2);
+    await player.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+    if(gear)await player.locator(".tt-sprite:visible img").first().waitFor();
     await shot(player,"03-player");
     const view=await get(player);
     assert.equal(view.tokens.length,2);
     assert.equal(view.center.x,16);assert.equal(view.center.y,12);
     assert.ok(view.terrain.known.length<150);
     assert.equal(view.terrain.layers[0].tiles[0],undefined);
-    assert.equal(view.terrain.layers[0].tiles[400]?.frame,0);
+    assert.equal(view.terrain.layers[0].tiles[400]?.frame,3);
     assert.deepEqual((await get(god,api+"&preview="+f.heroId)).terrain.current,view.terrain.current);
     await deny(outsider,mine);await deny(peer,mine);await deny(player,api);
     await deny(player,mine+"&preview="+f.heroId);
@@ -144,6 +167,84 @@ export async function mapJourney(h:Harness,t:Table){
     finally{await rename(file+".held",file);}
     assert.equal((await get(player)).atlasRevision,1);
     complete("Missing private artwork refused and restored on the same pin");
+    if(gear){
+      const sprite=base+view.tokens.find(t=>t.mine)!.sprite;
+      const image=await player.request.get(sprite);
+      assert.equal(image.status(),200);
+      const pixels=await image.body();
+      const meta=await sharp(pixels).metadata();
+      assert.equal(meta.width,meta.height!*3);
+      await deny(peer,sprite);
+      await gear.remove();
+      const empty=await player.request.get(sprite);
+      assert.equal(empty.status(),200);
+      assert.notDeepEqual(await empty.body(),pixels);
+      await gear.equip();
+      await player.locator(".tt-sprite:visible img").first().waitFor();
+      complete("Composited visible directional movement frames, current physical equipment and direct cross-actor refusal");
+      await table(peer,play(h.peerCharacterId!));
+      await peer.locator(".tt-token").first().waitFor();
+      const move=(x:number,y:number)=>({campaign:f.campaignId,session:t.session,scene:t.first,player:f.heroId,request:randomUUID(),playRevision:0,
+        action:{kind:"atlas",operation:{op:"move",...view.selection,step:view.step,from:view.center,to:{x,y}}}});
+      for(const [x,y] of [[17,12],[15,11],[15,10],[17,13],[400,300],[16,12]])await assert.rejects(executeCommand(f.playerId,move(x,y)));
+      await assert.rejects(executeCommand(f.godId,move(15,12)));
+      const field=player.locator(".tt-viewport");
+      const where=async(x:number,y:number)=>player.locator(".tt-map footer").filter({hasText:x+", "+y+" ·"}).waitFor();
+      await field.press("ArrowLeft");
+      await where(15,12);await deny(player,sprite);
+      await field.press("d");await where(16,12);
+      const command={...move(15,12)};command.action.operation.step=(await get(player)).step;
+      const saved=await executeCommand(f.playerId,command);
+      assert.deepEqual(await executeCommand(f.playerId,command),saved);
+      await assert.rejects(executeCommand(f.playerId,{...command,request:randomUUID()}));
+      await where(15,12);
+      assert.equal((await get(player)).step,view.step!+3);
+      complete("Occupant, wall, diagonal corners, stale and forgery refusals, WASD, arrows, exact replay and second browser sync");
+      async function pick(p:Page,dx:number,dy:number){
+        const canvas=p.locator(".tt-viewport [data-map-camera]"),box=await canvas.boundingBox();assert.ok(box);
+        const cell=64*JSON.parse((await canvas.getAttribute("data-map-camera"))!).zoom;
+        await p.mouse.click(box.x+box.width/2+dx*cell,box.y+box.height/2+dy*cell);
+      }
+      await click(player,"Measure");await pick(player,0,0);await pick(player,-2,0);
+      await player.getByText(/6 ft · 0 ft²/).waitFor();
+      await click(player,"Measure");
+      await pick(player,-2,0);await where(13,12);
+      await click(player,"Enter · Lantern arch");await where(3,3);
+      assert.equal((await get(player)).selection.map,inn);
+      assert.equal((await get(player)).tokens.length,1);
+      const other=await get(peer,api+"&player="+h.peerCharacterId);
+      assert.equal(other.selection.map,map);assert.equal(other.tokens.length,1);
+      await deny(player,media);
+      await god.getByLabel("Map focus").selectOption("g"+f.heroId);
+      await god.locator(".tt-bar strong").filter({hasText:"Lantern Room"}).first().waitFor();
+      await shot(god,"05-split");
+      await table(player,play(f.heroId));await where(3,3);
+      await click(player,"Enter · Lantern arch");await where(13,12);
+      await click(god,"Live controls");await click(god.locator('[data-tool="live"]'),"Pause play");
+      await player.locator(".tt-roam").getByText(/Paused/).waitFor();
+      await field.press("w");assert.equal((await get(player)).center.y,12);
+      await click(god.locator('[data-tool="live"]'),"Resume play");
+      await player.locator(".tt-roam").getByText(/Paused/).waitFor({state:"detached"});
+      await field.press("s");await where(13,13);await shot(player,"06-memory");
+      assert.ok((await get(player)).terrain.known.length>(await get(player)).terrain.current.length);
+      await table(god,run);
+      await god.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+      await click(god,"Place");await pick(god,6,1);
+      await god.locator(".tt-placement select").selectOption(String(h.peerCharacterId));
+      await shot(god,"10-place");
+      await click(god,"Confirm placement");
+      await god.locator(".tt-placement").waitFor({state:"detached"});
+      await player.locator(".tt-token").filter({hasText:"Second Voyager"}).waitFor({state:"detached"});
+      assert.equal((await get(player)).tokens.length,1);
+      assert.equal((await get(peer,api+"&player="+h.peerCharacterId)).center.x,22);
+      await god.getByLabel("Map focus").selectOption("p"+f.heroId);
+      await god.getByText(/Player preview/).first().waitFor();
+      assert.equal(await god.locator(".tt-token").count(),1);
+      await shot(god,"11-preview");
+      complete("G.O.D. placement and a Player preview that removes an out-of-sight Character");
+      await checkThemes(h,player,peer,()=>table(player,play(f.heroId)));
+      complete("Measurement, click path, independent reciprocal travel, focus, reconnect, pause, resume and retained terrain");
+    }
     document.layers[0].name="PRIVATE-SECOND";
     await save(1);
     assert.equal((await get(player)).atlasRevision,1);
@@ -158,6 +259,30 @@ export async function mapJourney(h:Harness,t:Table){
     await player.reload();await deny(player,mine);
     complete("Campaign withdrawal blocks the board, direct requests and reconnect");
     await continuityCase(h,t,god,api,prepare);
+    if(roaming){
+      for(const [id,tab,name] of [[t.second,"scenes","Complete Scene"],[t.first,"scenes","Complete Scene"],[t.first,"closeout","Finalize Session"]] as const){
+        await open(god,run.replace("scene="+t.first,"scene="+id).replace("workspace=live","workspace="+tab));
+        await click(god,name);
+        const modal=god.getByRole("dialog");
+        await click(modal,name);await modal.waitFor({state:"hidden"});
+      }
+      await open(god,prepare);
+      await click(god,"Quick Start");
+      const dialog=god.getByRole("dialog",{name:"Quick Start"});
+      await dialog.getByLabel("Session title (optional)").fill("Lantern Room improvised");
+      await dialog.locator('input[name="characters"][value="'+f.heroId+'"]').check();
+      await click(dialog,"Review Quick Start");
+      await dialog.locator("select").selectOption(inn);
+      await shot(god,"07-quick");
+      await click(dialog,"Start mapped Session");
+      await god.waitForURL(url=>url.pathname.endsWith("run-active")&&!!url.searchParams.get("scene"));
+      await table(player,play(f.heroId));
+      await player.locator(".tt-map footer").filter({hasText:"3, 3 ·"}).waitFor();
+      await player.locator(".tt-sprite:visible img").first().waitFor();
+      await shot(player,"08-quick-player");
+      await deny(player,mine);
+      complete("Actual completion of both mapped Scenes, Session closeout, mapped Quick Start and new Character scope");
+    }
   }catch(error){
     for(const [i,p] of pages.entries())if(!p.isClosed()&&p.url()!=="about:blank"){
       await shot(p,"attempt-"+i).catch(()=>{});
@@ -198,7 +323,8 @@ async function continuityCase(h:Harness,t:Table,god:Page,api:string,prepare:stri
   await assert.rejects(executeCommand(h.fixture.playerId,approve));
   await assert.rejects(executeCommand(user,{...approve,action:{kind:"atlas",operation:{...approve.action.operation,settings:{...settings,revision:999}}}}));
   await executeCommand(user,approve);
-  await executeCommand(user,{campaign,session:t.session,scene:t.second,request:randomUUID(),action:{kind:"atlas",operation:{op:"bind",map,pin:1,expected:0}}});
+  const playRevision=Number((await h.pool.query("select coalesce(max(revision),0) n from tabletop_live_decision where session_id=$1 and kind='pause'",[t.session])).rows[0].n);
+  await executeCommand(user,{campaign,session:t.session,scene:t.second,playRevision,request:randomUUID(),action:{kind:"atlas",operation:{op:"bind",map,pin:1,expected:0}}});
   async function version(){
     const r=await god.request.get(api.replace("scene="+t.first,"scene="+t.second));
     assert.equal(r.status(),200);return (await r.json()).atlasRevision;
@@ -222,4 +348,65 @@ async function continuityCase(h:Harness,t:Table,god:Page,api:string,prepare:stri
   assert.match(await publishAtlas(user,world,map,next+1),/Kept the last safe version/);
   assert.equal(await version(),next);
   h.complete("Independent continuity, external notification, unavailable revision refusal, local draft isolation, publication and incompatible geometry hold");
+}
+
+async function wardrobe(h:Harness){
+  const {fixture:f,pool}=h;
+  const {db}=await import("../src/db");
+  const {saveAppearance,readAppearance}=await import("../src/features/appearances/appearance-service");
+  const {bundledSpriteAssets,bundledSpriteReference}=await import("../src/features/appearances/bundled-sprite-artwork");
+  const ref=(name:string)=>bundledSpriteReference(bundledSpriteAssets.find(a=>a.name===name)!);
+  const body=ref("Feminine, athletic"),blade=ref("Iron sword • athletic");
+  const race=(await pool.query("select race_id id from campaign_character_profile where character_id=$1",[f.heroId])).rows[0].id;
+  const item=(await pool.query("insert into items(canonical_id,name,catalog_scope,equipment_group,record_type,family,category,price_basis,credits,created_by_user_id) values('MAP-SWORD','Tide blade','equipment','general','Item','Workshop','Workshop','unit',0,$1) returning id",[f.godId])).rows[0].id;
+  await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,92)",[f.campaignId,item]);
+  await pool.query("insert into campaign_character_item(character_id,item_id,quantity,unit_cost_credits) values($1,$2,1,0)",[f.heroId,item]);
+  const equip=()=>pool.query("insert into campaign_character_item_equipment_state(character_id,item_id,state,quantity) values($1,$2,'wielded',1)",[f.heroId,item]);
+  await equip();
+  await db.transaction(async tx=>{
+    await saveAppearance(tx,f.godId,{kind:"race",id:race},0,{version:1,bodyFamily:"humanoid",defaultBody:body,optionalComponents:[],forms:[]});
+    await saveAppearance(tx,f.godId,{kind:"item",id:item},0,{version:1,variants:[blade]});
+    await saveAppearance(tx,f.playerId,{kind:"character",id:f.heroId},0,{version:1,primary:{kind:"modular",body,components:[]},forms:[]});
+  });
+  const record=await readAppearance(f.playerId,{kind:"character",id:f.heroId});
+  assert.ok(record.equipped.some(x=>x.itemId===item&&x.artwork.length>0));
+  return {equip,remove:()=>pool.query("delete from campaign_character_item_equipment_state where character_id=$1 and item_id=$2",[f.heroId,item])};
+}
+
+async function checkThemes(h:Harness,player:Page,peer:Page,reopen:()=>Promise<void>){
+  const admin=await peer.context().newPage();
+  const sample=async(name:string,accent:string)=>{
+    await player.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+    await player.locator(".tt-sprite:visible img").first().waitFor();
+    const colors=await player.locator(".tt-roam").evaluate(el=>{
+      const css=getComputedStyle(el);
+      return [css.getPropertyValue("--st-primary").trim(),css.getPropertyValue("--st-surface").trim(),css.getPropertyValue("--st-text").trim()];
+    });
+    assert.equal(colors[0].toUpperCase(),accent);assert.ok(contrastRatio(colors[1],colors[2])>=4.5);
+    await player.screenshot({path:path.join(h.out,"09-"+name+".png")});
+  };
+  const publish=async(label:string)=>{
+    await open(admin,h.base+"/admin/appearance");
+    await click(admin,label);await click(admin,"Save appearance");
+    await admin.getByText(/Site appearance saved/).waitFor();
+  };
+  try{
+    await sample("serrian",APPEARANCE_PRESETS["serrian-tide"].primaryAccent);
+    await publish("Classic");await reopen();
+    await sample("classic",APPEARANCE_PRESETS.classic.primaryAccent);
+    const custom=parseSiteAppearance({...APPEARANCE_PRESETS.classic,primaryAccent:"#68B8D4",surfaceBackground:"#161627"});
+    await player.locator(".tt-map").evaluate((el,vars)=>{
+      el.setAttribute("data-appearance-theme-scope","");
+      for(const [k,v] of Object.entries(vars))el.style.setProperty(k,v);
+    },getAppearanceCssVariables(custom));
+    await sample("scoped",custom.primaryAccent);
+    assert.equal((await player.locator("html").evaluate(e=>getComputedStyle(e).getPropertyValue("--st-primary").trim())).toUpperCase(),APPEARANCE_PRESETS.classic.primaryAccent);
+    await player.setViewportSize({width:390,height:844});
+    await sample("narrow",custom.primaryAccent);
+    assert.ok(await player.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await player.setViewportSize({width:1440,height:1000});
+    await publish("Serrian Tide");await reopen();
+    await sample("restored",APPEARANCE_PRESETS["serrian-tide"].primaryAccent);
+    h.complete("Mapped published Serrian Tide and Classic, scoped theme with root unaffected, 390 CSS pixels and restored preset");
+  }finally{await admin.close();}
 }

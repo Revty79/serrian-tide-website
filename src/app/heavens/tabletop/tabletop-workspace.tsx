@@ -626,7 +626,7 @@ export function TabletopWorkspace({
     body:<SourceUseQueue requests={initialSourceUses} role="god"/>});
   if (initialSessionCloseout) tools.push({id:"closeout",label:"Session Closeout",count:initialSessionCloseout.blockers.length,
     body:<SessionCloseout canOperate={initialData.canOperate} data={initialSessionCloseout} onOpenScenes={() => select("scenes")} onOpenRolls={openRollWorkspace} onOpenCalledChecks={openCalledChecks}/>});
-  return <PlayTable scope={scope} maps={direction.maps} party={direction.present} role="god" account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
+  return <PlayTable role="god" scope={scope} maps={direction.maps} party={direction.present} account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
     campaign={selectedCampaign.id} tools={tools} selected={panel} select={select} rolls={initialRollWorkspace?.initialHistory.rolls ?? []}
     status={<><strong>{session.title}</strong> · {session.status}
       {direction.live && <button className="st-button" onClick={()=>select("live")}>{direction.live.paused?"Play paused":"Live controls"}{direction.live.pending.length?" · "+direction.live.pending.length+" waiting":""}</button>}

@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
+import Image from "next/image";
 import {MapCanvas} from "@/features/map-rendering/map-surface";
 import type {MapCamera,MapRenderReader,MapSurface} from "@/features/map-rendering/model";
 import {Task} from "@/features/tabletop-session/controls";
@@ -7,28 +8,64 @@ import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "./read";
 import type {MapChoice} from "./publication";
 import type {SurfaceView} from "./view";
+import {Placement,ruler,useTravel,type Board,type Member} from "./roaming";
+import {index,type Point} from "./model";
 import {MapSelection} from "./prepare";
 import "./board.css";
 
-type Board=Extract<TableView,{kind:"map"}>;
-type Member={id:number;name:string;npc:boolean};
 function asReader(v:SurfaceView):MapRenderReader{
   const lookup=new Map(v.layers.map(l=>[l.id,l.tiles]));
   return {...v,wrapEastWest:v.wrap,tileAt:(id,x,y)=>lookup.get(id)?.[y*v.width+x]??null};
 }
 
-function Field({data}:{data:Board}){
+function Portrait({token:t}:{token:Board["tokens"][number]}){
+  const [usable,show]=useState(false);
+  const [generation,recheck]=useState(0);
+  // Even without movement, revalidate a changed outfit or a revoked sheet.
+  // The endpoint rechecks sight, membership and rights before and after render.
+  useEffect(()=>{
+    if(!t.sprite)return;
+    const check=()=>{if(!document.hidden)recheck(n=>n+1);};
+    const timer=window.setInterval(check,15000);
+    window.addEventListener("focus",check);
+    window.addEventListener("tabletop-outfit",check);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("tabletop-outfit",check);};
+  },[t.sprite]);
+  return <>{!usable&&<b>{t.name.slice(0,1)}</b>}{t.sprite&&<div className="tt-sprite" hidden={!usable}>
+    <Image key={generation} src={t.sprite} alt="" width={192} height={64} unoptimized loading="eager" draggable={false}
+      onLoad={()=>show(true)} onError={()=>show(false)} />
+  </div>}</>;
+}
+function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>void;party?:Member[]}){
   const {terrain:v,center}=data;
   const reader=useMemo(()=>asReader(v),[v]);
   const surface=useRef<MapSurface|null>(null);
   const fog=useRef<HTMLCanvasElement>(null);
   const [camera,update]=useState<MapCamera>({x:0,y:0,zoom:1});
   const [failed,error]=useState(false);
+  const [loaded,ready]=useState(false);
+  const travel=useTravel(data,scope,refresh,loaded&&!failed);
+  const box=useRef<HTMLDivElement>(null);
+  const [mode,tool]=useState<"walk"|"measure"|"place">("walk");
+  const [points,mark]=useState<Point[]>([]);
+  const [target,hover]=useState<Point>(center);
+  const [lines,grid]=useState(false);
   const cell=camera.zoom*64;
+  const {x,y}=center;
+  useEffect(()=>{
+    if(scope.player||data.camera==="follow")surface.current?.center({x:x+.5,y:y+.5});
+  },[x,y,data.camera,scope.player]);
+  function pick(p:Point){
+    if(p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.known.includes(index(p,v.width)))return;
+    if(mode==="walk")void travel.go(p);
+    else if(mode==="place")mark([p]);
+    else mark(points.length===1?[points[0],p]:[p]);
+  }
   function home(map:MapSurface|null){
     if(!map)return;
     const {x,y}=center;
-    map.fit({x0:x-9,y0:y-6,x1:x+10,y1:y+7});
+    map.fit(data.revision===undefined?{x0:x-5,y0:y-4,x1:x+6,y1:y+5}:{x0:x-9,y0:y-6,x1:x+10,y1:y+7});
+    map.grid(lines);
     map.center({x:x+.5,y:y+.5});
   }
   useEffect(()=>{
@@ -39,9 +76,9 @@ function Field({data}:{data:Board}){
       const {clientWidth:w,clientHeight:h}=canvas;
       canvas.width=w;canvas.height=h;
       const c=canvas.getContext("2d");if(!c)return;
-      c.fillStyle="rgba(0,0,0,.96)";c.fillRect(0,0,w,h);
+      c.fillStyle=getComputedStyle(canvas).getPropertyValue("--st-page").trim();c.fillRect(0,0,w,h);
       const now=new Set(v.current);
-      c.fillStyle="rgba(0,0,0,.54)";
+      c.globalAlpha=.54;
       for(const i of v.known){
         const x=w/2+(i%v.width-camera.x)*cell,y=h/2+(Math.floor(i/v.width)-camera.y)*cell;
         const left=Math.round(x),top=Math.round(y),width=Math.round(x+cell)-left,height=Math.round(y+cell)-top;
@@ -50,28 +87,54 @@ function Field({data}:{data:Board}){
       }
     }
     const observer=new ResizeObserver(draw);observer.observe(canvas);draw();
-    return ()=>observer.disconnect();
+    const colors=new MutationObserver(draw);
+    for(let p:HTMLElement|null=canvas.parentElement;p;p=p.parentElement)
+      colors.observe(p,{attributes:true,attributeFilter:["style","data-appearance-theme-scope"]});
+    return ()=>{observer.disconnect();colors.disconnect();};
   },[camera,cell,v]);
-  return <div className="tt-viewport" aria-label="Exploration map" data-map-revision={data.atlasRevision}>
+  return <><div className="tt-viewport" ref={box} tabIndex={0} aria-label="Exploration map" data-map-revision={data.atlasRevision}
+    onKeyDownCapture={e=>{if(mode==="walk")travel.key(e);}}
+    onPointerDownCapture={e=>{if(e.target instanceof HTMLCanvasElement)box.current?.focus({preventScroll:true});}}>
     <MapCanvas reader={reader} label="Published Campaign map" onError={()=>error(true)}
-      onReady={map=>{surface.current=map;if(map){error(false);home(map);}}}
+      onPointer={e=>{
+        if(failed||!loaded)return;
+        if(e.phase==="move"&&mode==="measure"&&v.known.includes(index(e.point,v.width)))hover(e.point);
+        if(e.phase==="up")pick(e.point);
+      }}
+      onReady={map=>{surface.current=map;ready(!!map);if(map){error(false);home(map);}}}
       onCamera={value=>{
         update(value);
         if(data.camera==="follow"&&(Math.abs(value.x-center.x-.5)>.025||Math.abs(value.y-center.y-.5)>.025))
           surface.current?.center({x:center.x+.5,y:center.y+.5});
       }}/>
     {!failed&&<><canvas aria-hidden className="tt-fog" ref={fog}/>
+    {points.map((p,i)=><div key={i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
+      top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i?"B":"A"}</div>)}
     {data.tokens.map(t=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
       style={{left:`calc(50% + ${(t.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.5-camera.y)*cell}px)`,
       width:Math.min(108,cell*.95),height:Math.min(108,cell*.95)}}>
-      <b>{t.name.slice(0,1)}</b><span>{t.name}</span>
+      <Portrait key={t.sprite??"marker"} token={t}/><span style={{top:data.tokens.some(o=>o.y===t.y&&o.x<t.x&&o.x>=t.x-2)?"-55%":"95%"}}>{t.name}</span>
     </div>)}</>}
+    {mode==="place"&&party&&points[0]&&<Placement data={data} party={party} point={points[0]} scope={scope} refresh={refresh}
+      done={()=>{mark([]);tool("walk");}}/>}
     <div className="tt-zoom">
       <button className="st-button" aria-label="Zoom in" onClick={()=>surface.current?.zoom(1.3)}>+</button>
       <button className="st-button" aria-label="Zoom out" onClick={()=>surface.current?.zoom(1/1.3)}>−</button>
       <button className="st-button" onClick={()=>home(surface.current)}>Center</button>
     </div>
-  </div>;
+  </div>
+  <div className="tt-bar tt-roam">
+    <button className="st-button" aria-pressed={lines} onClick={()=>{grid(!lines);surface.current?.grid(!lines);}}>Grid</button>
+    <button className="st-button" aria-pressed={mode==="measure"} onClick={()=>{mark([]);tool(mode==="measure"?"walk":"measure");}}>Measure</button>
+    {party&&<button className="st-button" aria-pressed={mode==="place"} disabled={data.play.paused}
+      onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}
+    {scope.player&&mode==="walk"&&data.doors.map(d=><button className="st-button is-primary" key={d.id}
+      disabled={travel.busy||!travel.available} onClick={()=>void travel.go(center,d)}>Enter · {d.label}</button>)}
+    {travel.busy&&<button className="st-button" onClick={travel.cancel}>Stop</button>}
+    <small role="status">{mode==="measure"?(points.length?ruler(points,target,data):"Choose two known cell centers for distance, area and range."):
+      mode==="place"?"Choose a destination cell.":data.play.paused?"Paused · chat and tools remain available.":
+      travel.busy?"Moving…":travel.message||(scope.player?data.aligned?"Click a visible cell or focus the map and use WASD / arrows.":"Ask your G.O.D. for placement on this grid.":"Inspect with the pointer or focus on a Character.")}</small>
+  </div></>;
 }
 
 function useBoard(path:string,refresh:number){
@@ -88,7 +151,8 @@ function useBoard(path:string,refresh:number){
         if(!r.ok)throw Error();
         const value:TableView=await r.json();
         if(n===seq)set(old=>{
-          if(old?.path===path&&value.kind==="map"&&old.value?.kind==="map"&&old.value.terrain.revision===value.terrain.revision)
+          if(old?.path===path&&value.kind==="map"&&old.value?.kind==="map"&&old.value.terrain.revision===value.terrain.revision
+            &&old.value.center.x===value.center.x&&old.value.center.y===value.center.y)
             return {path,value:{...value,terrain:old.value.terrain}};
           return {path,value};
         });
@@ -96,11 +160,19 @@ function useBoard(path:string,refresh:number){
     };
     function clear(){++seq;current?.abort();set({path,value:null});}
     function focus(){if(!document.hidden)void load();}
-    const interval=setInterval(focus,8000);
+    let timer:number;
+    async function tick(){
+      if(!document.hidden)await load();
+      if(!closed)timer=window.setTimeout(tick,2200);
+    }
+    let closed=false;
+    window.addEventListener("pagehide",clear);
+    window.addEventListener("tabletop-access",clear);
     window.addEventListener("focus",focus);window.addEventListener("pageshow",focus);window.addEventListener("offline",clear);
     document.addEventListener("visibilitychange",focus);
-    void load();
-    return ()=>{++seq;current?.abort();clearInterval(interval);
+    void tick();
+    return ()=>{closed=true;++seq;current?.abort();clearTimeout(timer);
+      window.removeEventListener("pagehide",clear);window.removeEventListener("tabletop-access",clear);
       window.removeEventListener("focus",focus);window.removeEventListener("pageshow",focus);window.removeEventListener("offline",clear);
       document.removeEventListener("visibilitychange",focus);};
   },[path,refresh]);
@@ -128,7 +200,7 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
       </select>}
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
-    {data?.kind==="map"?<Field key={look+data.selection.map+":"+data.selection.pin} data={data}/>:<div className="ct-story">
+    {data?.kind==="map"?<Field key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
       <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":"Map unavailable"}</h2>
       {maps&&data?.kind==="mapless"&&<Task scope={scope} submit="Open selected map" disabled={!selected} after={again}
         action={{kind:"atlas",operation:{op:"bind",map,pin:selected?.pin,expected:0}}}>
