@@ -1,3 +1,4 @@
+import { campaignCreatureWhere, unavailable } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
 import { and, asc, eq, ilike, isNull } from "drizzle-orm";
 import { db } from "@/db";
@@ -35,8 +36,11 @@ export async function readCreatureEvolutionEligibilityInTransaction(tx: Paramete
     const [path] = await tx.select().from(creatureEvolutionPath).where(eq(creatureEvolutionPath.id, pathId));
     if (!path || path.sourceCreatureId !== individual.npc.creatureId) throw new Error("Evolution path does not belong to this individual's current Creature definition.");
     const [source] = await tx.select({ archivedAt: creature.archivedAt }).from(creature).where(eq(creature.id, path.sourceCreatureId));
-    const [destination] = await tx.select({ archivedAt: creature.archivedAt }).from(creature).where(eq(creature.id, path.destinationCreatureId));
+    const [destination] = await tx.select({ archivedAt: creature.archivedAt, allowed: await campaignCreatureWhere(tx, individual.character.campaignId) })
+      .from(creature).where(eq(creature.id, path.destinationCreatureId));
     if (!source || !destination) throw new Error("Evolution source or destination no longer exists.");
+    if (!destination.archivedAt && !destination.allowed) return { owner: "creature", pathId, pathVersion: path.version, sourceCreatureId: path.sourceCreatureId,
+      destinationCreatureId: path.destinationCreatureId, status: "not-eligible", explanation: unavailable, groups: [] };
     const [profile] = await tx.select().from(campaignCharacterProfile).where(eq(campaignCharacterProfile.characterId, characterId));
     const ownerId = individual.character.ownerCharacterId;
     const [owner] = ownerId === null ? [] : await tx.select({ id: campaignCharacter.id, archivedAt: campaignCharacter.archivedAt }).from(campaignCharacter)

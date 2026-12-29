@@ -19,10 +19,10 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
-const mapped=pass6&&["A","B","O","MAP194","CAMP","LINK"].includes(stage);
+const mapped=pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F" || ["N","Q","O"].includes(stage);
+const production = stage === "F" || ["N","Q","O","WORLDOPT","CRELOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
@@ -179,7 +179,7 @@ async function main() {
     };
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     const contexts = new Map<string, BrowserContext>();
-    for (const [name, id] of actors) { if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
+    for (const [name, id] of actors) { if(["CREATURE","CRELOPT"].includes(stage)&&!["god","player"].includes(name))continue; if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
     contexts.set("anonymous", await browser.newContext());
     if(pass4)for(const context of contexts.values())context.on("requestfailed",request=>{
       if(!request.url().startsWith(base+"/"))return;
@@ -188,7 +188,8 @@ async function main() {
     });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
-    if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table);
+    if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
+    else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table);
     else if(table && stage==="Q") {
       const running=server as ReturnType<typeof spawn>|undefined;
       assert.ok(running?.pid);
@@ -202,7 +203,7 @@ async function main() {
     if(pass3)await (await import("./tabletop-session-journey")).sessionJourney(harness);
     }
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: stage==="MAP194"?2:pass6?3:pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: stage==="MAP194"?2:pass6?4:pass4?3:pass3?2:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
   } catch(error) {
     await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));

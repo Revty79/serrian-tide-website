@@ -32,7 +32,7 @@ export function director(c:Principal) {
       from campaign_session_scene where session_id=${c.session} order by sequence_number`):[];
     const items=await tx.select({id:item.id,name:item.name}).from(item).innerJoin(campaignInventoryItem,eq(campaignInventoryItem.itemId,item.id))
       .where(and(eq(campaignInventoryItem.campaignId,c.campaign),isNull(item.archivedAt),catalogVisibilityPredicate(item,c.user,"canon-and-mine"))).orderBy(asc(item.name));
-    const creatures=c.session?(await listCreatureCatalogInTransaction(tx,c.user)).map(({id,name,family,size})=>({id,name,family,size})):[];
+    const creatures=c.session?(await listCreatureCatalogInTransaction(tx,c.user,c.campaign)).map(({id,name,family,size})=>({id,name,family,size})):[];
     const mapAccess=await mapsReady(tx);
     return {mapAccess,maps:mapAccess?await mapChoices(tx,ctx):[],live:await readLive(tx,ctx),opening,sessionTitle:ctx.sessionTitle,version:await launchVersion(tx,ctx),status:ctx.status,sceneStatus:ctx.sceneStatus,people,available,participants,present,packs,
       encounters,sceneNotes,items,creatures,invites:await invitations(tx,c.user,c.campaign),

@@ -107,8 +107,15 @@ test("Campaign membership preserves assigned private content without opening the
 });
 
 test("Campaign saves reject new foreign Race/Item IDs while retaining existing assignments", async () => {
-  const draft = await campaigns.getCampaignAdmin(campaignId);
-  await campaigns.saveCampaignAdmin(draft);
+  const draft = await campaigns.saveCampaignAdmin(await campaigns.getCampaignAdmin(campaignId));
+  const creatureSelection = draft.creatureSelection;
+  assert.ok(creatureSelection&&creatureSelection.revision>0);
+  await assert.rejects(campaigns.saveCampaignAdmin({...draft,creatureSelection:{
+    ...creatureSelection,ids:[...creatureSelection.ids,roots[1].ids.private]}}),/active official/);
+  await assert.rejects(actor.run(foreign,()=>campaigns.saveCampaignAdmin(draft)),/Campaign creator/);
+  await assert.rejects(actor.run(player,()=>campaigns.saveCampaignAdmin(draft)),/Authoring access/);
+  await assert.rejects(campaigns.previewCampaignCreature(campaignId,roots[1].ids.private),/no longer available/);
+  assert.deepEqual((await campaigns.getCampaignAdmin(campaignId)).creatureSelection,creatureSelection);
   await assert.rejects(campaigns.saveCampaignAdmin({ ...draft, campaignRaceIds: [...draft.campaignRaceIds, roots[0].ids.unowned] }), /System Canon/);
   await assert.rejects(campaigns.saveCampaignAdmin({ ...draft, inventoryItemIds: [...draft.inventoryItemIds, roots[4].ids.unowned] }), /System Canon/);
   const saved = await campaigns.getCampaignAdmin(campaignId);
@@ -117,7 +124,7 @@ test("Campaign saves reject new foreign Race/Item IDs while retaining existing a
 });
 
 test("Creature encounter choices and forged retained Interaction references stay private", async () => {
-  const catalog = await db.transaction(tx => listCreatureCatalogInTransaction(tx, owner));
+  const catalog = await db.transaction(tx => listCreatureCatalogInTransaction(tx, owner, campaignId));
   assert.ok(catalog.some(row => row.id === roots[1].ids.mine));
   assert.ok(catalog.some(row => row.id === roots[1].ids.canon));
   assert.ok(!catalog.some(row => row.id === roots[1].ids.private || row.id === roots[1].ids.unowned));

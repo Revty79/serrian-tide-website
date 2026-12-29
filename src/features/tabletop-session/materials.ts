@@ -1,3 +1,4 @@
+import { assertCampaignCreature } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
 import sharp from "sharp";
 import { sql } from "drizzle-orm";
@@ -61,7 +62,10 @@ export async function saveMaterial(tx:Tx,c:Context,a:Draft,art?:string):Promise<
     await one(tx,sql`select 1 from campaign_inventory_item where campaign_id=${c.campaign} and item_id=${a.item} for share`);
     await assertNewCatalogReferences(tx,actor,"item",[a.item]);
   }
-  if(a.creature)await assertNewCatalogReferences(tx,actor,"creature",[a.creature]);
+  if(a.creature){
+    await assertCampaignCreature(tx,c.campaign,a.creature);
+    await assertNewCatalogReferences(tx,actor,"creature",[a.creature]);
+  }
   if(a.type==="group")ensure(a.characters.length || a.creature,"Select participants or a Creature definition.");
   if(a.type==="reinforcement")ensure(a.encounter && (a.creature || a.characters.length),"Choose an Encounter and its reinforcements.");
   if(a.type==="reward")ensure(a.item || a.credits || a.experience || a.fame || a.quintessence || body,"Describe the proposed reward.");

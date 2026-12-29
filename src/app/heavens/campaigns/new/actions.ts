@@ -1,4 +1,5 @@
 "use server";
+import {readCreatureSelection,saveCreatureSelection} from "@/features/campaigns/campaign-creature-service";
 import { assertNewCatalogReferences } from "@/features/catalog-visibility/catalog-access";
 import { saveCampaignSkillExclusionsInTransaction } from "@/features/campaigns/campaign-skill-access-service";
 
@@ -456,6 +457,10 @@ export async function createCampaign(formData: FormData) {
       );
     }
 
+    const supplied=formData.get("campaignCreatureIds");
+    const choice=supplied===null?await readCreatureSelection(tx,createdCampaign.id):
+      {revision:0,ids:JSON.parse(String(supplied))};
+    await saveCreatureSelection(tx,createdCampaign.id,session.user.id,false,choice);
     await saveCampaignSkillExclusionsInTransaction(tx, createdCampaign.id, JSON.parse(String(formData.get("skillExclusions") ?? "[]")));
     await synchronizeCampaignGeneralChatRoomInTransaction(tx, {
       campaignId: createdCampaign.id,

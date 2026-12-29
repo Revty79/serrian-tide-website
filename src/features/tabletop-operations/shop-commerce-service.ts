@@ -1,3 +1,4 @@
+import { assertCampaignCreature } from "@/features/campaigns/campaign-creature-service";
 import { assertCreatureVesselsUnboundInTransaction } from "@/features/creatures/creature-vessel-guards";
 import { assertExactInventoryAvailable, assertLooseStackAvailable } from "@/features/items/inventory-access-service";
 import "server-only";
@@ -1286,6 +1287,9 @@ async function executeRequest(
   for (const line of lines) {
     if (line.fulfillmentKind === "creature-transfer") {
       if (definitions.get(line.itemId)?.grantedCreatureId !== line.grantedCreatureId) throw new Error("Creature grant terms changed. Submit a new request.");
+      if (input.request.kind === "purchase" && !line.resaleCreatureId) {
+        await assertCampaignCreature(tx, input.context.campaignId, line.grantedCreatureId!);
+      }
       await assertActiveGrant(tx, line.grantedCreatureId!);
       if (input.request.kind === "sale") await readSaleCreature(tx, input.context.campaignId, input.context.characterId, line.creatureCharacterId!, line.grantedCreatureId);
     }
@@ -1602,6 +1606,7 @@ async function buildPurchaseRequestLines(
     }
     const fulfillmentKind = creatureFulfillment(offering.fulfillmentKind, definition.grantedCreatureId);
     const grantedCreatureId = fulfillmentKind === "creature-transfer" ? definition.grantedCreatureId : null;
+    if (grantedCreatureId && !selected.resaleCreatureId) await assertCampaignCreature(tx, context.campaignId, grantedCreatureId);
     if (grantedCreatureId) await assertActiveGrant(tx, grantedCreatureId);
     const resale = selected.resaleCreatureId ? await readResaleCreature(tx, context.campaignId, context.shopId, offering.itemId, selected.resaleCreatureId, grantedCreatureId) : null;
     if (

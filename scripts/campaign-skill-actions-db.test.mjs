@@ -114,10 +114,15 @@ test("create/edit/reload, exact server allocation/XP enforcement, historical pre
   await assert.rejects(characters.saveCharacter(raceCharacter.character.id, raceDraft, false, true), /grant/);
   const creatureId = (await pool.query("insert into creatures(canonical_id,canonical_name,size,created_by_user_id) values('CAMPAIGN-GRANT','Restricted grant Creature','Medium','skill-owner') returning id")).rows[0].id;
   await pool.query("insert into creature_skill_links(creature_id,skill_id,rank) values($1,$2,'5')", [creatureId, ids[1]]);
-  await assert.rejects(db.transaction(async tx => {
+  const tryNewCreature = () => db.transaction(async tx => {
     const template = await constructor.readCreatureNpcTemplateInTransaction(tx, creatureId);
     await constructor.createCreatureNpcInTransaction(tx, { campaignId, controllerUserId: "skill-owner", creatureId, name: "Blocked Creature", snapshot: constructor.buildCreatureNpcSnapshot(template) });
-  }), /grant/);
+  });
+  await assert.rejects(tryNewCreature(), /unavailable for new use/);
+  settings = await admin.getCampaignAdmin(campaignId);
+  settings.creatureSelection.ids.push(creatureId);
+  await admin.saveCampaignAdmin(settings);
+  await assert.rejects(tryNewCreature(), /grant/);
   settings = await admin.getCampaignAdmin(campaignId); settings.skillExclusions = [];
   await admin.saveCampaignAdmin(settings);
   const creatureCharacterId = await db.transaction(async tx => {

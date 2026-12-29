@@ -26,6 +26,7 @@ test("Campaign Settings has only genuine configuration tabs", () => {
     { id: "rules", label: "Rules & Systems" },
     { id: "skills", label: "Allowed Skills" },
     { id: "races", label: "Allowed Races" },
+    { id: "creatures", label: "Creatures" },
     { id: "inventory", label: "Inventory Access" },
   ]);
 });

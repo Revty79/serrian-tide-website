@@ -1,3 +1,4 @@
+import {campaignCreatureCatalog} from "@/features/campaigns/campaign-creature-service";
 import { campaignSkillWhere } from "./campaign-catalog-access";
 import { skill } from "@/db/skill-schema";
 import "server-only";
@@ -13,7 +14,7 @@ import { catalogVisibilityPredicate, catalogAncestorIds, catalogBrowseWhere, cat
 import { itemTagDiscoveryWhere } from "./item-catalog-service";
 
 /** The caller authorizes Campaign access; discovery belongs to its creator. */
-export async function loadCampaignCatalogReferences(creatorId: string, campaignId?: number): Promise<CampaignReferenceData> {
+export async function loadCampaignCatalogReferences(creatorId: string, campaignId?: number,actorId=creatorId): Promise<CampaignReferenceData> {
   const [world, playable, retainedTags] = campaignId ? await Promise.all([
     db.select({ id: campaignRace.raceId }).from(campaignRace).where(eq(campaignRace.campaignId, campaignId)),
     db.select({ id: campaignAllowedRace.raceId }).from(campaignAllowedRace).where(eq(campaignAllowedRace.campaignId, campaignId)),
@@ -29,7 +30,7 @@ export async function loadCampaignCatalogReferences(creatorId: string, campaignI
   if (additional.length) matches.push(...await db.select(fields).from(race).where(and(inArray(race.id, additional), or(catalogVisibilityPredicate(race, creatorId, "canon-and-mine"), retained.size ? inArray(race.id, [...retained]) : undefined))));
   const tags = await db.select({ id: itemTagCatalog.id, name: itemTagCatalog.name, tagGroup: itemTagCatalog.tagGroup, description: itemTagCatalog.description })
     .from(itemTagCatalog).where(await itemTagDiscoveryWhere(creatorId, retainedTags.map(({ id }) => id)));
-  return { skillLibrary: await loadRecursiveSkillLibrary(db, campaignId ? campaignSkillWhere(campaignId) : catalogVisibilityPredicate(skill, creatorId, "canon-and-mine")), races: matches.map(({ isSystemCanon, createdByUserId, ...row }) => ({ ...row,
+  return { creatures:await campaignCreatureCatalog(creatorId,actorId,campaignId),skillLibrary: await loadRecursiveSkillLibrary(db, campaignId ? campaignSkillWhere(campaignId) : catalogVisibilityPredicate(skill, creatorId, "canon-and-mine")), races: matches.map(({ isSystemCanon, createdByUserId, ...row }) => ({ ...row,
     catalogSource: catalogSourceLabel({ isSystemCanon, createdByUserId }, creatorId, !matchIds.has(row.id) && !retained.has(row.id)),
     existingSelection: retained.has(row.id) && !matchIds.has(row.id),
     existingPlayableSelection: playable.some(({ id }) => id === row.id),

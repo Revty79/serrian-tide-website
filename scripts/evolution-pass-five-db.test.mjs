@@ -13,7 +13,7 @@ mock.module(pathToFileURL(path.resolve("src/lib/server-access.ts")).href, { name
   requireGodOrAdminAccessContext: async () => ({ session: await session(), roles: ["god"] }),
 } });
 mock.module("next/cache", { namedExports: { revalidatePath() {} } });
-const { pool } = await import("../src/db/index.ts");
+const { pool, db } = await import("../src/db/index.ts");
 const rows = async (text, values = []) => (await pool.query(text, values)).rows;
 const one = async (text, values = []) => (await rows(text, values))[0];
 const api = await import("../src/features/evolutions/evolution-execution-service.ts");
@@ -105,7 +105,7 @@ test("PC and Race NPC Return remove actual deltas, preserve later advancement an
   }
 });
 test("Race chains unwind C to B to A, no arbitrary target or reused event, re-evolve creates new provenance",async()=>{
-  const c=(await one("insert into races(name) values('Returns final') returning id")).id; await enableRace(c);
+  const c=(await one("insert into races(name,created_by_user_id) values('Returns final',$1) returning id",[god])).id; await enableRace(c);
   const path=(await races.saveRaceEvolution({sourceRaceId:targetRace,destinationRaceId:c,name:'Final',description:'',notes:'',transition:emptyRaceEvolutionTransition()},actor))[0].id;
   const id=await character(),a=await evolve('race',id),b=await evolve('race',id,path);
   assert.equal((await back('race',id)).returning.eventId,b.event.id);
@@ -152,6 +152,25 @@ test("historical Race may be archived and removed from creation lists, remains r
     assert.equal((await rows('select * from campaign_allowed_race where campaign_id=$1 and race_id=$2',[campaignId,sourceRace])).length,0);
   } finally {await pool.query('update races set archived_at=null where id=$1',[sourceRace]); await enableRace(sourceRace);}
 });
+test("a new Evolution destination follows Campaign choices while Return preserves the historical Creature",async()=>{
+  const {saveCreatureSelection}=await import("../src/features/campaigns/campaign-creature-service.ts");
+  const choices=(revision,ids)=>db.transaction(tx=>saveCreatureSelection(tx,campaignId,god,false,{revision,ids}));
+  const id=await character("creature"), current=sourceCreature.id, next=targetCreature.id;
+  const paths=()=>api.readNextEvolutionPaths("creature",id,actor);
+  const stale=command(await prepare("creature",id));
+  await choices(0,[current]);
+  assert.deepEqual(await paths(),[]);
+  assert.deepEqual((await api.readIndividualEvolutionState(id,actor)).paths,[]);
+  await assert.rejects(prepare("creature",id),/unavailable for new use/);
+  await assert.rejects(api.executePersistentEvolution(stale,actor),/unavailable for new use/);
+  await choices(1,[next]);
+  assert.ok((await paths()).some(p=>p.id===creaturePath));
+  await evolve("creature",id);
+  await api.executePersistentEvolutionReturn(backCommand(await back("creature",id)),actor);
+  assert.equal((await one("select creature_id from campaign_creature_npc_profile where character_id=$1",[id])).creature_id,current);
+  await choices(2,[current,next]);
+});
+
 test("Creature Return restores exact historical baseline and prior edits with current HP Adjustment, not changed master",async()=>{
   const id=await character('creature'),p=await one('select * from campaign_creature_npc_profile where character_id=$1',[id]);
   const old=JSON.parse(p.current_snapshot_json); old.attributes[0].value+=7;
@@ -252,8 +271,8 @@ test("saved PC and Race NPC print refresh follows exact Evolution and Return; pr
   const {transformationFixture}=await import('./race-form-transformation-fixture.ts');
   const {emptyFormAccessRequirement}=await import('../src/features/forms/form-access.ts');
   const {getPaperCharacterSheet}=await import('../src/app/characters/paper-character-actions.ts');
-  const skill=(await one("insert into skill(name,classification,tier,primary_attribute,definition) values('Return Form Instinct','standard',1,'DEX','Follow the scent') returning id")).id;
-  const ability=(await one("insert into skill(name,classification,tier,definition) values('Return Form Sense','Special Ability',null,'See through mist') returning id")).id;
+  const skill=(await one("insert into skill(name,classification,tier,primary_attribute,definition,created_by_user_id) values('Return Form Instinct','standard',1,'DEX','Follow the scent',$1) returning id",[god])).id;
+  const ability=(await one("insert into skill(name,classification,tier,definition,created_by_user_id) values('Return Form Sense','Special Ability',null,'See through mist',$1) returning id",[god])).id;
   for(const [raceId,prefix] of [[sourceRace,'Young'],[targetRace,'Ascended']]) {
     const base=await getRace(raceId);
     await saveRace({...base,forms:['Available','Locked','Manual'].map((status,i)=>({...emptyRaceForm(`print-${status.toLowerCase()}`),name:`${prefix} ${status} Form`,description:`${prefix} ${status} reference`,notes:'Form reference only',sortOrder:i,mechanics:wolfFormMechanics(skill,ability),transformation:transformationFixture(),access:status==='Available'?{mode:'unrestricted',requirements:[]}:{mode:'requirements',requirements:[status==='Locked'?{...emptyFormAccessRequirement('required-strength',0,'attribute'),attributeKey:'STR',requiredValue:999}:{...emptyFormAccessRequirement('pact',0),notes:'Confirm the spirit pact'}]}}))});
@@ -303,6 +322,11 @@ test("Creature chain Returns restore each exact stage and companion views use cu
   const id=await character('creature');
   const view=async()=> (await readOwnedCreaturesForActor(owner,player)).individuals.find(row=>row.characterId===id);
   const original=await view(); await evolve('creature',id); const a=await view();assert.equal(a.creatureId,targetCreature.id);assert.equal(a.name,original.name);assert.equal(a.health.damage,original.health.damage);
+  const {saveCreatureSelection,readCreatureSelection}=await import("../src/features/campaigns/campaign-creature-service.ts");
+  const previous=await readCreatureSelection(db,campaignId);
+  assert.ok(!previous.ids.includes(elder.id));
+  await assert.rejects(prepare("creature",id,path),/unavailable for new use/);
+  await db.transaction(tx=>saveCreatureSelection(tx,campaignId,god,false,{revision:previous.revision,ids:[...previous.ids,elder.id]}));
   await evolve('creature',id,path); assert.equal((await view()).creatureId,elder.id);
   await returnNow('creature',id); assert.equal((await view()).creatureId,targetCreature.id);
   await returnNow('creature',id); assert.deepEqual(await view(),original);

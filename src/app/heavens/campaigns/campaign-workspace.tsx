@@ -28,6 +28,7 @@ import {
   type CampaignReferenceData,
 } from "./actions";
 import { CampaignInventorySelector } from "./campaign-inventory-selector";
+import {CampaignCreatures} from "./campaign-creature-selector";
 import { CampaignRaceSelector } from "./campaign-race-selector";
 import { campaignPlayableRaceIds } from "@/features/campaigns/campaign-race-tree";
 
@@ -40,10 +41,12 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 export function CampaignWorkspace({
   initialCampaigns,
   initialCampaignId,
+  initialTab="rules",
   actorId,
 }: {
   initialCampaigns: CampaignAdminSummary[];
   initialCampaignId: number | null;
+  initialTab?: CampaignSettingsTab;
   actorId:string;
 }) {
   const [campaigns, setCampaigns] = useState(initialCampaigns);
@@ -51,7 +54,7 @@ export function CampaignWorkspace({
   const [selectedId, setSelectedId] = useState<number | null>(initialCampaignId);
   const [draft, setDraft] = useState<CampaignAdminDraft | null>(null);
   const [references, setReferences] = useState<CampaignReferenceData | null>(null);
-  const [tab, setTab] = useState<CampaignSettingsTab>("rules");
+  const [tab, setTab] = useState<CampaignSettingsTab>(initialTab);
   const [loading, setLoading] = useState(Boolean(initialCampaignId));
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -78,7 +81,7 @@ export function CampaignWorkspace({
         setDraft(nextDraft);
         setReferences(nextRefs);
         setDirty(false);
-        setTab("rules");
+        setTab(initialTab);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -93,7 +96,7 @@ export function CampaignWorkspace({
     return () => {
       active = false;
     };
-  }, [initialCampaignId]);
+  }, [initialCampaignId,initialTab]);
 
   async function loadCampaign(id: number) {
     await preserveScroll(async () => {
@@ -213,6 +216,11 @@ export function CampaignWorkspace({
         {tab === "skills" ? <CampaignSkillSelector library={references.skillLibrary} allowedSystems={draft.allowedSystems} exclusions={draft.skillExclusions} disabled={saving} onChange={skillExclusions => change({ ...draft, skillExclusions })} /> : null}
         {tab === "rules" ? <Rules draft={draft} onChange={change} /> : null}
         {tab === "rules" ? <CampaignWorldContexts key={`${actorId}:${draft.id}`} actorId={actorId} campaignId={draft.id} owner={selectedSummary?.accessKind === "owner"}/> : null}
+        {tab==="creatures"&&<div className="campaign-section">
+          <CampaignCreatures catalog={draft.creatureSelection?references.creatures:null} campaign={draft.id}
+            selected={draft.creatureSelection?.ids??[]} disabled={saving||Boolean(selectedSummary?.archivedAt)}
+            change={ids=>change({...draft,creatureSelection:{revision:draft.creatureSelection!.revision,ids}})}/>
+        </div>}
         {tab === "races" ? <Races draft={draft} races={references.races} search={raceSearch} onSearch={setRaceSearch} onChange={change} /> : null}
         {tab === "inventory" ? <CampaignInventorySelector key={draft.id} campaignId={draft.id} tags={references.tags} selectedTagIds={draft.inventoryTagIds} selectedItemIds={draft.inventoryItemIds} onSelectedTagIdsChange={(inventoryTagIds) => void preserveScroll(() => change({ ...draft, inventoryTagIds }))} onSelectedItemIdsChange={(inventoryItemIds) => void preserveScroll(() => change({ ...draft, inventoryItemIds }))} /> : null}
       </div></section> : <section className="campaign-editor campaign-empty"><p>CAMPAIGN SETTINGS</p><h2>Select a Campaign to edit, or create a new one.</h2></section>}

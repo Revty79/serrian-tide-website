@@ -1,3 +1,4 @@
+import { assertCampaignCreature } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
 import {bind} from "@/features/tabletop-map/binding";
 import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
@@ -107,6 +108,10 @@ export async function duplicate(tx:Tx,c:Context,a:Extract<Operation,{kind:"dupli
       (campaign_id,session_id,scene_id,encounter_id,character_id,sort_order,prep_notes)
       select campaign_id,session_id,scene_id,${copied.id},character_id,sort_order,prep_notes
       from campaign_session_encounter_participant where encounter_id=${a.encounter} and participant_kind='campaign-character'`);
+    const reserves=await rows<{id:number}>(tx,sql`select distinct (details->>'creature')::int id
+      from tabletop_preparation where session_id=${session} and kind='reinforcement' and details->>'encounter'=${String(a.encounter)}
+      and jsonb_typeof(details->'creature')='number' order by id`);
+    for(const reserve of reserves)await assertCampaignCreature(tx,c.campaign,reserve.id);
     await tx.execute(sql`insert into tabletop_preparation(campaign_id,session_id,scene_id,actor,kind,title,body,instructions,details)
       select campaign_id,session_id,scene_id,${c.user},kind,title,body,instructions,jsonb_set(details,'{encounter}',to_jsonb(${copied.id}::int))
       from tabletop_preparation where session_id=${session} and kind='reinforcement' and details->>'encounter'=${String(a.encounter)}`);

@@ -93,6 +93,40 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
         return int(op.docker("exec", database, "node", "-e", code).stdout)
 
     require(ledger() == 173, "GUIDED_FIXTURE_PREFIX")
+
+    # Seed the owned legacy fixture before its first backup. All schema
+    # changes still go through the actual installed command.
+    def campaign_rows(statement):
+        program = """
+const {Client}=require("pg"), f=require("/owned/info.json");
+(async()=>{
+  const client=new Client({connectionString:f.databaseUrl});
+  await client.connect();
+  try { console.log(JSON.stringify((await client.query(process.argv[1])).rows)); }
+  finally { await client.end(); }
+})()
+"""
+        return json.loads(op.docker("exec", database, "node", "-e", program, statement).stdout)
+
+    original = campaign_rows("""
+        with world_party as (
+          insert into campaign(name,attribute_points,skill_points,max_starting_skill,points_to_unlock_next_tier,
+              max_points_in_skill,starting_credit_amount,currency_system,fate_point_method,created_by_user_id)
+          values ('A5 travelers',10,10,5,1,10,0,'Credits','Rolled','a5-owner') returning id
+        ), animal as (
+          insert into creatures(canonical_id,canonical_name,size,created_by_user_id)
+          values ('A5_OWNED_BEAST','A5 fox','Small','a5-owner') returning id
+        )
+        select world_party.id as campaign_id, animal.id as creature_id from world_party cross join animal
+    """)
+    require(len(original) == 1, "GUIDED_CREATURE_FIXTURE")
+    check_choices = """
+        select s.campaign_id, x.creature_id from campaign_creature_selection s
+        join campaign_creature x using (campaign_id)
+        join campaign a on a.id=s.campaign_id join creatures c on c.id=x.creature_id
+        where s.revision=1 and a.name='A5 travelers' and c.canonical_id='A5_OWNED_BEAST'
+          and c.created_by_user_id='a5-owner' and a.created_by_user_id='a5-owner'
+    """
     code, text, _ = invoke(entry, arguments, "guided-decline-maintenance", "n")
     require(code == 0 and op.inspect(previous["Id"])["State"]["Running"] and ledger() == 173, "GUIDED_FIRST_DECLINE_CHANGED_SOURCE")
     code, text, _ = invoke(entry, arguments, "guided-decline-sql", ["y", "n"])
@@ -117,6 +151,7 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     candidate = registry.identity(op, digest)
     require(current["Image"] == candidate and current["State"]["Running"] and current["HostConfig"]["RestartPolicy"]["Name"] == "unless-stopped" and op.http_health(current["Id"], 3003), "GUIDED_NEW_APPLICATION_HEALTH")
     require(env_file.read_bytes() == original_env and not op.inspect(previous["Id"])["State"]["Running"], "GUIDED_SOURCE_CONFIG_OR_OLD_CHANGED")
+    require(campaign_rows(check_choices) == original, "GUIDED_CAMPAIGN_CREATURE_MISSING")
     require(json.load(client.open("http://127.0.0.1:3003/api/auth/get-session", timeout=20))["session"]["id"] == session, "GUIDED_ORIGINAL_SESSION_CHANGED")
     require(any(world["id"] == info["world"] for world in json.load(client.open("http://127.0.0.1:3003/api/worlds", timeout=20))["worlds"]), "GUIDED_ORIGINAL_WORLD_LOST")
     db_code = "const{Client}=require('pg'),f=require('/owned/info.json');(async()=>{const c=new Client({connectionString:f.databaseUrl});await c.connect();console.log(JSON.stringify((await c.query('select asset_id,version,columns,rows,images from atlas_pixel_bundled_artwork order by asset_id,version')).rows));await c.end();})()"
@@ -169,4 +204,6 @@ def run(op, repo, task, registry, env_file, owned_ids, entry, arguments, invoke,
     code, text, _ = invoke(entry, arguments, "guided-repeat")
     require(code == 0 and "Already deployed and healthy" in text and op.inspect("serriantide")["Id"] == current["Id"], "GUIDED_REPEAT_CHANGED_WEBSITE")
     require(json.loads(op.docker("exec", database, "node", "-e", db_code).stdout) == shipped, "GUIDED_BUNDLED_STARTER_REPEAT")
+    require(campaign_rows(check_choices) == original, "GUIDED_CAMPAIGN_CREATURE_REPEAT")
+    print("PASS PREBUILT original Campaign and Creature IDs selected after guided migration, recovery and unchanged repeat", flush=True)
     print("PASS PREBUILT installed guided 173-to-196, separate approvals, signed paired restoration/ordinary offline Next.js, committed frontend death/orphan recovery, interrupted created candidate retained, failed new startup/incompatible old retained, accepted writes preserved by fresh current-schema no-SQL rehearsal, original authenticated session/World and unchanged repeat", flush=True)

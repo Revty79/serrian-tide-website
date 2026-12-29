@@ -9,7 +9,7 @@ import { CampaignWorkspace } from "./campaign-workspace";
 export default async function CampaignsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ campaign?: string }>;
+  searchParams: Promise<{ campaign?: string; section?: string }>;
 }) {
   const access=await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
   const query = await searchParams;
@@ -24,6 +24,7 @@ export default async function CampaignsPage({
       actorId={access.session.user.id}
       initialCampaigns={campaigns}
       initialCampaignId={initialCampaignId}
+      initialTab={query.section==="creatures"?"creatures":"rules"}
     />
   );
 }

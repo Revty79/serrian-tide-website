@@ -92,7 +92,7 @@ async function mutateEncounter<T>(
 }
 
 export async function getEncounterCreatureCatalog(encounterId: number): Promise<CreatureCatalogEntry[]> {
-  return mutateEncounter(encounterId, (tx, _context, actorUserId) => listCreatureCatalogInTransaction(tx, actorUserId), null);
+  return mutateEncounter(encounterId, (tx, context, actorUserId) => listCreatureCatalogInTransaction(tx, actorUserId, context.campaignId), null);
 }
 
 export async function spawnEncounterCreatures(

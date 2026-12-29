@@ -1,3 +1,4 @@
+import { campaignCreatureWhere } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
 
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -5,6 +6,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { campaign, campaignDerivedCurrency, campaignPlayer } from "@/db/campaign-schema";
 import { user } from "@/db/auth-schema";
+import { creature } from "@/db/creature-schema";
 import { item, itemCreatureGrant } from "@/db/item-schema";
 import { campaignCharacter, campaignCreatureNpcProfile } from "@/db/realm-schema";
 import { shop, shopOffering, shopStaffAssignment } from "@/db/shop-schema";
@@ -357,8 +359,12 @@ async function readPublicShop(
     .innerJoin(campaignCreatureNpcProfile, eq(campaignCreatureNpcProfile.characterId, campaignCharacter.id))
     .where(and(eq(shopResaleCreature.shopId, context.shopId), eq(shopResaleCreature.campaignId, context.campaignId), eq(shopResaleCreature.status, "in-stock"), isNull(campaignCharacter.ownerCharacterId), isNull(campaignCharacter.archivedAt)))
     .orderBy(asc(shopResaleCreature.id));
+  const grants = offerings.flatMap(row => row.grantedCreatureId && row.fulfillmentKind !== "service-narrative" ? [row.grantedCreatureId] : []);
+  const available = new Set(grants.length ? (await tx.select({ id: creature.id }).from(creature)
+    .where(and(inArray(creature.id, grants), await campaignCreatureWhere(tx, context.campaignId)))).map(row => row.id) : []);
   const displayOfferings = offerings.flatMap(entry => [
-    { ...entry, resaleCreatureId: null as number | null, creatureCharacterId: null as number | null },
+    ...(!entry.grantedCreatureId || entry.fulfillmentKind === "service-narrative" || available.has(entry.grantedCreatureId)
+      ? [{ ...entry, resaleCreatureId: null as number | null, creatureCharacterId: null as number | null }] : []),
     ...exactStock.filter(stock => stock.itemId === entry.itemId && stock.creatureId === entry.grantedCreatureId && entry.fulfillmentKind !== "service-narrative").map(stock => ({ ...entry, name: `${stock.name} (#${stock.characterId}) | ${entry.name}`, resaleCreatureId: stock.resaleCreatureId, creatureCharacterId: stock.characterId, unlimitedStock: false, limitedQuantity: 1 })),
   ]);
   return {

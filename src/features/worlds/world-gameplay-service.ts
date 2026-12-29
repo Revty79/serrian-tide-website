@@ -1,3 +1,4 @@
+import { campaignCreatureWhere } from "@/features/campaigns/campaign-creature-service";
 import "server-only";
 import {randomUUID} from "node:crypto";
 import {and,eq,sql} from "drizzle-orm";
@@ -38,7 +39,7 @@ export async function gameplayCandidates(userId:string,worldId:string,input:unkn
 export async function gameplayNpcChoices(userId:string,worldId:string,input:unknown){
  const q=z.object({kind:z.enum(["race","creature","existing"]),search:z.string().max(160).default(""),offset:z.number().int().min(0).max(100000).default(0)}).strict().parse(input);
  return db.transaction(async tx=>{const context=await gameplayContext(tx,userId,worldId),pattern=q.search.replace(/[\\%_]/g,"\\$&")+"%";
- const root=q.kind==="race"?sql`select r.id,r.name from campaign_race c join races r on r.id=c.race_id where c.campaign_id=${context.campaignId} and r.archived_at is null`:q.kind==="existing"?sql`select id,name from campaign_character where campaign_id=${context.campaignId} and is_npc and archived_at is null`:sql`select ${creature.id} id,${creature.canonicalName} name from ${creature} where ${creature.archivedAt} is null and ${catalogVisibilityPredicate(creature,userId,"canon-and-mine")}`;
+ const root=q.kind==="race"?sql`select r.id,r.name from campaign_race c join races r on r.id=c.race_id where c.campaign_id=${context.campaignId} and r.archived_at is null`:q.kind==="existing"?sql`select id,name from campaign_character where campaign_id=${context.campaignId} and is_npc and archived_at is null`:sql`select ${creature.id} id,${creature.canonicalName} name from ${creature} where ${await campaignCreatureWhere(tx,context.campaignId)} and ${catalogVisibilityPredicate(creature,userId,"canon-and-mine")}`;
  const rows=(await tx.execute<{id:number;name:string}>(sql`select * from (${root}) choices where name ilike ${pattern} escape chr(92) order by name,id limit 51 offset ${q.offset}`)).rows;return{kind:q.kind,choices:rows.slice(0,50),hasMore:rows.length>50};});
 }
 type Context=Awaited<ReturnType<typeof gameplayContext>>;
@@ -72,7 +73,7 @@ async function gameplayPlan(tx:WorldTransaction,userId:string,worldId:string,con
    }
    else{const input=command.create!,dependency=await checkWorldUsageDependencies(tx,userId,context.campaignId,[{kind:input.origin,id:input.sourceId}]);catalogVersions.push(...dependency);if(dependency.some(d=>d.problem))issues.push(`${r.name}: the selected mechanical origin is unavailable or restricted.`);
     if(input.origin==="race"){if(!(await tx.execute(sql`select c.race_id from campaign_race c join races r on r.id=c.race_id where c.campaign_id=${context.campaignId} and c.race_id=${input.sourceId} and r.archived_at is null`)).rows.length)issues.push(`${r.name}: assign an active Race to the Campaign before NPC creation.`);try{await assertCampaignRaceGrantsInTransaction(tx,context.campaignId,input.sourceId);}catch{issues.push(`${r.name}: this Race has unavailable required Campaign catalog grants. Review them through the existing Campaign catalog.`);}}
-    else{try{await assertNewCatalogReferences(tx,await currentWorldUsageActor(tx,userId),"creature",[input.sourceId]);if(!(await tx.execute(sql`select ${creature.id} from ${creature} where ${creature.id}=${input.sourceId} and ${creature.archivedAt} is null`)).rows.length)issues.push(`${r.name}: choose an active Creature origin.`);}catch{issues.push(`${r.name}: this Creature origin is not available for new NPC construction under the existing catalog policy.`);}}
+    else{try{await assertNewCatalogReferences(tx,await currentWorldUsageActor(tx,userId),"creature",[input.sourceId]);if(!(await tx.execute(sql`select ${creature.id} from ${creature} where ${creature.id}=${input.sourceId} and ${await campaignCreatureWhere(tx,context.campaignId)}`)).rows.length)issues.push(`${r.name}: choose an active Creature origin.`);}catch{issues.push(`${r.name}: this Creature origin is not available for new NPC construction under the existing catalog policy.`);}}
    }
   }
  }catch(e){issues.push(`${r.name}: ${e instanceof Error?e.message:"This representation needs review."} Keep the complete World definition and provide an explicit gameplay representation.`);}}

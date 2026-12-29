@@ -1,3 +1,4 @@
+import { assertCampaignCreature } from "@/features/campaigns/campaign-creature-service";
 import { readCreatureFormsInTransaction } from "./creature-form-service";
 import { normalizeCreatureAttackAuthoring, normalizeCreatureAbilityAuthoring } from "./creature-authoring";
 import "server-only";
@@ -378,6 +379,7 @@ export async function createCreatureNpcInTransaction(
     startingCredits: campaign.startingCreditAmount,
   }).from(campaign).where(eq(campaign.id, input.campaignId)).limit(1).for("update");
   if (!campaignRow) throw new Error("Campaign not found.");
+  await assertCampaignCreature(tx, input.campaignId, input.creatureId);
   const name = input.name.trim();
   if (!name) throw new Error("Creature NPC name is required.");
   const snapshot = normalizeCreatureNpcSnapshot(input.snapshot, 0);

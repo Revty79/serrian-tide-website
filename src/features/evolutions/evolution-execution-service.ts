@@ -1,3 +1,4 @@
+import { assertCampaignCreature, campaignCreatureWhere, unavailable } from "@/features/campaigns/campaign-creature-service";
 import { readRaceFormsInTransaction } from "@/features/races/race-form-service";
 import { readRaceNaturalAttacksInTransaction } from "@/features/races/race-natural-attack-service";
 import { readRaceNaturalProtectionInTransaction } from "@/features/races/race-natural-protection-service";
@@ -130,6 +131,9 @@ async function readPreparation(tx: Tx, kind: EvolutionOwner, characterId: number
     raceTransition = { authored, before: beforeMechanics, after, appliedAdjustments: appliedRaceEvolutionAdjustments(beforeMechanics, after) };
     afterHealth = resolveActiveHealthView(resolveRaceHealthAnatomy(after.attributes.find(row => row.attributeKey === "CON")!.value, after.hpMultiplierSteps, destination.anatomy), before.state);
   } else {
+    const [allowed] = await tx.select({ id: creature.id }).from(creature)
+      .where(and(eq(creature.id, destinationId), await campaignCreatureWhere(tx, character.campaignId)));
+    if (!allowed) throw new Error(unavailable);
     const roots = await tx.select().from(creature).where(inArray(creature.id, [sourceId, destinationId]));
     const source = roots.find(row => row.id === sourceId), destination = roots.find(row => row.id === destinationId);
     if (!source || !destination || source.archivedAt || destination.archivedAt) throw new Error("The exact source and destination must both be active.");
@@ -189,7 +193,7 @@ export async function readEvolutionHistory(characterId: number, actor: SharedLib
 export async function readNextEvolutionPaths(kind: EvolutionOwner, characterId: number, actor: SharedLibraryActor) {
   validateSubject(kind, characterId);
   return db.transaction(async tx => {
-    await authorize(tx, characterId, actor);
+    const {character} = await authorize(tx, characterId, actor);
     if (kind === "race") {
       const [profile] = await tx.select().from(campaignCharacterProfile).where(eq(campaignCharacterProfile.characterId, characterId));
       if (!profile?.raceId) return [];
@@ -197,7 +201,10 @@ export async function readNextEvolutionPaths(kind: EvolutionOwner, characterId: 
     }
     const [profile] = await tx.select().from(campaignCreatureNpcProfile).where(eq(campaignCreatureNpcProfile.characterId, characterId));
     if (!profile) return [];
-    return tx.select({ id: creatureEvolutionPath.id, name: creatureEvolutionPath.name }).from(creatureEvolutionPath).where(eq(creatureEvolutionPath.sourceCreatureId, profile.creatureId)).orderBy(asc(creatureEvolutionPath.sortOrder), asc(creatureEvolutionPath.id));
+    return tx.select({ id: creatureEvolutionPath.id, name: creatureEvolutionPath.name }).from(creatureEvolutionPath)
+      .innerJoin(creature, eq(creature.id, creatureEvolutionPath.destinationCreatureId))
+      .where(and(eq(creatureEvolutionPath.sourceCreatureId, profile.creatureId), await campaignCreatureWhere(tx, character.campaignId)))
+      .orderBy(asc(creatureEvolutionPath.sortOrder), asc(creatureEvolutionPath.id));
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
@@ -215,6 +222,7 @@ export async function executePersistentEvolution(input: EvolutionExecutionInput,
       const pathTable = input.kind === "race" ? raceEvolutionPath : creatureEvolutionPath;
       await tx.select({ id: pathTable.id }).from(pathTable).where(eq(pathTable.id, input.pathId)).for("update", { noWait: true });
       const { preview, snapshots, authorized } = await readPreparation(tx, input.kind, input.characterId, input.pathId, actor);
+      if (input.kind === "creature") await assertCampaignCreature(tx, preview.campaignId, preview.destinationId);
       if (input.kind === "race") await tx.select({ id: race.id }).from(race).where(inArray(race.id, [preview.sourceId, preview.destinationId])).orderBy(asc(race.id)).for("no key update", { noWait: true });
       else await tx.select({ id: creature.id }).from(creature).where(inArray(creature.id, [preview.sourceId, preview.destinationId])).orderBy(asc(creature.id)).for("no key update", { noWait: true });
       if (preview.pathVersion !== input.expectedVersion) throw new Error("The Evolution path changed. Review its current revision before executing.");
@@ -342,9 +350,15 @@ export async function readIndividualEvolutionState(characterId: number, actor: S
     const { blockers } = boundary;
     if (access.character.archivedAt || access.campaign.archivedAt) blockers.push("Restore the individual and Campaign before Evolution or Return.");
     const history = (await individualEvents(tx, kind, characterId)).map(row => historyEntry(kind, row));
+    let paths = current.id === null ? [] : await readEvolutionPathReferencesInTransaction(tx, kind, current.id);
+    if (kind === "creature" && paths.length) {
+      const allowed = new Set((await tx.select({ id: creature.id }).from(creature)
+        .where(and(inArray(creature.id, paths.map(p => p.destinationId)), await campaignCreatureWhere(tx, access.character.campaignId)))).map(c => c.id));
+      paths = paths.filter(p => allowed.has(p.destinationId));
+    }
     return { kind, characterId, individualName: access.character.name, currentId: current.id, currentName: current.name,
       currentArchived: !!current.archivedAt, blockers, encounterContexts: boundary.contexts,
-      paths: current.id === null ? [] : await readEvolutionPathReferencesInTransaction(tx, kind, current.id),
+      paths,
       returnCandidate: candidate ? { eventId: candidate.id, priorId: "sourceRaceId" in candidate ? candidate.sourceRaceId : candidate.sourceCreatureId,
         priorName: candidate.evidence.sourceName, executedAt: candidate.executedAt.toISOString(), available: blockers.length === 0 } : null,
       returnStatus: candidate ? "Review the most recent unreversed Evolution from this current definition." : "No prior Evolution state is available to return to.", history };

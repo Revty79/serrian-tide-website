@@ -169,7 +169,14 @@ test("sale and exact repurchase preserve identity, injuries, conditions, snapsho
   const custody = await one("select * from shop_resale_creature where creature_character_id=$1 and status='in-stock'",[characterId]);
   await assert.rejects(transfer(characterId,ownerB),/resale stock/);
   await assert.rejects(items.saveItem({...await items.getItem(listingId),creatureGrant:null}),/resale stock/);
+  const {saveCreatureSelection}=await import("../src/features/campaigns/campaign-creature-service.ts");
+  const choices=(revision,ids)=>db.transaction(tx=>saveCreatureSelection(tx,campaignId,god,false,{revision,ids}));
+  await choices(0,[]);
+  const shop=await db.transaction(tx=>visits.readPlayerShopVisitInTransaction(tx,ownerB,player));
+  assert.deepEqual(shop.shop.offerings.filter(item=>item.id===offeringId).map(row=>row.resaleCreatureId),[custody.id]);
+  await assert.rejects(purchase([await quote(1)],key(),ownerB),/unavailable for new use/);
   const bought = await purchase([await quote(1,custody.id)],key(),ownerB);
+  await choices(1,[source.id]);
   assert.deepEqual(await receiptIds(bought.transactionId),[characterId]); assert.equal((await root(characterId)).owner_character_id,ownerB);
   assert.equal((await root(characterId)).name,"Storm"); assert.deepEqual(await state(characterId),before);
   assert.deepEqual(await receiptIds(sold.transactionId),[characterId]);
@@ -382,16 +389,24 @@ test("companion anatomy, authored conditions/modifiers, and rollback all reuse c
   assert.equal((await health.getActiveHealth(characterId)).tracks.find(row=>row.key===poolKey).damage,6);
 });
 
-test("companion sheet actions reject active encounters and archived individuals without extending G.O.D. or charge rules",async()=>{
+test("companion sheet actions distinguish noncombat, active combat and archived individuals without extending G.O.D. or charge rules",async()=>{
   const {characterId}=await create();const id=await personalItem("Guard remedy",{effects:[{kind:"health.heal",amount:2,scope:"full-body"}]});
   await pool.query("insert into campaign_character_item(character_id,item_id,quantity,unit_cost_credits) values($1,$2,2,3)",[ownerA,id]);
   const command=await equipmentCommand(characterId,id,null,"to-creature","inactive");
-  const encounter=(await one("insert into campaign_session_encounter(scene_id,session_id,campaign_id,sequence_number,title,status,started_at) values($1,$2,$3,1,'Existing encounter guard','active',now()) returning id",[sceneId,sessionId,campaignId])).id;
-  await pool.query("insert into campaign_session_encounter_participant(encounter_id,scene_id,session_id,campaign_id,character_id) values($1,$2,$3,$4,$5)",[encounter,sceneId,sessionId,campaignId,characterId]);
+  // Keep the owner in the market. Only the companion is in the separate
+  // scene, so this exercises the target fence independently of the source.
+  const targetScene=(await one("insert into campaign_session_scene(session_id,campaign_id,title,sequence_number,status,started_at) values($1,$2,'Creature guard',2,'active',now()) returning id",[sessionId,campaignId])).id;
+  const encounter=(await one("insert into campaign_session_encounter(scene_id,session_id,campaign_id,sequence_number,title,encounter_type,status,started_at) values($1,$2,$3,1,'Existing encounter guard','other','active',now()) returning id",[targetScene,sessionId,campaignId])).id;
+  await pool.query("insert into campaign_session_encounter_participant(encounter_id,scene_id,session_id,campaign_id,character_id) values($1,$2,$3,$4,$5)",[encounter,targetScene,sessionId,campaignId,characterId]);
   const request=requestFor(id,characterId), before=await state(characterId);
-  await assert.rejects(previewItem(request),/outside active encounters/);await assert.rejects(executePlayerItem(request),/outside active encounters/);
+  assert.equal((await previewItem(request)).plan.ready,true);
+  await pool.query("update campaign_session_encounter set encounter_type='combat' where id=$1",[encounter]);
+  const {combatComingSoonMessage}=await import("../src/features/convergence/retirement.ts");
+  await assert.rejects(previewItem(request),/outside active encounters/);
+  await assert.rejects(executePlayerItem(request),{message:combatComingSoonMessage});
+  await assert.rejects(itemUse.executeCharacterItemUse(request),{message:combatComingSoonMessage});
   assert.equal((await previewItem(requestFor(id,null))).targetOptions.some(row=>row.characterId===characterId),false);
-  await assert.rejects(equipment.changeCompanionEquipmentForActor(command,player),/active combat/);
+  await assert.rejects(equipment.changeCompanionEquipmentForActor(command,player),{message:combatComingSoonMessage});
   assert.equal((await itemUse.prepareCharacterItemUse(request)).plan.ready,true);
   assert.deepEqual(await state(characterId),before);
   await pool.query("update campaign_session_encounter set status='completed',completed_at=now() where id=$1",[encounter]);

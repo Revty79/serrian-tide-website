@@ -61,6 +61,7 @@ import {
   campaignRace,
 } from "@/db/realm-schema";
 import { shop, shopOffering } from "@/db/shop-schema";
+import {readCreatureSelection,saveCreatureSelection,creatureSummary,type CreatureSelection,type CreatureCatalog} from "@/features/campaigns/campaign-creature-service";
 import { requireGodOrAdminAccessContext } from "@/lib/server-access";
 
 export type CampaignAdminSummary = CampaignAccessDesignation & {
@@ -101,6 +102,7 @@ export type CampaignAdminDraft = {
     description: string;
     creditsPerUnit: number;
   }>;
+  creatureSelection: CreatureSelection|null;
   campaignRaceIds: number[];
   allowedRaceIds: number[];
   inventoryTagIds: number[];
@@ -109,6 +111,7 @@ export type CampaignAdminDraft = {
 
 export type CampaignReferenceData = {
   skillLibrary: RecursiveSkillLibrary;
+  creatures: CreatureCatalog|null;
   races: CampaignRaceEntry[];
   tags: Array<{ id: number; name: string; tagGroup: string; description: string }>;
 };
@@ -255,6 +258,7 @@ export async function getCampaignAdmin(campaignId: number): Promise<CampaignAdmi
       },
     ),
     derivedCurrencies: currencies.map(({ id, name, description, creditsPerUnit }) => ({ id, name, description, creditsPerUnit })),
+    creatureSelection:await readCreatureSelection(db,campaignId),
     campaignRaceIds: campaignRaceRows.map(({ raceId }) => raceId),
     allowedRaceIds: playableRaceRows.map(({ raceId }) => raceId),
     inventoryTagIds: inventorySelection.tagIds,
@@ -269,7 +273,19 @@ async function campaignDiscoveryCreator(campaignId: number) {
 }
 
 export async function getCampaignReferenceData(campaignId: number): Promise<CampaignReferenceData> {
-  return loadCampaignCatalogReferences(await campaignDiscoveryCreator(campaignId), campaignId);
+  const {session}=await requireGodOrAdminAccessContext();
+  return loadCampaignCatalogReferences(await campaignDiscoveryCreator(campaignId), campaignId, session.user.id);
+}
+
+export async function previewCampaignCreature(campaignId:number|null,id:number){
+  const {session}=await requireGodOrAdminAccessContext();
+  const creator=campaignId===null?session.user.id:await campaignDiscoveryCreator(campaignId);
+  return creatureSummary(creator,requirePositiveIdForPreview(id));
+}
+
+function requirePositiveIdForPreview(id:number){
+  if(!Number.isSafeInteger(id)||id<1)throw new Error("Choose a Creature.");
+  return id;
 }
 
 export async function getCampaignCreationReferenceData(): Promise<CampaignReferenceData> {
@@ -349,6 +365,7 @@ export async function saveCampaignAdmin(input: CampaignAdminDraft): Promise<Camp
   if (validTags.length !== inventorySelection.tagIds.length) throw new Error("An Inventory Tag is no longer available.");
 
   await db.transaction(async (tx) => {
+    await saveCreatureSelection(tx,input.id,session.user.id,roles.includes("admin"),input.creatureSelection);
     const existingCampaignRaceRows = await tx.select({ id: campaignRace.raceId })
       .from(campaignRace)
       .where(eq(campaignRace.campaignId, input.id));

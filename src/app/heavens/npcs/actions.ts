@@ -1,4 +1,5 @@
 "use server";
+import { campaignCreatureWhere, unavailable } from "@/features/campaigns/campaign-creature-service";
 import {createNpcDefinitionInTransaction} from "@/features/campaigns/definition-constructor-service";
 import { catalogVisibilityPredicate } from "@/features/catalog-visibility/catalog-query";
 import { emptyCreatureAttackAuthoring } from "@/features/creatures/creature-authoring";
@@ -328,9 +329,9 @@ export async function createCreatureNpc(
   }).from(creature).where(and(
     eq(creature.id, creatureId),
     catalogVisibilityPredicate(creature, manager.actorUserId, "canon-and-mine"),
-    isNull(creature.archivedAt),
+    await campaignCreatureWhere(db, campaignId),
   )).limit(1);
-  if (!source) throw new Error("The selected master Creature is archived or no longer exists.");
+  if (!source) throw new Error(unavailable);
   const created = await createNpc({
     campaignId,
     origin: "creature",
@@ -364,7 +365,7 @@ export async function listNpcOrigins(campaignId: number): Promise<NpcOriginOptio
     family: creature.family,
     creatureType: creature.creatureType,
   }).from(creature)
-    .where(and(isNull(creature.archivedAt), catalogVisibilityPredicate(creature, manager.actorUserId, "canon-and-mine")))
+    .where(and(await campaignCreatureWhere(db, campaignId), catalogVisibilityPredicate(creature, manager.actorUserId, "canon-and-mine")))
     .orderBy(asc(creature.canonicalName), asc(creature.id));
   return [
     ...raceRows.map((entry) => ({

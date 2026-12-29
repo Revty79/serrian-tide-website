@@ -12,6 +12,7 @@ import { getCampaignControlHref } from "@/features/campaigns/campaign-workflow";
 
 import type { CampaignReferenceData } from "../actions";
 import { CampaignInventorySelector } from "../campaign-inventory-selector";
+import {CampaignCreatures} from "../campaign-creature-selector";
 import { CampaignRaceSelector } from "../campaign-race-selector";
 import { createCampaign } from "./actions";
 import { CampaignWorldInitializer } from "@/features/worlds/campaign-world-initializer";
@@ -64,6 +65,7 @@ export function CampaignCreateForm({
   const [skillExclusions, setSkillExclusions] = useState<CampaignSkillExclusion[]>([]);
   const [worldReady, setWorldReady] = useState(true);
   const [allowedSystems, setAllowedSystems] = useState<CampaignSystem[]>([]);
+  const [creatures,setCreatures]=useState(()=>references.creatures?.records.filter(c=>!c.archived).map(c=>c.id)??[]);
   const [raceSearch, setRaceSearch] = useState("");
   const [campaignRaceIds, setCampaignRaceIds] = useState<number[]>([]);
   const [allowedRaceIds, setAllowedRaceIds] = useState<number[]>([]);
@@ -298,6 +300,11 @@ export function CampaignCreateForm({
             }}
           />
         </div>
+      </section>
+
+      <section className="campaign-section st-card">
+        {references.creatures&&<input type="hidden" name="campaignCreatureIds" value={JSON.stringify(creatures)}/>}
+        <CampaignCreatures catalog={references.creatures} selected={creatures} campaign={null} change={setCreatures}/>
       </section>
 
       {/* CAMPAIGN RULES */}
