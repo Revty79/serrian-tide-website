@@ -145,6 +145,12 @@
       "tag": "0191_directional_sprite_artwork",
       "when": 1796597652781,
       "sha256": "9da862acbc10256f63c1d116aabe538f5a567e752e6ab8b533e9045e9107277d"
+    },
+    {
+      "idx": 192,
+      "tag": "0192_tabletop_preparation",
+      "when": 1798517634931,
+      "sha256": "fda1847b037608a3a6883707e02763fe0aa3bf52b12cf3e7809197182c24690a"
     }
   ]
 }
