@@ -51,12 +51,12 @@ export function CampaignPlayerPanel({
       const player = refreshed.candidates.find((candidate) => candidate.userId === userId);
       setFeedback({
         kind: "success",
-        message: `${player?.username ?? "Player"} was added. Campaign Player and Character controls are ready.`,
+        message: `${player?.username ?? "Player"} was invited. Membership begins after acceptance in Convergence.`,
       });
     } catch (error) {
       setFeedback({
         kind: "error",
-        message: error instanceof Error ? error.message : "The Player could not be added.",
+        message: error instanceof Error ? error.message : "The invitation could not be sent.",
       });
     } finally {
       setAddingUserId(null);
@@ -88,7 +88,7 @@ export function CampaignPlayerPanel({
           <header className="flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs uppercase tracking-[0.14em] text-purple-200">Campaign Membership</p>
-              <h3 className="font-sans mt-1 text-2xl text-slate-100">Add Player</h3>
+              <h3 className="font-sans mt-1 text-2xl text-slate-100">Invite a Player</h3>
               <span className="mt-1 block text-sm text-slate-300">
                 Registered accounts with Player permission are eligible, including multi-role G.O.D.s and Admins.
               </span>
@@ -163,7 +163,7 @@ export function CampaignPlayerPanel({
                       onClick={() => void addPlayer(candidate.userId)}
                       className="rounded-full border border-amber-300/35 bg-amber-300/10 px-4 py-2 text-xs text-amber-100 disabled:opacity-40"
                     >
-                      {addingUserId === candidate.userId ? "Adding…" : "Add"}
+                      {addingUserId === candidate.userId ? "Inviting…" : "Invite"}
                     </button>
                   )}
                 </article>

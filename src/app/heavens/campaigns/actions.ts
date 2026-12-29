@@ -49,6 +49,8 @@ import { getEffectiveCampaignSystems } from "@/features/campaigns/campaign-syste
 import { reconcileCharacterDerivedAbilityPassivesInTransaction } from "@/features/derived-abilities/character-derived-ability-service";
 import { publishLiveSessionRevocationInTransaction } from "@/features/authorization/live-session-revocation";
 import { synchronizeCampaignGeneralChatRoomInTransaction } from "@/features/chat/chat-service";
+import { invite } from "@/features/tabletop-session/membership";
+import { authorize } from "@/features/tabletop-session/authority";
 import { publishChatDirectoryInvalidationInTransaction } from "@/features/chat/chat-live-events";
 import {
   campaignAllowedRace,
@@ -516,16 +518,10 @@ export async function saveCampaignAdmin(input: CampaignAdminDraft): Promise<Camp
 }
 
 export async function addCampaignPlayer(campaignId: number, userId: string) {
-  await requireOwner(campaignId);
-  const [[targetUser], [playerRole]] = await Promise.all([
-    db.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1),
-    db.select({ userId: userRole.userId }).from(userRole).where(and(eq(userRole.userId, userId), eq(userRole.role, "player"))).limit(1),
-  ]);
-  if (!targetUser) throw new Error("That registered account no longer exists.");
-  if (!playerRole) throw new Error("That account does not have Player permission.");
-  await db.transaction(async (tx) => {
-    await tx.insert(campaignPlayer).values({ campaignId, userId, isNpcController: false }).onConflictDoUpdate({ target: [campaignPlayer.campaignId, campaignPlayer.userId], set: { isNpcController: false } });
-    await publishChatDirectoryInvalidationInTransaction(tx);
+  const session = await requireOwner(campaignId);
+  await db.transaction(async tx => {
+    const owner = await authorize(tx, {campaign: campaignId,user:session.user.id},"owner",true);
+    await invite(tx,owner,{id:userId});
   });
   revalidatePath("/heavens/campaigns");
   revalidatePath("/heavens");

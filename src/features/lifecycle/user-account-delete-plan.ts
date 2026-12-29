@@ -18,6 +18,13 @@ export type UserAccountForeignKeyPlanEntry = {
  * database FK would otherwise cascade or set itself to null.
  */
 export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
+  { tableName: "campaign_invitation", columnName: "actor", constraintName: "campaign_invitation_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "campaign invitation actor" },
+  { tableName: "campaign_invitation", columnName: "recipient", constraintName: "campaign_invitation_recipient_user_id_fk", onDelete: "cascade", disposition: "block", label: "campaign invitation recipient" },
+  { tableName: "session_chat_message", columnName: "actor", constraintName: "session_chat_message_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "session chat message actor" },
+  { tableName: "tabletop_award_supplement", columnName: "actor", constraintName: "tabletop_award_supplement_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop award supplement actor" },
+  { tableName: "tabletop_moment", columnName: "actor", constraintName: "tabletop_moment_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop moment actor" },
+  { tableName: "tabletop_preparation", columnName: "actor", constraintName: "tabletop_preparation_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop preparation actor" },
+  { tableName: "tabletop_receipt", columnName: "actor", constraintName: "tabletop_receipt_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop receipt actor" },
   { tableName: "artwork_collection", columnName: "owner_id", constraintName: "artwork_collection_owner_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Artwork collection ownership" },
   { tableName: "artwork_collection_version", columnName: "author_id", constraintName: "artwork_collection_version_author_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Immutable artwork version authorship" },
   { tableName: "artwork_grant", columnName: "recipient_id", constraintName: "artwork_grant_recipient_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Retained artwork recipient entitlement" },
@@ -199,4 +206,4 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 179;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 186;

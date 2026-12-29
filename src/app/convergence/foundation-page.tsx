@@ -1,3 +1,6 @@
+import { Inbox } from "@/features/tabletop-session/welcome";
+import { invitations } from "@/features/tabletop-session/membership";
+import { db } from "@/db";
 import Link from "next/link";
 import { CardPanel, NavigationCard } from "@/components/cards";
 import { ContextSelectForm } from "@/components/context-select-form";
@@ -10,6 +13,7 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
   const data = await convergenceFoundation(mode, query);
   const title = mode === "player" ? "I'm Here to Play" : workspace === "prepare" ? "Prepare" : workspace === "run-active" ? "Run Active" : "I'm Here as G.O.D.";
   const action = mode === "player" ? "/convergence/play" : workspace ? `/convergence/god/${workspace}` : "/convergence/god";
+  const inbox=data.roles.includes("player")?await db.transaction(tx=>invitations(tx,data.session.user.id)):[];
   return <main className={styles.page}>
     <header className={styles.header}><p className={styles.eyebrow}>Convergence · {mode === "god" ? "G.O.D." : "Player"}</p><h1>{title}</h1></header>
     {!data.eligible ? <CardPanel className={styles.section}><h2>{mode === "god" ? "G.O.D. access is not assigned" : "Player access is not assigned"}</h2><p>This account does not currently have the {mode === "god" ? "G.O.D." : "Player"} role. Choosing this entry does not grant it. Your existing account and Campaign permissions remain in effect.</p>{mode === "god" && data.roles.includes("admin") ? <p>Administrator tools remain available in Heavens. Administrator access alone does not make this account a Campaign-owning G.O.D.</p> : null}</CardPanel> : <>
@@ -29,11 +33,16 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
       </CardPanel> : null}
       {mode === "god" ? <div className={styles.choices}>
         <NavigationCard href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)} title="Prepare" subtitle="Campaign Preparation" description="Prepare existing Campaign Sessions, Scenes, Encounters and participants." />
+        {data.selectedCampaign && <>
+          <NavigationCard href={convergenceGodHref("prepare",data.selectedCampaign.id)+"&quick=1"} title="Quick Start" subtitle="Improvise" description="Review a new mapless Session with a few friends or start alone."/>
+          <NavigationCard href={convergenceGodHref("prepare",data.selectedCampaign.id)+"&workspace=chronicle"} title="Campaign Chronicle" subtitle="History" description="Review Sessions, annotate events and check awards."/>
+        </>}
         <NavigationCard href={convergenceGodHref("run-active", data.selectedCampaign?.id ?? null)} title="Run Active" subtitle="Live Noncombat Play" description="Run existing noncombat Sessions, Scenes, checks, shops and closeouts." />
       </div> : null}
       {data.selectedCampaign ? <CardPanel className={styles.section}><h2>Campaign Communication</h2><p>Use the existing Campaign channels without starting gameplay.</p><Link href={`/convergence/communication?campaign=${data.selectedCampaign.id}`}>Open Campaign Communication</Link></CardPanel> : null}
       <CardPanel className={styles.section}><h2>{mode === "player" ? "Choose your Player context" : "Choose your Campaign context"}</h2><p className={styles.notice}>{mode === "player" ? "Choose an authorized Campaign and your assigned Character to enter existing noncombat gameplay. Persistent Character tools remain available while no Session is active." : "Choose an authorized Campaign, then open Prepare or Run Active. Campaign creation and general management remain in Heavens."}</p></CardPanel>
     </>}
+    <Inbox invitations={inbox}/>
     <nav className={styles.links} aria-label="Convergence return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;
 }

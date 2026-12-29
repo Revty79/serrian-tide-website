@@ -1,6 +1,8 @@
 "use client";
 import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
+import type { Reader } from "@/features/tabletop-session/read";
+import { Conversation, Hand, PastConversations } from "@/features/tabletop-session/story";
 import { ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
 import { PlayTable, type Tool } from "@/features/convergence/workspace/play-table";
 import { Scratchpad } from "@/features/convergence/workspace/utilities";
@@ -64,7 +66,7 @@ function Section({
 }
 
 export function PlayerTabletopWorkspace({
-  account="", campaigns=[], skills=[], specialAbilityMechanics,
+  reader={lines:[],hands:[],past:[],archive:[],adjustments:[]}, account="", campaigns=[], skills=[], specialAbilityMechanics,
   combatEncounters = [],
   combatUnavailable = false,
   characters,
@@ -75,7 +77,7 @@ export function PlayerTabletopWorkspace({
   sourceUses,
   closeoutAwards,
 }: {
-  account?:string; campaigns?:{id:number; name:string}[]; skills?:{id:number; name:string; points:number}[];
+  reader?: Reader; account?:string; campaigns?:{id:number; name:string}[]; skills?:{id:number; name:string; points:number}[];
   specialAbilityMechanics?: CharacterSpecialAbilityView;
   characters: readonly PlayerTabletopCharacterOption[];
   combatEncounters?: readonly PlayerTabletopEncounter[];
@@ -110,7 +112,11 @@ export function PlayerTabletopWorkspace({
   const [selected,select] = usePanel("tab","");
   const {campaignId, characterId, characterName} = view.identity;
   const waiting = alerts.filter(item=>item.requiresInput).length;
+  const scope={campaign:campaignId,player:characterId,session:sourceSessionId??undefined,scene:view.scene?.id};
+  const hands=<div className="stt-flow">{reader.hands.length ? reader.hands.map(card=><Hand card={card} key={card.id} scope={scope}/>):<p>No shared handouts yet.</p>}</div>;
   const tools: Tool[] = [
+    {id:"conversation",label:"Session Chat",body:<Conversation key={view.scene?.id} lines={reader.lines} scope={scope}/>},
+    {id:"handouts",label:"Handouts",count:reader.hands.length,body:hands},
     {id:"alerts",label:"Alerts",count:alerts.length+openUses.length,body:
       <PlayerAlerts {...{alerts,select,characterId}} hasShop={!!shopVisit} sourceRequestCount={openUses.length}
         sourceRequests={openUses.length ? <SourceUseQueue requests={openUses} role="player" combatActive={!view.presence.noncombatSourceUseAllowed}/> : null}/>},
@@ -222,6 +228,7 @@ export function PlayerTabletopWorkspace({
           <small>{dateTime(award.awardedAt)}</small>{award.note ? <p>{award.note}</p> : null}
         </li>)}</ol> : <p>No closeout awards recorded.</p>}
       </Section>
+      <PastConversations reader={reader}/>
       <Section id="tabletop-source-history" eyebrow="SOURCE USES" title="Spell & item requests"><SourceUseQueue role="player" requests={sourceUses.filter(({ status }) => status !== "pending" && status !== "approved")} /></Section>
       <Section id="tabletop-history" eyebrow="RECENT RECORD" title="History">
         <div className={styles.historyGrid}>
@@ -268,12 +275,16 @@ export function PlayerTabletopWorkspace({
       <p>{view.scene?.description || view.presence.detail}</p>
       {combatUnavailable ? <CombatComingSoon campaignId={view.identity.campaignId} characterId={view.identity.characterId} role="player"/> : null}
       <div className="ct-actions">
+        {view.scene && <button className="st-button" onClick={()=>select("conversation")}>Open Session Chat</button>}
+        {!!reader.hands.length && <button className="st-button" onClick={()=>select("handouts")}>View shared handouts · {reader.hands.length}</button>}
         <button className="st-button is-primary" onClick={()=>select("table")}>At the table</button>
         {waiting>0 && <button className="st-button is-secondary" onClick={()=>select("rolls")}>Respond to checks</button>}
         <button className="st-button" onClick={()=>select("history")}>History &amp; rewards</button>
       </div>
+      {reader.hands.filter(card=>card.picture).slice(0,1).map(card=><Hand key={card.id} scope={scope} card={card}/>)}
+      {reader.lines[0] && <p><b>{reader.lines[0].speaker} · {reader.lines[0].author}</b> {reader.lines[0].content}</p>}
     </>}
-    materials={<><h3>{view.scene?.title ?? view.identity.campaignName}</h3>
+    materials={<>{hands}<h3>{view.scene?.title ?? view.identity.campaignName}</h3>
       <p>{view.scene?.description || view.presence.detail}</p>
       <button className="st-button is-primary" onClick={()=>select("table")}>Campaign and revealed places</button></>}/>;
 }

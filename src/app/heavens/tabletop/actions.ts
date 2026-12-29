@@ -1,4 +1,5 @@
 "use server";
+import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
 import { applyCloseoutAwardsInTransaction } from "@/features/tabletop-operations/closeout-award-service";
 import type { CloseoutAwardInput } from "@/features/tabletop-operations/closeout-awards";
 
@@ -412,7 +413,7 @@ export async function createCampaignSession(
 }
 
 export async function updateCampaignSession(
-  input: SaveSessionMetadataInput,
+  input: SaveSessionMetadataInput & { expected: Parameters<typeof normalizeSessionMetadata>[0] },
 ): Promise<CampaignSessionSummary> {
   const access = await requireGod();
   assertPositiveId(input.id, "Session");
@@ -420,7 +421,7 @@ export async function updateCampaignSession(
   try {
     const updated = await db.transaction(async (tx) => {
       const [locked] = await tx
-        .select({ campaignId: campaignSession.campaignId, status: campaignSession.status, ownerUserId: campaign.createdByUserId })
+        .select({ ...sessionFields, ownerUserId: campaign.createdByUserId })
         .from(campaignSession)
         .innerJoin(campaign, eq(campaign.id, campaignSession.campaignId))
         .where(eq(campaignSession.id, input.id))
@@ -429,6 +430,9 @@ export async function updateCampaignSession(
       if (!locked) throw new Error("That Session no longer exists.");
       assertCampaignSessionOwner(locked.ownerUserId, access.user.id);
       assertSessionIsEditable(locked.status);
+      if (!input.expected || JSON.stringify(normalizeSessionMetadata(locked)) !== JSON.stringify(normalizeSessionMetadata(input.expected))) {
+        throw new Error("Another window changed this record. Keep your draft and compare it with the saved version before retrying.");
+      }
       const [saved] = await tx
         .update(campaignSession)
         .set({ ...metadata, updatedAt: new Date() })
@@ -495,6 +499,7 @@ export async function addSessionRosterMember(
       characterId,
       sortOrder: (last?.sortOrder ?? -1) + 1,
     });
+    await recordParticipation(tx,locked.campaignId,sessionId,access.user.id,characterId,"Added to Session roster");
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: locked.campaignId,
       sessionId,
@@ -536,6 +541,7 @@ export async function removeSessionRosterMember(
       .returning({ characterId: campaignSessionRoster.characterId });
     if (!removed.length) throw new Error("That Character or NPC is not in this Session roster.");
     await normalizePersistedRosterOrder(tx, sessionId);
+    await recordParticipation(tx,locked.campaignId,sessionId,access.user.id,characterId,"Removed from Session roster");
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: locked.campaignId,
       sessionId,
@@ -633,6 +639,7 @@ async function applyLifecycleTransition(
         return locked;
       }
       const next = transitionSession(locked, transition);
+      await recordTransition(tx,locked.campaignId,locked.id,actor.userId,"Session",locked.id,locked.title,transition);
       if (transition === "complete") {
         const closeout = await readSessionCloseoutInTransaction(tx, {
           sessionId: locked.id,

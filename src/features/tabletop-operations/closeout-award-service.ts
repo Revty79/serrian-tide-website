@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { db } from "@/db";
+import { createHash } from "node:crypto";
+import { tabletopAwardSupplement } from "@/db/tabletop-session-schema";
 import { user } from "@/db/auth-schema";
 import { userRole } from "@/db/authorization-schema";
 import { campaign, campaignPlayer } from "@/db/campaign-schema";
@@ -71,6 +73,47 @@ export async function readCloseoutAwardViewInTransaction(tx: Transaction, target
   return { recipients: await eligibleRecipients(tx, target, context.campaignId), decision: await readDecision(tx, target) };
 }
 
+async function validateAwardRecipients(tx: Transaction, target: CloseoutAwardTarget, campaignId: number, input:CloseoutAwardInput) {
+  const recipients = await eligibleRecipients(tx, target, campaignId);
+  const names = new Map(recipients.map(({ characterId, characterName }) => [characterId, characterName]));
+  if (input.awards.some(({ characterId }) => !names.has(characterId))) throw new Error("Every award recipient must be a current member with an active Character profile. Refresh the closeout before confirming.");
+  const ids = input.awards.map(({ characterId }) => characterId);
+  const profiles = ids.length ? await tx.select().from(campaignCharacterProfile)
+    .where(inArray(campaignCharacterProfile.characterId, ids)).orderBy(asc(campaignCharacterProfile.characterId)).for("update") : [];
+  if (profiles.length !== ids.length) throw new Error("An award recipient's Character profile is unavailable.");
+  for (const award of input.awards) {
+    const profile = profiles.find(({ characterId }) => characterId === award.characterId)!;
+    if (!closeoutAwardTotalIsSafe(profile.experience, award.experience) || !closeoutAwardTotalIsSafe(profile.fame, award.fame) || !closeoutAwardTotalIsSafe(profile.quintessence, award.quintessence)) throw new Error("An award would exceed the supported Character balance.");
+  }
+  return names;
+}
+
+async function creditAward(tx: Transaction, award: CloseoutAwardInput["awards"][number]) {
+    // Lifetime XP/Quintessence fields track spending in this system, not new grants.
+    if (award.experience || award.fame || award.quintessence) await tx.update(campaignCharacterProfile).set({ experience: sql`${campaignCharacterProfile.experience} + ${award.experience}`,
+      fame: sql`${campaignCharacterProfile.fame} + ${award.fame}`, quintessence: sql`${campaignCharacterProfile.quintessence} + ${award.quintessence}`, updatedAt: new Date() })
+      .where(eq(campaignCharacterProfile.characterId, award.characterId));
+    if (award.experience || award.fame || award.quintessence) await publishCharacterStateInvalidationInTransaction(tx, award.characterId);
+}
+
+/** A separate immutable receipt, never an edit to the original closeout decision. */
+export async function supplementAward(tx: Transaction, sessionId:number, actor:LifecycleActor, raw:CloseoutAwardInput) {
+  const target={sessionId,sceneId:null};
+  const context=await loadContext(tx,target,actor,true);
+  assertCampaignRuntimeOperator(actor,context.ownerUserId,"retrospective awards");
+  const input=normalizeCloseoutAwards(raw);
+  if(context.archivedAt || context.status!=="completed" || input.awards.length!==1 || !input.note || input.note.length>1000)
+    throw new Error("Choose one completed Session, recipient and reason.");
+  await validateAwardRecipients(tx,target,context.campaignId,input);
+  const award=input.awards[0];
+  if(!award.experience && !award.fame && !award.quintessence)throw new Error("Choose a positive adjustment.");
+  const fingerprint=createHash('sha256').update(JSON.stringify([award.experience,award.fame,award.quintessence,input.note.toLowerCase().replace(/\s+/g," ")])).digest("hex");
+  const [saved]=await tx.insert(tabletopAwardSupplement).values({actor:actor.userId,campaignId:context.campaignId,
+    sessionId,...award,reason:input.note,fingerprint}).onConflictDoNothing().returning({id:tabletopAwardSupplement.id});
+  if(!saved)throw new Error("This award correction is already recorded.");
+  await creditAward(tx,award);
+}
+
 /** The caller closes the root in this same transaction. One decision survives every reopen. */
 export async function applyCloseoutAwardsInTransaction(tx: Transaction, target: CloseoutAwardTarget, actor: LifecycleActor, raw: CloseoutAwardInput): Promise<void> {
   const input = normalizeCloseoutAwards(raw);
@@ -89,25 +132,11 @@ export async function applyCloseoutAwardsInTransaction(tx: Transaction, target: 
     return;
   }
   if (context.status !== "active" || context.sessionStatus !== "active") throw new Error("Awards can only accompany the first completion of an active Scene or Session.");
-  const recipients = await eligibleRecipients(tx, target, context.campaignId);
-  const names = new Map(recipients.map(({ characterId, characterName }) => [characterId, characterName]));
-  if (input.awards.some(({ characterId }) => !names.has(characterId))) throw new Error("Every award recipient must be a current member with an active Character profile. Refresh the closeout before confirming.");
-  const ids = input.awards.map(({ characterId }) => characterId);
-  const profiles = ids.length ? await tx.select().from(campaignCharacterProfile)
-    .where(inArray(campaignCharacterProfile.characterId, ids)).orderBy(asc(campaignCharacterProfile.characterId)).for("update") : [];
-  if (profiles.length !== ids.length) throw new Error("An award recipient's Character profile is unavailable.");
-  for (const award of input.awards) {
-    const profile = profiles.find(({ characterId }) => characterId === award.characterId)!;
-    if (!closeoutAwardTotalIsSafe(profile.experience, award.experience) || !closeoutAwardTotalIsSafe(profile.fame, award.fame) || !closeoutAwardTotalIsSafe(profile.quintessence, award.quintessence)) throw new Error("An award would exceed the supported Character balance.");
-  }
+  const names = await validateAwardRecipients(tx,target,context.campaignId,input);
   const [decision] = await tx.insert(tabletopCloseoutAwardDecision).values({ ...target, campaignId: context.campaignId, awardedByUserId: actor.userId, awardedByName: god.name, note: input.note }).returning();
   for (const award of input.awards) {
-    // Lifetime XP/Quintessence fields track spending in this system, not new grants.
-    if (award.experience || award.fame || award.quintessence) await tx.update(campaignCharacterProfile).set({ experience: sql`${campaignCharacterProfile.experience} + ${award.experience}`,
-      fame: sql`${campaignCharacterProfile.fame} + ${award.fame}`, quintessence: sql`${campaignCharacterProfile.quintessence} + ${award.quintessence}`, updatedAt: new Date() })
-      .where(eq(campaignCharacterProfile.characterId, award.characterId));
+    await creditAward(tx,award);
     await tx.insert(tabletopCloseoutAward).values({ ...award, decisionId: decision.id, campaignId: context.campaignId, characterName: names.get(award.characterId)! });
-    if (award.experience || award.fame || award.quintessence) await publishCharacterStateInvalidationInTransaction(tx, award.characterId);
   }
 }
 

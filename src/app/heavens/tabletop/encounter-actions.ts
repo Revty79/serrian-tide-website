@@ -1,4 +1,6 @@
 "use server";
+import { recordTransition } from "@/features/tabletop-session/chronicle";
+
 import { assertNoncombatEncounterInTransaction } from "@/features/convergence/noncombat-service";
 import { assertNoncombatEncounterType, combatComingSoonMessage } from "@/features/convergence/retirement";
 import { assertCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
@@ -459,7 +461,7 @@ export async function createCampaignSessionEncounter(
 }
 
 export async function updateCampaignSessionEncounter(
-  input: UpdateEncounterInput,
+  input: UpdateEncounterInput & { expected: Parameters<typeof normalizeEncounterMetadata>[0] },
 ): Promise<CampaignEncounterSummary> {
   const access = await requireGod();
   assertPositiveId(input.id, "Encounter");
@@ -468,6 +470,9 @@ export async function updateCampaignSessionEncounter(
     const updated = await db.transaction(async (tx) => {
       const locked = await lockOwnedEncounter(tx, input.id, access.user.id);
       assertEncounterIsEditable(locked.status, locked.sessionStatus, locked.sceneStatus);
+      if (!input.expected || JSON.stringify(normalizeEncounterMetadata(locked)) !== JSON.stringify(normalizeEncounterMetadata(input.expected))) {
+        throw new Error("Another window changed this record. Keep your draft and compare it with the saved version before retrying.");
+      }
       if (locked.status === "active" && metadata.encounterType === "combat") throw new Error(combatComingSoonMessage);
       const [row] = await tx
         .update(campaignSessionEncounter)
@@ -513,6 +518,7 @@ async function applyEncounterLifecycleTransition(
       assertNoncombatEncounterType(locked.encounterType);
       assertParentsAllowLiveEncounter(locked.sessionStatus, locked.sceneStatus);
       const next = transitionEncounter(locked, transition);
+      await recordTransition(tx,locked.campaignId,locked.sessionId,actor.userId,"Encounter",encounterId,locked.title,transition);
       if (next.status === "active") {
         const activeRows = await tx
           .select({ id: campaignSessionEncounter.id })

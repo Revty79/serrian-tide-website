@@ -1,3 +1,4 @@
+import { recordTransition } from "@/features/tabletop-session/chronicle";
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 import "server-only";
 
@@ -408,6 +409,7 @@ async function finalizeEncounterCloseoutInternal(
     eq(campaignSessionEncounter.status, "active"),
   )).returning({ id: campaignSessionEncounter.id });
   if (!completed) throw new Error("The Encounter changed before closeout completed.");
+  await recordTransition(tx,context.campaignId,context.sessionId,context.ownerUserId,"Encounter",context.encounterId,context.encounterTitle,"complete");
   const { reconcileFormTransitionsInTransaction } = await import("@/features/forms/form-runtime-service");
   await reconcileFormTransitionsInTransaction(tx, context.encounterId);
   return readEncounterCloseoutInTransaction(tx, {

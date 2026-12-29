@@ -263,13 +263,16 @@ function preparationDependencySpecs(
   const id = target.entityId;
   if (target.entityKind === "campaign-session") {
     return [
+      { label: "Preparation, private material and handouts", blocking: true, query: countTables(["tabletop_preparation"], "campaign-session", id) },
+      { label: "Session conversation, annotations and award adjustments", blocking: true, query: countTables(["session_chat_message","tabletop_moment","tabletop_award_supplement"], "campaign-session", id) },
       { label: "Roster references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_roster", "session_id", id)]) },
       { label: "Scenes", blocking: false, query: sumCountQuery([directCountPart("campaign_session_scene", "session_id", id)]) },
       { label: "Active or completed Scenes", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_session_scene where session_id = ${id} and status <> 'planned'` },
       { label: "Scene member references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_scene_member", "session_id", id)]) },
       { label: "Encounters", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter", "session_id", id)]) },
       { label: "Active or completed Encounters", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_session_encounter where session_id = ${id} and status <> 'planned'` },
-      { label: "Encounter participant references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter_participant", "session_id", id)]) },
+      { label: "Linked Encounter preparation", blocking: true, query: sql<CountRow>`select count(*)::int as value from tabletop_preparation where details->>'encounter'=${String(id)}` },
+    { label: "Encounter participant references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter_participant", "session_id", id)]) },
       { label: "Prepared Town and Shop references", blocking: false, query: countTables(["campaign_session_prepared_town", "campaign_session_prepared_shop"], "campaign-session", id) },
       { label: "Scene location placements", blocking: false, query: countTables(["campaign_session_scene_town", "campaign_session_scene_shop", "campaign_session_scene_town_shop", "campaign_session_scene_town_place", "campaign_session_scene_town_npc"], "campaign-session", id) },
       { label: "Shop visit history", blocking: true, query: countTables(["campaign_session_scene_shop_visit", "campaign_session_scene_shop_visit_member"], "campaign-session", id) },
@@ -278,6 +281,7 @@ function preparationDependencySpecs(
   }
   if (target.entityKind === "scene") {
     return [
+      { label: "Scene preparation or conversation", blocking: true, query: countTables(["session_chat_message","tabletop_preparation"], "scene", id) },
       { label: "Scene member references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_scene_member", "scene_id", id)]) },
       { label: "Encounters", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter", "scene_id", id)]) },
       { label: "Active or completed Encounters", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_session_encounter where scene_id = ${id} and status <> 'planned'` },

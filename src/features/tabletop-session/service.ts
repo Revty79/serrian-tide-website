@@ -1,0 +1,60 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import { supplementAward } from "@/features/tabletop-operations/closeout-award-service";
+import { envelope, type Result, type Operation } from "./commands";
+import { authorize, ensure, notify, rows, type Context, type Tx } from "./authority";
+import { answer, assign, invite } from "./membership";
+import { admit, duplicate, launch, opening } from "./launch";
+import { readImage, saveMaterial, share } from "./materials";
+import { speak } from "./conversation";
+import { bookmark } from "./chronicle";
+
+async function perform(tx:Tx,c:Context,a:Operation,art?:string):Promise<Result>{
+  switch(a.kind){
+    case "invite":return invite(tx,c,{username:a.username});
+    case "invitation":return answer(tx,c,a);
+    case "assign":return assign(tx,c,a);
+    case "quick":case "start":return launch(tx,c,a);
+    case "opening":return opening(tx,c,a);
+    case "admit":return admit(tx,c,a.characters);
+    case "duplicate":return duplicate(tx,c,a);
+    case "material":return saveMaterial(tx,c,a,art);
+    case "share":return share(tx,c,a);
+    case "say":return speak(tx,c,a);
+    case "moment":return bookmark(tx,c,a);
+    case "award":{
+      ensure(c.session && c.status==="completed");
+      await supplementAward(tx,c.session,{roles:["god"],userId:c.user},{note:a.reason,awards:[
+        {characterId:a.character,experience:a.experience,fame:a.fame,quintessence:a.quintessence}]});
+      await notify(tx,c,[a.character]);
+      return {message:"Correction recorded. The original award is unchanged."};
+    }
+  }
+}
+
+export async function executeCommand(user:string,raw:unknown,file?:File){
+  const parsed=envelope.safeParse(raw);
+  ensure(parsed.success,"Check the selected records, required fields and amounts.");
+  const {action,request,...scope}=parsed.data;
+  const recipient=action.kind==="invitation" && ["accept","decline"].includes(action.answer);
+  ensure(!scope.player || action.kind==="say");
+  ensure(!file || action.kind==="material" && action.type==="handout");
+  const mode=recipient?"recipient":scope.player?"player":"owner";
+  if(file)await db.transaction(tx=>authorize(tx,{user,...scope},mode));
+  const art=file?await readImage(file):undefined;
+  const fingerprint=createHash("sha256").update(JSON.stringify(parsed.data)).update(art??"").digest("hex");
+  return db.transaction(async tx=>{
+    const context=await authorize(tx,{user,...scope},mode,true);
+    const [prior]=await rows<{fingerprint:string;result:Result}>(tx,sql`select fingerprint,result from tabletop_receipt where actor=${user} and request=${request}`);
+    if(prior){
+      ensure(prior.fingerprint===fingerprint,"This request was used for another change. Refresh the table.");
+      return prior.result;
+    }
+    const result=await perform(tx,context,action,art);
+    await tx.execute(sql`insert into tabletop_receipt(campaign_id,actor,request,fingerprint,result)
+      values(${scope.campaign},${user},${request},${fingerprint},${JSON.stringify(result)}::jsonb)`);
+    return result;
+  });
+}

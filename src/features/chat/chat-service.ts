@@ -107,7 +107,7 @@ function toMessageDto(
   };
 }
 
-async function resolveChatActor(
+export async function resolveChatActor(
   tx: ChatTransaction,
   userId: string,
   lock: boolean,
@@ -516,6 +516,10 @@ async function enforcePostRateLimit(tx: ChatTransaction, actorUserId: string): P
     .orderBy(desc(chatMessage.createdAt), desc(chatMessage.id))
     .limit(CHAT_RATE_WINDOW_MAX_MESSAGES);
 
+  checkMessageRate(recent);
+}
+
+export function checkMessageRate(recent: Array<{ageMilliseconds: string}>) {
   const latestAge = recent[0] ? Number(recent[0].ageMilliseconds) : null;
   if (latestAge !== null) {
     const retryAfterMs = Math.max(

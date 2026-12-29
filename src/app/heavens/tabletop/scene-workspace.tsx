@@ -152,6 +152,7 @@ export function SceneWorkspace({
   const [draft, setDraft] = useState<SceneMetadataInput>(() => selectedScene
     ? metadataFromScene(selectedScene)
     : emptySceneMetadata(initialData));
+  const [savedMetadata,keepMetadata]=useState(draft);
   const [memberSearch, setMemberSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -203,7 +204,8 @@ export function SceneWorkspace({
         return;
       }
       if (!selectedScene) return;
-      const updated = await updateCampaignSessionScene({ id: selectedScene.id, ...draft });
+      const updated = await updateCampaignSessionScene({ id: selectedScene.id, expected:savedMetadata, ...draft });
+      keepMetadata(updated);
       setDraft({
         sequenceNumber: updated.sequenceNumber,
         title: updated.title,

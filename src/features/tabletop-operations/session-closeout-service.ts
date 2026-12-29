@@ -1,3 +1,4 @@
+import { recordTransition } from "@/features/tabletop-session/chronicle";
 import "server-only";
 
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -436,6 +437,7 @@ export async function finalizeSessionCloseoutInTransaction(
     eq(campaignSession.status, "active"),
   )).returning({ id: campaignSession.id });
   if (!completed) throw new Error("The Session changed before closeout completed.");
+  await recordTransition(tx,context.campaignId,context.sessionId,context.ownerUserId,"Session",context.sessionId,context.title,"complete");
   return readSessionCloseoutInTransaction(tx, {
     ...context,
     status: "completed",

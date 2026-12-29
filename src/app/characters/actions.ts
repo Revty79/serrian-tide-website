@@ -473,31 +473,37 @@ export async function listCharactersForCampaign(
 export async function createCharacterForPlayer(
   campaignId: number,
   playerUserId: string,
+  firstOnly = false,
 ): Promise<CharacterAggregate> {
   const { session, roles } = await requireGodOrAdminAccessContext();
 
-  const [campaignRow] = await db
-    .select({
-      createdByUserId: campaign.createdByUserId,
-      startingCreditAmount: campaign.startingCreditAmount,
-      fatePointMethod: campaign.fatePointMethod,
-      assignedFatePoints: campaign.assignedFatePoints,
-    })
-    .from(campaign)
-    .where(and(eq(campaign.id, campaignId), isNull(campaign.archivedAt)))
-    .limit(1);
-  if (!campaignRow) throw new Error("That Campaign is archived or no longer exists.");
-  assertOwnedRootManager(
-    { userId: session.user.id, roles },
-    campaignRow.createdByUserId,
-    "Campaign",
-  );
-
-  if (!(await isCampaignMember(campaignId, playerUserId))) {
-    throw new Error("The selected Player must belong to this Campaign before a Character can be created.");
-  }
-
   const characterId = await db.transaction(async (tx) => {
+    const [campaignRow] = await tx
+      .select({
+        createdByUserId: campaign.createdByUserId,
+        startingCreditAmount: campaign.startingCreditAmount,
+        fatePointMethod: campaign.fatePointMethod,
+        assignedFatePoints: campaign.assignedFatePoints,
+      })
+      .from(campaign)
+      .where(and(eq(campaign.id, campaignId), isNull(campaign.archivedAt)))
+      .limit(1).for("update");
+    if (!campaignRow) throw new Error("That Campaign is archived or no longer exists.");
+    assertOwnedRootManager(
+      { userId: session.user.id, roles },
+      campaignRow.createdByUserId,
+      "Campaign",
+    );
+    const access = await tx.execute(sql`select 1 from campaign_player p join user_role r
+      on r.user_id=p.user_id and r.role='player' join user_role manager on manager.user_id=${session.user.id}
+      where p.campaign_id=${campaignId} and p.user_id=${playerUserId} and not p.is_npc_controller
+      and (manager.role='admin' or (manager.role='god' and ${session.user.id}=${campaignRow.createdByUserId}::text)) for share`);
+    if (!access.rows.length) throw new Error("Check current Campaign access and Player membership.");
+    if (firstOnly) {
+      const existing = await tx.execute(sql`select 1 from campaign_character where campaign_id=${campaignId}
+        and player_user_id=${playerUserId} and not is_npc and archived_at is null limit 1`);
+      if (existing.rows.length) throw new Error("A Character has already been assigned. Refresh the roster.");
+    }
     const [created] = await tx.insert(campaignCharacter).values({
       campaignId,
       playerUserId,

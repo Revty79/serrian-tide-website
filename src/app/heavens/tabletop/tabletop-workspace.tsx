@@ -1,6 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Launch, Players } from "@/features/tabletop-session/welcome";
+import { Opening, Notebook, CopyEncounter, Staging } from "@/features/tabletop-session/planning";
+import { Conversation, Handouts, Hand } from "@/features/tabletop-session/story";
+import { Chronicle } from "@/features/tabletop-session/history";
+import type { Director } from "@/features/tabletop-session/read";
 import { useEffect, useRef, useState } from "react";
 import { TableFrame, canLeaveTable, ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
 import { Preparation, Party } from "@/features/convergence/workspace/preparation";
@@ -229,7 +234,7 @@ function SessionRosterCard({
 }
 
 export function TabletopWorkspace({
-  account = "", encounterCount = 0, encounterLibrary,
+  account = "", encounterCount = 0, encounterLibrary, direction, quick,
   initialData,
   initialPrepData,
   initialSceneData,
@@ -242,7 +247,7 @@ export function TabletopWorkspace({
   requestedSessionId,
   requestedWorkspace,
 }: {
-  initialData: TabletopWorkspaceData;
+  direction?:Director; quick?:boolean; initialData: TabletopWorkspaceData;
   account?: string; encounterCount?: number;
   encounterLibrary?: React.ReactNode;
   initialPrepData: SessionPrepWorkspaceData | null;
@@ -265,6 +270,7 @@ export function TabletopWorkspace({
   const [draft, setDraft] = useState<SessionMetadataInput>(() => selectedSession
     ? metadataFromSession(selectedSession)
     : emptyMetadata(initialData.sessions));
+  const [savedMetadata, keepMetadata] = useState(draft);
   const [creating, setCreating] = useState(
     initialData.canAuthor
       && initialData.sessions.length === 0
@@ -325,7 +331,8 @@ export function TabletopWorkspace({
         setCreating(false);
         router.push(sessionHref(created.id), { scroll: false });
       } else if (selectedSession) {
-        const updated = await updateCampaignSession({ id: selectedSession.id, ...draft });
+        const updated = await updateCampaignSession({ id: selectedSession.id, expected:savedMetadata, ...draft });
+        keepMetadata(metadataFromSession(updated));
         setDraft(metadataFromSession(updated));
         setFeedback({ kind: "success", message: `Session ${updated.sequenceNumber} was saved.` });
         router.refresh();
@@ -395,7 +402,7 @@ export function TabletopWorkspace({
   }
 
   const [panel, select] = usePanel("workspace", preparation ? requestedWorkspace ?? "overview" : "");
-  if (!selectedCampaign) return <main className="tabletop-page">No Campaign selected. <Link href="/convergence/god">Choose a Campaign</Link></main>;
+  if (!selectedCampaign || !direction) return <main className="tabletop-page">No Campaign selected. <Link href="/convergence/god">Choose a Campaign</Link></main>;
   const session = creating ? null : selectedSession;
   const scene = initialSceneData?.selectedScene;
   const other = initialData.sessions.find(entry => entry.status === "active" && entry.id !== session?.id);
@@ -408,6 +415,10 @@ export function TabletopWorkspace({
   const introduction = <button type="button" className="st-button" aria-haspopup="dialog"
     aria-controls="tabletop-campaign-intro-dialog" disabled={!selectedCampaign.overview.trim()}
     onClick={() => setCampaignIntroOpen(true)}>View Campaign Intro</button>;
+  const scope={campaign:selectedCampaign.id,session:session?.id,scene:session?scene?.id:undefined};
+  const host={data:direction,scope};
+  const activeSession=initialData.sessions.find(entry=>entry.status==="active");
+  const start=<Launch {...host} campaignName={selectedCampaign.name} disabled={busy || dirty || !!other}/>;
   const context = <>
     <ContextPicker label="Campaign" id={selectedCampaign.id} options={initialData.campaigns.map(entry => ({
       id: entry.id, name: `${entry.name} — ${campaignAccessLabel(entry, "Admin view")}`,
@@ -428,8 +439,11 @@ export function TabletopWorkspace({
     <span role="status" data-table-draft={dirty}>{busy ? "Working…" : dirty ? "Unsaved Session" : creating ? "New draft" : "✓ Saved"}</span>
     <Link className="st-button" href={`/convergence/communication?campaign=${selectedCampaign.id}`}>Campaign Communication</Link>
     {preparation ? <>
+      {activeSession ? <Link className="st-button is-primary" href={"/convergence/god/run-active?campaign="+selectedCampaign.id+"&session="+activeSession.id}>Resume Session</Link> :
+        <Launch {...host} quick initial={quick} campaignName={selectedCampaign.name} disabled={busy}/>}
+      {session?.status==="planned" && start}
       {initialData.canAuthor && session && <button className="st-button" onClick={beginCreate}>New Session</button>}
-      {session && <Link href={runHref} className="st-button is-primary">{session.status === "active" ? "Resume" : "Run Active"}</Link>}
+      {session && session.status!=="active" && <Link href={runHref} className="st-button">Run Active</Link>}
     </> : <Link className="st-button is-secondary" href={prepareHref}>Prepare</Link>}
   </>;
   const record = <div className="tabletop-editor">
@@ -453,8 +467,10 @@ export function TabletopWorkspace({
               {sessionEditable ? <button type="button" className="st-button is-primary" disabled={busy || (!creating && !dirty)} onClick={() => void save()}>{busy ? "Working…" : creating ? "Create Planned Session" : "Save Session"}</button> : null}
               {creating ? <button className="st-button" type="button" disabled={busy} onClick={() => {
                 if (!canLeaveTable()) return;
-                setCreating(false);
-                if (selectedSession) setDraft(metadataFromSession(selectedSession));
+                setCreating(!selectedSession);
+                const original=selectedSession ? metadataFromSession(selectedSession) : emptyMetadata(initialData.sessions);
+                setDraft(original);
+                keepMetadata(original);
                 setFeedback(null);
               }}>Cancel</button> : null}
               {!preparation && initialData.canOperate && !creating && selectedSession?.status === "planned" ? <button className="st-button" type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start this Session</button> : null}
@@ -514,11 +530,11 @@ export function TabletopWorkspace({
     {initialLocationData && <SessionLocationPreparation data={initialLocationData} canOperate={initialData.canOperate}/>}
   </div>;
   const shops = <div className="ct-glass ct-pad">
-    <h3>Shops &amp; Loot</h3><p>Manage current placements and visits. Loot authoring is unavailable here.</p>
+    <h3>Shops &amp; Loot</h3><p>Manage placements and visits. Planning rewards does not change inventory.</p><Staging {...host} rewards/>
     {scene && initialLocationData ? <SceneLocationWorkspace data={initialLocationData} visits={initialShopVisitData} canOperate={initialData.canOperate}/> : <p>Choose a Scene for shop placements.</p>}
   </div>;
   const encounters = encounterLibrary ?? <p>Plan a Scene first. Each Encounter belongs to a Scene.</p>;
-  const npcs = <div className="ct-glass ct-pad"><h3>Campaign NPCs &amp; Creatures</h3>
+  const npcs = <div className="ct-glass ct-pad"><h3>Campaign NPCs &amp; Creatures</h3><Staging {...host}/>
     {[...(initialPrepData?.roster ?? []),...(initialPrepData?.available ?? [])].filter(entry => entry.kind !== "pc").map(entry =>
       <details key={entry.characterId}><summary>{entry.name} · {entry.kindLabel}</summary>
         <p>{entry.creatureTemplateName}</p>
@@ -527,6 +543,10 @@ export function TabletopWorkspace({
           : initialPrepData?.editable && <button className="st-button" disabled={busy} onClick={() => void addRosterMember(entry.characterId,entry.name)}>Add to roster</button>}
       </details>)}
     <button className="st-button is-secondary" onClick={() => select("prep")}>Manage full roster</button></div>;
+  const people=<><Players {...host} account={account}/>{roster}</>;
+  const journal=<>{notes}{session && <Notebook {...host} sessionNotes={draft.godNotes} people={initialPrepData?.roster??[]}/>}</>;
+  const history=session && <Chronicle {...host}/>;
+  const handouts=session && <Handouts {...host}/>;
   const dialogs = <>
       {selectedSession ? <LifecycleConfirmationDialog
         open={initialData.canOperate && transitionMode !== null}
@@ -575,20 +595,23 @@ export function TabletopWorkspace({
   </>;
   if (preparation || !session || !selectedSession) return <TableFrame title={preparation ? "Prepare" : "Run Active"}
     live={live} context={context} actions={links} notice={notices}>
-    <Preparation active={panel} select={select} session={session} prep={initialPrepData} scenes={initialSceneData}
+    <Preparation direction={direction} active={panel} select={select} session={session} prep={initialPrepData} scenes={initialSceneData}
       other={other} introduction={introduction} runHref={runHref} sceneHref={sceneHref}
       notes={draft.godNotes} encounters={encounterCount}
-      panels={{ record, prep: roster, scenes, encounters, npcs, maps, shops, notes }}/>
+      panels={{ record, prep: people, scenes: <>{session && <Opening {...host}/>}{scenes}</>,
+        encounters:<>{session && <CopyEncounter {...host}/>}{encounters}</>, npcs, maps, shops, notes:journal,chronicle:history,handouts }}/>
     {dialogs}
   </TableFrame>;
 
   function openRollWorkspace() { select("rolls"); }
   function openCalledChecks() { select("checks"); }
   const tools: Tool[] = [
-    {id:"record", label:"Session Record", body:record}, {id:"prep",label:"Roster & Prep",body:roster},
+    {id:"record", label:"Session Record", body:record}, {id:"prep",label:"Roster & Prep",body:people},
     {id:"scenes",label:"Scenes",body:scenes}, {id:"encounters",label:"Encounters",body:encounters},
     {id:"npcs", label:"NPCs & Creatures",body:npcs}, {id:"maps",label:"Locations",body:maps},
-    {id:"shops",label:"Shops & Loot",body:shops}, {id:"notes",label:"Private notes",body:notes},
+    {id:"shops",label:"Shops & Loot",body:shops}, {id:"notes",label:"Private notes",body:journal},
+    {id:"handouts",label:"Handouts",body:handouts},{id:"chronicle",label:"Chronicle",body:history},
+    {id:"conversation",label:"Session Chat",body:<Conversation key={scene?.id} scope={scope} host={direction} lines={direction.lines}/>},
   ];
   if (initialRollWorkspace && initialData.canAuthor) tools.push({id:"rolls",label:"Dice tray",body:
     <SessionRollWorkspace key={scene?.id} workspace={initialRollWorkspace}/>});
@@ -602,12 +625,17 @@ export function TabletopWorkspace({
   return <PlayTable role="god" account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
     campaign={selectedCampaign.id} tools={tools} selected={panel} select={select} rolls={initialRollWorkspace?.initialHistory.rolls ?? []}
     status={<><strong>{session.title}</strong> · {session.status}
-      {session.status === "planned" && <button className="st-button is-primary" disabled={busy || !!other || dirty} onClick={() => void openTransitionConfirmation("start")}>Start Session</button>}
+      {session.status === "planned" && (direction.opening?start:<button className="st-button is-primary" disabled={busy || !!other || dirty} onClick={() => void openTransitionConfirmation("start")}>Start Session</button>)}
       {other && <Link href={sessionHref(other.id)}>Resume {other.title}</Link>}</>}
     story={<><span className="ct-kicker">{scene ? `Scene in focus · ${scene.status}` : "Narrative"}</span>
       <h2>{scene?.title || session.title}</h2><strong>{scene?.locationLabel}</strong>
       <p>{scene?.description || "Set the scene aloud or write a description in Scenes."}</p>
-      <button className="st-button is-primary" onClick={() => select("scenes")}>Manage Scenes</button></>}
+      <button className="st-button is-primary" onClick={() => select("scenes")}>Manage Scenes</button>
+      {direction.packs.filter(card=>card.kind==="handout" && card.picture && card.audience.length && (!card.scene || card.scene===scene?.id)).slice(0,1)
+        .map(card=><Hand key={card.id} scope={scope} card={card}/>)}
+      {direction.lines[0] && <p><b>{direction.lines[0].speaker} · {direction.lines[0].author}</b> {direction.lines[0].content}</p>}
+      <div className="ct-actions"><button className="st-button" onClick={()=>select("conversation")}>Open Session Chat</button>
+        <button className="st-button" onClick={()=>select("handouts")}>Present handout</button></div></>}
     inspector={<>
       <h3>Party</h3><Party prep={initialPrepData} scenes={initialSceneData}/>
       <button className="st-button" onClick={() => select("prep")}>Inspect roster</button>
@@ -617,7 +645,10 @@ export function TabletopWorkspace({
       <button className="st-button" onClick={() => select("encounters")}>Encounters · {encounterCount}</button>
       <button className="st-button" onClick={openCalledChecks}>Request check</button>
       <hr/>{introduction}
-    </>} materials={<><h3>{scene?.title || session.title}</h3><p>{scene?.description}</p>
+    </>} materials={<><div className="stt-flow">
+      <button className="st-button" onClick={()=>select("handouts")}>Manage handouts</button>
+      {direction.packs.filter(p=>p.kind==="handout"&&p.audience.length&&(!p.scene||p.scene===scene?.id)).map(p=><Hand key={p.id} card={p} scope={scope}/>)}
+    </div><h3>{scene?.title || session.title}</h3><p>{scene?.description}</p>
       <button className="st-button" onClick={() => select("shops")}>Review placements and visibility</button></>}>
     {dialogs}
   </PlayTable>;

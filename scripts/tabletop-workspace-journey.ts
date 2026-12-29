@@ -175,11 +175,21 @@ export async function tableJourney(h:RestorationHarness, god:Page, player:Page, 
   }
   const peerWindow=await peer.newPage();
   await peerWindow.goto(url+"&companion=ledger");
-  await peerWindow.locator(".ct-companion").waitFor();
+  await peerWindow.locator(".ct-companion .tabletop-live-status--live").waitFor();
+  const refreshResult=peerWindow.waitForResponse(r=>r.request().method()==="GET" && r.url().includes("companion=ledger") &&
+    !!r.headers()["content-type"]?.includes("text/x-component") && r.ok());
+  await button(peerWindow,"Refresh results").click();
+  await refreshResult;
   await h.pool.query("DELETE FROM user_role WHERE user_id='restoration-admin-player' AND role='player'");
   try{
-    await button(peerWindow,"Refresh results").click();
-    await peerWindow.getByText("Player access is not assigned",{exact:true}).waitFor();
+    const denied=peerWindow.getByText("Player access is not assigned",{exact:true});
+    // A live revocation can already have unmounted the entire pop-out.
+    // Require the denial itself before accepting an interrupted click.
+    try { await button(peerWindow,"Refresh results").click({timeout:5000}); }
+    catch(error){if(!await denied.isVisible())throw error;}
+    await denied.waitFor();
+    assert.equal(await peerWindow.locator(".ct-companion").count(),0);
+    assert.doesNotMatch(await peerWindow.content(),forbidden);
     await peerWindow.reload();
     assert.equal(await peerWindow.locator(".ct-companion").count(),0);
     assert.doesNotMatch(await peerWindow.content(),forbidden);

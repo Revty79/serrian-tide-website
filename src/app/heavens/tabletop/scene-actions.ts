@@ -1,4 +1,5 @@
 "use server";
+import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -402,7 +403,7 @@ export async function createCampaignSessionScene(
 }
 
 export async function updateCampaignSessionScene(
-  input: UpdateSceneInput,
+  input: UpdateSceneInput & { expected: Parameters<typeof normalizeSceneMetadata>[0] },
 ): Promise<CampaignSceneSummary> {
   const access = await requireGod();
   assertPositiveId(input.id, "Scene");
@@ -411,6 +412,9 @@ export async function updateCampaignSessionScene(
     const updated = await db.transaction(async (tx) => {
       const locked = await lockOwnedScene(tx, input.id, access.user.id);
       assertSceneIsEditable(locked.status, locked.sessionStatus);
+      if (!input.expected || JSON.stringify(normalizeSceneMetadata(locked)) !== JSON.stringify(normalizeSceneMetadata(input.expected))) {
+        throw new Error("Another window changed this record. Keep your draft and compare it with the saved version before retrying.");
+      }
       const [row] = await tx
         .update(campaignSessionScene)
         .set({ ...metadata, updatedAt: new Date() })
@@ -473,6 +477,7 @@ async function applySceneLifecycleTransition(
     }
     if (transition === "reopen") assertSceneMayReopen(locked.sessionStatus);
     const next = transitionScene(locked, transition);
+      await recordTransition(tx,locked.campaignId,locked.sessionId,actor.userId,"Scene",sceneId,locked.title,transition);
     if (next.status === "active") {
       await assertNoActiveSceneMemberOverlapInTransaction(tx, { ...locked, sceneId });
     }
@@ -629,6 +634,7 @@ export async function addCampaignSessionSceneMember(
       characterId,
       sortOrder: (last?.sortOrder ?? -1) + 1,
     });
+    await recordParticipation(tx,locked.campaignId,locked.sessionId,access.user.id,characterId,"Added to Scene",sceneId);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: locked.campaignId,
       sessionId: locked.sessionId,
@@ -690,6 +696,7 @@ export async function removeCampaignSessionSceneMember(
       .returning({ characterId: campaignSessionSceneMember.characterId });
     if (!removed.length) throw new Error("That Character or NPC is not in this Scene.");
     await normalizePersistedMemberOrder(tx, sceneId);
+    await recordParticipation(tx,locked.campaignId,locked.sessionId,access.user.id,characterId,"Removed from Scene",sceneId);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: locked.campaignId,
       sessionId: locked.sessionId,

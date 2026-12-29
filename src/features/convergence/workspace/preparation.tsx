@@ -5,13 +5,14 @@ import { BookOpen, Calendar, ChevronRight, Clapperboard, House, LockKeyhole, Map
 import type { ReactNode } from "react";
 import type { CampaignSessionSummary, SessionPrepWorkspaceData } from "@/app/heavens/tabletop/actions";
 import type { SceneWorkspaceData } from "@/app/heavens/tabletop/scene-actions";
+import type { Director } from "@/features/tabletop-session/read";
 import { CardPanel } from "@/components/cards";
 
 const sections = [
   ["overview","Overview",House], ["record","Session Record",BookOpen], ["prep","Players",Users],
   ["maps","Maps",Map], ["scenes","Scenes",Clapperboard], ["encounters","Encounters",Library],
   ["npcs","NPCs & Creatures",Contact], ["shops","Shops & Loot",Store], ["events","Events",Calendar],
-  ["automation","Automation",Settings2], ["notes","Notes",NotebookPen],
+  ["handouts","Handouts",BookOpen], ["chronicle","Chronicle",Library], ["automation","Automation",Settings2], ["notes","Notes",NotebookPen],
 ] as const;
 
 export function Party({ prep, scenes }: {prep: SessionPrepWorkspaceData | null; scenes: SceneWorkspaceData | null}) {
@@ -22,14 +23,15 @@ export function Party({ prep, scenes }: {prep: SessionPrepWorkspaceData | null; 
     </li>) : <li>No one on the roster yet.</li>}</ul>;
 }
 
-export function Preparation({ active, select, session, other, scenes, prep, panels, introduction, runHref, sceneHref, notes, encounters }: {
-  active: string; select: (key: string) => void; session: CampaignSessionSummary | null; other?: CampaignSessionSummary;
+export function Preparation({ direction,active, select, session, other, scenes, prep, panels, introduction, runHref, sceneHref, notes, encounters }: {
+  direction: Director;active: string; select: (key: string) => void; session: CampaignSessionSummary | null; other?: CampaignSessionSummary;
   scenes: SceneWorkspaceData | null; prep: SessionPrepWorkspaceData | null; panels: Record<string,ReactNode>;
   introduction: ReactNode; runHref: string; sceneHref: (id: number) => string; notes: string; encounters: number;
 }) {
   const scene = scenes?.selectedScene;
+  const opening = session?.status==="planned" ? direction.opening : undefined;
   const selection = sections.find(([id]) => id === active) ?? sections[0];
-  const current = session ? selection[0] : "record";
+  const current = session || selection[0]==="prep" ? selection[0] : "record";
   const state = session?.status === "active" ? "In progress" : session?.status === "completed" ? "Completed · read only"
     : other ? "Another Session is active" : "Ready for start review";
   const action = (id: string, label: string) => <button className="st-button is-secondary" onClick={() => select(id)}>{label}</button>;
@@ -37,7 +39,7 @@ export function Preparation({ active, select, session, other, scenes, prep, pane
     <nav className="ct-glass ct-nav" aria-label="Session workspace">
       <strong className="ct-kicker">Preparation</strong>
       {sections.map(([id,label,Icon]) => <button key={id} className="st-button" aria-current={current === id ? "page" : undefined}
-        disabled={!session && id !== "record"} onClick={() => select(id)}>
+        disabled={!session && id !== "record" && id !== "prep"} onClick={() => select(id)}>
         <Icon size={16}/>{label}{id === "scenes" && <small>{scenes?.scenes.length ?? 0}</small>}
       </button>)}
     </nav>
@@ -46,16 +48,17 @@ export function Preparation({ active, select, session, other, scenes, prep, pane
       {current === "overview" && session ? <>
         <div className="ct-summary">
           <CardPanel className="ct-card">
-            <header><h3>{scene ? "Selected Scene" : "Opening Scene"}</h3>{action("scenes",scene ? "Inspect" : "Plan a Scene")}</header>
+            <header><h3>{opening?"Opening Scene":scene ? "Scene in focus" : "Opening Scene"}</h3>{action("scenes",scene ? "Inspect" : "Plan a Scene")}</header>
             <div className="ct-story">
-              <span className="ct-kicker">{scene?.locationLabel || "Narrative"}</span>
-              <h2>{scene?.title || session.title}</h2>
-              <p>{scene?.description || "Start with spoken narration. A map and prepared Encounters are optional."}</p>
+              <span className="ct-kicker">{(opening?opening.location:scene?.locationLabel) || "Narrative"}</span>
+              <h2>{opening?.title || scene?.title || session.title}</h2>
+              <p>{(opening?opening.description:scene?.description) || "Start with spoken narration. A map and prepared Encounters are optional."}</p>
             </div>
-            {scene && <footer>{scene.status} · {scene.members.length} present · {encounters} {encounters === 1 ? "Encounter" : "Encounters"}</footer>}
+            {scene && (!opening || opening.id===scene.id) && <footer>{scene.status} · {scene.members.length} present · {encounters} {encounters === 1 ? "Encounter" : "Encounters"}</footer>}
           </CardPanel>
-          <CardPanel className="ct-card"><header><h3>Players &amp; roster</h3>{action("prep","Manage")}</header><Party prep={prep} scenes={scenes}/></CardPanel>
+          <CardPanel className="ct-card"><header><h3>Players &amp; roster</h3>{action("prep","Manage")}</header><Party prep={prep} scenes={scenes}/><p>{direction.invites.filter(i=>i.status==="pending").length} pending invitations · {direction.available.filter(m=>!m.npc).length} eligible Characters</p></CardPanel>
           <CardPanel className="ct-card"><header><h3>Prepared Scenes</h3>{action("encounters","Encounters")}</header>
+            <small>{direction.encounters.length} prepared Encounters across all Scenes · {direction.packs.filter(p=>p.kind==="handout").length} handouts</small>
             {scenes?.scenes.length ? scenes.scenes.map(item => <Link className="ct-row" key={item.id} href={sceneHref(item.id)}>
               <small>{String(item.sequenceNumber).padStart(2,"0")}</small>{item.title}<small>{item.status}</small><ChevronRight size={16}/>
             </Link>) : <p>There are no Scenes yet.</p>}
@@ -67,7 +70,7 @@ export function Preparation({ active, select, session, other, scenes, prep, pane
         <div className="ct-glass ct-next">
           <b>{session.title}</b>
           {other && session.status !== "completed" ? <p>Complete “{other.title}” before starting another Session.</p>
-            : <p>{session.status === "planned" ? "Review activation in Run Active. Only confirmation starts play." : state}</p>}
+            : <p>{session.status === "planned" ? "Use Start Session above. Only confirmation starts play." : state}</p>}
           <Link className="st-button is-primary" href={runHref}>{session.status === "active" ? "Resume" : "Run Active"}</Link>
           {introduction}
         </div>
@@ -78,7 +81,7 @@ export function Preparation({ active, select, session, other, scenes, prep, pane
           {current === "events" && <CardPanel className="ct-card"><h3>Session schedule</h3><p>{session?.plannedFor || "No date chosen"}</p>
             <p>Use Scenes and Encounters to plan events. Automatic triggers are unavailable.</p>{action("record","Set planned date")} {action("scenes","View Scenes")}</CardPanel>}
           {current === "automation" && <CardPanel className="ct-card"><h3>Run manually</h3>
-            <p>Automation policies are unavailable. Start Scenes and request checks in Run Active, or keep the sequence in your private notes.</p>{action("notes","Open Notes")}</CardPanel>}
+            <p>Choose Website or physical entry and the audience when rolling. Set permitted methods for each Called Check. Review proposed shop terms in the visit. The Session has no global automation or pause switch.</p>{action("notes","Open Notes")}</CardPanel>}
         </div>
         {current !== "overview" && session && <aside className="ct-glass ct-inspect">
           <span className="ct-kicker">Session {session.sequenceNumber} · {session.status}</span><h3>{session.title}</h3>

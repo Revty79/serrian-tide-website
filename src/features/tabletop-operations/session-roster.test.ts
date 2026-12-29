@@ -157,7 +157,8 @@ test("roster mutations cannot write persistent Character, NPC, or Active State t
 test("the Heavens workspace separates Session Record from Roster and Prep", () => {
   const workspace = readSource("src/app/heavens/tabletop/tabletop-workspace.tsx");
   assert.match(workspace, /id:"record", label:"Session Record", body:record/);
-  assert.match(workspace, /id:"prep",label:"Roster & Prep",body:roster/);
+  assert.match(workspace, /id:"prep",label:"Roster & Prep",body:people/);
+  assert.match(workspace, /const people=.*<Players .*\{roster\}/);
   assert.match(workspace, /Private G\.O\.D\. Notes/);
   assert.match(workspace, /Player Characters/);
   assert.match(workspace, /Race NPCs/);

@@ -57,7 +57,7 @@ export default async function HeavensPage({
 }: {
   searchParams: Promise<{ campaign?: string; player?: string }>;
 }) {
-  const { session } = await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
+  const { session, roles } = await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
   const campaigns = await listCampaignsForGod();
   const query = await searchParams;
   const requestedCampaignId = Number(query.campaign);
@@ -102,7 +102,7 @@ export default async function HeavensPage({
               Select the Campaign, Player, and Character you are currently working with.
             </p>
           </div>
-          <HeavensCampaignControl
+          <HeavensCampaignControl canRunTable={roles.includes("god")}
             actorId={session.user.id}
             campaigns={campaigns}
             initialCampaignId={initialCampaignId}

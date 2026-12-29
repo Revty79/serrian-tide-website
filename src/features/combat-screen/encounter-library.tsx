@@ -36,10 +36,11 @@ function Participant({ entry, encounter, first, last, onChanged }: { entry: Enco
   </article>;
 }
 function EncounterEditor({ encounter, onChanged }: { encounter: CampaignEncounterDetail; onChanged: () => void }) {
+  const [savedMetadata,keepMetadata]=useState(()=>metadata(encounter));
   const [draft, setDraft] = useState(() => metadata(encounter)), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   return <form data-table-draft={JSON.stringify(draft) !== JSON.stringify(metadata(encounter))} aria-label="Encounter preparation" onSubmit={async event => {
     event.preventDefault(); if (busy) return; setBusy(true); setMessage("");
-    try { const saved = await updateCampaignSessionEncounter({ id: encounter.id, ...draft }); setDraft({ title: saved.title, sequenceNumber: saved.sequenceNumber, encounterType: saved.encounterType, description: saved.description, godNotes: saved.godNotes }); setMessage("Encounter preparation saved."); onChanged(); }
+    try { const saved = await updateCampaignSessionEncounter({ id: encounter.id, expected:savedMetadata, ...draft }); keepMetadata(saved); setDraft({ title: saved.title, sequenceNumber: saved.sequenceNumber, encounterType: saved.encounterType, description: saved.description, godNotes: saved.godNotes }); setMessage("Encounter preparation saved."); onChanged(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Preparation could not be saved. Your entered draft is retained."); } finally { setBusy(false); }
   }}>
     <div className={styles.fields}>

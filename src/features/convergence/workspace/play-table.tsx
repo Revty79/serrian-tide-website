@@ -109,7 +109,7 @@ export function PlayTable({role,account,title,campaign,tools,rolls,live,context,
     ...tools,
     {id:"ledger", label:"Roll history", body:<Recent rolls={rolls} motion={layout.motion}/>},
     {id:"reference", label:"Rules reference", body:<Reference/>},
-    {id:"chat", label:"Chat", body:<>
+    {id:"chat", label:"Campaign Chat", body:<>
       <a className="st-button" href={`/convergence/communication?campaign=${campaign}`}>Open full Campaign Communication</a>
       <iframe title="Campaign chat" className="ct-chat" src={`/convergence/communication?campaign=${campaign}`}/>
     </>},
@@ -124,7 +124,7 @@ export function PlayTable({role,account,title,campaign,tools,rolls,live,context,
       {tool.label}{!!tool.count && <b>{tool.count}</b>}
     </button>;
   }
-  const quick = ["scenes","npcs","encounters","checks","notes"];
+  const quick = ["scenes","npcs","encounters","checks","notes","handouts","conversation","chronicle"];
   return <TableFrame {...{title,live,context,actions,notice}} className="ct-play">
     <div className="ct-flex">
       <div className="ct-line ct-modes ct-glass">
@@ -140,8 +140,8 @@ export function PlayTable({role,account,title,campaign,tools,rolls,live,context,
             {layout.view==="Narrative" ? <div className="ct-story">{story}</div>
               : layout.view==="Table" ? <div className="ct-materials">
                 <span className="ct-kicker">At the table</span>{materials}
-                <p>Handout sharing is unavailable. Use Campaign chat to share text with your group.</p>
-                <button className="st-button" onClick={()=>open("chat")}>Open chat</button>
+                <button className="st-button" onClick={()=>open("conversation")}>Session Chat</button>
+                <button className="st-button" onClick={()=>open("chat")}>Campaign Chat</button>
               </div> : <div className="ct-story"><Map size={32}/><h2>Map unavailable</h2>
                 <p>Published Atlas maps are not connected yet. You can keep playing without a map.</p>
                 <button className="st-button is-primary" onClick={()=>update({view:"Narrative"})}>Return to Narrative</button></div>}

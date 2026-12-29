@@ -72,7 +72,9 @@ export async function preparationJourney(h: RestorationHarness) {
     await page.waitForURL(url => Number(url.searchParams.get("session")) > 0 && Number(url.searchParams.get("session")) !== f.sessionId);
     const sessionId = Number(new URL(page.url()).searchParams.get("session"));
     assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1", [sessionId])).rows[0].status, "planned");
-    assert.equal(await page.getByRole("button", { name: "Start Session", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Start Session", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Confirm start",exact:true}).count(),0);
+    assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1",[sessionId])).rows[0].status,"planned");
     await page.getByRole("button",{name:"Session Record",exact:true}).click();
     const record = page.locator(".tabletop-form-grid").getByLabel("Title",{exact:true});
     await record.fill("Keep my draft");
@@ -83,12 +85,36 @@ export async function preparationJourney(h: RestorationHarness) {
     await page.getByRole("button",{name:"Notes",exact:true}).click();
     await page.getByRole("button",{name:"Session Record",exact:true}).click();
     assert.equal(await record.inputValue(),"Keep my draft");
-    const refreshed=page.waitForResponse(response=>response.request().method()==="GET" && response.url().includes("/convergence/god/prepare?") && response.headers()["content-type"]?.includes("text/x-component"));
-    await page.context().setOffline(true);
-    await page.getByText("Reconnecting",{exact:true}).waitFor();
-    await page.context().setOffline(false);
-    await (await refreshed).finished();
     await page.getByText("Live",{exact:true}).waitFor();
+    // Confirm a real missed update with a separate signed-in window. A prefetch
+    // or merely receiving headers cannot satisfy this check.
+    const second=await h.browser.newContext({storageState:await god.storageState()});
+    const note="Offline recovery witness";
+    const marker=page.locator("summary").filter({hasText:note});
+    assert.equal(await marker.count(),0);
+    try{
+      const remote=await second.newPage();
+      remote.on("pageerror",error=>h.errors.push(error.message));
+      await remote.goto(prepare+"&session="+sessionId+"&workspace=notes");
+      await hydrated(remote);
+      await remote.getByText("Add private note or secret",{exact:true}).click();
+      await remote.getByLabel("Note title",{exact:true}).fill(note);
+      await remote.getByLabel("Private text",{exact:true}).fill("Only the other window can write this during the outage.");
+      await page.context().setOffline(true);
+      await page.getByText("Reconnecting",{exact:true}).waitFor();
+      await remote.getByRole("button",{name:"Save private note",exact:true}).click();
+      await remote.getByText(note,{exact:true}).waitFor();
+      assert.equal(await marker.count(),0);
+    }finally{
+      await second.close();
+    }
+    const refreshed=page.waitForResponse(response=>response.ok() && response.request().method()==="GET" &&
+      response.url().includes("/convergence/god/prepare?") && response.headers()["content-type"]?.includes("text/x-component"));
+    await page.context().setOffline(false);
+    await refreshed;
+    await page.getByText("Live",{exact:true}).waitFor();
+    await marker.waitFor({state:"attached"});
+    console.log("Observed the missed note in the original editor after reconnect.");
     assert.equal(await record.inputValue(),"Keep my draft");
     await record.fill("Mapless restoration Session · revised");
     await page.getByText("Unsaved Session",{exact:true}).waitFor();
@@ -133,6 +159,27 @@ export async function preparationJourney(h: RestorationHarness) {
     }
     for (const id of sceneIds) assert.equal((await pool.query("SELECT status FROM campaign_session_scene WHERE id=$1", [id])).rows[0].status, "planned");
     h.complete("two mapless Scenes, descriptive locations, private notes and separate Character/NPC membership are prepared without activation");
+
+    // Only the Campaign catalog is a prerequisite. All preparation, placement
+    // and visibility changes go through the same website controls as an owner.
+    const shopId = (await pool.query("INSERT INTO shop(campaign_id,name,category,description,storefront_state,balance_credits,character_purchase_mode) VALUES($1,'Restoration Market','Goods','Mapless fixture storefront.','open',100,'immediate') RETURNING id",[f.campaignId])).rows[0].id;
+    const itemId = (await pool.query("INSERT INTO items(canonical_id,name,catalog_scope,record_type,family,category,description,credits,price_basis) VALUES('RESTORATION-CHART','Restoration Chart','inventory','misc','Supplies','Travel','A map-independent catalog item.',7,'Each') RETURNING id")).rows[0].id;
+    await pool.query("INSERT INTO campaign_inventory_item(campaign_id,item_id,sort_order) VALUES($1,$2,90)",[f.campaignId,itemId]);
+    await pool.query("INSERT INTO shop_offering(shop_id,campaign_id,item_id,fulfillment_kind,enabled,unlimited_stock,sort_order) VALUES($1,$2,$3,'inventory-transfer',true,true,0)",[shopId,f.campaignId,itemId]);
+    const store=prepare+"&session="+sessionId+"&scene="+sceneIds[0];
+    await page.goto(store+"&workspace=maps");await hydrated(page);
+    await page.locator(".tabletop-location-option-list article").filter({hasText:"Restoration Market"}).getByRole("button",{name:"Prepare",exact:true}).click();
+    await page.getByText("Restoration Market is prepared for independent placement.",{exact:true}).waitFor();
+    await page.goto(store+"&workspace=shops");await hydrated(page);
+    await page.getByRole("combobox",{name:"Campaign Shop"}).selectOption(String(shopId));
+    await page.getByRole("button",{name:"Add Shop to Scene",exact:true}).click();
+    const placed=page.locator("article").filter({hasText:"Restoration Market"}).filter({has:page.getByRole("button",{name:"Reveal",exact:true})});
+    await placed.getByText("Hidden",{exact:true}).waitFor();
+    await placed.getByRole("button",{name:"Reveal",exact:true}).click();
+    await page.getByText("Restoration Market is revealed.",{exact:true}).waitFor();
+    assert.equal((await pool.query("SELECT * FROM campaign_session_scene_shop_visit WHERE session_id=$1",[sessionId])).rowCount,0);
+    assert.equal((await pool.query("SELECT balance_credits FROM shop WHERE id=$1",[shopId])).rows[0].balance_credits,100);
+    h.complete("Session Shop preparation, hidden placement and deliberate reveal through the UI, no visit or financial change");
 
     async function createEncounter(sceneId: number, title: string, kind: "social" | "combat", memberId: number) {
       await page.goto(`${prepare}&session=${sessionId}&scene=${sceneId}&workspace=encounters`);
@@ -278,17 +325,10 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     }
     if (h.peerCharacterId && !resumeAfterChecks) await (await import("./tabletop-workspace-journey")).tableJourney(h,god,player,active,play,sessionId);
     // Additional disposable catalog/location fixtures; the live UI performs the visit and commerce.
-    let shopId = (await pool.query("SELECT id FROM shop WHERE campaign_id=$1 AND name='Restoration Market'",[f.campaignId])).rows[0]?.id;
-    let itemId = (await pool.query("SELECT id FROM items WHERE canonical_id='RESTORATION-CHART'")).rows[0]?.id;
+    const shopId = (await pool.query("SELECT id FROM shop WHERE campaign_id=$1 AND name='Restoration Market'",[f.campaignId])).rows[0]?.id;
+    const itemId = (await pool.query("SELECT id FROM items WHERE canonical_id='RESTORATION-CHART'")).rows[0]?.id;
     if (resumeAfterChecks !== "commerce") {
-    if (!shopId) {
-    shopId = (await pool.query("INSERT INTO shop(campaign_id,name,category,description,storefront_state,balance_credits,character_purchase_mode) VALUES($1,'Restoration Market','Goods','Mapless fixture storefront.','open',100,'immediate') RETURNING id",[f.campaignId])).rows[0].id;
-    itemId = (await pool.query("INSERT INTO items(canonical_id,name,catalog_scope,record_type,family,category,description,credits,price_basis) VALUES('RESTORATION-CHART','Restoration Chart','inventory','misc','Supplies','Travel','A map-independent catalog item.',7,'Each') RETURNING id")).rows[0].id;
-    await pool.query("INSERT INTO campaign_inventory_item(campaign_id,item_id,sort_order) VALUES($1,$2,90)",[f.campaignId,itemId]);
-    await pool.query("INSERT INTO shop_offering(shop_id,campaign_id,item_id,fulfillment_kind,enabled,unlimited_stock,sort_order) VALUES($1,$2,$3,'inventory-transfer',true,true,0)",[shopId,f.campaignId,itemId]);
-    await pool.query("INSERT INTO campaign_session_prepared_shop(session_id,campaign_id,shop_id,sort_order) VALUES($1,$2,$3,0)",[sessionId,f.campaignId,shopId]);
-    await pool.query("INSERT INTO campaign_session_scene_shop(scene_id,session_id,campaign_id,shop_id,sort_order,revealed) VALUES($1,$2,$3,$4,0,true)",[sceneIds[0],sessionId,f.campaignId,shopId]);
-    }
+    assert.ok(shopId && itemId);
     await god.goto(`${active}&workspace=shops`);
     if (!(await pool.query("SELECT id FROM campaign_session_scene_shop_visit WHERE session_id=$1 AND status='active'",[sessionId])).rows.length) {
     await god.locator(".tabletop-shop-entry-list article").filter({hasText:"Restoration Market"}).getByRole("button",{name:"Enter Shop",exact:true}).click();
