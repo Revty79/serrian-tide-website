@@ -1,4 +1,6 @@
 "use server";
+import { liveAction } from "@/features/tabletop-multiplayer/intent";
+import type { LiveIntent } from "@/features/tabletop-multiplayer/model";
 
 import { revalidatePath } from "next/cache";
 
@@ -25,12 +27,12 @@ function refreshWorkspace(): void {
   revalidatePath("/heavens/tabletop");
 }
 
-async function mutateSession<T>(sessionId: number, work: (
+async function mutateSession<T>(intent:LiveIntent,operation:string,args:unknown[],sessionId: number, work: (
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   userId: string,
 ) => Promise<T>, audience: (view: Awaited<ReturnType<typeof readGodCalledCheckWorkspaceInTransaction>>, changed: T) => number[], belongsToSession?: (view: Awaited<ReturnType<typeof readGodCalledCheckWorkspaceInTransaction>>) => boolean): Promise<T> {
   const access = await requireGod();
-  const result = await db.transaction(async (tx) => {
+  const result = await db.transaction(tx=>liveAction(tx,intent,access.user.id,"god",{session:sessionId},operation,args,async()=>{
     if (belongsToSession) {
       const current = await readGodCalledCheckWorkspaceInTransaction(tx, sessionId, access.user.id);
       if (!belongsToSession(current)) throw new Error("That table request does not belong to the selected Session.");
@@ -48,7 +50,7 @@ async function mutateSession<T>(sessionId: number, work: (
       audience: characterIds.length ? "all" : "god-only",
     });
     return changed;
-  });
+  }));
   refreshWorkspace();
   return result;
 }
@@ -84,46 +86,46 @@ export async function getGodCalledCheckWorkspace(sessionId: number) {
   return db.transaction((tx) => readGodCalledCheckWorkspaceInTransaction(tx, sessionId, access.user.id));
 }
 
-export async function issueCalledCheck(input: CalledCheckIssueInput): Promise<number> {
-  return mutateSession(input.sessionId, (tx, userId) => issueCalledCheckInTransaction(tx, userId, input), batchAudience);
+export async function issueCalledCheck(input: Omit<CalledCheckIssueInput,"idempotencyKey">, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"issueCalledCheck",[input],input.sessionId, (tx, userId) => issueCalledCheckInTransaction(tx, userId, {...input,idempotencyKey:intent.key}), batchAudience);
 }
 
-export async function answerGodCalledCheck(sessionId: number, input: CalledRollAnswerInput): Promise<number> {
-  return mutateSession(sessionId, (tx, userId) => answerCalledCheckInTransaction(tx, { kind: "god", userId }, input), (view) => calledAudience(view, input.requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === input.requestId)));
+export async function answerGodCalledCheck(sessionId: number, input: CalledRollAnswerInput, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"answerGodCalledCheck",[sessionId,input],sessionId, (tx, userId) => answerCalledCheckInTransaction(tx, { kind: "god", userId }, input), (view) => calledAudience(view, input.requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === input.requestId)));
 }
 
-export async function cancelCalledCheck(sessionId: number, requestId: number, reason: string): Promise<void> {
-  await mutateSession(sessionId, (tx, userId) => cancelCalledCheckInTransaction(tx, userId, requestId, reason), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
+export async function cancelCalledCheck(sessionId: number, requestId: number, reason: string, intent:LiveIntent): Promise<void> {
+  await mutateSession(intent,"cancelCalledCheck",[sessionId,requestId,reason],sessionId, (tx, userId) => cancelCalledCheckInTransaction(tx, userId, requestId, reason), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
 }
 
-export async function rerollCalledCheck(sessionId: number, requestId: number, reason: string): Promise<number> {
-  return mutateSession(sessionId, (tx, userId) => rerollCalledCheckInTransaction(tx, userId, requestId, reason), (view, changed) => calledAudience(view, changed), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
+export async function rerollCalledCheck(sessionId: number, requestId: number, reason: string, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"rerollCalledCheck",[sessionId,requestId,reason],sessionId, (tx, userId) => rerollCalledCheckInTransaction(tx, userId, requestId, reason), (view, changed) => calledAudience(view, changed), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
 }
 
-export async function ruleCalledCheck(sessionId: number, requestId: number, ruling: string): Promise<void> {
-  await mutateSession(sessionId, (tx, userId) => ruleCalledCheckInTransaction(tx, userId, requestId, ruling), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
+export async function ruleCalledCheck(sessionId: number, requestId: number, ruling: string, intent:LiveIntent): Promise<void> {
+  await mutateSession(intent,"ruleCalledCheck",[sessionId,requestId,ruling],sessionId, (tx, userId) => ruleCalledCheckInTransaction(tx, userId, requestId, ruling), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
 }
 
-export async function revealCalledCheck(sessionId: number, requestId: number, visibility: "table" | "private"): Promise<void> {
-  await mutateSession(sessionId, (tx, userId) => revealCalledCheckInTransaction(tx, userId, requestId, visibility), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
+export async function revealCalledCheck(sessionId: number, requestId: number, visibility: "table" | "private", intent:LiveIntent): Promise<void> {
+  await mutateSession(intent,"revealCalledCheck",[sessionId,requestId,visibility],sessionId, (tx, userId) => revealCalledCheckInTransaction(tx, userId, requestId, visibility), (view) => calledAudience(view, requestId), (view) => view.batches.some(({ requests }) => requests.some(({ id }) => id === requestId)));
 }
 
-export async function issueHighLow(input: HighLowIssueInput): Promise<number> {
-  return mutateSession(input.sessionId, (tx, userId) => issueHighLowInTransaction(tx, userId, input), highLowAudience);
+export async function issueHighLow(input: Omit<HighLowIssueInput,"idempotencyKey">, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"issueHighLow",[input],input.sessionId, (tx, userId) => issueHighLowInTransaction(tx, userId, {...input,idempotencyKey:intent.key}), highLowAudience);
 }
 
-export async function answerGodHighLow(sessionId: number, input: CalledRollAnswerInput): Promise<number> {
-  return mutateSession(sessionId, (tx, userId) => answerHighLowInTransaction(tx, { kind: "god", userId }, input), (view) => highLowAudience(view, input.requestId), (view) => view.highLow.some(({ id }) => id === input.requestId));
+export async function answerGodHighLow(sessionId: number, input: CalledRollAnswerInput, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"answerGodHighLow",[sessionId,input],sessionId, (tx, userId) => answerHighLowInTransaction(tx, { kind: "god", userId }, input), (view) => highLowAudience(view, input.requestId), (view) => view.highLow.some(({ id }) => id === input.requestId));
 }
 
-export async function cancelHighLow(sessionId: number, requestId: number, reason: string): Promise<void> {
-  await mutateSession(sessionId, (tx, userId) => cancelHighLowInTransaction(tx, userId, requestId, reason), (view) => highLowAudience(view, requestId), (view) => view.highLow.some(({ id }) => id === requestId));
+export async function cancelHighLow(sessionId: number, requestId: number, reason: string, intent:LiveIntent): Promise<void> {
+  await mutateSession(intent,"cancelHighLow",[sessionId,requestId,reason],sessionId, (tx, userId) => cancelHighLowInTransaction(tx, userId, requestId, reason), (view) => highLowAudience(view, requestId), (view) => view.highLow.some(({ id }) => id === requestId));
 }
 
-export async function rerollHighLow(sessionId: number, requestId: number, reason: string): Promise<number> {
-  return mutateSession(sessionId, (tx, userId) => rerollHighLowInTransaction(tx, userId, requestId, reason), (view, changed) => highLowAudience(view, changed), (view) => view.highLow.some(({ id }) => id === requestId));
+export async function rerollHighLow(sessionId: number, requestId: number, reason: string, intent:LiveIntent): Promise<number> {
+  return mutateSession(intent,"rerollHighLow",[sessionId,requestId,reason],sessionId, (tx, userId) => rerollHighLowInTransaction(tx, userId, requestId, reason), (view, changed) => highLowAudience(view, changed), (view) => view.highLow.some(({ id }) => id === requestId));
 }
 
-export async function ruleHighLow(sessionId: number, requestId: number, ruling: string): Promise<void> {
-  await mutateSession(sessionId, (tx, userId) => ruleHighLowInTransaction(tx, userId, requestId, ruling), (view) => highLowAudience(view, requestId), (view) => view.highLow.some(({ id }) => id === requestId));
+export async function ruleHighLow(sessionId: number, requestId: number, ruling: string, intent:LiveIntent): Promise<void> {
+  await mutateSession(intent,"ruleHighLow",[sessionId,requestId,ruling],sessionId, (tx, userId) => ruleHighLowInTransaction(tx, userId, requestId, ruling), (view) => highLowAudience(view, requestId), (view) => view.highLow.some(({ id }) => id === requestId));
 }

@@ -1,4 +1,7 @@
 "use server";
+import { notifyGrantees } from "@/features/tabletop-multiplayer/audience";
+import { liveAction } from "@/features/tabletop-multiplayer/intent";
+import type { LiveIntent } from "@/features/tabletop-multiplayer/model";
 import { assertNoncombatRollRequest } from "@/features/convergence/retirement";
 import { assertNoncombatEncounterInTransaction, assertNoncombatStoredRollInTransaction } from "@/features/convergence/noncombat-service";
 
@@ -84,10 +87,19 @@ export async function getGodRollHistory(
   });
 }
 
-export async function recordGodRoll(input: RollRecordRequest): Promise<RollLedgerEntry> {
+export async function recordGodRoll(input: RollRecordRequest, intent: LiveIntent): Promise<RollLedgerEntry> {
   const access = await requireGod();
   assertNoncombatRollRequest(input);
-  const result = await db.transaction(async (tx) => {
+  // Pre-rebuild clients have no stamp. Preserve the explicit retirement refusal
+  // for a disguised combat request without entering the live writer.
+  if (!intent && input.encounterId != null) {
+    await db.transaction(async tx => {
+      const actor = await getGodRollActor(tx, input.sessionId, access.user.id);
+      await assertNoncombatEncounterInTransaction(tx, input.encounterId, { campaignId: actor.campaignId, sessionId: input.sessionId });
+    });
+    throw new Error("This table changed. Refresh before acting.");
+  }
+  const result = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"god",{session:input.sessionId},"recordGodRoll",[input],async()=>{
     const actor = await getGodRollActor(tx, input.sessionId, access.user.id);
     await assertNoncombatEncounterInTransaction(tx, input.encounterId, { campaignId: actor.campaignId, sessionId: input.sessionId });
     const recorded = await recordRollInTransaction(tx, actor, input);
@@ -100,17 +112,17 @@ export async function recordGodRoll(input: RollRecordRequest): Promise<RollLedge
       category: "roll",
     });
     return recorded;
-  });
+  }));
   refreshRolls();
   return result;
 }
 
 export async function recordGodWeaponGovernanceRoll(
-  input: GodWeaponGovernanceRollRequest,
+  input: GodWeaponGovernanceRollRequest, intent: LiveIntent,
 ): Promise<RollLedgerEntry> {
   const access = await requireGod();
   assertNoncombatRollRequest(input);
-  const recorded = await db.transaction(async (tx) => {
+  const recorded = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"god",{session:input.sessionId},"recordGodWeaponGovernanceRoll",[input],async()=>{
     const actor = await getGodRollActor(tx, input.sessionId, access.user.id);
     await assertNoncombatEncounterInTransaction(tx, input.encounterId, { campaignId: actor.campaignId, sessionId: input.sessionId });
     const created = await recordGodWeaponGovernanceRollInTransaction(tx, actor, input);
@@ -123,7 +135,7 @@ export async function recordGodWeaponGovernanceRoll(
       category: "roll",
     });
     return created;
-  });
+  }));
   refreshRolls();
   return recorded;
 }
@@ -131,12 +143,13 @@ export async function recordGodWeaponGovernanceRoll(
 export async function voidGodRoll(
   sessionId: number,
   rollId: number,
-  reason: string,
+  reason: string, intent: LiveIntent,
 ): Promise<RollLedgerEntry> {
   const access = await requireGod();
-  const result = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"god",{session:sessionId},"voidGodRoll",[sessionId,rollId,reason],async()=>{
     const actor = await getGodRollActor(tx, sessionId, access.user.id);
     await assertNoncombatStoredRollInTransaction(tx, sessionId, rollId, actor.campaignId);
+    await notifyGrantees(tx,sessionId,rollId,actor.campaignId);
     const voided = await voidRollInTransaction(tx, actor, sessionId, rollId, reason);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
@@ -147,21 +160,23 @@ export async function voidGodRoll(
       category: "roll",
     });
     return voided;
-  });
+  }));
   refreshRolls();
   return result;
 }
 
 async function publishRollAmendment(
+  intent:LiveIntent, operation:string, payload:unknown,
   sessionId: number,
   mutate: (tx: Transaction, actor: AuthorizedRollActor) => Promise<RollLedgerEntry>,
   rollId: number,
 ): Promise<RollLedgerEntry> {
   const access = await requireGod();
-  const result = await db.transaction(async (tx) => {
+  const result = await db.transaction(tx=>liveAction(tx,intent,access.user.id,"god",{session:sessionId},operation,payload,async()=>{
     const actor = await getGodRollActor(tx, sessionId, access.user.id);
     await assertNoncombatStoredRollInTransaction(tx, sessionId, rollId, actor.campaignId);
     const amended = await mutate(tx, actor);
+    await notifyGrantees(tx,sessionId,rollId,actor.campaignId);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: actor.campaignId,
       sessionId,
@@ -171,15 +186,15 @@ async function publishRollAmendment(
       category: "roll",
     });
     return amended;
-  });
+  }));
   refreshRolls();
   return result;
 }
 
-export async function correctGodRoll(input: RollCorrectionRequest): Promise<RollLedgerEntry> {
-  return publishRollAmendment(input.sessionId, (tx, actor) => correctRollInTransaction(tx, actor, input), input.rollId);
+export async function correctGodRoll(input: RollCorrectionRequest, intent:LiveIntent): Promise<RollLedgerEntry> {
+  return publishRollAmendment(intent,"correct",input,input.sessionId, (tx, actor) => correctRollInTransaction(tx, actor, input), input.rollId);
 }
 
-export async function recordGodRollRuling(input: RollRulingRequest): Promise<RollLedgerEntry> {
-  return publishRollAmendment(input.sessionId, (tx, actor) => recordRollRulingInTransaction(tx, actor, input), input.rollId);
+export async function recordGodRollRuling(input: RollRulingRequest, intent:LiveIntent): Promise<RollLedgerEntry> {
+  return publishRollAmendment(intent,"ruling",input,input.sessionId, (tx, actor) => recordRollRulingInTransaction(tx, actor, input), input.rollId);
 }

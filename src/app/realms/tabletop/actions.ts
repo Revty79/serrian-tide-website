@@ -1,13 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-
+import { Refusal } from "@/features/tabletop-session/authority";
 import { db } from "@/db";
-import {
-  recordPlayerTabletopFreeRollInTransaction,
-} from "@/features/tabletop-operations/player-tabletop-console-service";
+import { submitResponse } from "@/features/tabletop-multiplayer/rolls";
+import type { LiveStamp } from "@/features/tabletop-multiplayer/model";
 import type { RollMethod, RollVisibility } from "@/features/tabletop-operations/roll-runtime";
-import { publishTabletopInvalidationInTransaction } from "@/features/tabletop-operations/tabletop-live-events";
 import { requirePlayer } from "@/lib/server-access";
 
 export async function recordPlayerTabletopFreeRoll(
@@ -19,24 +17,14 @@ export async function recordPlayerTabletopFreeRoll(
     label?: string;
     idempotencyKey: string;
   },
-): Promise<{ rollId: number; resultTotal: number }> {
+  stamp: LiveStamp,
+) {
   const access = await requirePlayer();
-  const result = await db.transaction(async (tx) => {
-    const recorded = await recordPlayerTabletopFreeRollInTransaction(tx, {
-      ...input,
-      characterId,
-      playerUserId: access.user.id,
+  const result = await db.transaction(tx=>submitResponse(tx,access.user.id,characterId,stamp,{...input,kind:"general"}))
+    .catch((error:unknown)=>{
+      if(error instanceof Refusal)return {status:"refused" as const,message:error.message};
+      throw error;
     });
-    await publishTabletopInvalidationInTransaction(tx, {
-      campaignId: recorded.campaignId,
-      sessionId: recorded.sessionId,
-      sceneId: recorded.sceneId,
-      encounterId: recorded.encounterId,
-      characterIds: [characterId],
-      category: "roll",
-    });
-    return { rollId: recorded.rollId, resultTotal: recorded.resultTotal };
-  });
   revalidatePath("/realms/tabletop");
   revalidatePath(`/realms/characters/${characterId}`);
   return result;

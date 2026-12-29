@@ -1,3 +1,5 @@
+import { visibleReceipts } from "@/features/tabletop-multiplayer/receipts";
+import { LiveProvider } from "@/features/tabletop-multiplayer/connection";
 import { playerMaterials } from "@/features/tabletop-session/read";
 import { Companion } from "@/features/convergence/workspace/companion";
 import { convergenceFoundation } from "@/features/convergence/foundation-service";
@@ -94,12 +96,13 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     derivedAbilityUses: runtime.derivedAbilityUses,
   };
 
-  if (query.companion === "ledger") return <Companion campaign={view.identity.campaignId}
-    title={view.identity.characterName} character={characterId} rolls={view.rolls}/>;
+  const reader=await playerMaterials({campaign:foundation.selectedCampaign.id,user:access.user.id,player:characterId,
+    session:view.session?.rostered ? view.session.id:undefined,scene:view.session?.rostered ? view.scene?.id:undefined});
+  if (query.companion === "ledger") return <Companion shared={reader.live?.cards} campaign={view.identity.campaignId}
+    title={view.identity.characterName} character={characterId} rolls={visibleReceipts(view.rolls,reader.live?.cards)}/>;
   const skills = aggregate.skillAllocations.filter(skill=>skill.points>0).map(skill=>({
     id:skill.id, name:skill.skillName, points:skill.points,
   }));
-  const reader=await playerMaterials({campaign:foundation.selectedCampaign.id,user:access.user.id,player:characterId,
-    session:view.session?.rostered ? view.session.id:undefined,scene:view.session?.rostered ? view.scene?.id:undefined});
-  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace reader={reader} key={characterId} account={access.user.id} skills={skills} campaigns={foundation.campaigns.map(({id,name})=>({id,name}))} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
+
+  return <LiveProvider character={characterId} campaign={view.identity.campaignId} live={reader.live}><ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace reader={reader} key={characterId} account={access.user.id} skills={skills} campaigns={foundation.campaigns.map(({id,name})=>({id,name}))} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider></LiveProvider>;
 }

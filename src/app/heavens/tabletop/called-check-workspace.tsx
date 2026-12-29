@@ -1,4 +1,5 @@
 "use client";
+import { useIntent } from "@/features/tabletop-multiplayer/connection";
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -22,11 +23,6 @@ import {
   ruleHighLow,
 } from "./called-check-actions";
 
-function idempotencyKey(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 function statusLabel(value: string): string {
   return value.replaceAll("-", " ").toUpperCase();
@@ -45,6 +41,7 @@ export function CalledCheckWorkspace({
   sceneId: number | null;
   encounterId: number | null;
 }) {
+  const sendLive=useIntent();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
@@ -95,7 +92,7 @@ export function CalledCheckWorkspace({
       ...(bonusLabel.trim() && bonusMagnitude ? [{ kind: "bonus" as const, label: bonusLabel, magnitude: Number(bonusMagnitude) }] : []),
       ...(penaltyLabel.trim() && penaltyMagnitude ? [{ kind: "penalty" as const, label: penaltyLabel, magnitude: Number(penaltyMagnitude) }] : []),
     ];
-    run("Called Check issued with frozen per-recipient mechanics.", () => issueCalledCheck({
+    run("Called Check issued with frozen per-recipient mechanics.", () => sendLive("issueCalledCheck", issueCalledCheck, {
       sessionId: view.session.id,
       sceneId,
       encounterId,
@@ -112,7 +109,6 @@ export function CalledCheckWorkspace({
       recipientCharacterIds: recipientScope === "all-pcs" ? [] : recipientIds,
       visibility,
       modifiers,
-      idempotencyKey: idempotencyKey(),
     }));
   }
 
@@ -168,7 +164,7 @@ export function CalledCheckWorkspace({
           <label className="is-wide"><span>Purpose</span><input value={highLowPurpose} onChange={(event) => setHighLowPurpose(event.target.value)} /></label>
         </div>
         <p className="tabletop-readonly-notice">01–50 is Low; 51–100 is High. High/Low has no target or normal success count.</p>
-        <button type="button" className="is-primary called-check-submit" disabled={busy || !highLowPurpose.trim() || (highLowMode !== "neutral" && highLowCharacterId === null)} onClick={() => run("High/Low request issued.", () => issueHighLow({ sessionId: view.session.id, sceneId, encounterId, mode: highLowMode, participantCharacterId: highLowCharacterId, visibility: highLowVisibility, purpose: highLowPurpose, idempotencyKey: idempotencyKey() }))}>{busy ? "Issuing…" : "Issue High / Low"}</button>
+        <button type="button" className="is-primary called-check-submit" disabled={busy || !highLowPurpose.trim() || (highLowMode !== "neutral" && highLowCharacterId === null)} onClick={() => run("High/Low request issued.", () => sendLive("issueHighLow", issueHighLow, { sessionId: view.session.id, sceneId, encounterId, mode: highLowMode, participantCharacterId: highLowCharacterId, visibility: highLowVisibility, purpose: highLowPurpose }))}>{busy ? "Issuing…" : "Issue High / Low"}</button>
       </section>
     </div>
 
@@ -182,12 +178,12 @@ export function CalledCheckWorkspace({
           <dl><div><dt>Frozen source</dt><dd>{request.sourceLabel}</dd></div><div><dt>Target</dt><dd>{request.originalTarget ?? "—"} → {request.finalTarget ?? "—"}</dd></div>{request.rollId ? <div><dt>Roll</dt><dd>#{request.rollId}: {request.resolution?.resultTotal}</dd></div> : null}{request.resolution ? <div><dt>Result</dt><dd>{request.resolution.succeeded ? "Successful" : "Failed"} · {request.resolution.totalSuccesses} successes</dd></div> : null}</dl>
           {request.rulingText ? <p className="tabletop-readonly-notice">{request.rulingText}</p> : null}
           {request.resultMethod ? <p>Method: {request.resultMethod === "random" ? "Digital percentile" : "Physical percentile"}</p> : null}
-          {request.status === "pending" && (batch.visibility === "god-only" || request.recipientKind === "npc") ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => answerGodCalledCheck(view.session.id, input)} onRecorded={() => recorded("Called Check Roll recorded.")} /> : null}
+          {request.status === "pending" && (batch.visibility === "god-only" || request.recipientKind === "npc") ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => sendLive("answerGodCalledCheck", answerGodCalledCheck, view.session.id, input)} onRecorded={() => recorded("Called Check Roll recorded.")} /> : null}
           <div className="called-check-controls">
-            {(request.status === "pending" || request.status === "requires-god-ruling" && request.rollId === null) ? <button className="is-danger" disabled={busy} onClick={() => reasoned("Cancellation", (reason) => cancelCalledCheck(view.session.id, request.id, reason))}>Cancel</button> : null}
-            {request.status === "resolved" || request.status === "requires-god-ruling" && request.rollId !== null ? <button disabled={busy} onClick={() => reasoned("Reroll", (reason) => rerollCalledCheck(view.session.id, request.id, reason))}>Order Reroll</button> : null}
-            {request.status === "requires-god-ruling" ? <button className="is-ruling" disabled={busy} onClick={() => reasoned("G.O.D. ruling", (ruling) => ruleCalledCheck(view.session.id, request.id, ruling))}>Record Ruling</button> : null}
-            {batch.visibility === "god-only" && request.rollId && !request.revealedVisibility ? <><button disabled={busy} onClick={() => run("Secret Called Check revealed privately.", () => revealCalledCheck(view.session.id, request.id, "private"))}>Reveal to Recipient</button><button disabled={busy} onClick={() => run("Secret Called Check revealed to the table.", () => revealCalledCheck(view.session.id, request.id, "table"))}>Reveal to Table</button></> : null}
+            {(request.status === "pending" || request.status === "requires-god-ruling" && request.rollId === null) ? <button className="is-danger" disabled={busy} onClick={() => reasoned("Cancellation", (reason) => sendLive("cancelCalledCheck", cancelCalledCheck, view.session.id, request.id, reason))}>Cancel</button> : null}
+            {request.status === "resolved" || request.status === "requires-god-ruling" && request.rollId !== null ? <button disabled={busy} onClick={() => reasoned("Reroll", (reason) => sendLive("rerollCalledCheck", rerollCalledCheck, view.session.id, request.id, reason))}>Order Reroll</button> : null}
+            {request.status === "requires-god-ruling" ? <button className="is-ruling" disabled={busy} onClick={() => reasoned("G.O.D. ruling", (ruling) => sendLive("ruleCalledCheck", ruleCalledCheck, view.session.id, request.id, ruling))}>Record Ruling</button> : null}
+            {batch.visibility === "god-only" && request.rollId && !request.revealedVisibility ? <><button disabled={busy} onClick={() => run("Secret Called Check revealed privately.", () => sendLive("revealCalledCheck", revealCalledCheck, view.session.id, request.id, "private"))}>Reveal to Recipient</button><button disabled={busy} onClick={() => run("Secret Called Check revealed to the table.", () => sendLive("revealCalledCheck", revealCalledCheck, view.session.id, request.id, "table"))}>Reveal to Table</button></> : null}
           </div>
           <details><summary>Complete audit history ({request.events.length})</summary><ol>{request.events.map((event) => <li key={event.id}>{displayTime(event.createdAt)} · {event.eventKind} · {event.fromStatus ?? "created"} → {event.toStatus}{event.reason ? ` · ${event.reason}` : ""}</li>)}</ol></details>
         </article>)}</div>
@@ -201,11 +197,11 @@ export function CalledCheckWorkspace({
         <header><div><strong>{request.purpose}</strong><span>#{request.id} · {statusLabel(request.mode)} · {request.participantName ?? "G.O.D."}</span></div><em>{statusLabel(request.status)}</em></header>
         <dl><div><dt>Locked call</dt><dd>{request.calledSide ? statusLabel(request.calledSide) : request.mode === "neutral" ? "Neutral — no call" : "Awaiting Player"}</dd></div>{request.result ? <><div><dt>Raw Roll</dt><dd>{request.result.resultTotal}</dd></div><div><dt>Side</dt><dd>{statusLabel(request.result.rolledSide)}</dd></div><div><dt>Match</dt><dd>{request.result.matchedCall === null ? "Not applicable" : request.result.matchedCall ? "Match" : "Mismatch"}</dd></div><div><dt>Critical</dt><dd>{request.result.criticalFailure ? "Critical failure" : request.result.doubleOtt ? "Double ott critical success" : "None"}</dd></div></> : null}</dl>
         {request.resultMethod ? <p>Method: {request.resultMethod === "random" ? "Digital percentile" : "Physical percentile"}</p> : null}
-        {request.status === "pending" && (request.mode === "neutral" || request.mode === "player-calls-god-rolls" && request.calledSide) ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => answerGodHighLow(view.session.id, input)} onRecorded={() => recorded("High/Low Roll recorded.")} /> : null}
+        {request.status === "pending" && (request.mode === "neutral" || request.mode === "player-calls-god-rolls" && request.calledSide) ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => sendLive("answerGodHighLow", answerGodHighLow, view.session.id, input)} onRecorded={() => recorded("High/Low Roll recorded.")} /> : null}
         <div className="called-check-controls">
-          {request.status === "pending" ? <button className="is-danger" disabled={busy} onClick={() => reasoned("Cancellation", (reason) => cancelHighLow(view.session.id, request.id, reason))}>Cancel</button> : null}
-          {request.status === "resolved" || request.status === "requires-god-ruling" ? <button disabled={busy} onClick={() => reasoned("Reroll", (reason) => rerollHighLow(view.session.id, request.id, reason))}>Order Reroll</button> : null}
-          {request.status === "requires-god-ruling" ? <button className="is-ruling" disabled={busy} onClick={() => reasoned("G.O.D. ruling", (ruling) => ruleHighLow(view.session.id, request.id, ruling))}>Record Ruling</button> : null}
+          {request.status === "pending" ? <button className="is-danger" disabled={busy} onClick={() => reasoned("Cancellation", (reason) => sendLive("cancelHighLow", cancelHighLow, view.session.id, request.id, reason))}>Cancel</button> : null}
+          {request.status === "resolved" || request.status === "requires-god-ruling" ? <button disabled={busy} onClick={() => reasoned("Reroll", (reason) => sendLive("rerollHighLow", rerollHighLow, view.session.id, request.id, reason))}>Order Reroll</button> : null}
+          {request.status === "requires-god-ruling" ? <button className="is-ruling" disabled={busy} onClick={() => reasoned("G.O.D. ruling", (ruling) => sendLive("ruleHighLow", ruleHighLow, view.session.id, request.id, ruling))}>Record Ruling</button> : null}
         </div>
         <details><summary>Audit history ({request.events.length})</summary><ol>{request.events.map((event) => <li key={event.id}>{displayTime(event.createdAt)} · {event.eventKind} · {event.fromStatus ?? "created"} → {event.toStatus}</li>)}</ol></details>
       </article>)}</div>

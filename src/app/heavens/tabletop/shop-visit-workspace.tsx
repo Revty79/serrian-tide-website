@@ -1,4 +1,5 @@
 "use client";
+import { useIntent } from "@/features/tabletop-multiplayer/connection";
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -58,6 +59,7 @@ function GodCommerceCard({
   busy: boolean;
   run: RunAction;
 }) {
+  const sendLive=useIntent();
   const operationKeys = useRef(new Map<string, string>());
   const [prices, setPrices] = useState<Record<number, number>>(() => Object.fromEntries(
     commerce.requests.flatMap((request) => request.lines.map((line) => [line.id, line.currentUnitPriceCredits])),
@@ -83,7 +85,7 @@ function GodCommerceCard({
       {request.narrativeNote ? <p>{request.narrativeNote}</p> : null}
       <label className="st-field"><span>Review / rejection reason</span><input className="st-control" maxLength={1000} value={reasons[request.id] ?? ""} onChange={(event) => setReasons((current) => ({ ...current, [request.id]: event.target.value }))} /></label>
       <footer><button className="st-button is-primary" type="button" disabled={busy || request.godApprovedTermsVersion === request.termsVersion} onClick={() => void run(async () => {
-        await expectAction(reviewShopRequest({
+        await expectAction(sendLive("reviewShopRequest", reviewShopRequest, {
           requestId: request.id,
           characterId: commerce.characterId,
           expectedTermsVersion: request.termsVersion,
@@ -94,7 +96,7 @@ function GodCommerceCard({
         }));
         operationKeys.current.delete(`approve:${request.termsVersion}:${request.id}`);
       }, request.kind === "sale" ? "Sale request reviewed." : "Purchase request reviewed.")}>Approve Current Terms</button><button className="st-button is-danger" type="button" disabled={busy || !(reasons[request.id] ?? "").trim()} onClick={() => void run(async () => {
-        await expectAction(reviewShopRequest({ requestId: request.id, characterId: commerce.characterId, expectedTermsVersion: request.termsVersion, decision: "reject", reason: reasons[request.id], submissionKey: key(`reject:${request.termsVersion}`, request.id) }));
+        await expectAction(sendLive("reviewShopRequest", reviewShopRequest, { requestId: request.id, characterId: commerce.characterId, expectedTermsVersion: request.termsVersion, decision: "reject", reason: reasons[request.id], submissionKey: key(`reject:${request.termsVersion}`, request.id) }));
         operationKeys.current.delete(`reject:${request.termsVersion}:${request.id}`);
       }, `Request #${request.id} rejected.`)}>Reject</button></footer>
     </section>)}</div> : <p>No purchase or sale requests await review.</p>}
@@ -115,6 +117,7 @@ function GodMoneyTools({
   busy: boolean;
   run: RunAction;
 }) {
+  const sendLive=useIntent();
   const dialog = useRef<HTMLDialogElement>(null);
   const key = useRef<string | null>(null);
   const [characterId, setCharacterId] = useState(characters[0]?.characterId ?? 0);
@@ -128,8 +131,8 @@ function GodMoneyTools({
       setDialogFeedback(null);
       key.current ??= globalThis.crypto.randomUUID();
       const succeeded = await run(async () => {
-        if (mode === "grant") await expectAction(giveCharacterMoney({ campaignId, characterId, amountCredits: amount, reason, submissionKey: key.current! }));
-        else await expectAction(correctCharacterBalance({ campaignId, characterId, newBalanceCredits: amount, reason, submissionKey: key.current! }));
+        if (mode === "grant") await expectAction(sendLive("giveCharacterMoney", giveCharacterMoney, { campaignId, characterId, amountCredits: amount, reason, submissionKey: key.current! }));
+        else await expectAction(sendLive("correctCharacterBalance", correctCharacterBalance, { campaignId, characterId, newBalanceCredits: amount, reason, submissionKey: key.current! }));
       }, mode === "grant" ? "Money grant recorded." : "Balance correction recorded.", setDialogFeedback);
       if (succeeded) {
         key.current = null;
@@ -154,6 +157,7 @@ function GodOverridePurchase({
   busy: boolean;
   run: RunAction;
 }) {
+  const sendLive=useIntent();
   const dialog = useRef<HTMLDialogElement>(null);
   const key = useRef<string | null>(null);
   const [characterId, setCharacterId] = useState(characters[0]?.characterId ?? 0);
@@ -178,7 +182,7 @@ function GodOverridePurchase({
       setDialogFeedback(null);
       key.current ??= globalThis.crypto.randomUUID();
       const succeeded = await run(
-        async () => { await expectAction(completeGodOverridePurchase({ campaignId, shopId: shop.id, characterId, lines: selected, narrativeNote, overrideReason, submissionKey: key.current! })); },
+        async () => { await expectAction(sendLive("completeGodOverridePurchase", completeGodOverridePurchase, { campaignId, shopId: shop.id, characterId, lines: selected, narrativeNote, overrideReason, submissionKey: key.current! })); },
         "G.O.D. override purchase completed and recorded.",
         setDialogFeedback,
       );
@@ -212,6 +216,7 @@ function VisitDetail({
   clearFeedback: () => void;
   onReturn: () => void;
 }) {
+  const sendLive=useIntent();
   const endDialogRef = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -253,7 +258,7 @@ function VisitDetail({
     }
     setEndClientError(null);
     const succeeded = await run(
-      () => expectAction(endShopVisit(visit.id, endReason)),
+      () => expectAction(sendLive("endShopVisit", endShopVisit, visit.id, endReason)),
       `${visit.shop.name} visit ended.`,
     );
     if (succeeded) endDialogRef.current?.close();
@@ -267,11 +272,11 @@ function VisitDetail({
     {feedback ? <p className={`tabletop-feedback is-${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</p> : null}
     {visit.closedShopOverride ? <p className="tabletop-shop-visit-override"><strong>Closed-Shop override:</strong> {visit.closedShopOverrideReason}</p> : null}
     <div className="tabletop-shop-visit-summary">
-      <div><span>Mode</span>{canOperate ? <select className="st-control" aria-label="Visit mode" disabled={busy} value={visit.mode} onChange={(event) => void run(() => expectAction(setShopVisitMode(visit.id, event.target.value as ShopVisitMode)), "Shop visit mode updated.")}><option value="roleplay">Roleplay</option><option value="shopping">Shopping</option></select> : <strong>{visit.mode === "roleplay" ? "Roleplay" : "Shopping"}</strong>}</div>
+      <div><span>Mode</span>{canOperate ? <select className="st-control" aria-label="Visit mode" disabled={busy} value={visit.mode} onChange={(event) => void run(() => expectAction(sendLive("setShopVisitMode", setShopVisitMode, visit.id, event.target.value as ShopVisitMode)), "Shop visit mode updated.")}><option value="roleplay">Roleplay</option><option value="shopping">Shopping</option></select> : <strong>{visit.mode === "roleplay" ? "Roleplay" : "Shopping"}</strong>}</div>
       <div><span>Visitors</span><strong>{visit.visitors.length}</strong></div>
       <div><span>Storefront</span><strong>{visit.shop.storefrontState}</strong></div>
     </div>
-    <section className="tabletop-shop-visitors"><h5>Player Characters in this Shop</h5><div>{visit.visitors.map((visitor) => <article key={visitor.characterId}><div><strong>{visitor.name}</strong><span>{visitor.playerName}</span></div>{canOperate ? <button type="button" className="st-button is-danger" disabled={busy} onClick={() => void run(() => expectAction(removeShopVisitor(visit.id, visitor.characterId)), `${visitor.name} left the Shop visit.`)}>Remove Visitor</button> : null}</article>)}</div></section>
+    <section className="tabletop-shop-visitors"><h5>Player Characters in this Shop</h5><div>{visit.visitors.map((visitor) => <article key={visitor.characterId}><div><strong>{visitor.name}</strong><span>{visitor.playerName}</span></div>{canOperate ? <button type="button" className="st-button is-danger" disabled={busy} onClick={() => void run(() => expectAction(sendLive("removeShopVisitor", removeShopVisitor, visit.id, visitor.characterId)), `${visitor.name} left the Shop visit.`)}>Remove Visitor</button> : null}</article>)}</div></section>
     <section className="tabletop-shop-public-staff"><h5>Public staff</h5>{visit.shop.staff.length ? <ul>{visit.shop.staff.map((member) => <li key={member.npcCharacterId}><strong>{member.name}</strong><span>{[member.roleLabel, member.responsibilityLabel, member.isPrimaryContact ? "Primary contact" : null].filter(Boolean).join(" · ")}</span></li>)}</ul> : <p>No staff are publicly revealed for this placement.</p>}</section>
     <section className="tabletop-shop-offerings">
       <header><div><h5>Offerings</h5><span>{offerings.length} shown</span></div><div><label className="st-field"><span>Search offerings</span><input className="st-control" type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label><label className="st-field"><span>Category</span><select className="st-control" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map((value) => <option key={value} value={value}>{value}</option>)}</select></label></div></header>
@@ -305,6 +310,7 @@ function VisitDetail({
 }
 
 export function GodShopVisitWorkspacePanel({ data }: { data: GodShopVisitWorkspace }) {
+  const sendLive=useIntent();
   const router = useRouter();
   const preserveScroll = useInPlaceScrollPreservation();
   const [busy, setBusy] = useState(false);
@@ -361,7 +367,7 @@ export function GodShopVisitWorkspacePanel({ data }: { data: GodShopVisitWorkspa
         <fieldset><legend>Player Characters</legend>{data.eligiblePlayers.map((character) => <label key={character.characterId}><input type="checkbox" checked={selectedCharacters.has(character.characterId)} onChange={() => setSelectedCharacters((current) => { const next = new Set(current); if (next.has(character.characterId)) next.delete(character.characterId); else next.add(character.characterId); return next; })} /><span><strong>{character.name}</strong>{character.playerName}</span></label>)}</fieldset>
         {!data.eligiblePlayers.length ? <p className="tabletop-empty">No active Player Characters are on both this Session roster and Scene membership.</p> : null}
         {entry.storefrontState === "closed" ? <label className="st-field"><span>Closed-Shop override reason</span><textarea className="st-control" rows={3} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} placeholder="Record why entry is permitted while the Shop remains closed." /></label> : null}
-        <footer><button type="button" className="st-button is-secondary" onClick={() => setEntryKey(null)}>Cancel</button><button type="button" className="st-button is-primary" disabled={busy || !selectedCharacters.size || (entry.storefrontState === "closed" && !overrideReason.trim())} onClick={() => void run(async () => { const result = await expectAction(enterShopVisit({ sceneId: data.sceneId, shopId: entry.shopId, placement: entry.placement, characterIds: [...selectedCharacters], mode, closedShopOverrideReason: overrideReason })); setEntryKey(null); setSelectedVisitId(result.visitId); }, `${entry.shopName} visit opened for ${selectedCharacters.size} Player Character${selectedCharacters.size === 1 ? "" : "s"}.`)}>Confirm Entry</button></footer>
+        <footer><button type="button" className="st-button is-secondary" onClick={() => setEntryKey(null)}>Cancel</button><button type="button" className="st-button is-primary" disabled={busy || !selectedCharacters.size || (entry.storefrontState === "closed" && !overrideReason.trim())} onClick={() => void run(async () => { const result = await expectAction(sendLive("enterShopVisit", enterShopVisit, { sceneId: data.sceneId, shopId: entry.shopId, placement: entry.placement, characterIds: [...selectedCharacters], mode, closedShopOverrideReason: overrideReason })); setEntryKey(null); setSelectedVisitId(result.visitId); }, `${entry.shopName} visit opened for ${selectedCharacters.size} Player Character${selectedCharacters.size === 1 ? "" : "s"}.`)}>Confirm Entry</button></footer>
       </section>
     </div> : null}
   </section>;

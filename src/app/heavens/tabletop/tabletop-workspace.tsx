@@ -1,4 +1,5 @@
 "use client";
+import { LiveControls } from "@/features/tabletop-multiplayer/panel";
 
 import Link from "next/link";
 import { Launch, Players } from "@/features/tabletop-session/welcome";
@@ -613,6 +614,7 @@ export function TabletopWorkspace({
     {id:"handouts",label:"Handouts",body:handouts},{id:"chronicle",label:"Chronicle",body:history},
     {id:"conversation",label:"Session Chat",body:<Conversation key={scene?.id} scope={scope} host={direction} lines={direction.lines}/>},
   ];
+  if (direction.live) tools.push({id:"live",label:"Live controls",count:direction.live.pending.length,body:<LiveControls scope={scope}/>});
   if (initialRollWorkspace && initialData.canAuthor) tools.push({id:"rolls",label:"Dice tray",body:
     <SessionRollWorkspace key={scene?.id} workspace={initialRollWorkspace}/>});
   if (initialCalledChecks && initialData.canAuthor) tools.push({id:"checks",label:"Called Checks",
@@ -625,6 +627,7 @@ export function TabletopWorkspace({
   return <PlayTable role="god" account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
     campaign={selectedCampaign.id} tools={tools} selected={panel} select={select} rolls={initialRollWorkspace?.initialHistory.rolls ?? []}
     status={<><strong>{session.title}</strong> · {session.status}
+      {direction.live && <button className="st-button" onClick={()=>select("live")}>{direction.live.paused?"Play paused":"Live controls"}{direction.live.pending.length?" · "+direction.live.pending.length+" waiting":""}</button>}
       {session.status === "planned" && (direction.opening?start:<button className="st-button is-primary" disabled={busy || !!other || dirty} onClick={() => void openTransitionConfirmation("start")}>Start Session</button>)}
       {other && <Link href={sessionHref(other.id)}>Resume {other.title}</Link>}</>}
     story={<><span className="ct-kicker">{scene ? `Scene in focus · ${scene.status}` : "Narrative"}</span>

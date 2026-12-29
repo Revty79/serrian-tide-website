@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { TabletopLiveRefresh } from "@/features/tabletop-operations/tabletop-live-refresh";
+import { SharedResults } from "@/features/tabletop-multiplayer/panel";
+import type { LiveData } from "@/features/tabletop-multiplayer/read";
 import { Recent, type Receipt } from "./percentile";
 import "./workspace.css";
 
 // A fresh authorized page read, never a message or serialized copy from the opener.
-export function Companion({campaign,character,rolls,title}:{
-  campaign:number; character?:number; rolls:readonly Receipt[]; title:string;
+export function Companion({campaign,character,rolls,title,shared}:{
+  shared?:NonNullable<LiveData>["cards"]; campaign:number; character?:number; rolls:readonly Receipt[]; title:string;
 }) {
   const router = useRouter();
   useEffect(()=>{
@@ -28,6 +30,7 @@ export function Companion({campaign,character,rolls,title}:{
       <button className="st-button" onClick={()=>router.refresh()}>Refresh results</button>
       <button className="st-button" onClick={()=>window.close()}>Close window</button>
       <Recent rolls={rolls} motion="Instant"/>
+      {shared && <SharedResults cards={shared}/>}
     </div>
   </main>;
 }

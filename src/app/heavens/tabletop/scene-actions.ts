@@ -1,18 +1,18 @@
 "use server";
+import { checkCloseout } from "@/features/tabletop-multiplayer/state";
 import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db";
 import { assertCampaignRuntimeOperator } from "@/features/active-state/authorization";
 import { campaign } from "@/db/campaign-schema";
 import { campaignCharacter } from "@/db/realm-schema";
-import { campaignSessionSceneTownNpc } from "@/db/tabletop-location-schema";
+import { withdraw } from "@/features/tabletop-multiplayer/departure";
 import {
   campaignSession,
   campaignSessionEncounter,
-  campaignSessionEncounterParticipant,
   campaignSessionRoll,
   campaignSessionRoster,
   campaignSessionScene,
@@ -26,7 +26,6 @@ import {
   assertSceneMayReopen,
   assertSceneMayStart,
   moveSceneMember,
-  normalizeSceneMemberOrder,
   normalizeSceneMetadata,
   transitionScene,
   type SceneMetadataInput,
@@ -57,7 +56,6 @@ import { publishTabletopInvalidationInTransaction } from "@/features/tabletop-op
 import { applyCloseoutAwardsInTransaction, readCloseoutAwardViewInTransaction } from "@/features/tabletop-operations/closeout-award-service";
 import type { CloseoutAwardInput, CloseoutAwardView } from "@/features/tabletop-operations/closeout-awards";
 import {
-  assertNoActiveShopMembershipInTransaction,
   endActiveShopVisitsForSceneInTransaction,
 } from "@/features/tabletop-operations/shop-visit-service";
 
@@ -231,24 +229,7 @@ async function lockOwnedScene(
   return locked;
 }
 
-async function normalizePersistedMemberOrder(
-  tx: TabletopTransaction,
-  sceneId: number,
-): Promise<void> {
-  const rows = await tx
-    .select({ characterId: campaignSessionSceneMember.characterId, sortOrder: campaignSessionSceneMember.sortOrder })
-    .from(campaignSessionSceneMember)
-    .where(eq(campaignSessionSceneMember.sceneId, sceneId));
-  for (const entry of normalizeSceneMemberOrder(rows)) {
-    await tx
-      .update(campaignSessionSceneMember)
-      .set({ sortOrder: entry.sortOrder, updatedAt: new Date() })
-      .where(and(
-        eq(campaignSessionSceneMember.sceneId, sceneId),
-        eq(campaignSessionSceneMember.characterId, entry.characterId),
-      ));
-  }
-}
+
 
 export async function getSessionSceneWorkspace(
   sessionId: number,
@@ -462,6 +443,7 @@ async function applySceneLifecycleTransition(
     }
     if (transition === "start") assertSceneMayStart(locked.sessionStatus);
     if (transition === "complete") {
+      await checkCloseout(tx,locked.sessionId,sceneId);
       assertSceneMayComplete(locked.sessionStatus);
       const [activeEncounter] = await tx
         .select({ id: campaignSessionEncounter.id })
@@ -657,45 +639,7 @@ export async function removeCampaignSessionSceneMember(
   await db.transaction(async (tx) => {
     const locked = await lockOwnedScene(tx, sceneId, access.user.id);
     assertSceneIsEditable(locked.status, locked.sessionStatus);
-    const [encounterUse] = await tx
-      .select({ encounterId: campaignSessionEncounterParticipant.encounterId })
-      .from(campaignSessionEncounterParticipant)
-      .innerJoin(campaignSessionEncounter, and(
-        eq(campaignSessionEncounter.id, campaignSessionEncounterParticipant.encounterId),
-        eq(campaignSessionEncounter.sceneId, sceneId),
-        eq(campaignSessionEncounter.sessionId, locked.sessionId),
-        eq(campaignSessionEncounter.campaignId, locked.campaignId),
-      ))
-      .where(and(
-        eq(campaignSessionEncounterParticipant.sceneId, sceneId),
-        eq(campaignSessionEncounterParticipant.characterId, characterId),
-        inArray(campaignSessionEncounter.status, ["planned", "active"]),
-      ))
-      .limit(1);
-    if (encounterUse) {
-      throw new Error("This Scene member is still used by a planned or active Encounter. Remove or resolve that Encounter participation first.");
-    }
-    const [locationUse] = await tx.select({ townId: campaignSessionSceneTownNpc.townId })
-      .from(campaignSessionSceneTownNpc)
-      .where(and(
-        eq(campaignSessionSceneTownNpc.sceneId, sceneId),
-        eq(campaignSessionSceneTownNpc.npcCharacterId, characterId),
-        eq(campaignSessionSceneTownNpc.included, true),
-      ))
-      .limit(1);
-    if (locationUse) {
-      throw new Error("This NPC is included by a Town placement. Exclude or detach that Town content before removing the Scene member.");
-    }
-    await assertNoActiveShopMembershipInTransaction(tx, characterId);
-    const removed = await tx
-      .delete(campaignSessionSceneMember)
-      .where(and(
-        eq(campaignSessionSceneMember.sceneId, sceneId),
-        eq(campaignSessionSceneMember.characterId, characterId),
-      ))
-      .returning({ characterId: campaignSessionSceneMember.characterId });
-    if (!removed.length) throw new Error("That Character or NPC is not in this Scene.");
-    await normalizePersistedMemberOrder(tx, sceneId);
+    await withdraw(tx,locked,sceneId,characterId);
     await recordParticipation(tx,locked.campaignId,locked.sessionId,access.user.id,characterId,"Removed from Scene",sceneId);
     await publishTabletopInvalidationInTransaction(tx, {
       campaignId: locked.campaignId,

@@ -1,4 +1,5 @@
 "use client";
+import { useIntent } from "@/features/tabletop-multiplayer/connection";
 
 import { useMemo, useState } from "react";
 
@@ -46,6 +47,7 @@ export function RollTray({
   defaultScope?: RollTrayScope;
   onRecorded?: (roll: RollLedgerEntry) => void;
 }) {
+  const sendLive=useIntent();
   const availableDefaultScope = defaultScope === "scene" && workspace.selectedScene ? "scene" : "session";
   const [scope, setScope] = useState<RollTrayScope>(availableDefaultScope);
   const [method, setMethod] = useState<RollMethod>("random");
@@ -112,7 +114,7 @@ export function RollTray({
         ...parseModifiers(bonuses, "bonus"),
         ...parseModifiers(penalties, "penalty"),
       ];
-      const roll = await recordGodRoll({
+      const roll = await sendLive("recordGodRoll", recordGodRoll, {
             ...rollRequest,
             targetNumber: null,
             mechanical: targetNumber === "" ? null : {

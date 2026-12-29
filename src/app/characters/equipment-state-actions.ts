@@ -1,4 +1,6 @@
 "use server";
+import type { LiveStamp } from "@/features/tabletop-multiplayer/model";
+
 
 import { revalidatePath } from "next/cache";
 
@@ -29,20 +31,20 @@ export async function setStackEquipmentRoleAction(command: Parameters<typeof set
   return result;
 }
 
-export async function readyOwnedWeaponAction(command: ReadyOwnedWeaponCommand) {
-  const state = await readyOwnedWeapon(command);
+export async function readyOwnedWeaponAction(command: ReadyOwnedWeaponCommand, stamp?:LiveStamp) {
+  const state = await readyOwnedWeapon(command,stamp);
   refresh(command.characterId);
   return state;
 }
 
-export async function setStackEquipmentStateAction(command: SetStackEquipmentStateCommand) {
-  const state = await setStackEquipmentState(command);
+export async function setStackEquipmentStateAction(command: SetStackEquipmentStateCommand, stamp?:LiveStamp) {
+  const state = await setStackEquipmentState(command,stamp);
   refresh(command.characterId);
   return state;
 }
 
-export async function setInstanceEquipmentStateAction(command: SetInstanceEquipmentStateCommand) {
-  const state = await setInstanceEquipmentState(command);
+export async function setInstanceEquipmentStateAction(command: SetInstanceEquipmentStateCommand, stamp?:LiveStamp) {
+  const state = await setInstanceEquipmentState(command,stamp);
   refresh(command.characterId);
   return state;
 }

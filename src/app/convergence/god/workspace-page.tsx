@@ -1,3 +1,4 @@
+import { LiveProvider } from "@/features/tabletop-multiplayer/connection";
 import { director } from "@/features/tabletop-session/read";
 import { Companion } from "@/features/convergence/workspace/companion";
 import { notFound, redirect } from "next/navigation";
@@ -71,12 +72,12 @@ export async function GodWorkspacePage({ mode, query }: { mode: "prepare" | "run
   }
   const direction=await director({campaign:campaignId,session:selectedSessionId??undefined,
     scene:scenes?.selectedSceneId??undefined,user:foundation.session.user.id});
-  return <ConvergenceTabletopProvider mode={mode}><TabletopWorkspace
+  return <LiveProvider campaign={campaignId} live={direction.live}><ConvergenceTabletopProvider mode={mode}><TabletopWorkspace
     key={`${campaignId}:${selectedSessionId ?? "new"}:${mode}`}
     direction={direction} quick={query.quick==="1"} account={foundation.session.user.id} encounterCount={encounters?.encounters.length ?? 0}
     initialData={workspace} initialPrepData={prep} initialSceneData={scenes} initialLocationData={locations}
     initialShopVisitData={visits} initialRollWorkspace={rolls} initialSessionCloseout={closeout}
     initialCalledChecks={checks} initialSourceUses={uses} requestedSessionId={selectedSessionId} requestedWorkspace={tab}
     encounterLibrary={encounters ? <EncounterLibrary key={`encounter:${encounters.selectedEncounterId ?? "new"}`} data={encounters}/> : null}
-  /></ConvergenceTabletopProvider>;
+  /></ConvergenceTabletopProvider></LiveProvider>;
 }

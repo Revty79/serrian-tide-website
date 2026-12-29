@@ -40,9 +40,9 @@ export function parseTabletopInvalidation(value: unknown): TabletopInvalidation 
   const sessionId = optionalPositiveId(row.sessionId);
   const sceneId = row.sceneId === null ? null : optionalPositiveId(row.sceneId);
   const encounterId = row.encounterId === null ? null : optionalPositiveId(row.encounterId);
-  const characterIds = Array.isArray(row.characterIds)
-    ? [...new Set(row.characterIds.map(optionalPositiveId).filter((id): id is number => id !== null))]
-    : [];
+  // Only an intentional empty list can address the whole table.
+  if (!Array.isArray(row.characterIds) || row.characterIds.some(id => optionalPositiveId(id) === null)) return null;
+  const characterIds = [...new Set<number>(row.characterIds)];
   if (
     campaignId === null
     || sessionId === null
@@ -88,6 +88,15 @@ export async function publishTabletopInvalidationInTransaction(
 ): Promise<void> {
   const event = parseTabletopInvalidation(input);
   if (!event) throw new Error("Tabletop live invalidation is invalid.");
+  if (event.category === "shop-commerce" && event.sceneId !== null) {
+    // All current visitors need the new stock, only the purchaser reads their receipt.
+    const peers=await tx.execute(sql`select distinct m.character_id from campaign_session_scene_shop_visit_member m
+      join campaign_session_scene_shop_visit v on v.id=m.visit_id
+      where v.session_id=${event.sessionId} and v.scene_id=${event.sceneId} and v.status='active' and m.status='active'
+      and exists(select 1 from campaign_session_scene_shop_visit_member buyer where buyer.visit_id=v.id
+        and buyer.character_id=any(${sql.param(event.characterIds)}::int[]))`);
+    event.characterIds=[...new Set([...event.characterIds,...peers.rows.map(row=>Number(row.character_id))])];
+  }
   await tx.execute(sql`select pg_notify(${TABLETOP_LIVE_CHANNEL}, ${JSON.stringify(event)})`);
 }
 
@@ -103,7 +112,7 @@ export async function publishCharacterStateInvalidationInTransaction(tx: LiveEve
 
 // The notification itself must not disclose a secret check, even to its subject.
 export function rollAudience(roll: Pick<import("./roll-runtime-service").RollLedgerEntry, "visibility" | "rollerCharacterId" | "targetCharacterId">) {
-  if (roll.visibility === "table") return { characterIds: [roll.rollerCharacterId, roll.targetCharacterId].filter((id): id is number => id !== null) };
+  if (roll.visibility === "table") return { characterIds: [] };
   if (roll.visibility === "private" && roll.rollerCharacterId !== null) return { characterIds: [roll.rollerCharacterId] };
   return { audience: "god-only" as const, characterIds: [] };
 }

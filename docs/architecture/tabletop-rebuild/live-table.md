@@ -1,0 +1,94 @@
+# Pass 4 · A shared mapless table
+
+[Current status](STATUS.md) · [Assignment and gate](overnight-04-05-06a.md) · [Pass 3](preparation.md) · [Historical multiplayer audit](multiplayer.md) · [Voice feasibility](voice-feasibility.md)
+
+## Private walkthrough
+
+1. Sign in as the Campaign-owning G.O.D. and use **Convergence → Prepare**. Invite two real Player accounts. Have each accept the invitation and choose their assigned Character in a separate profile. Use a private test Campaign. Everyone uses their own credentials.
+2. Create two mapless Scenes. Start the first with both Characters. Start the second empty. In **Run Active → Live controls** compare the two open connections with the roster. Selecting the second Scene changes your focus. To actually move a participant, return to the first Scene, choose a Character and destination, check the confirmation and select **Transfer participant**. Finish outstanding checks and leave shops before transferring.
+3. Post in **Session Chat** from each Scene. Return one Character to the other Scene. Both should see new messages there. Prior messages keep their original audience. **Campaign Communication** continues between Sessions. Direct messages are in Commons.
+4. Choose **Confirm physical rolls first**. Under **Individual permissions** make one Player website-only. Have the other choose **Dice tray → Physical result → Private**, enter 47 and submit. The G.O.D. can decline or confirm in **Live controls**. Review the original entry before confirming. The roller can share only the result with the other Player, then clear the selection and update access. Check both the main tray and **Pop out results**. If someone already read a message or saved a handout, withdrawal cannot recall that copy.
+5. Issue a group Called Check. Pause, talk, reconnect and resume before answering. Review the outstanding choices. Try a prepared merchant's last copy from both Players. Compare the single successful receipt with the remaining funds and stock. Close Scenes before the Session. Review the original conversation, bookmarks, Campaign canon and any positive supplemental XP in the Chronicle. No connection time earns XP.
+
+## Repeat the isolated exercise
+
+From Windows PowerShell at the repository root, with the repository dependencies, Windows PostgreSQL 18 tools and Chrome installed, run this single command. The harness creates a fresh PostgreSQL cluster and a separate application checkout on random loopback ports. It refuses inherited application environment files and the shared ports. Its cache reuses dependencies by lockfile in its own temporary directory. No shared server is required.
+
+```powershell
+& { $env:SERRIAN_TABLETOP_PASS_FOUR='1'; $env:SERRIAN_TABLETOP_PASS_THREE='1'; $env:SERRIAN_TABLETOP_REBUILD_AUDIT='1'; $env:SERRIAN_RESTORATION_PASS='M'; node --conditions=react-server --import tsx scripts/atlas-convergence-disposable.test.ts }
+```
+
+Use a new PowerShell process per invocation. Run stages sequentially. The isolated database fixture retains a separate Campaign with unfinished historical combat. The exercise creates an unrelated active mapless Session with Harbor market, Lighthouse, two assigned Characters, one seven-credit chart in Quay Market and a private shipping list. Accounts sign in via the application. The harness uses ordinary controls after setup. Direct operations outside the UI are limited to fixture construction, independent observations, identical retry or stale requests, synthetic access loss, transport faults and replacement of the harness's own server process. There is no production shortcut for impersonation.
+
+| Stage | Exercise |
+| --- | --- |
+| M | Fast development multiplayer smoke. Keep for later passes. |
+| R | Development failure and recovery cases with an isolated app restart. |
+| E | Complete existing development and retirement journeys, including the Pass 3 gathering, invitations, archive, handout permissions and award retries. |
+| F | Optimized clean Next build, generated types and website compiler, full legacy-denial, integration and preparation journeys. |
+| N | Optimized multi-account and interruption cases. |
+| Q | Optimized 2, 5 and 12 simultaneous signed-in Chrome accounts. |
+
+For N and Q immediately after F, the optional environment variable `SERRIAN_RESTORATION_REUSE_PRODUCTION=1` checks application build inputs against the owned checkout before reuse. A different application requires a fresh build. Inspect `artifacts/phase0-convergence/tabletop-p4/<stage>/results.json`, screenshots and the runtime log. Failed attempts have an interrupted report. Repeated stages retain earlier evidence with a timestamp. Keep private logs and synthetic account metadata outside version control.
+
+## Decisions and boundaries
+
+The 193-entry baseline already had authoritative Campaigns, Characters, Sessions, Scenes, roster, invitation, handout, award, roll, request, shop, chat and receipt writers. [Pass 3 evidence](STATUS.md#pass-3-gate) verifies the exact migration history before this work. Live refresh used one PostgreSQL connection per EventSource, including duplicate form listeners. Authority was captured at subscription. Notifications could contain unrelated Character and parent IDs, old clients survived silent permission changes, and free-roll retries could reuse a key with different details. Membership indicated neither presence nor readiness. The results companion independently refreshed every 30 seconds.
+
+Migration `0193_tabletop_live_decisions` adds one empty table, bringing the ledger to 194. It stores attributed, versioned Session decisions for pause, physical permissions, received submissions, reviews and result audiences. No rewrite, backfill, historical replay or default grant occurs. Unconfigured tables retain existing physical-entry support. Campaign and account lifecycle inventories, the exact bootstrap list, ordered SQL hash, populated upgrade and recovery plans change together. A new local fixture commit serves the same-schema A5 rehearsal. Its existence does not qualify an image. Only the signed release, correct managed tooling, operator approvals and verification of the actual target authorize the owner's update.
+
+### Authoritative transaction paths
+
+| Operation | Current boundary |
+| --- | --- |
+| Entry, admission, Scene switch | The existing invitation, launch and roster services check assignment and Campaign. A transfer locks the parent, checks both active Scenes, existing shop and Encounter constraints, open requests and physical submissions, and performs removal and admission in the same transaction. G.O.D. focus is navigation. |
+| Timing | The owning G.O.D. toggles the whole active Session. A locked Session row and a new read of its revision serialize a pause with supported actions. The browser carries the observed revision. A pre-pause intent delivered after resume fails. Prior committed requests can be acknowledged without repeating their effects. No player promotion, guessed timeout result, Initiative or time advancement. |
+| During pause | Gate new rolls, Called Checks and High/Low responses, physical confirmations, live requests and source use, shop visits and commerce, in-play equipment and magazine changes, admissions, transfers and closeout. Communication, reading, access withdrawal, physical settings and preparation remain available. Shared equipment editors check the active pause at mutation. Their outside-table operations do not convey a Tabletop turn. Resume explicitly to close or confirm. An outstanding physical entry also blocks closeout. |
+| Receipts and conflicts | `tabletop-session/service.ts` and `tabletop-multiplayer/intent.ts` use the existing actor/request receipt inside the mutation transaction. Reauthorize before replay and match normalized operation, parent and submitted choices. The original commerce, request and award constraints still apply. A stale scope or version refuses instead of changing newer choices. The browser retains an unchanged transport attempt on failure. Reopen the authoritative ledger after refresh before intentionally making a new submission. |
+| Physical and private rolls | Player free, Called Check and High/Low answers converge on the original writers. The current per-account setting takes precedence over the Session. A pending manual submission cannot resolve the slot or create a ledger roll. The owner review checks current assignment and the exact open request again. The original Player remains the recorded roller. Entered totals are reported, never represented as observed physical die faces. |
+| Selected sharing | Only the recording Player for the rolling Character may share a private noncombat result. Selection binds Character and current account. “Everyone” selects the reviewed roster. Future additions do not inherit it. Each audience change has a distinct version and history. The small receipt projection includes the original percentile, effective corrections, status, time and method. It excludes governing source, hidden target, sheet, reason, ruling and unrelated ledger details. The G.O.D. retains authorized oversight. |
+| Communication | Existing direct and Campaign chat have their own access, history and stream. Session Chat freezes the Scene audience at send time and reauthorizes reads. A narration or NPC speaker retains the real account. Chronicle events stay separate. No audio, transcripts, passive XP or tracking of activity as story. |
+| Commerce | Existing mapless visits, Campaign offerings, stock, prices, inventory, balance and transaction ledger remain authoritative. A stock change refreshes the affected visitors. The successful purchaser's receipt does not pass through the event channel. No World definition, unrelated Campaign or Store write. |
+
+### Transport and recovery
+
+The existing Node and PostgreSQL deployment suffices. Preserve streaming through the proxy, disable response buffering and reserve database headroom for regular queries, independent chat streams and administrator tools. No third-party broker is needed. The browser sends actions through the existing website. PostgreSQL notifies after commit. The server checks authentication, expiry, roles, active Campaign, Character control, roster and relevant Scene scope. It repeats authority checks after LISTEN, on queued work and on an eight-second heartbeat. The browser receives opaque invalidations. Secret checks have no Player audience. A changed assignment forces a fresh projection and loss of control closes the connection. The owner-only list reports open authenticated Character console connections from PostgreSQL. It does not mark a participant ready or grant permission. Presence can lag a heartbeat or a network timeout.
+
+Each console reuses its connection for nested Player form reads. Refreshes coalesce for 80 ms. On overload, the server replaces a queue beyond 64 matching invalidations with one authorized refresh. It never drops the underlying transaction. Ready, reconnect, focus, page restoration and a one-minute reconciliation request fresh server state. A silent connection gets replaced after a 25-second heartbeat gap detected on an eight-second timer. The companion still polls independently. No event carries a grant, complete game state or a private sequence counter. New play requires an online request. Offline work is limited to local drafts. Tabs can retain unsent input during an ordinary refresh. An access loss clears the old document, including private inputs.
+
+## Verification record
+
+### Failure and recovery
+
+The unchanged 193-entry baseline passed 27 development and 36 optimized groups before implementation. [The status file](STATUS.md) records the exact baseline receipts, migration tests and intermediate failures. The replacement retains the PostgreSQL notification mechanism. No separate service, queue or paid provider is required. With Session scope set correctly, the tests exercise the following using website sign-ins and the isolated harness.
+
+- M · Two Players write simultaneously from different Scenes. Their responses and fresh HTTP bodies exclude the other Scene. The G.O.D. changes focus without moving a Player. The two Characters then reunite by deliberate transfer. A private 47 remains pending until confirmation. The G.O.D. corrects it to 46. Replaying both writes preserves one original and one correction. An additional browser window receives only the permitted result and loses it on withdrawal. Two people simultaneously buy the last seven-credit item. One gets the item and a 93-credit balance. The other sees a stock conflict and retains 100. The shop holds 107. Retrying the successful action leaves all three balances intact.
+- R · Abort a real physical Called Check response after the database commits, resend it unchanged, then replace the local application process. The first receipt and still-unanswered second slot survive. The second Player may use website dice only. Compare live event data for a hidden check against a visible positive control. Hold a write across pause and resume and verify the stale refusal and preserved input. Delay an old refresh until a new Scene message commits. Reconnect after a missed event. Remove the Player role without a notification and check both windows, later reads and an old POST.
+- E and F · Preserve the two-Session, two-Campaign, media, handout, attribution, late arrival, bookmarks, canon, positive XP, membership, secret and historical exercises. F includes the independent direct message and Campaign channel exercise with a reconnect and independent Item and Spell costs. The retained 43 historical tables and maps match their fixture snapshots. 78 stale actions and eight mixed paths refuse. The ordinary closeout blocker remains.
+- Additional checks · 655 focused tests, 3,362 units across 447 files, two PostgreSQL commerce and Campaign suites, 38 independent Chat checks against a disposable cluster with all 194 migrations. The authorization test now requires a check before listening, another after registration and one at delivery. Refuse a malformed Character audience instead of interpreting it as everyone.
+
+### Interpreting connection diagnostics
+
+Stage R reproduced five early server stream closures within 365 ms of observed browser cancellation of EventSource GETs. Development E reproduced 12 within 345 ms of component or stream cancellations. The first optimized F and N runs had 17 and six within 93 and four milliseconds respectively. Observations are correlations by timestamp. They do not identify each historical cancellation conclusively. M and N had three active streams with the three table windows at checkout and zero remaining on close. R also released all listeners. No client exception, duplicate delivery, retained authorization or missing expected message was found in those completed journeys. Keep visibility, channel contents, recovery and final connection counts as separate checks.
+
+### Measured scale
+
+Clean optimized build `_yqK93esU_i3Im8T_uAgZ`. All participants are separate accounts in distinct real headless Chromium contexts using the same machine and loopback network. Zero simulated clients. One G.O.D. and eleven assigned Players were in the fixture roster throughout. The table lists windows actually connected. The outsider stayed outside the table. Four independent broadcasts per size, followed by taking every Player offline together, one new message and recovery. Across all sizes there were 64 online recipient observations and 16 missed-message recoveries. Each message required HTTP success, a new sender confirmation, a single committed row, and exactly one rendered entry per expected viewer.
+
+| Participants | G.O.D. + Players | Sender confirmation ms p50 / p95 | Peer entry ms p50 / p95 | Reconnect ms p50 / p95 | Streams online / peers offline / back |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 1 + 1 | 97 / 102 | 818 / 824 | 322 / 322 | 2 / 1 / 2 |
+| 5 | 1 + 4 | 90 / 100 | 821 / 838 | 831 / 832 | 5 / 1 / 5 |
+| 12 | 1 + 11 | 113 / 129 | 1,364 / 1,371 | 1,335 / 1,338 | 12 / 1 / 12 |
+
+| People | Next working set before → after MiB | Next CPU seconds | Largest page JS heap MiB | G.O.D. frame p95 ms | DB connections at recovery | Invalidations | Cancelled POST responses |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 266 → 336 | 1.69 | 14.8 | 20 | 15 | 9 | 4 |
+| 5 | 367 → 433 | 2.52 | 13.9 | 21 | 21 | 21 | 18 |
+| 12 | 306 → 463 | 6.66 | 10.6 | 19 | 33 | 49 | 59 |
+
+Zero browser exceptions, HTTP errors during the exercise, nonopaque invalidations, duplicate displayed lines or missing expected entries. No blocked connection or stream remained after closure. 21 ordinary database connections including the observer were still open in the running pooled test service before shutdown. CPU is process time over each exercise. One 60-frame sample per size and page heap readings are point measurements. Browser polling adds delay. Percentiles use nearest rank with very small samples. Timing ends at detection in the rendered conversation, including entries that require scrolling. This is a short test of the mapless table, with no WAN, voice, physical devices, large Campaign, durability soak or capacity guarantee. Monitor the per-stream PostgreSQL connection budget before scaling up.
+
+The initial Q run stalled on `Response.finished()`, with a committed message, and two 404s from a prior test-only font cache. Only that owned browser was closed. The clean build used standard Next fonts. The second attempt timed out waiting for `requestfinished`. The third captured two exact rows, both transcripts, the success response and a cancelled POST stream. Chrome can cancel the rest of the stream after the action returns. A cancellation count includes background reads, not just message submissions. The successful run counts cancellations independently, demands the visible confirmations, delivery and database checks above, and fails on an HTTP error or absent message. It recorded no early server stream errors. Resource bytes in the raw diagnostic include finished requests alone, so they cannot estimate network capacity.
+
+Final optimized regression and interruption runs on the clean font build passed 36 and ten groups respectively. N recovered the outstanding check after 5,443 ms with no duplicate, leak or remaining listener. There were 18 early closures in F and six in N within 119 ms and 9 ms respectively of a cancelled component or stream request. The local gallery at `artifacts/phase0-convergence/tabletop-p4/index.html` links all six final test directories, their receipts and 97 screenshots. Review included the Classic and Serrian Tide consoles, scoped preview, narrow layout, consent, correction, withdrawal, connection, shop and recovery views. This remains technical evidence for independent owner review.

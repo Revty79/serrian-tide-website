@@ -1,4 +1,5 @@
 "use client";
+import { useIntent } from "@/features/tabletop-multiplayer/connection";
 
 import { ItemIllustrationImage, useItemIllustrations } from "@/features/appearances/item-illustrations";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +41,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
   visit: ShopVisitView;
   commerce: ShopCommerceView;
 }) {
+  const sendLive=useIntent();
   const router = useRouter();
   const purchaseDialog = useRef<HTMLDialogElement>(null);
   const saleDialog = useRef<HTMLDialogElement>(null);
@@ -130,7 +132,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
     purchaseAttemptRef.current = attempt;
     let reviewRequestId: number | null = null;
     const succeeded = await run(async () => {
-      const result = actionValue(await submitShopPurchase({ visitId: visit.id, characterId, ...attempt }));
+      const result = actionValue(await sendLive("submitShopPurchase", submitShopPurchase, { visitId: visit.id, characterId, ...attempt }));
       reviewRequestId = result.status === "owner-review" ? result.requestId : null;
       return result.status === "completed"
         ? `Purchase completed. Receipt #${result.transactionId}.`
@@ -158,7 +160,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
   async function acceptRequest(request: ShopCommerceView["requests"][number]): Promise<void> {
     let stillNeedsReview = false;
     const succeeded = await run(async () => {
-      const result = actionValue(await acceptShopTerms({ requestId: request.id, expectedTermsVersion: request.termsVersion, submissionKey: requestKey("accept", request.id, request.termsVersion) }));
+      const result = actionValue(await sendLive("acceptShopTerms", acceptShopTerms, { requestId: request.id, expectedTermsVersion: request.termsVersion, submissionKey: requestKey("accept", request.id, request.termsVersion) }));
       requestKeys.current.delete(`accept:${request.id}:${request.termsVersion}`);
       stillNeedsReview = result.status === "owner-review";
       return result.status === "completed" ? `Transaction receipt #${result.transactionId} completed.` : stillNeedsReview ? "Shop terms changed again. Review the refreshed terms before accepting." : "Current terms are accepted and await G.O.D. review.";
@@ -168,7 +170,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
 
   async function cancelRequest(requestId: number): Promise<void> {
     const succeeded = await run(async () => {
-      actionValue(await cancelShopRequest({ requestId, submissionKey: requestKey("cancel", requestId) }));
+      actionValue(await sendLive("cancelShopRequest", cancelShopRequest, { requestId, submissionKey: requestKey("cancel", requestId) }));
       requestKeys.current.delete(`cancel:${requestId}:none`);
       return `Request #${requestId} cancelled.`;
     });
@@ -185,7 +187,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
     const attempt = saleAttemptRef.current ?? { lines, narrativeNote: saleNote, submissionKey: globalThis.crypto.randomUUID() };
     saleAttemptRef.current = attempt;
     const succeeded = await run(async () => {
-      const result = actionValue(await submitShopSale({ visitId: visit.id, characterId, ...attempt }));
+      const result = actionValue(await sendLive("submitShopSale", submitShopSale, { visitId: visit.id, characterId, ...attempt }));
       return `Sale request #${result.requestId} is awaiting G.O.D. review.`;
     });
     if (succeeded) {
@@ -202,7 +204,7 @@ export function PlayerShopVisit({ characterId, visit, commerce }: {
   return <section className={styles.shopVisit} aria-labelledby="player-shop-visit-title">
     <header className={styles.shopVisitHero}>
       <div><p className={styles.eyebrow}>CURRENT SHOP VISIT · {visit.mode === "roleplay" ? "ROLEPLAY" : "SHOPPING"}</p><h2 id="player-shop-visit-title">{visit.shop.name}</h2><p>{visit.shop.category} · {visit.shop.storefrontState}{visit.placement.kind === "town" ? " · Town placement" : " · Independent placement"}</p></div>
-      <button type="button" className="st-button is-secondary" disabled={busy} onClick={() => void run(async () => { await leaveShopVisit(characterId); return "You left the Shop."; })}>{busy ? "Working…" : "Leave Shop"}</button>
+      <button type="button" className="st-button is-secondary" disabled={busy} onClick={() => void run(async () => { await sendLive("leaveShopVisit", leaveShopVisit, characterId); return "You left the Shop."; })}>{busy ? "Working…" : "Leave Shop"}</button>
     </header>
     {error ? <p className={styles.shopVisitError} role="alert">{error}</p> : null}
     {notice ? <p className={styles.boundaryNotice} role="status">{notice}</p> : null}

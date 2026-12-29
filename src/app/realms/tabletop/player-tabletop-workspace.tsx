@@ -1,4 +1,6 @@
 "use client";
+import { visibleReceipts } from "@/features/tabletop-multiplayer/receipts";
+import { PlayerResults } from "@/features/tabletop-multiplayer/panel";
 import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 import type { Reader } from "@/features/tabletop-session/read";
@@ -66,7 +68,7 @@ function Section({
 }
 
 export function PlayerTabletopWorkspace({
-  reader={lines:[],hands:[],past:[],archive:[],adjustments:[]}, account="", campaigns=[], skills=[], specialAbilityMechanics,
+  reader={live:null,lines:[],hands:[],past:[],archive:[],adjustments:[]}, account="", campaigns=[], skills=[], specialAbilityMechanics,
   combatEncounters = [],
   combatUnavailable = false,
   characters,
@@ -165,8 +167,9 @@ export function PlayerTabletopWorkspace({
     </>},
     {id:"rolls",label:"Dice tray",count:waiting,body:<>
       <div className="ct-free"><Section id="tabletop-dice" eyebrow="ROLL TRAY" title="General Rolls">
-        <PlayerTabletopDice characterId={view.identity.characterId} enabled={view.presence.liveActionsAllowed} />
+        <PlayerTabletopDice characterId={view.identity.characterId} enabled={view.presence.liveActionsAllowed && !reader.live?.paused} />
       </Section></div>
+      <PlayerResults scope={scope}/>
       {view.calledChecks ? <PlayerCalledCheckPanel view={view.calledChecks} /> : null}
     </>},
     {id:"status",label:"Status",body:<>
@@ -247,11 +250,12 @@ export function PlayerTabletopWorkspace({
     </>},
   ];
   if (shopVisit) tools.push({id:"shop",label:"Shop",body:<PlayerShopVisit characterId={view.identity.characterId} visit={shopVisit} commerce={shopCommerce!}/>});
-  return <PlayTable role="player" account={account} campaign={campaignId} title={characterName} tools={tools} rolls={view.rolls} selected={selected} select={select}
+  return <PlayTable role="player" account={account} campaign={campaignId} title={characterName} tools={tools} rolls={visibleReceipts(view.rolls,reader.live?.cards)} selected={selected} select={select}
     context={<>
       {campaigns.length>0 && <ContextPicker label="Campaign" id={campaignId} options={campaigns} href={id=>`${playerPath}?campaign=${id}`}/>}
       <ContextPicker label="Campaign Character" id={characterId} options={characters.map(item=>({id:item.characterId,name:item.characterName}))}
         href={id=>`${playerPath}?campaign=${campaignId}&character=${id}`}/>
+      {reader.live?.paused && <strong role="status">Play paused · Chat and inspection available</strong>}
       <strong>{view.session?.title ?? "Waiting for an active Session"}</strong>
     </>}
     actions={<>

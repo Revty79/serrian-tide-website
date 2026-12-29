@@ -1,6 +1,8 @@
+import type { LiveStamp } from "@/features/tabletop-multiplayer/model";
 import { assertFormEquipmentUseInTransaction } from '@/features/forms/form-capability-service';
 import { effectiveAttributeInTransaction } from '@/features/forms/effective-form-service';
 import { assertCharacterCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
+import { equipmentWindow } from "@/features/tabletop-multiplayer/intent";
 import { publishCharacterStateInvalidationInTransaction } from "@/features/tabletop-operations/tabletop-live-events";
 import "server-only";
 import { armorCoverageDraftKey } from "./armor-coverage";
@@ -742,6 +744,7 @@ async function withEquipmentAccess<T>(
   characterId: number,
   access: "read" | "mutate",
   operation: (authorized: Access) => Promise<T>,
+  stamp?: LiveStamp,
 ): Promise<T> {
   const session = await requireSession();
   return db.transaction(async (tx) => {
@@ -764,6 +767,7 @@ async function withEquipmentAccess<T>(
       ? canReadActiveState(subject, accessEntity)
       : canMutateActiveHealth(subject, accessEntity);
     if (!authorized) throw new Error(`You do not have permission to ${access === "read" ? "view" : "manage"} this entity's Equipment State.`);
+    if (access === "mutate") await equipmentWindow(tx,characterId,stamp);
     const result = await operation({ tx });
     if (access === "mutate") await publishCharacterStateInvalidationInTransaction(tx, characterId);
     return result;
@@ -774,13 +778,13 @@ function withEquipmentReadAccess<T>(characterId: number, operation: (access: Acc
   return withEquipmentAccess(characterId, "read", operation);
 }
 
-function withEquipmentMutationAccess(characterId: number, operation: (access: Access) => Promise<EquipmentStateMutationResult>, includeHistory=false): Promise<EquipmentStateMutationResult> {
+function withEquipmentMutationAccess(characterId: number, operation: (access: Access) => Promise<EquipmentStateMutationResult>, includeHistory=false, stamp?:LiveStamp): Promise<EquipmentStateMutationResult> {
   return withEquipmentAccess(characterId, "mutate", async access=>{
     await operation(access);
     const {reconcileFormLifecycleInTransaction}=await import('@/features/forms/form-runtime-service');
     await reconcileFormLifecycleInTransaction(access.tx,{characterIds:[characterId],cause:'Equipment state adjustment'});
     return {equipmentState:await readCharacterEquipmentStateInTransaction(access.tx,characterId),activeEffects:await readActiveEffectsInTransaction(access.tx,characterId,includeHistory)};
-  });
+  },stamp);
 }
 
 export function getCharacterEquipmentState(characterId: number): Promise<CharacterEquipmentStateView> {
@@ -827,9 +831,9 @@ export async function readyOwnedWeaponInTransaction(tx: EquipmentStateTransactio
     state: "wielded", quantity: command.wieldedQuantity }, formApproval);
 }
 
-export async function readyOwnedWeapon(command: ReadyOwnedWeaponCommand) {
+export async function readyOwnedWeapon(command: ReadyOwnedWeaponCommand, stamp?:LiveStamp) {
   const session = await requireSession();
-  return withEquipmentMutationAccess(command.characterId, ({ tx }) => readyOwnedWeaponInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null));
+  return withEquipmentMutationAccess(command.characterId, ({ tx }) => readyOwnedWeaponInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null),false,stamp);
 }
 
 export async function setStackEquipmentStateInTransaction(
@@ -884,9 +888,9 @@ export async function setStackEquipmentStateInTransaction(
   return { equipmentState, activeEffects };
 }
 
-export async function setStackEquipmentState(command: SetStackEquipmentStateCommand): Promise<EquipmentStateMutationResult> {
+export async function setStackEquipmentState(command: SetStackEquipmentStateCommand, stamp?:LiveStamp): Promise<EquipmentStateMutationResult> {
   const session = await requireSession();
-  return withEquipmentMutationAccess(command.characterId, ({ tx }) => setStackEquipmentStateInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null),command.includeEffectHistory);
+  return withEquipmentMutationAccess(command.characterId, ({ tx }) => setStackEquipmentStateInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null),command.includeEffectHistory,stamp);
 }
 
 /** The sheet's state selector composes the existing quantity operations atomically. */
@@ -964,7 +968,7 @@ export async function setInstanceEquipmentStateInTransaction(
   return { equipmentState, activeEffects };
 }
 
-export async function setInstanceEquipmentState(command: SetInstanceEquipmentStateCommand): Promise<EquipmentStateMutationResult> {
+export async function setInstanceEquipmentState(command: SetInstanceEquipmentStateCommand, stamp?:LiveStamp): Promise<EquipmentStateMutationResult> {
   const session = await requireSession();
-  return withEquipmentMutationAccess(command.characterId, ({ tx }) => setInstanceEquipmentStateInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null),command.includeEffectHistory);
+  return withEquipmentMutationAccess(command.characterId, ({ tx }) => setInstanceEquipmentStateInTransaction(tx, command, command.formEquipmentReason ? { userId: session.user.id, reason: command.formEquipmentReason } : null),command.includeEffectHistory,stamp);
 }

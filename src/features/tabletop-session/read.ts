@@ -7,6 +7,7 @@ import { catalogVisibilityPredicate } from "@/features/catalog-visibility/catalo
 import { listCreatureCatalogInTransaction } from "@/features/tabletop-operations/creature-spawn-service";
 import { authorize, launchVersion, members, rows, roster, type Member, type Principal } from "./authority";
 import { invitations } from "./membership";
+import { readLive } from "@/features/tabletop-multiplayer/read";
 import { library, shared } from "./materials";
 import { lines } from "./conversation";
 import { chronicle } from "./chronicle";
@@ -30,7 +31,7 @@ export function director(c:Principal) {
     const items=await tx.select({id:item.id,name:item.name}).from(item).innerJoin(campaignInventoryItem,eq(campaignInventoryItem.itemId,item.id))
       .where(and(eq(campaignInventoryItem.campaignId,c.campaign),isNull(item.archivedAt),catalogVisibilityPredicate(item,c.user,"canon-and-mine"))).orderBy(asc(item.name));
     const creatures=c.session?(await listCreatureCatalogInTransaction(tx,c.user)).map(({id,name,family,size})=>({id,name,family,size})):[];
-    return {opening,sessionTitle:ctx.sessionTitle,version:await launchVersion(tx,ctx),status:ctx.status,sceneStatus:ctx.sceneStatus,people,available,participants,present,packs,
+    return {live:await readLive(tx,ctx),opening,sessionTitle:ctx.sessionTitle,version:await launchVersion(tx,ctx),status:ctx.status,sceneStatus:ctx.sceneStatus,people,available,participants,present,packs,
       encounters,sceneNotes,items,creatures,invites:await invitations(tx,c.user,c.campaign),
       lines:await lines(tx,ctx),events:await chronicle(tx,ctx)};
   },{isolationLevel:"repeatable read",accessMode:"read only"});
@@ -50,7 +51,7 @@ export function playerMaterials(c:Principal) {
     const adjustments=await rows<{id:number;title:string;experience:number;fame:number;quintessence:number;at:string}>(tx,sql`select a.id,s.title,
       a.experience,a.fame,a.quintessence,a.created_at::text as at from tabletop_award_supplement a join campaign_session s on s.id=a.session_id
       where a.campaign_id=${c.campaign} and a.character_id=${c.player} order by a.id desc`);
-    return {lines:await lines(tx,ctx),hands:await shared(tx,ctx),past,archive,adjustments};
+    return {live:await readLive(tx,ctx),lines:await lines(tx,ctx),hands:await shared(tx,ctx),past,archive,adjustments};
   },{isolationLevel:"repeatable read",accessMode:"read only"});
 }
 export type Reader=Awaited<ReturnType<typeof playerMaterials>>;

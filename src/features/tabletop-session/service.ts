@@ -9,10 +9,14 @@ import { answer, assign, invite } from "./membership";
 import { admit, duplicate, launch, opening } from "./launch";
 import { readImage, saveMaterial, share } from "./materials";
 import { speak } from "./conversation";
+import { control } from "@/features/tabletop-multiplayer/control";
+import { guardPlay } from "@/features/tabletop-multiplayer/state";
 import { bookmark } from "./chronicle";
 
 async function perform(tx:Tx,c:Context,a:Operation,art?:string):Promise<Result>{
   switch(a.kind){
+    case "pause":case "physical":case "review":case "result":case "transfer":
+      return control(tx,c,a);
     case "invite":return invite(tx,c,{username:a.username});
     case "invitation":return answer(tx,c,a);
     case "assign":return assign(tx,c,a);
@@ -39,7 +43,7 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
   ensure(parsed.success,"Check the selected records, required fields and amounts.");
   const {action,request,...scope}=parsed.data;
   const recipient=action.kind==="invitation" && ["accept","decline"].includes(action.answer);
-  ensure(!scope.player || action.kind==="say");
+  ensure(!scope.player || action.kind==="say" || action.kind==="result");
   ensure(!file || action.kind==="material" && action.type==="handout");
   const mode=recipient?"recipient":scope.player?"player":"owner";
   if(file)await db.transaction(tx=>authorize(tx,{user,...scope},mode));
@@ -51,6 +55,9 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
     if(prior){
       ensure(prior.fingerprint===fingerprint,"This request was used for another change. Refresh the table.");
       return prior.result;
+    }
+    if(context.session && context.status==="active" && ["admit","review","transfer"].includes(action.kind)){
+      await guardPlay(tx,context.session,{session:context.session,revision:scope.playRevision??0});
     }
     const result=await perform(tx,context,action,art);
     await tx.execute(sql`insert into tabletop_receipt(campaign_id,actor,request,fingerprint,result)

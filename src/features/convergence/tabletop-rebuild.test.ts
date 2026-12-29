@@ -31,6 +31,9 @@ test("an authorized refresh hint never grants sight of someone else's Roll", () 
   assert.equal(eventMatchesPlayerSubscription({ ...event, audience: "god-only" }, peer), false);
   assert.equal(eventMatchesGodSubscription(event, 9), false);
   assert.equal(parseTabletopInvalidation({ ...event, audience: "invalid" }), null);
+  for (const characterIds of [undefined, null, "1", [0], [-1], [1, null]]) {
+    assert.equal(parseTabletopInvalidation({ ...event, characterIds }), null);
+  }
   for (const authorizedCharacterId of [1, 2, null]) {
     const context = { authorizedCharacterId, rollerCharacterId: 1 };
     assert.equal(canReadRollVisibility("player", "private", context), authorizedCharacterId === 1);

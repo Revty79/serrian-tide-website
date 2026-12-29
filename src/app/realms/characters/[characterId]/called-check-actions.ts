@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 
+import { submitResponse, boundPlayer } from "@/features/tabletop-multiplayer/rolls";
+import { guardPlay } from "@/features/tabletop-multiplayer/state";
+import type { LiveStamp } from "@/features/tabletop-multiplayer/model";
 import { db } from "@/db";
 import {
-  answerCalledCheckInTransaction,
-  answerHighLowInTransaction,
   callHighLowInTransaction,
   readPlayerCalledCheckWorkspaceInTransaction,
   type CalledRollAnswerInput,
@@ -47,22 +48,28 @@ export async function getPlayerCalledCheckWorkspace(characterId: number) {
   return db.transaction((tx) => readPlayerCalledCheckWorkspaceInTransaction(tx, characterId, access.user.id));
 }
 
-export async function answerPlayerCalledCheck(characterId: number, input: CalledRollAnswerInput): Promise<number> {
-  return mutatePlayerCalledCheck(characterId, (tx, userId) => answerCalledCheckInTransaction(
-    tx,
-    { kind: "player", userId, characterId },
-    input,
-  ));
+async function respond(kind:"called"|"high",characterId:number,input:CalledRollAnswerInput,stamp:LiveStamp){
+  const access=await requirePlayer();
+  const result=await db.transaction(tx=>submitResponse(tx,access.user.id,characterId,stamp,
+    {...input,kind,method:input.method??"random"}));
+  refreshCharacter(characterId);
+  return result;
 }
 
-export async function lockPlayerHighLowCall(characterId: number, input: { requestId: number; side: HighLowSide; idempotencyKey: string }): Promise<void> {
-  await mutatePlayerCalledCheck(characterId, (tx, userId) => callHighLowInTransaction(tx, userId, characterId, input));
+export async function answerPlayerCalledCheck(characterId: number, input: CalledRollAnswerInput, stamp:LiveStamp) {
+  return respond("called",characterId,input,stamp);
 }
 
-export async function answerPlayerHighLow(characterId: number, input: CalledRollAnswerInput): Promise<number> {
-  return mutatePlayerCalledCheck(characterId, (tx, userId) => answerHighLowInTransaction(
-    tx,
-    { kind: "player", userId, characterId },
-    input,
-  ));
+export async function lockPlayerHighLowCall(characterId: number, input: { requestId: number; side: HighLowSide; idempotencyKey: string }, stamp:LiveStamp): Promise<void> {
+  await mutatePlayerCalledCheck(characterId, async (tx, userId) => {
+    await boundPlayer(tx,userId,characterId,stamp);
+    await guardPlay(tx,stamp.session,stamp);
+    const view=await readPlayerCalledCheckWorkspaceInTransaction(tx,characterId,userId);
+    if(!view?.highLow.some(r=>r.id===input.requestId && r.participantCharacterId===characterId))throw new Error("Unavailable request.");
+    await callHighLowInTransaction(tx, userId, characterId, input);
+  });
+}
+
+export async function answerPlayerHighLow(characterId: number, input: CalledRollAnswerInput,stamp:LiveStamp) {
+  return respond("high",characterId,input,stamp);
 }

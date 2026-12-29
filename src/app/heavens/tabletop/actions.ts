@@ -1,4 +1,5 @@
 "use server";
+import { checkCloseout } from "@/features/tabletop-multiplayer/state";
 import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
 import { applyCloseoutAwardsInTransaction } from "@/features/tabletop-operations/closeout-award-service";
 import type { CloseoutAwardInput } from "@/features/tabletop-operations/closeout-awards";
@@ -638,6 +639,7 @@ async function applyLifecycleTransition(
         if (awards.awards.length || awards.note) await applyCloseoutAwardsInTransaction(tx, { sessionId, sceneId: null }, actor, awards);
         return locked;
       }
+      if(transition==="complete")await checkCloseout(tx,locked.id);
       const next = transitionSession(locked, transition);
       await recordTransition(tx,locked.campaignId,locked.id,actor.userId,"Session",locked.id,locked.title,transition);
       if (transition === "complete") {

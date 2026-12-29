@@ -1,4 +1,5 @@
 "use client";
+import { useLive } from "@/features/tabletop-multiplayer/connection";
 import { FormEquipmentRulingField } from "@/components/forms/form-equipment-ruling";
 import { useEffect, useRef, useState } from "react";
 import type { MagazineCommand, MagazineInventoryView } from "@/features/items/magazine-inventory-service";
@@ -7,6 +8,7 @@ import { useInPlaceScrollPreservation } from "@/lib/in-place-scroll";
 import "./magazine-panel.css";
 
 export function MagazinePanel({ characterId, disabled = false, revision = "", compact = false, onChange }: { characterId: number; disabled?: boolean; revision?: string; compact?: boolean; onChange?: () => void | Promise<void> }) {
+  const live=useLive();
   const [formEquipmentReason, setFormEquipmentReason] = useState('');
   const preserveScroll = useInPlaceScrollPreservation();
   const [view, setView] = useState<MagazineInventoryView | null>(null), [message, setMessage] = useState("");
@@ -23,7 +25,7 @@ export function MagazinePanel({ characterId, disabled = false, revision = "", co
     const { requestKey: priorKey, ...prior } = retry.current ?? { requestKey: "" };
     const request = { ...command, requestKey: JSON.stringify(prior) === JSON.stringify(command) ? priorKey : crypto.randomUUID() };
     retry.current = request;
-    try { setView(await handleMagazine(request)); retry.current = null; await onChange?.(); setMessage(operation === "empty" ? "Magazine emptied; its rounds are back in loose inventory." : "Ammunition transferred into the selected magazine."); }
+    try { setView(await handleMagazine(request, live?.stamp)); retry.current = null; await onChange?.(); setMessage(operation === "empty" ? "Magazine emptied; its rounds are back in loose inventory." : "Ammunition transferred into the selected magazine."); }
     catch (error) { setMessage(error instanceof Error ? error.message : "The operation could not be confirmed. Retry or refresh its contents."); }
     finally { running.current = false; setBusy(false); }
   }

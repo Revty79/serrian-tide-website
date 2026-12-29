@@ -158,12 +158,15 @@ test("Chat and Tabletop close only the matching server stream without forwarding
 
   assert.equal(
     (tabletopRouteSource.match(/await resolveTabletopSubscriptionAuthorization\(/g) ?? []).length,
-    2,
-    "initial and post-LISTEN checks must share the exact resolver",
+    3,
+    "initial, post-LISTEN and event or heartbeat checks must share the exact resolver",
   );
-  assert.ok(
-    tabletopRouteSource.lastIndexOf("await resolveTabletopSubscriptionAuthorization(")
-      > tabletopRouteSource.indexOf("client.query(`LISTEN ${LIVE_SESSION_REVOCATION_CHANNEL}`)"),
-    "the exact resource authorization must run again after LISTEN",
-  );
+  const listen = tabletopRouteSource.indexOf("client.query(`LISTEN ${LIVE_SESSION_REVOCATION_CHANNEL}`)");
+  const drain = tabletopRouteSource.indexOf("const drain = async");
+  const [initial, afterListen, delivery] = [...tabletopRouteSource.matchAll(/await resolveTabletopSubscriptionAuthorization\(/g)].map(match => match.index);
+  assert.ok(initial < listen && listen < afterListen && afterListen < drain, "verify once before and once after LISTEN");
+  assert.ok(drain < delivery && delivery < tabletopRouteSource.indexOf("batch.some(current.accepts)"),
+    "check authority again before processing any queued refresh");
+  assert.match(tabletopRouteSource.slice(delivery), /if \(!current.authorized \|\| current.campaignId !== subscribedCampaign\)\s*\{\s*send\("revoked", \{\}\);\s*await cleanup\(\);\s*return;/);
+  assert.ok(delivery < tabletopRouteSource.indexOf('send("heartbeat"'), "silent authority losses must close idle subscriptions");
 });

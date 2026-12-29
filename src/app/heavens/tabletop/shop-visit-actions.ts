@@ -1,4 +1,6 @@
 "use server";
+import { liveAction } from "@/features/tabletop-multiplayer/intent";
+import type { LiveIntent } from "@/features/tabletop-multiplayer/model";
 
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -116,10 +118,10 @@ export async function enterShopVisit(input: {
   characterIds: number[];
   mode: ShopVisitMode;
   closedShopOverrideReason: string;
-}): Promise<ShopVisitActionResult<{ visitId: number; addedCharacterIds: number[] }>> {
+}, intent: LiveIntent): Promise<ShopVisitActionResult<{ visitId: number; addedCharacterIds: number[] }>> {
   try {
     const access = await requireGodOrAdminAccessContext();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{scene:input.sceneId},"enterShopVisit",[input],async()=>{
       const mutation = await startOrAddShopVisitInTransaction(tx, input, actorFrom(access));
       const workspace = await readGodShopVisitWorkspaceInTransaction(tx, input.sceneId, actorFrom(access));
       const visit = workspace.activeVisits.find(({ id }) => id === mutation.visitId);
@@ -132,7 +134,7 @@ export async function enterShopVisit(input: {
         category: "shop-visit",
       });
       return mutation;
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: result };
   } catch (error) {
@@ -160,11 +162,11 @@ async function activeVisitAudience(visitId: number) {
   });
 }
 
-export async function setShopVisitMode(visitId: number, mode: ShopVisitMode): Promise<ShopVisitActionResult> {
+export async function setShopVisitMode(visitId: number, mode: ShopVisitMode, intent: LiveIntent): Promise<ShopVisitActionResult> {
   try {
     const access = await requireGodOrAdminAccessContext();
     const audience = await activeVisitAudience(visitId);
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{visit:visitId},"setShopVisitMode",[visitId,mode],async()=>{
       await setShopVisitModeInTransaction(tx, visitId, mode, actorFrom(access));
       if (audience.campaignId && audience.sessionId && audience.sceneId) await publishTabletopInvalidationInTransaction(tx, {
         campaignId: audience.campaignId,
@@ -174,7 +176,7 @@ export async function setShopVisitMode(visitId: number, mode: ShopVisitMode): Pr
         characterIds: audience.characterIds,
         category: "shop-visit",
       });
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: undefined };
   } catch (error) {
@@ -182,11 +184,11 @@ export async function setShopVisitMode(visitId: number, mode: ShopVisitMode): Pr
   }
 }
 
-export async function removeShopVisitor(visitId: number, characterId: number): Promise<ShopVisitActionResult> {
+export async function removeShopVisitor(visitId: number, characterId: number, intent: LiveIntent): Promise<ShopVisitActionResult> {
   try {
     const access = await requireGodOrAdminAccessContext();
     const audience = await activeVisitAudience(visitId);
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{visit:visitId},"removeShopVisitor",[visitId,characterId],async()=>{
       await removeShopVisitorInTransaction(tx, visitId, characterId, actorFrom(access));
       if (audience.campaignId && audience.sessionId && audience.sceneId) await publishTabletopInvalidationInTransaction(tx, {
         campaignId: audience.campaignId,
@@ -196,7 +198,7 @@ export async function removeShopVisitor(visitId: number, characterId: number): P
         characterIds: audience.characterIds,
         category: "shop-visit",
       });
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: undefined };
   } catch (error) {
@@ -204,11 +206,11 @@ export async function removeShopVisitor(visitId: number, characterId: number): P
   }
 }
 
-export async function endShopVisit(visitId: number, reason: string): Promise<ShopVisitActionResult> {
+export async function endShopVisit(visitId: number, reason: string, intent: LiveIntent): Promise<ShopVisitActionResult> {
   try {
     const access = await requireGodOrAdminAccessContext();
     const audience = await activeVisitAudience(visitId);
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{visit:visitId},"endShopVisit",[visitId,reason],async()=>{
       await endShopVisitInTransaction(tx, visitId, reason, actorFrom(access));
       if (audience.campaignId && audience.sessionId && audience.sceneId) await publishTabletopInvalidationInTransaction(tx, {
         campaignId: audience.campaignId,
@@ -218,7 +220,7 @@ export async function endShopVisit(visitId: number, reason: string): Promise<Sho
         characterIds: audience.characterIds,
         category: "shop-visit",
       });
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: undefined };
   } catch (error) {
@@ -234,14 +236,14 @@ export async function reviewShopRequest(input: {
   revisedLines?: readonly RevisedRequestLineInput[];
   reason?: string;
   submissionKey: string;
-}): Promise<ShopVisitActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
+}, intent: LiveIntent): Promise<ShopVisitActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
   try {
     const access = await requireGodOrAdminAccessContext();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{trade:input.requestId},"reviewShopRequest",[input],async()=>{
       const reviewed = await reviewShopRequestInTransaction(tx, input, actorFrom(access));
       await publishCommerceInvalidation(tx, { requestId: reviewed.requestId, characterId: input.characterId });
       return reviewed;
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: result };
   } catch (error) {
@@ -257,14 +259,14 @@ export async function completeGodOverridePurchase(input: {
   narrativeNote?: string;
   overrideReason: string;
   submissionKey: string;
-}): Promise<ShopVisitActionResult<{ requestId: number; transactionId: number }>> {
+}, intent: LiveIntent): Promise<ShopVisitActionResult<{ requestId: number; transactionId: number }>> {
   try {
     const access = await requireGodOrAdminAccessContext();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{campaign:input.campaignId},"completeGodOverridePurchase",[input],async()=>{
       const completed = await completeGodOverridePurchaseInTransaction(tx, input, actorFrom(access));
       await publishCommerceInvalidation(tx, { requestId: completed.requestId, campaignId: input.campaignId, characterId: input.characterId });
       return completed;
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: result };
   } catch (error) {
@@ -278,13 +280,13 @@ export async function giveCharacterMoney(input: {
   amountCredits: number;
   reason: string;
   submissionKey: string;
-}): Promise<ShopVisitActionResult> {
+}, intent: LiveIntent): Promise<ShopVisitActionResult> {
   try {
     const access = await requireGodOrAdminAccessContext();
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{campaign:input.campaignId},"giveCharacterMoney",[input],async()=>{
       await giveCharacterMoneyInTransaction(tx, input, actorFrom(access));
       await publishCommerceInvalidation(tx, { campaignId: input.campaignId, characterId: input.characterId });
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: undefined };
   } catch (error) {
@@ -298,13 +300,13 @@ export async function correctCharacterBalance(input: {
   newBalanceCredits: number;
   reason: string;
   submissionKey: string;
-}): Promise<ShopVisitActionResult> {
+}, intent: LiveIntent): Promise<ShopVisitActionResult> {
   try {
     const access = await requireGodOrAdminAccessContext();
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.session.user.id,"god",{campaign:input.campaignId},"correctCharacterBalance",[input],async()=>{
       await correctCharacterBalanceInTransaction(tx, input, actorFrom(access));
       await publishCommerceInvalidation(tx, { campaignId: input.campaignId, characterId: input.characterId });
-    });
+    }));
     refreshShopVisits();
     return { ok: true, value: undefined };
   } catch (error) {

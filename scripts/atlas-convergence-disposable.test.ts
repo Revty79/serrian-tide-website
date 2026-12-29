@@ -17,14 +17,16 @@ import { retirementJourney } from "./atlas-convergence-retirement-journey";
 import { integrationJourney } from "./atlas-convergence-integration-journey";
 
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
-assert.ok(["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F";
+const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
+const multi=pass4 && ["M","N","Q","R"].includes(stage);
+assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
+const production = stage === "F" || ["N","Q"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
 const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
 const pass3 = process.env.SERRIAN_TABLETOP_PASS_THREE==="1";
-const evidence = path.resolve(pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
+const evidence = path.resolve(pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
 const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
@@ -76,11 +78,13 @@ async function main() {
   const environment: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: production ? "production" : "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "restoration-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
   delete environment.NODE_TEST_CONTEXT; delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
   const fontMock = path.resolve("artifacts/regions-s42-build-error/cached-font-responses.cjs");
-  if (!environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES && existsSync(fontMock)) environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fontMock;
+  if (pass4) delete environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES;
+  else if (!environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES && existsSync(fontMock)) environment.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = fontMock;
   const log = createWriteStream(path.join(out, "runtime.log"), { flags: "a" });
   const execute = (args: string[]) => new Promise<void>((resolve, reject) => { const child = spawn(process.execPath, args, { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); child.stdout!.pipe(log, { end: false }); child.stderr!.pipe(log, { end: false }); child.once("error", reject); child.once("exit", code => code === 0 ? resolve() : reject(Error(`Owned command failed (${code}): ${args.join(" ")}; see runtime.log`))); });
   let started = false, pool: pg.Pool | undefined, appPool: pg.Pool | undefined, browser: Browser | undefined, server: ChildProcess | undefined;
   const groups: string[] = [], errors: string[] = [];
+  const transport:{at:number;kind:string;path?:string;method?:string;message?:string}[]=[];
   try {
     execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
     execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${dbPort}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
@@ -117,6 +121,7 @@ async function main() {
       await pool.query("INSERT INTO campaign_character_active_health(character_id,total_damage) VALUES($1,0)",[peerCharacterId]);
       for (const [visibility,label] of [["table","Synthetic retained attack roll"],["god-only","HIDDEN HISTORICAL COMBAT RESULT"]]) await pool.query("INSERT INTO campaign_session_roll(campaign_id,session_id,scene_id,encounter_id,roller_character_id,recorded_by_user_id,method,visibility,purpose_kind,label,result_total) VALUES($1,$2,$3,$4,$5,$6,'entered',$7,'attack',$8,60)",[fixture.campaignId,fixture.sessionId,fixture.sceneId,fixture.encounterId,fixture.heroId,fixture.godId,visibility,label]);
     }
+    const table=multi?await (await import("./tabletop-multiplayer-journey")).seedTable(pool,fixture,peerCharacterId!,actors,hashed,stage==="Q"):null;
     const chat = await import("../src/features/chat/chat-service");
     for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
@@ -142,22 +147,48 @@ async function main() {
       } else await execute(["node_modules/next/dist/bin/next", "build"]);
     }
     if (reuseProduction) assert.ok((await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim(),"Missing verified production build");
+    const boot=async()=>{
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", production ? "start" : "dev", "--hostname", "127.0.0.1", "--port", String(appPort)], { cwd: checkout, env: environment, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); server.stdout!.pipe(log, { end: false }); server.stderr!.pipe(log, { end: false });
+    if(pass4)server.stderr!.on("data",data=>{
+      for(const match of String(data).matchAll(/destination stream closed early/g))transport.push({at:Date.now(),kind:match[0]});
+    });
     const deadline = Date.now() + 180_000;
     while (true) { assert.equal(server.exitCode, null); try { if ((await fetch(`${base}/login`)).ok) break; } catch { /* Owned startup. */ } assert.ok(Date.now() < deadline, "Owned app must start"); await new Promise(resolve => setTimeout(resolve, 250)); }
+    };
+    await boot();
+    const replaceOwnedServer=async()=>{
+      assert.ok(server?.pid && server.exitCode===null);
+      const stopped=new Promise<void>(resolve=>server!.once("exit",()=>resolve()));
+      if (process.platform==="win32")execFileSync("taskkill",["/pid",String(server.pid),"/t","/f"],{windowsHide:true,stdio:"ignore"});
+      else server.kill("SIGTERM");
+      await stopped;
+      await boot();
+    };
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     const contexts = new Map<string, BrowserContext>();
-    for (const [name, id] of actors) { if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
+    for (const [name, id] of actors) { if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
     contexts.set("anonymous", await browser.newContext());
+    if(pass4)for(const context of contexts.values())context.on("requestfailed",request=>{
+      if(!request.url().startsWith(base+"/"))return;
+      transport.push({at:Date.now(),kind:request.headers().rsc==="1"?"component":request.resourceType(),
+        path:new URL(request.url()).pathname,method:request.method(),message:request.failure()?.errorText});
+    });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
+    if(table && stage==="Q") {
+      const running=server as ReturnType<typeof spawn>|undefined;
+      assert.ok(running?.pid);
+      await (await import("./tabletop-scale")).measureTables(harness,table,running.pid);
+    } else if(table)await (await import("./tabletop-multiplayer-journey")).multiJourney(harness,table,replaceOwnedServer);
+    else {
     if(stage!=="S")await preparationJourney(harness);
     if (stage !== "C" && stage!=="S") await activeJourney(harness);
     if (stage === "E" || stage === "F") await retirementJourney(harness);
     if (stage === "F") await integrationJourney(harness);
     if(pass3)await (await import("./tabletop-session-journey")).sessionJourney(harness);
+    }
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
   } catch(error) {
     await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));
@@ -165,6 +196,7 @@ async function main() {
   } finally {
     if (browser) await browser.close();
     if (server?.pid && server.exitCode === null) { if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }); else server.kill("SIGTERM"); }
+    if(pass4)await writeFile(path.join(out,"transport.json"),JSON.stringify(transport,null,2));
     log.end(); if (appPool) await appPool.end(); if (pool) await pool.end();
     if (started) execFileSync(executable("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { windowsHide: true, stdio: "ignore" });
     for (const port of [appPort, dbPort]) { const listener = createServer(); await new Promise<void>((resolve, reject) => { listener.once("error", reject); listener.listen(port, "127.0.0.1", resolve); }); await new Promise<void>(resolve => listener.close(() => resolve())); }

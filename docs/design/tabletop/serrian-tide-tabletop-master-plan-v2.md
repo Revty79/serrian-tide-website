@@ -1,5 +1,7 @@
 # Serrian Tide — Tabletop Rebuild Master Plan
 
+**December 29, 2026 · current schedule** · [§25](#25-delivery-and-continuity) supersedes the original delivery order in [§20.6](#206-current-implementation-passes). Read historical pass numbers by subject. [Progress](../../architecture/tabletop-rebuild/STATUS.md) · [Overnight assignment](../../architecture/tabletop-rebuild/overnight-04-05-06a.md)
+
 **Pass 2 styling rule** · The published website theme controls all interface styling. Follow §24 before implementing any mockup.
 
 **Approved visual guide** · [serrian-tide-tabletop-design-guide.pdf](serrian-tide-tabletop-design-guide.pdf) · See §23 for the eight screens and implementation corrections. Keep both files together.
@@ -695,6 +697,8 @@ Use the approved **Alderwick at dusk** mockup as the direction for exploration. 
 
 ### 20.6 Current implementation passes
 
+**Updated December 29, 2026.** The authoritative sequence is in [§25](#25-delivery-and-continuity). The following 16-pass table remains as the historical cross-reference.
+
 The screen review order in §20.1 guides Passes 2–3. A screen can be designed before every underlying feature ships. Maintain one authoritative game state and implement access checks, synchronization and automation support as each feature is built.
 
 | Pass | Deliverable |
@@ -868,3 +872,24 @@ Review Cody’s findings against §§20–23 and record any capability gaps. For
 ### Pass 2 acceptance
 
 Compare Prepare, Run Active and Play with Pathways and Convergence under the same published appearance. Exercise both built-in presets and an isolated custom preview without changing shared DEV or production settings for testing. Check active, hover, keyboard focus, disabled and error states, native select options, docked trays, pop-outs and legibility over light and dark maps. Supply representative screenshots and computed theme values. Record any unverified states. A fixed screenshot match that fails when the site appearance changes requires correction.
+
+## 25. Delivery and continuity
+
+Effective December 29, 2026. This dated addendum revises §20.6. The updated assignment supersedes older numerical labels only. The confirmed mechanics, eight visual references, acceptance journeys and §24 theme authority still apply. T0–T10 are separate historical phases.
+
+| Earlier pass | Current pass | Work retained |
+|---|---|---|
+| 1–3 | 1–3 | Audit, interface and preparation |
+| 7 | 4 | Multiplayer and recovery |
+| 8 | 5 | Simulator and Initiative |
+| 4–5 | 6 | Atlas, sprites and movement |
+| 6 | 7 | World interactions including NPCs and shops |
+| 9–10 | 8 | Tactical play and automation |
+| 11 | 9 | Visibility and environment |
+| 12 | 10 | Traditional VTT qualification |
+| 13–14 | 11 | Blueprints and authored progression |
+| 15–16 | 12 | Unattended adventures and publication |
+
+Pass 4 qualifies mapless multiplayer and recovery. Pass 5 uses only isolated, deterministic simulation. A conditional read-only Atlas preview is the entire authorization within 6. Mapped Quick Start, movement and equipped sprites require further authorization. Permanent geography, merchants, catalog and base pricing remain in Worlds. Preparation selects appearances. Tabletop operates visits, local stock and prices, transactions and receipts. A temporary merchant remains local until explicitly saved with permission.
+
+See the [complete requirements and gates](../../architecture/tabletop-rebuild/overnight-04-05-06a.md) and [durable checklist](../../architecture/tabletop-rebuild/STATUS.md). A checkpoint does not confer owner acceptance or production authorization.

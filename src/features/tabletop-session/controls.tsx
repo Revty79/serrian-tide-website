@@ -1,4 +1,5 @@
 "use client";
+import { useLive } from "@/features/tabletop-multiplayer/connection";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { actAtTable } from "./actions";
@@ -18,6 +19,7 @@ export function Task({scope,action,children,submit,after,disabled,guard=true,res
   children?:ReactNode;submit:string;after?:(result:Result)=>void;disabled?:boolean;guard?:boolean;reset?:boolean;
 }){
   const router=useRouter();
+  const live=useLive();
   const sent=useRef<{body:string;id:string}|null>(null);
   const running=useRef(false);
   const [pending,wait]=useState(false);
@@ -42,7 +44,8 @@ export function Task({scope,action,children,submit,after,disabled,guard=true,res
       if(sent.current?.body!==body)sent.current={body,id:newRequest()};
       running.current=true; wait(true); report(undefined);
       try{
-        const reply=await actAtTable({...scope,request:sent.current.id,action:value},file);
+        const gated=["review","transfer","admit"].includes(String(value.kind));
+        const reply=await actAtTable({...scope,playRevision:gated?live?.stamp.revision:undefined,request:sent.current.id,action:value},file);
         report(reply);
         if(!reply.error){
           sent.current=null;

@@ -1,0 +1,23 @@
+# Optional table voice · feasibility review, 2026-12-29
+
+**Recommendation** Keep Session Chat and private messages available at all times. Leave live audio out of this release. For a future authorized trial, test a two-person WebRTC call with relay fallback, then a selective forwarding unit (SFU) before opening larger rooms. A home server running the website alone does not establish reachability or media capacity. This assignment provisioned no services, accessed no microphones and transmitted no audio.
+
+## Origin, access and user control
+
+- Modern browsers widely implement [media capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) and [peer connections](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection). Capture requires a secure context and user permission. Treat a plain HTTP LAN address as text-only. Verify HTTPS, actual device availability, playback after a gesture, background behavior and permission denial on desktop and mobile before offering it. Preserve text when a browser, headset, firewall or permission blocks voice.
+- Require an explicit **Join voice** gesture, an audience preview and a choice of microphone before opening a stream. Start muted. Offer hold-to-talk by keyboard and touch, a durable mute control, output mute and an always-visible live microphone indicator. Release transmit on keyup, pointer cancellation, blur, network failure and lost focus. Open mic needs a separate affirmative choice for this gathering. Stop tracks on leave, app backgrounding or room change. Never silently reacquire a device on reconnect.
+- For [signaling](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Signaling_and_video_calling) use authenticated, origin-checked, rate-limited offers, answers and ICE candidates over short-lived, recipient-bound messages. Session Chat, PostgreSQL gameplay notifications and the Chronicle must never contain SDP, addresses, audio or call content. Connecting to voice gives no evidence of what anyone said. No recording, transcription, automatic journal entries or XP.
+- Derive room identity from current account, role, Campaign, active Session, Character and Scene. Use explicit opt-in for the whole table, a Scene or a separate private room. Check both parties before forwarding or authorizing media subscriptions. Revoke and rotate room capabilities on transfer, withdrawal, expiry or reconnect. Closing a signaling connection alone cannot revoke a direct peer path. Prefer server-controlled forwarding for private or changing audiences. Check the provider trust boundary before sending speech through it.
+- Negotiate ICE with STUN discovery, then [authenticated TURN](https://webrtc.org/getting-started/turn-server) for endpoints without a direct path. Use temporary relay credentials, quotas, firewall and NAT tests including a relay-only network. Plan secure TCP/TLS fallback if UDP is blocked. Relay-only use also avoids peer address disclosure. A self-operated relay needs a public endpoint, traffic controls, monitoring and a measured upstream allowance. The owner's NAT, port access, egress pricing and concurrent calls are unknown.
+
+## Illustrative one-hour capacity
+
+Assume 48 kbit/s on the wire for each mono stream including a planning allowance for overhead, every participant talking continuously, no mixing, every listener receiving every other participant. These are estimates. A direct mesh sends N−1 streams from each speaker. An SFU accepts one from each speaker and forwards N(N−1) streams. Each forwarded stream uses 0.0216 decimal GB per hour. One continuously active speaker would use just N−1 downstream streams.
+
+| People | Mesh upload per speaker | SFU upload per speaker | SFU downstream total | Egress GB/h | Marginal USD/h |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 48 kbit/s | 48 kbit/s | 96 kbit/s | 0.0432 | 0.00216 |
+| 5 | 192 kbit/s | 48 kbit/s | 960 kbit/s | 0.4320 | 0.02160 |
+| 12 | 528 kbit/s | 48 kbit/s | 6,336 kbit/s | 2.8512 | 0.14256 |
+
+The example uses [Cloudflare Realtime's published SFU and TURN rate](https://developers.cloudflare.com/realtime/sfu/pricing/) of USD 0.05 per GB of egress above the combined monthly allowance of 1,000 GB. No allowance, account, contract or approval to spend is assumed. Single-relay forwarding at the same downstream rate has comparable egress. A direct call uses no relay bandwidth. Multiple relay legs, retransmissions, signaling, telemetry, hosting, bandwidth caps and operator time can change the total. Recheck rates and run synthetic audio tests with the proposed deployment before deciding. No audio infrastructure belongs in the current update.

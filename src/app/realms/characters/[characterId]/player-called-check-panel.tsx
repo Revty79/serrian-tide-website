@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive, useStamp } from "@/features/tabletop-multiplayer/connection";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -24,6 +25,8 @@ function label(value: string): string {
 }
 
 export function PlayerCalledCheckPanel({ view }: { view: PlayerCalledCheckWorkspaceView }) {
+  const live=useLive();
+  const stamp=useStamp();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
@@ -54,7 +57,7 @@ export function PlayerCalledCheckPanel({ view }: { view: PlayerCalledCheckWorksp
       <h3>{request.purpose}</h3>
       {request.instructions ? <p>{request.instructions}</p> : null}
       <dl><div><dt>Recipient</dt><dd>{request.recipientName}</dd></div><div><dt>Frozen source</dt><dd>{request.sourceLabel}</dd></div><div><dt>Final target</dt><dd>{request.finalTarget ?? "G.O.D. ruling"}</dd></div>{request.resultMethod ? <div><dt>Method</dt><dd>{request.resultMethod === "random" ? "Digital percentile" : "Physical percentile"}</dd></div> : null}{request.resolution ? <><div><dt>Raw Roll</dt><dd>{request.resolution.resultTotal}</dd></div><div><dt>Outcome</dt><dd>{request.resolution.succeeded ? "Success" : "Failure"} · {request.resolution.totalSuccesses} total successes</dd></div></> : null}</dl>
-      {request.status === "pending" && request.recipientCharacterId === view.characterId ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => answerPlayerCalledCheck(view.characterId, input)} onRecorded={() => recorded("Your Called Check Roll was recorded.")} /> : null}
+      {request.status === "pending" && request.recipientCharacterId === view.characterId ? <CalledRollControl noPhysical={live?.policy==="website"} requestId={request.id} disabled={busy || !!live?.paused} onSubmit={(input) => answerPlayerCalledCheck(view.characterId, input, stamp)} onRecorded={pending => recorded(pending?"Awaiting G.O.D. confirmation.":"Your Called Check Roll was recorded.")} /> : null}
       {request.rulingText && request.status === "resolved" ? <p className={styles.ruling}>G.O.D. ruling: {request.rulingText}</p> : null}
     </article>;
   }
@@ -64,8 +67,8 @@ export function PlayerCalledCheckPanel({ view }: { view: PlayerCalledCheckWorksp
       <header><span>HIGH / LOW · {label(request.visibility)}</span><em>{label(request.status)}</em></header>
       <h3>{request.purpose}</h3>
       <dl><div><dt>Mode</dt><dd>{label(request.mode)}</dd></div><div><dt>Player</dt><dd>{request.participantName ?? "Neutral"}</dd></div><div><dt>Locked call</dt><dd>{request.calledSide ? label(request.calledSide) : request.mode === "neutral" ? "No call" : "Not called yet"}</dd></div>{request.result ? <><div><dt>Raw Roll</dt><dd>{request.result.resultTotal}</dd></div><div><dt>Rolled side</dt><dd>{label(request.result.rolledSide)}</dd></div><div><dt>Match</dt><dd>{request.result.matchedCall === null ? "Not applicable" : request.result.matchedCall ? "Match" : "Mismatch"}</dd></div><div><dt>Critical</dt><dd>{request.result.criticalFailure ? "Critical failure" : request.result.doubleOtt ? "Double ott critical success" : "None"}</dd></div></> : null}</dl>
-      {request.status === "pending" && request.participantCharacterId === view.characterId && request.calledSide === null ? <div className={styles.actions}><button disabled={busy} onClick={() => run("Low was locked before the Roll.", () => lockPlayerHighLowCall(view.characterId, { requestId: request.id, side: "low", idempotencyKey: idempotencyKey() }))}>Call Low</button><button disabled={busy} onClick={() => run("High was locked before the Roll.", () => lockPlayerHighLowCall(view.characterId, { requestId: request.id, side: "high", idempotencyKey: idempotencyKey() }))}>Call High</button></div> : null}
-      {request.status === "pending" && request.participantCharacterId === view.characterId && request.calledSide !== null && request.mode === "player-calls-rolls" ? <CalledRollControl requestId={request.id} disabled={busy} onSubmit={(input) => answerPlayerHighLow(view.characterId, input)} onRecorded={() => recorded("Your High/Low Roll was recorded.")} /> : null}
+      {request.status === "pending" && request.participantCharacterId === view.characterId && request.calledSide === null ? <div className={styles.actions}><button disabled={busy || !!live?.paused} onClick={() => run("Low was locked before the Roll.", () => lockPlayerHighLowCall(view.characterId, { requestId: request.id, side: "low", idempotencyKey: idempotencyKey() },stamp))}>Call Low</button><button disabled={busy || !!live?.paused} onClick={() => run("High was locked before the Roll.", () => lockPlayerHighLowCall(view.characterId, { requestId: request.id, side: "high", idempotencyKey: idempotencyKey() },stamp))}>Call High</button></div> : null}
+      {request.status === "pending" && request.participantCharacterId === view.characterId && request.calledSide !== null && request.mode === "player-calls-rolls" ? <CalledRollControl noPhysical={live?.policy==="website"} requestId={request.id} disabled={busy || !!live?.paused} onSubmit={(input) => answerPlayerHighLow(view.characterId, input, stamp)} onRecorded={pending => recorded(pending?"Awaiting G.O.D. confirmation.":"Your High/Low Roll was recorded.")} /> : null}
       {request.resultMethod ? <p>Method: {request.resultMethod === "random" ? "Digital percentile" : "Physical percentile"}</p> : null}
       {request.status === "pending" && request.mode === "player-calls-god-rolls" && request.calledSide !== null ? <p className={styles.waiting}>Your call is locked. Waiting for the G.O.D. Roll.</p> : null}
     </article>;

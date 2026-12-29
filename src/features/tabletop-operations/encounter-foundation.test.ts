@@ -157,7 +157,13 @@ test("Scene completion and Scene-member removal protect Encounter history", () =
   assert.match(lifecycle, /campaignSessionEncounter\.status, "active"/);
   assert.match(lifecycle, /Complete the active Encounter before completing this Scene/);
   assert.doesNotMatch(lifecycle, /\.delete\(campaignSessionEncounter/);
-  const removal = actions.slice(actions.indexOf("export async function removeCampaignSessionSceneMember"), actions.indexOf("export async function moveCampaignSessionSceneMember"));
+  const caller = actions.slice(actions.indexOf("export async function removeCampaignSessionSceneMember"), actions.indexOf("export async function moveCampaignSessionSceneMember"));
+  assert.match(caller,/await withdraw\(tx,locked,sceneId,characterId\)/);
+  const transfer=readSource("src/features/tabletop-multiplayer/control.ts");
+  assert.match(transfer,/await withdraw\(tx,.*scene,a.character\)/);
+  assert.ok(transfer.indexOf("await withdraw(")<transfer.indexOf("await admit("));
+  const removal = readSource("src/features/tabletop-multiplayer/departure.ts");
+  assert.match(removal,/await assertNoActiveShopMembershipInTransaction\(tx, characterId\)/);
   assert.match(removal, /\.from\(campaignSessionEncounterParticipant\)/);
   assert.match(removal, /still used by a planned or active Encounter/);
   assert.match(removal, /inArray\(campaignSessionEncounter.status, \["planned", "active"\]\)/);

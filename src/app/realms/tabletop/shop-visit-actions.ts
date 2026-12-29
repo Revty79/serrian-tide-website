@@ -1,4 +1,6 @@
 "use server";
+import { liveAction } from "@/features/tabletop-multiplayer/intent";
+import type { LiveIntent } from "@/features/tabletop-multiplayer/model";
 
 import { revalidatePath } from "next/cache";
 
@@ -54,9 +56,9 @@ async function publishRequestInvalidation(
   });
 }
 
-export async function leaveShopVisit(characterId: number): Promise<void> {
+export async function leaveShopVisit(characterId: number, intent: LiveIntent): Promise<void> {
   const access = await requirePlayer();
-  await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"player",{character:characterId},"leaveShopVisit",[characterId],async()=>{
     const result = await leaveOwnShopVisitInTransaction(tx, characterId, access.user.id);
     if (result.campaignId && result.sessionId && result.sceneId) await publishTabletopInvalidationInTransaction(tx, {
       campaignId: result.campaignId,
@@ -66,7 +68,7 @@ export async function leaveShopVisit(characterId: number): Promise<void> {
       characterIds: result.affectedCharacterIds,
       category: "shop-visit",
     });
-  });
+  }));
   revalidatePath("/realms/tabletop");
   revalidatePath("/heavens/tabletop");
 }
@@ -77,14 +79,14 @@ export async function submitShopPurchase(input: {
   lines: readonly PurchaseLineInput[];
   narrativeNote?: string;
   submissionKey: string;
-}): Promise<PlayerShopCommerceActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
+}, intent: LiveIntent): Promise<PlayerShopCommerceActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
   try {
     const access = await requirePlayer();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"player",{visit:input.visitId,character:input.characterId},"submitShopPurchase",[input],async()=>{
       const completed = await submitPlayerPurchaseInTransaction(tx, input, access.user.id);
       await publishRequestInvalidation(tx, completed.requestId);
       return completed;
-    });
+    }));
     revalidatePath("/realms/tabletop");
     revalidatePath(`/realms/characters/${input.characterId}`);
     revalidatePath("/heavens/tabletop");
@@ -100,14 +102,14 @@ export async function submitShopSale(input: {
   lines: readonly SaleLineInput[];
   narrativeNote?: string;
   submissionKey: string;
-}): Promise<PlayerShopCommerceActionResult<{ requestId: number; status: string }>> {
+}, intent: LiveIntent): Promise<PlayerShopCommerceActionResult<{ requestId: number; status: string }>> {
   try {
     const access = await requirePlayer();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"player",{visit:input.visitId,character:input.characterId},"submitShopSale",[input],async()=>{
       const submitted = await submitPlayerSaleInTransaction(tx, input, access.user.id);
       await publishRequestInvalidation(tx, submitted.requestId);
       return submitted;
-    });
+    }));
     revalidatePath("/realms/tabletop");
     revalidatePath("/heavens/tabletop");
     return { ok: true, value: result };
@@ -120,14 +122,14 @@ export async function acceptShopTerms(input: {
   requestId: number;
   expectedTermsVersion: number;
   submissionKey: string;
-}): Promise<PlayerShopCommerceActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
+}, intent: LiveIntent): Promise<PlayerShopCommerceActionResult<{ requestId: number; transactionId: number | null; status: string }>> {
   try {
     const access = await requirePlayer();
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"player",{trade:input.requestId},"acceptShopTerms",[input],async()=>{
       const accepted = await acceptShopRequestTermsInTransaction(tx, input, access.user.id);
       await publishRequestInvalidation(tx, accepted.requestId);
       return accepted;
-    });
+    }));
     revalidatePath("/realms/tabletop");
     revalidatePath("/heavens/tabletop");
     return { ok: true, value: result };
@@ -139,13 +141,13 @@ export async function acceptShopTerms(input: {
 export async function cancelShopRequest(input: {
   requestId: number;
   submissionKey: string;
-}): Promise<PlayerShopCommerceActionResult> {
+}, intent: LiveIntent): Promise<PlayerShopCommerceActionResult> {
   try {
     const access = await requirePlayer();
-    await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => liveAction(tx,intent,access.user.id,"player",{trade:input.requestId},"cancelShopRequest",[input],async()=>{
       await cancelShopRequestInTransaction(tx, input, { userId: access.user.id, roles: [] });
       await publishRequestInvalidation(tx, input.requestId);
-    });
+    }));
     revalidatePath("/realms/tabletop");
     revalidatePath("/heavens/tabletop");
     return { ok: true, value: undefined };

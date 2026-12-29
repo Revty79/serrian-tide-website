@@ -80,7 +80,8 @@ test("Pass 11 Called Checks and High Low are consolidated, not copied", () => {
 });
 
 test("general Rolls use the ledger as free, nonmechanical records", () => {
-  assert.match(serverActions, /recordPlayerTabletopFreeRollInTransaction/);
+  assert.match(serverActions, /submitResponse/);
+  assert.match(readFileSync("src/features/tabletop-multiplayer/rolls.ts","utf8"), /recordPlayerTabletopFreeRollInTransaction/);
   assert.match(service, /recordRollInTransaction/);
   assert.match(service, /purposeKind: "free"/);
   assert.match(service, /mechanical: null/);
@@ -139,7 +140,7 @@ test("the Player live endpoint rechecks role, assignment, and membership", () =>
   assert.match(liveRoute, /campaignPlayer\.userId, authenticatedUserId/);
   assert.equal(
     (liveRoute.match(/await resolveTabletopSubscriptionAuthorization\(/g) ?? []).length,
-    2,
+    3,
   );
 });
 

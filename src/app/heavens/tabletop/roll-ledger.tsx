@@ -1,4 +1,5 @@
 "use client";
+import { useIntent } from "@/features/tabletop-multiplayer/connection";
 
 import { useState } from "react";
 
@@ -89,6 +90,7 @@ function parseCorrectionModifiers(value: string): PercentileTargetModifier[] {
 }
 
 function RollCard({ roll, onChanged, readOnly = false }: { roll: RollLedgerEntry; onChanged: (roll: RollLedgerEntry) => void; readOnly?: boolean }) {
+  const sendLive=useIntent();
   const [busy, setBusy] = useState(false);
 
   async function run(operation: () => Promise<RollLedgerEntry>): Promise<void> {
@@ -105,7 +107,7 @@ function RollCard({ roll, onChanged, readOnly = false }: { roll: RollLedgerEntry
   async function voidRoll(): Promise<void> {
     const reason = window.prompt("Why is this Roll being voided? The original record will remain in history.");
     if (reason === null) return;
-    await run(() => voidGodRoll(roll.sessionId, roll.id, reason));
+    await run(() => sendLive("voidGodRoll", voidGodRoll, roll.sessionId, roll.id, reason));
   }
 
   async function correctRoll(): Promise<void> {
@@ -122,7 +124,7 @@ function RollCard({ roll, onChanged, readOnly = false }: { roll: RollLedgerEntry
     if (modifierText === null) return;
     const rulingText = window.prompt("Optional G.O.D. ruling to record with this correction:", "");
     if (rulingText === null) return;
-    await run(() => correctGodRoll({
+    await run(() => sendLive("correctGodRoll", correctGodRoll, {
       sessionId: roll.sessionId,
       rollId: roll.id,
       reason,
@@ -138,7 +140,7 @@ function RollCard({ roll, onChanged, readOnly = false }: { roll: RollLedgerEntry
     if (reason === null) return;
     const rulingText = window.prompt("Enter the G.O.D. ruling or note:");
     if (rulingText === null) return;
-    await run(() => recordGodRollRuling({ sessionId: roll.sessionId, rollId: roll.id, reason, rulingText }));
+    await run(() => sendLive("recordGodRollRuling", recordGodRollRuling, { sessionId: roll.sessionId, rollId: roll.id, reason, rulingText }));
   }
 
   const hasCorrection = roll.amendments.some(({ kind }) => kind === "correction");
