@@ -1,5 +1,7 @@
 # Pass 6A · read-only Atlas review
 
+**Current direction** · [Owner continuation](continuation-05-06.md) · [Rulings](../../rules/tabletop-continuation.md) · [Progress](STATUS.md). The earlier questions and authorization limits below describe the baseline before the five decisions. Complete isolated 5 and mapped 6 only. Live combat remains closed.
+
 [Checklist](STATUS.md) · [Original Atlas contract](atlas.md) · [Simulator gate](simulator.md) · [Overnight assignment](overnight-04-05-06a.md)
 
 Reviewed on December 29, 2026 at `6caf1d6991f8b60b3f0799b142f5151496f8e3ab`. The simulator has material open rulings. That limits this pass to analysis. **Preview blocked.** No route, grant, editor, map copy or migration was added. No Campaign, World or map data was accessed for this review. Existing mapless play continues. In `src/features/convergence/workspace/play-table.tsx`, Map unavailable offers Return to Narrative.
@@ -33,4 +35,4 @@ The existing contract suites passed 95/95 with zero skipped, cancelled or failed
 node --import ./scripts/register-test-css.mjs --import tsx --test src/features/map-rendering/*.test.ts src/features/worlds/world-permissions.test.ts src/features/worlds/atlas-assets.test.ts src/features/worlds/artwork-intake.test.ts src/features/convergence/tabletop-rebuild.test.ts
 ```
 
-**Owner decision.** If a World author approves revision 5 for a Campaign and later publishes revision 6 with a secret room, may the Campaign keep using a pinned, Player-safe revision 5 while the grant and artwork rights remain active, or should the map become unavailable until reapproved? Explicit withdrawal must always deny subsequent reads. No later map work or live combat is authorized here.
+**Historical question, now resolved in favor of the authorized Campaign pin.** If a World author approves revision 5 for a Campaign and later publishes revision 6 with a secret room, may the Campaign keep using a pinned, Player-safe revision 5 while the grant and artwork rights remain active, or should the map become unavailable until reapproved? Explicit withdrawal must always deny subsequent reads. No later map work or live combat is authorized here.

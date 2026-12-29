@@ -1,5 +1,7 @@
 # Serrian Tide Initiative Rules Contract
 
+**December 29, 2026 ruling** · [Tabletop continuation](tabletop-continuation.md) controls signed carryover, suspension and awareness, physical commitments, interrupted steps, escape, Scene time and conflicting simultaneous resolutions. Keep the earlier affordability correction.
+
 **Resumption notice:** reconcile this historical contract with [COMBAT-RESUME.md](../../COMBAT-RESUME.md). The latest rule rejects unaffordable actions before commitment and carries unused Initiative, while leaving additional costs after a valid commitment separately governed. Do not use older multi-round descriptions to justify the recorded Bull/Ysra starts.
 
 ## 1. Core Principle

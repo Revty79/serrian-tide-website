@@ -1,5 +1,7 @@
 # Read-only Atlas consumption contract
 
+**Current direction** · [Owner continuation](continuation-05-06.md) · [Rulings](../../rules/tabletop-continuation.md) · [Progress](STATUS.md). The earlier questions and authorization limits below describe the baseline before the five decisions. Complete isolated 5 and mapped 6 only. Live combat remains closed.
+
 [Pass 1](README.md) · [Ownership](ownership.md) · [Networking](multiplayer.md)
 
 Worlds remains the sole map authoring surface. This is a proposed boundary for Pass 4, with no new route. See [V2](../atlas-v2-maps.md), [artwork](../atlas-v2-artwork.md), [geography](../../operations/atlas-v2-major-pass-3.md), [interiors](../../operations/atlas-v2-major-pass-4.md), [continuities and rights](../../operations/atlas-v2-major-pass-5.md), [unified maps](../atlas-v2-unified.md) and [final dimensions](../../operations/atlas-v2-flexible.md). No dependency on retired scientific terrain editors or their historical Earth data.

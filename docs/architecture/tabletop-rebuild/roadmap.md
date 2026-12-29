@@ -1,5 +1,7 @@
 # Dependencies and owner decisions
 
+**Current direction** · [Owner continuation](continuation-05-06.md) · [Rulings](../../rules/tabletop-continuation.md) · [Progress](STATUS.md). The earlier questions and authorization limits below describe the baseline before the five decisions. Complete isolated 5 and mapped 6 only. Live combat remains closed.
+
 [Pass 1](README.md) · [Rulings](rulings.md) · [Network](multiplayer.md)
 
 **December 29, 2026** · Follow [§20.6 as amended by §25](../../design/tabletop/serrian-tide-tabletop-master-plan-v2.md#206-current-implementation-passes) and the [current checklist](STATUS.md). The archived labels below belong to the 16-pass plan. Multiplayer is now 4, the isolated simulator is 5 and the conditional preview is 6A.

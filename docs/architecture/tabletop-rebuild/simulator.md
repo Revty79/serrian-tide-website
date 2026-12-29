@@ -1,5 +1,7 @@
 # Pass 5 · Isolated Initiative and combat evidence
 
+**Current direction** · [Owner continuation](continuation-05-06.md) · [Rulings](../../rules/tabletop-continuation.md) · [Progress](STATUS.md). The earlier questions and authorization limits below describe the baseline before the five decisions. Complete isolated 5 and mapped 6 only. Live combat remains closed.
+
 [Status](STATUS.md) · [Requirements](overnight-04-05-06a.md#pass-5--isolated-combat-simulator-and-continuous-initiative) · [Rule audit](combat.md) · [Ruling inventory](rulings.md)
 
 **Partial.** The isolated service executes a bounded set of confirmed mechanics. No public combat UI, live mutation, application session credentials, queue, voice, scheduled job, environment override or schema change. Material unresolved rules limit 6A to read-only analysis. The old execution paths stay retired.
@@ -46,7 +48,7 @@ See [the executable cases](../../../scripts/tabletop-simulator.test.ts) and [the
 
 The original [Pass 1 run](verification.md#historical-inventory-run) stays failed. The named filter executes a separate parent and two new child cases, using the original database fixtures. It does not reclassify or skip any failure in that historical run. Both the zero-cost combat retrieval and concurrent theft of the root return **Combat — Coming Soon** against the active fixture. Inventory, instances, equipment, version and audit remain unchanged. Outside combat, competing authorized theft and loss commands on the same version produce one success, one changed-version refusal and one audit after retry. In isolation the original inventory graph demonstrates the stolen ancestor blocking the child versus a detached, usable copy. Disputed simultaneous priority requires adjudication.
 
-## Remaining decisions
+## Historical questions answered in the continuation, plus residual source gaps
 
 - **019 and inactivity.** If Mira spends an entire Round holding, passes after a defense, or is paralyzed with negative Initiative, what qualifies for the reset, and how should outstanding costs and negative balances carry? No automatic cap or unlimited passive accumulation was enabled.
 - **037 and movement.** If Rowan is grappled on the first diagonal, which escape check, cost, resistance and timing govern the next step? Confirm partial step expenditure when interrupted, posture and forced movement before claiming those paths.

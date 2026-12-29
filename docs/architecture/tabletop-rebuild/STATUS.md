@@ -4,10 +4,11 @@
 
 ## Current work
 
-- Owner authorization on main covers 4 → isolated 5 → conditional 6A only. Never deploy, operate shared services, change owner records, capture microphones, add paid services or enable live combat. These checkpoints do not imply independent owner acceptance. Stop after 6A. The supplied assignment is retained byte-for-byte with SHA-256 `ca3e7a035ce5abe8f223a71bdbded79eeb2394591e3473a2f1f347947f6987d4`.
-- **Current gate** Pass 4 local gate passed on main `3d8cd57b37e1bd5b37e5bd3c005ff45eaf1e8796`. Pass 5 verified locally at `6caf1d6991f8b60b3f0799b142f5151496f8e3ab`, partial by rule coverage. [Read-only 6A review](atlas-preview-audit.md) complete. Preview blocked. This is the authorized development stop. Local migration fixture `afea6eb7c20a7b5612c9878851f4717b41a46ddf` is a test input. For combined publication, check the exact pushed head against the local release receipt at `artifacts/phase0-convergence/tabletop-p4/release.md` and current hosted runs. The checklist records pre-publication results to avoid a new release loop. Latest fully qualified baseline and starting synchronized main are `d6221d492e59c1cfbf767d37e3c57d0cdedfed84`. Local progress on subsequent work stays separate from release qualification. Read this file, the assignment, latest local note in `artifacts/phase0-convergence/tabletop-p4/local.md`, Git status, diff and hosted jobs after interruption. Never restart a passed stage solely for context recovery.
-- **One next action** Qualify the combined main head through hosted checks, signed publication, independent updater selection and installed-command rehearsal. Check the release receipt first. Once verified, stop for independent owner review.
-- **Changed paths** The audit README, this checklist, verbatim assignment, roadmap and master plan addendum. New 0193, Drizzle schema, guided plan, lifecycle and recovery tests, live route and refresh client, `tabletop-multiplayer/`, isolated `tabletop-simulator/`, shared ordinary arithmetic, custody tests and [simulation evidence](simulator.md).
+- [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, Pass 7, owner records, shared DEV or Production operations.
+- **Current gate** A complete. B isolated simulator next.
+- **One next action** Trace the simulator's reset, suspended action and replay paths.
+- Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
+- **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
 
 | Current pass | Scope | Progress |
@@ -15,15 +16,19 @@
 | 1 | Audit and rule evidence | Retained. Dual inventory refusal explained and positive case verified in 5. |
 | 2 | Navigation and website theme | Qualified `4b871398`. Favorites and richer pop-outs still tracked. |
 | 3 | Preparation, mapless, communication and Chronicle | Qualified below. Independent review open. |
-| 4 | Concurrent play, access, recovery, roll policy and pause | Local gate passed. Combined publication tracked separately. |
-| 5 | Server-only simulation and continuous Initiative | Partial. 18 synthetic cases. Rule gaps tracked below. |
-| 6 | Conditional 6A preview, later equipment, map travel and movement | 6A audit complete. All three preview blockers confirmed. No movement authorization. |
+| 4 | Concurrent play, access, recovery, roll policy and pause | Qualified at c43226ae. |
+| 5 | Server-only simulation and continuous Initiative | 18 baseline cases. Five rulings received. Extend and verify. |
+| 6 | Conditional 6A preview, later equipment, map travel and movement | 6A corrections and mapped 6 authorized in order. |
 | 7 | Live interactions, merchants and improvisation | Not authorized. Preserve source and Campaign commerce isolation. |
 | 8 | Tactical play and automation | Not authorized. No live combat. |
 | 9 | Visibility and environment | Not authorized. |
 | 10 | Traditional tabletop qualification | Not authorized. Verify favorites, pop-outs and all retained journeys here. |
 | 11 | Blueprints and authored progression | Not authorized. |
 | 12 | Unattended and publication qualification | Not authorized. Store stays outside. |
+
+## Historical overnight work through c43226ae
+
+Original restrictions and pending jobs here are historical. See the continuation below.
 
 ## Pass 3 gate
 
@@ -92,3 +97,11 @@ Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --cond
 ## Conditional checks
 
 5 requires the entire 4 gate. Preserve authoritative evidence, unresolved timing decisions and the historical denial matrix. Follow the assignment's eight simulator checks including departure over two boundaries, signed balances, per-step fractional rounding, split clocks, two authenticated writers, deterministic replay, real source functions and inventory rejection causes. No live writes. 6A requires verified rules, permissioned pinned map and artwork, current entitlement checks and safe redaction. Fail closed at any missing grant. If material rules are unresolved, analyze only. No 6B or 7. Keep separate commits, release receipts, unresolved decisions with concrete gameplay examples and an owner walkthrough.
+
+## Pass 5 completion and Pass 6 continuation
+
+- [x] A · Record all five rulings before implementation. Updated the master plan, decision register, Initiative and combat rules, historical links and summary. Baseline matches origin/main. Remaining gaps include effect-specific awareness, a numerical Round fraction where no shared value exists, unresolved source values, posture and forced motion. Never infer them.
+- [ ] B · Test unlimited signed carry, paralysis, recovery, unfinished and released effects, trajectories, escape, interrupted steps, sequencing, conflicting and independent completions, persistence and retries. Keep legacy and live combat closed.
+- [ ] C · Verify grant, pin, ordinary projection, media, revocation, updates and compatibility with two accounts, immutable source and rollback. Use isolated databases only.
+- [ ] D · Authorized mapped Quick Start, equipped sprites, camera and free roaming, server validation, transitions, recovery and privacy. Compare both presets and scoped appearance with screenshots. Preserve existing mapless multiplayer.
+- [ ] Release · Run repository regression checks and upgrade proof from 194 as applicable. Verify signed combined publication, updater selection and actual installed rehearsal. Independent owner review separate. Stop before 7.

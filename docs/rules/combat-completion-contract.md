@@ -1,5 +1,7 @@
 # Combat completion contract
 
+**December 29, 2026 ruling** · [Tabletop continuation](tabletop-continuation.md) controls signed carryover, suspension and awareness, physical commitments, interrupted steps, escape, Scene time and conflicting simultaneous resolutions. Keep the earlier affordability correction.
+
 **Latest rulings:** read [COMBAT-RESUME.md](../../COMBAT-RESUME.md) before resuming. Its busy-actor prohibition supersedes this historical contract's permission to defend during an unfinished action. Its affordability/carryover rule also governs new commitments. Reconcile affected tests explicitly; preserve historical records.
 
 Authority: [Brannan's settled assignment, 8 September 2026](combat-completion-assignment-2026-09-08.md). Existing code and the earlier audit are implementation evidence. This contract introduces no replacement UI or alternate combat engine.

@@ -1,5 +1,7 @@
 # Serrian Tide — Tabletop Rebuild Master Plan
 
+**Current authority · December 29, 2026** · [§26 owner decisions and Pass 6 continuation](#26-owner-decisions-and-pass-6-continuation) supersedes the overnight stop and the proposals it resolves.
+
 **December 29, 2026 · current schedule** · [§25](#25-delivery-and-continuity) supersedes the original delivery order in [§20.6](#206-current-implementation-passes). Read historical pass numbers by subject. [Progress](../../architecture/tabletop-rebuild/STATUS.md) · [Overnight assignment](../../architecture/tabletop-rebuild/overnight-04-05-06a.md)
 
 **Pass 2 styling rule** · The published website theme controls all interface styling. Follow §24 before implementing any mockup.
@@ -133,7 +135,7 @@ This register preserves earlier answers and their corrections; it is the backbon
 | 016 | G.O.D. can configure automatic versus G.O.D.-approved targeting validation. |
 | 017 | Legal player-selected movement executes automatically with accurate distance, Initiative, and intervening action opportunities. |
 | 018 | Clear map/rules-supported escapes auto-confirm; ambiguity goes to G.O.D. |
-| 019 | Character fleeing/hiding remains on Initiative timeline while active; proposed one-*full*-Round inactivity Initiative carryover reset; exact qualifying-action/debt cases need explicit rules signoff. |
+| 019 | Fleeing or hiding while active retains timeline membership. Unlimited signed carry. No inactivity cap. Actual departure and paralysis have distinct rules under §26. |
 | 020 | Reinforcement groups: preauthorized trigger or manual G.O.D. activation. |
 | 021 | Late arrival eligible now or next Round per G.O.D.; must physically approach and pay movement Initiative, never teleport or retroact. |
 | 022 | All tactical Encounter maps use square-grid snapping, not freeform movement. |
@@ -151,7 +153,7 @@ This register preserves earlier answers and their corrections; it is the backbon
 | 034 | Contextual Stand+Move/Crawl/remain prone, with real cost and timing; not free standing. |
 | 035 | Automatically resolve confined-space suitability when sizes, dimensions and rules are defined; G.O.D. handles unknowns. |
 | 036 | Defined grapple/carry/drag linked movement automated; checks, resistance, occupied spaces and costs honored. |
-| 037 | Player-declared escape from grapple rules-aware automatic; owner to supply exact governing mechanics later. |
+| 037 | Choose opposed Grappling or Strength against the matching ability. Use the modified initiation cost even on failure. See §26. |
 | 038 | Automatic/manual fog of war per map, live overrides and secrets. |
 | 039 | Automatic/manual lighting and individual vision per map, live overrides. |
 | 040 | Individual/shared-party vision per map/Scene; action LOS always personal to acting Character. |
@@ -240,7 +242,7 @@ The consumer needs real, documented **units and geometry**, not just pixel artwo
 - Combat starts in one G.O.D. operation that validates combatants/movement/capacity, activates Encounter and initializes Initiative atomically. No auto creature spawning; G.O.D. preselects templates/quantities and can configure reinforcement triggers.
 - Initiative automatically progresses between meaningful events, never bypassing a player choice, reaction, unresolved rule, pending effect or legitimate stop. G.O.D. Pause, automatic/manual Round boundary, and per-NPC auto/manual behavior remain distinct.
 - During active combat, a fleeing or hiding combatant **stays on the timeline**; separate physical proximity/engagement and actor eligibility from enrollment. Retreat/reentry and reinforcement movements consume ordinary movement Initiative and cannot rewind time or grant a fresh tactical bonus.
-- **019 special rule (needs formal contract):** after a full start-to-end Round with no qualifying action, accumulated Initiative cannot grow and resets to normal at the next boundary. Proposed reasonable default: Hold/Pass alone do not count as qualifying activity; committed actual movement/attack/cast/defense/other defined action does. Preserve legitimate debt, committed costs, multi-Round work and exceptional capacity changes. Owner confirmation and exhaustive tests are required before changing this longstanding unlimited-carryover rule.
+- **019 settled.** Keep unlimited accumulation, including Hold and defense. Bank signed debt and outstanding work. Apply the suspension and absence rules in §26.
 - **026 special rule (explicit final choice):** per traversed square, compute actual geometric step distance and effective movement rate; round the cost **up** to whole Initiative for that step. Straight/diagonal exact distance is retained separately. This differs from current continuous distance/speed computation and must be implemented consistently across all movement paths and injury modifiers. Combat action opportunities can interrupt between reached grid positions and at defined action timing. No free movement or per-path exploit.
 
 ## 7. Required G.O.D.-rulings audit — a first-class workstream
@@ -314,7 +316,7 @@ One CPU-friendly grid renderer and shared server-authoritative map state: token 
 
 ### Phase 5 — Continuous Initiative + movement contract upgrades
 
-Implement one-operation combat start; autonomous advancement of safe timeline positions; meaningful event pauses; G.O.D. Pause and independent Round transition toggle; exact grid-step upward rounding; partial-route progress, obstacles, interruption, injuries and movement mode transitions; late reinforcements and flee/return without teleporting or Initiative reset. Add formal 019 inactivity-cap implementation after rule approval and regression coverage.
+Implement one-operation combat start; autonomous advancement of safe timeline positions; meaningful event pauses; G.O.D. Pause and independent Round transition toggle; exact grid-step upward rounding; partial-route progress, obstacles, interruption, injuries and movement mode transitions; late reinforcements and flee/return without teleporting or Initiative reset. Preserve 019 unlimited signed carry and test suspended commitments separately.
 
 **Gate:** cross-initiative walking/dodging/attack examples reproduce; no skipped reaction; no free movement; no action rewind; full-Round carryover/debt cases and existing multi-Round actions tested.
 
@@ -367,8 +369,8 @@ The original ten gameplay journeys remain mandatory. Add the Blueprint, shared W
 
 ## 11. Explicit unresolved canonical mechanics — do not guess
 
-- **Decision 019 inactivity cap:** what precisely constitutes a qualifying action (especially Hold, Pass, defended reaction, involuntary action, incapacitation, split-party activity), how to treat negative debt and unfinished action commitments; scope: one continuous active combat timeline rather than arbitrary elapsed wall time. Propose and owner-approve exact mechanical contract before coding.
-- **Decision 037 grapple escape:** owner has confirmed rules exist and will explain them; no fabricated opposing skill, roll formula, escape costs or automatic release condition.
+- **019 closed.** §26 supersedes the earlier reset proposal.
+- **037 closed.** §26 specifies the escape method, opposition and cost.
 - **Prone/stand/crawl/squeeze and drag/carry:** require actual per-source costs, posture effects, size thresholds, resistant opposed rules and physical constraints; unresolved source text becomes a real G.O.D. case rather than guessed math.
 - **Armor/Soak, hit locations, attacks, spells and special abilities:** perform source-aware audit on existing records; no universal substitutions when an Item/Creature/Ability authoring field is blank or prose-only.
 - **Trap/hazard spread and timers:** no automatically inferred spread/attack/damage/light radius, especially during free-play. Need structured source for every mechanized effect and an explicit timebase.
@@ -376,7 +378,7 @@ The original ten gameplay journeys remain mandatory. Add the Blueprint, shared W
 - **Role onboarding:** universal card availability is settled. Self-serve G.O.D. creation/eligibility and subscription/entitlement policy (if any) need product-policy review without weakening Campaign security.
 - **Reusable-content modeling:** decide source snapshot/reference semantics, safe field allowlist, chapter links, missing-dependency handling and clone/instantiate mapping before writing Blueprint data; not all planned Session fields are reusable.
 - **Canon and payments:** Administrator designation is not purchase entitlement, publisher consent to fork, runtime membership, or ownership; none of these become synonymous. Payment/consumer policy and World use across owners need owner decisions in P0/F1/F2. Do not infer an unrestricted public Atlas read policy from `is_system_canon` in unrelated catalogs.
-- **Existing rules vs new owner-approved change:** Stage 5 Initiative unlimited carryover conflicts with owner Decision 019; current `distance/speed` movement implementation conflicts with 026 per-grid ceiling. Change both deliberately with differential tests, documented migration/revision strategy and rollback.
+- **Differential tests.** Preserve unlimited carry. Check 026 per-step ceiling against the old continuous distance/speed examples. Preserve history and rollback.
 
 ## 12. What not to do
 
@@ -541,7 +543,7 @@ Use a fully authorized free/test-only **identity and permission** scenario: Crea
 | **W1 completion / W2 start** | Worlds/Atlas genuinely complete; Earth quality/scope and real authoring proof standards accepted | No Tabletop or shortcut Earth implementation from this document |
 | **P0 before F1** | Free/paid capabilities, initial entitlement types, who may become G.O.D., who may release/fork/adapt content; outline what content is intended to be distributable | No arbitrary paywalls, premium restrictions or developer-imposed price plan |
 | **F1/F2 before live shared use** | Official Canon designation, public visibility, source protection and World use vs editable variation, grant duration/revocation policy | Existing owner-only World authoring remains authoritative |
-| **T0 and relevant mechanics phases** | Decision 019 carryover definition; Decision 037 grapple escape; other missing canonical costs/effects and real map geometry semantics | Show missing rules honestly; no synthetic arithmetic |
+| **T0 and relevant mechanics phases** | 019 and 037 settled in §26. Missing canonical costs, effects and geometry still need evidence. | Show missing rules honestly. No synthetic arithmetic. |
 | **T2/B1/B2** | Approve Adventure Blueprint identity/content, release/fork rules, Series structure, publication/moderation defaults, migration/instantiation design | Prototype/draft work only if separately authorized; no unrestricted published Blueprint sharing |
 | **M1/M2** | Store discovery, catalog eligibility, prices, subscription terms, payout/refund, support/compliance, payment provider, subscription-expiration use policy | Free/test entitlement only; no real transactions |
 | **L** | End-to-end QA, security/privacy, real-money readiness and production hosting/deployment | No public paid launch |
@@ -592,7 +594,7 @@ Five characters arrive together. One walks to the blacksmith, another visits the
 - Recheck presence, permissions, stock and funds at confirmation. If two people buy the last sword, complete one sale and explain the changed stock to the other. A retry cannot charge twice.
 - Combat participants follow continuous descending Initiative, movement costs, reactions, interrupts and unfinished actions. Do not let a map transition bypass combat restrictions. Resume free roaming when legitimately released.
 
-**Open decision · the tavern fight.** Proposed default is local Initiative for involved participants while unrelated characters continue exploring. Retain a global pause and G.O.D. control over reinforcements. Decide how joining, leaving, simultaneous encounters and elapsed time work before implementing this. One participant seeing combat must never reveal a private scene to the rest of the party.
+**The tavern fight.** Pause exploration in other Scenes during combat. The G.O.D. reconciles the same narrative period before reunion. No private Scene details go to uninvolved Players. See §26.
 
 ### 19.3 G.O.D. control across the whole game
 
@@ -821,11 +823,11 @@ Let authorized players join a running Session at a valid entry point. Protect pr
 |---|---|---|
 | Who enters the tavern fight? | Only involved actors enter Initiative. Others keep exploring. The G.O.D. can pause everyone. Joining still requires legal arrival and the original reinforcement rules. | Pass 7 synchronization and Pass 8 combat |
 | Can two fights run at once? | Keep separate encounters and participant lists. Do not advance two combat clocks independently without a rule for reconciling them. Offer the G.O.D. a hold on the second fight until timing is settled. | Pass 8 |
-| How does elapsed time work for split groups? | One Campaign clock. The G.O.D. advances narrative time. Hold long activities such as travel or rest before they would overtake a simultaneous fight. | Passes 6–8 |
+| How does elapsed time work for split groups? | Resolved in §26. Freeze uninvolved exploration, let the G.O.D. resume and reconcile, apply elapsed effects once. | Passes 5–8 |
 | What happens when a player disconnects? | Preserve their position and pending choices. Use only previously authorized standing orders or temporary delegation. Otherwise hold the affected decision and allow safe unrelated play. Return control on reconnect. | Pass 7 |
 | Which character edits are allowed live? | Permit personal notes, favorites and legal equipment or inventory actions. Require G.O.D. approval for direct changes to base statistics, currency, advancement or injury records outside normal gameplay. | Pass 2 access design and Pass 6 enforcement |
 
-**Rules audit follow-up.** Check §11 against actual source records before asking for mechanics. Bring back only missing or conflicting cases such as Initiative inactivity and debt, grapple escape, posture and carrying costs, incomplete armor or spell rules and hazard timing. Provide the evidence and a concrete play example for each. Do not invent numerical values.
+**Rules audit follow-up.** Check §11 against actual source records before asking for mechanics. Bring back only missing or conflicting cases such as posture and carrying costs, incomplete armor or spell rules and hazard timing. Provide the evidence and a concrete play example for each. Do not invent numerical values.
 
 **Review tests.** Replay a private physical roll shared with one recipient, a secret check with no visible notification, a group request interrupted by reconnect and a corrected combat roll. Verify access and exactly one result across windows. Run the split-town and mapless exercises from §§19–20 with the selected timing and disconnect policies.
 
@@ -890,6 +892,18 @@ Effective December 29, 2026. This dated addendum revises §20.6. The updated ass
 | 13–14 | 11 | Blueprints and authored progression |
 | 15–16 | 12 | Unattended adventures and publication |
 
-Pass 4 qualifies mapless multiplayer and recovery. Pass 5 uses only isolated, deterministic simulation. A conditional read-only Atlas preview is the entire authorization within 6. Mapped Quick Start, movement and equipped sprites require further authorization. Permanent geography, merchants, catalog and base pricing remain in Worlds. Preparation selects appearances. Tabletop operates visits, local stock and prices, transactions and receipts. A temporary merchant remains local until explicitly saved with permission.
+Pass 4 qualifies mapless multiplayer and recovery. Pass 5 uses only isolated, deterministic simulation. The original 6A analysis limit has been superseded by §26. Permanent geography, merchants, catalog and base pricing remain in Worlds. Preparation selects appearances. Tabletop operates visits, local stock and prices, transactions and receipts. A temporary merchant remains local until explicitly saved with permission.
 
 See the [complete requirements and gates](../../architecture/tabletop-rebuild/overnight-04-05-06a.md) and [durable checklist](../../architecture/tabletop-rebuild/STATUS.md). A checkpoint does not confer owner acceptance or production authorization.
+
+## 26. Owner decisions and Pass 6 continuation
+
+Effective December 29, 2026 after c43226ae. The [complete decisions and assignment](../../architecture/tabletop-rebuild/continuation-05-06.md) and [mechanical contract](../../rules/tabletop-continuation.md) control earlier proposals, including §§4, 7, 11, 19 and 22.6. Keep §24 and the §25 crosswalk.
+
+1. **019** Carry every unspent point and all debt without limit. Eligible actors receive their calculated allocation each Round. Departure earns nothing. Paralysis freezes the balance and outstanding work. Recover the rounded remaining share of the common Round exactly once. Keep committed trajectories, awareness, independent effects and costs distinct.
+2. **026 and 037** An interrupted step costs that entire step only. Preserve the actual stop. Escape by opposed Grappling or Strength against like ability, using Grapple initiation cost and modifiers. The defender wins ties.
+3. **Split play** Pause uninvolved exploration during a fight. Preserve location, decisions, private communication and allowed tools. The G.O.D. controls focus, resumption and reconciliation before reunion. No parallel combat clocks or duplicate effects.
+4. **Direct conflicts** Resolve incompatible same-point outcomes by opposed percentile, higher wins, defender wins ties. Ask the G.O.D. on an unassigned defensive tie. Preserve independent completions, even mutual fatalities.
+5. **Atlas** Adopt an independent authorized Campaign revision. Review optional external changes. Automatically reflect compatible published Campaign edits. Keep unsafe revisions pending, preserve all state and retain the safe pin. Recheck scope, artwork and withdrawal on each delivery.
+
+Proceed through isolated 5, authorized 6A correction, then mapped Quick Start, equipped sprites, camera, independent movement and transitions within 6. No live combat, later interaction pass, Store or shared environment operation. Follow the [checklist](../../architecture/tabletop-rebuild/STATUS.md).
