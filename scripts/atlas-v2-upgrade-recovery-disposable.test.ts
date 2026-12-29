@@ -27,7 +27,57 @@ async function main(){const report:Record<string,unknown>={};await withAtlasV2Da
  const bin=process.env.SERRIAN_TEST_POSTGRES_BIN??(process.platform==="win32"?"C:/Program Files/PostgreSQL/18/bin":""),exe=(name:string)=>bin?path.join(bin,name+(process.platform==="win32"?".exe":"")):name,dump=path.join(root,"pre-0168-owned.dump");execFileSync(exe("pg_dump"),["--dbname",databaseUrl,"--format=custom","--file",dump],{stdio:"pipe",windowsHide:true});assert.deepEqual(await tableDigests(pool),before);
  await migrateCurrent();const upgraded=await tableDigests(pool);for(const[key,value]of Object.entries(before))if(key!=="drizzle.__drizzle_migrations")assert.deepEqual(upgraded[key],value,`Old table bytes changed: ${key}`);
  const addedTables=Object.keys(upgraded).filter(key=>!(key in before));
- assert.equal(addedTables.length,37);
+ // Inventory the reviewed delta by name. An unrelated replacement cannot satisfy the count.
+ const through0191 = [
+   "public.artwork_collection",
+   "public.artwork_collection_asset",
+   "public.artwork_collection_version",
+   "public.artwork_grant",
+   "public.artwork_license_review",
+   "public.artwork_operation",
+   "public.artwork_publication",
+   "public.atlas_pixel_artwork",
+   "public.atlas_pixel_bundled_artwork",
+   "public.sprite_appearance_pin",
+   "public.sprite_appearance_target",
+   "public.sprite_appearance_version",
+   "public.sprite_bundled_asset",
+   "public.world_campaign_continuity",
+   "public.world_continuity_operation",
+   "public.world_continuity_preview",
+   "public.world_continuity_record",
+   "public.world_continuity_unit",
+   "public.world_gameplay_mapping",
+   "public.world_pixel_appearance",
+   "public.world_pixel_appearance_choice",
+   "public.world_pixel_asset_use",
+   "public.world_pixel_chunk",
+   "public.world_pixel_chunk_overview",
+   "public.world_pixel_construction_use",
+   "public.world_pixel_map",
+   "public.world_pixel_map_checkpoint",
+   "public.world_pixel_map_version",
+   "public.world_pixel_parent_use",
+   "public.world_pixel_structure_use",
+   "public.world_pixel_transition",
+   "public.world_pixel_transition_version",
+   "public.world_source_blob",
+   "public.world_source_record",
+   "public.world_source_release",
+   "public.world_usage_change",
+   "public.world_usage_grant"
+ ];
+ const preparation = [
+   "public.campaign_invitation",
+   "public.session_chat_message",
+   "public.tabletop_award_supplement",
+   "public.tabletop_moment",
+   "public.tabletop_preparation",
+   "public.tabletop_receipt"
+ ];
+ assert.equal(addedTables.length,43);
+ assert.deepEqual([...addedTables].sort(),[...through0191,...preparation].sort());
+ for(const key of preparation)assert.equal((upgraded[key] as {rows:number}).rows,0,key+" must not synthesize Tabletop history on upgrade");
  assert.deepEqual(addedTables.filter(key=>key.startsWith("public.sprite_")),["public.sprite_appearance_pin","public.sprite_appearance_target","public.sprite_appearance_version","public.sprite_bundled_asset"]);
  assert.deepEqual(addedTables.filter(key=>key.startsWith("public.world_pixel_appearance")),["public.world_pixel_appearance","public.world_pixel_appearance_choice"]);
  assert.deepEqual((await pool.query("select * from drizzle.__drizzle_migrations order by id limit 168")).rows,ledger);

@@ -89,6 +89,10 @@ The first optimized test was interrupted while waiting for an unfinished respons
 
 The 39-image gallery shows the selected opening and focus separately, the same preparation geometry across both themes and the isolated preview, a readable single-column phone confirmation, a sealed-letter image in the restricted handout window and the existing closeout dialog. Overlapping floating tools can obscure the central stage until moved or closed. Long labels can truncate inside native selectors. The narrow layout exposes a separate full context label. Independent owner review remains open.
 
+### Release verification correction
+
+Validation passed for the initial application source [522c2b4a](https://github.com/Revty79/serrian-tide-website/commit/522c2b4ab7519cba8741285689867b2bba41f5bc). [Recovery](https://github.com/Revty79/serrian-tide-website/actions/runs/52456167798) refused 43 new tables against a stale expectation of 37, and [publication](https://github.com/Revty79/serrian-tide-website/actions/runs/52456167841) correctly stopped. That source is ineligible. The application, migration and operator policy are unchanged by the correction. The upgrade test now verifies all 37 earlier additions and all six Pass 3 names, plus zero invented rows in the six new tables. The independently run `node --conditions=react-server --import tsx scripts/atlas-v2-upgrade-recovery-disposable.test.ts` passed on PG18 with 409 old tables preserved, 43 new, populated 168-to-193 upgrade, actual independent dump restoration, second upgrade and exact data and private storage checks. Focused lint passed. The corrected source requires all new hosted results.
+
 ## Publication receipt
 
 Use the final delivery receipt for the exact Git commit, pushed status, hosted runs, signatures, installed command results, digest and updater selection. The in-tree report records the work that precedes those external checks. The final commit is the one containing this report, retrievable with `git log -1 --format=%H -- docs/architecture/tabletop-rebuild/preparation.md` at handoff. No shared DEV or Production migration, restart or deployment is included.
