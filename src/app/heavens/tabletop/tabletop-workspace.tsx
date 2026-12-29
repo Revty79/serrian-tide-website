@@ -1,5 +1,5 @@
 "use client";
-import {MapLibrary} from "@/features/tabletop-map/prepare";
+import {MapLibrary,WorldMapPanel,type MapLaunch} from "@/features/tabletop-map/prepare";
 import { LiveControls } from "@/features/tabletop-multiplayer/panel";
 
 import Link from "next/link";
@@ -403,6 +403,7 @@ export function TabletopWorkspace({
     setFeedback(nextFeedback);
   }
 
+  const mapLibrary=useRef<MapLaunch|null>(null);
   const [panel, select] = usePanel("workspace", preparation ? requestedWorkspace ?? "overview" : "");
   if (!selectedCampaign || !direction) return <main className="tabletop-page">No Campaign selected. <Link href="/convergence/god">Choose a Campaign</Link></main>;
   const session = creating ? null : selectedSession;
@@ -443,7 +444,7 @@ export function TabletopWorkspace({
     {preparation ? <>
       {activeSession ? <Link className="st-button is-primary" href={"/convergence/god/run-active?campaign="+selectedCampaign.id+"&session="+activeSession.id}>Resume Session</Link> :
         <Launch {...host} quick initial={quick} campaignName={selectedCampaign.name} disabled={busy}/>}
-      <MapLibrary campaign={selectedCampaign.id} maps={direction.maps}/>
+      <MapLibrary library={mapLibrary} returnToMaps={()=>select("maps")} ready={direction.mapAccess} campaign={selectedCampaign.id} maps={direction.maps}/>
       {session?.status==="planned" && start}
       {initialData.canAuthor && session && <button className="st-button" onClick={beginCreate}>New Session</button>}
       {session && session.status!=="active" && <Link href={runHref} className="st-button">Run Active</Link>}
@@ -529,7 +530,8 @@ export function TabletopWorkspace({
     key={initialSceneData.selectedSceneId ?? "no-scene"} initialData={initialSceneData}
     session={selectedSession} campaignName={selectedCampaign.name}/> : null;
   const maps = <div className="ct-glass ct-pad">
-    <h3>Session locations</h3><p>Prepare towns and places here. Use Campaign maps in Prepare to approve an Atlas revision, then open Map in Run Active.</p>
+    <WorldMapPanel locations={initialLocationData} campaign={selectedCampaign.id} library={mapLibrary} ready={direction.mapAccess} maps={direction.maps}/>
+    {!session&&<p>Choose or plan a Session to add Campaign towns and places.</p>}
     {initialLocationData && <SessionLocationPreparation data={initialLocationData} canOperate={initialData.canOperate}/>}
   </div>;
   const shops = <div className="ct-glass ct-pad">
@@ -626,7 +628,7 @@ export function TabletopWorkspace({
     body:<SourceUseQueue requests={initialSourceUses} role="god"/>});
   if (initialSessionCloseout) tools.push({id:"closeout",label:"Session Closeout",count:initialSessionCloseout.blockers.length,
     body:<SessionCloseout canOperate={initialData.canOperate} data={initialSessionCloseout} onOpenScenes={() => select("scenes")} onOpenRolls={openRollWorkspace} onOpenCalledChecks={openCalledChecks}/>});
-  return <PlayTable role="god" scope={scope} maps={direction.maps} party={direction.present} account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
+  return <PlayTable role="god" scope={scope} maps={direction.mapAccess?direction.maps:undefined} party={direction.present} account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
     campaign={selectedCampaign.id} tools={tools} selected={panel} select={select} rolls={initialRollWorkspace?.initialHistory.rolls ?? []}
     status={<><strong>{session.title}</strong> · {session.status}
       {direction.live && <button className="st-button" onClick={()=>select("live")}>{direction.live.paused?"Play paused":"Live controls"}{direction.live.pending.length?" · "+direction.live.pending.length+" waiting":""}</button>}

@@ -30,7 +30,7 @@ export async function entrances(tx:Tx,world:string,map:string){
 // A Campaign's own World, or an explicit adoption by the common Campaign
 // and World owner. A collaborator, canon reader or another Campaign has no
 // ability to convey that access. Always check the *current* author and rights.
-export async function approvedSource(tx:Tx,campaign:number,pin:Settings,expected?:Publication,resource?:string){
+export async function approvedSource(tx:Tx,campaign:number,pin:Pick<Settings,"world"|"map"|"revision">,expected?:Publication,resource?:string){
   const owner=await ownerOf(tx,campaign);
   if(expected)ensure(expected.active&&expected.approval===owner);
   const {world,map,revision}=pin;

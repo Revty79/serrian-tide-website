@@ -19,7 +19,7 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
-const mapped=pass6&&["A","B","O"].includes(stage);
+const mapped=pass6&&["A","B","O","MAP194","CAMP","LINK"].includes(stage);
 const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
 const production = stage === "F" || ["N","Q","O"].includes(stage);
@@ -91,7 +91,18 @@ async function main() {
     execFileSync(executable("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--encoding=UTF8", "--locale=C"], { windowsHide: true, stdio: "pipe" });
     execFileSync(executable("pg_ctl"), ["-D", data, "-l", path.join(root, "postgres.log"), "-o", `-h 127.0.0.1 -p ${dbPort}`, "-w", "start"], { windowsHide: true, stdio: "ignore" }); started = true;
     const admin = new pg.Pool({ connectionString: `postgresql://postgres@127.0.0.1:${dbPort}/postgres` }); try { await admin.query("CREATE DATABASE serrian_combat_completion_dev"); } finally { await admin.end(); }
-    pool = new pg.Pool({ connectionString: databaseUrl }); await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
+    pool = new pg.Pool({ connectionString: databaseUrl });
+    let migrationsFolder="drizzle";
+    if(pass6&&stage==="MAP194"){
+      const journal=JSON.parse(await readFile("drizzle/meta/_journal.json","utf8"));
+      assert.equal(journal.entries[194].tag,"0194_tabletop_map_state");
+      journal.entries=journal.entries.slice(0,194);
+      migrationsFolder=path.join(root,"through-0193");
+      await mkdir(path.join(migrationsFolder,"meta"),{recursive:true});
+      await writeFile(path.join(migrationsFolder,"meta","_journal.json"),JSON.stringify(journal));
+      for(const {tag} of journal.entries)await copyFile("drizzle/"+tag+".sql",path.join(migrationsFolder,tag+".sql"));
+    }
+    await migrate(drizzle(pool),{migrationsFolder});
     Object.assign(process.env, environment, { SERRIAN_DISPOSABLE_COMBAT_SCREENS: "true" });
     const app = await import("../src/db"); appPool = app.pool;
     const { screenFixture } = await import("./fixtures/combat-screens-browser-fixture");
@@ -191,7 +202,7 @@ async function main() {
     if(pass3)await (await import("./tabletop-session-journey")).sessionJourney(harness);
     }
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: pass6?3:pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: stage==="MAP194"?2:pass6?3:pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
   } catch(error) {
     await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));

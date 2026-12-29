@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import {artworkPackage} from "../src/features/map-rendering/artwork-package";
-import {createHash,randomUUID} from "node:crypto";
+import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {rename} from "node:fs/promises";
 import path from "node:path";
 import type {Page,Locator} from "playwright-core";
@@ -41,6 +41,35 @@ async function sheet(h:Harness){
 }
 export async function mapJourney(h:Harness,t:Table){
   const {pool,base,fixture:f,out,worldId,complete}=h;
+  if(h.stage==="LINK"){
+    const god=await h.contexts.get("god")!.newPage();
+    const query="?campaign="+f.campaignId;
+    await continuityCase(h,t,god,base+"/api/tabletop/atlas"+query+"&session="+t.session+"&scene="+t.first,
+      base+"/convergence/god/prepare"+query);
+    await god.close();
+    return;
+  }
+  if(h.stage==="MAP194"){
+    const god=await h.contexts.get("god")!.newPage();
+    const campaign=f.campaignId;
+    assert.equal((await pool.query("select to_regclass('public.tabletop_map_state') as target")).rows[0].target,null);
+    assert.equal((await pool.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n,194);
+    await open(god,base+"/convergence/god/prepare?campaign="+campaign);
+    await click(god,"Maps");
+    await god.getByText(/World maps need a database update/).waitFor();
+    assert.equal(await god.getByRole("button",{name:"Add World map"}).count(),0);
+    await god.screenshot({path:path.join(out,"01-update.png")});
+    await click(god,"Session Record");
+    await god.getByLabel("Session Number").first().waitFor();
+    const board=await god.request.get(base+"/api/tabletop/atlas?campaign="+campaign+"&session="+t.session+"&scene="+t.first);
+    assert.equal(board.status(),200);assert.deepEqual(await board.json(),{kind:"mapless"});
+    const {executeCommand}=await import("../src/features/tabletop-session/service");
+    await assert.rejects(()=>executeCommand(f.godId,{campaign,request:randomUUID(),action:{kind:"atlas",operation:{
+      op:"withdraw",map:randomUUID(),pin:1}}}),/need a database update/);
+    complete("194 before migration · Prepare, Maps guidance, Session record, mapless read and safe refusal");
+    await god.close();
+    return;
+  }
   const {changePixelMap}=await import("../src/features/worlds/pixel-map-service");
   const map=randomUUID(),layer=randomUUID(),document=emptyMap(layer,"tactical",32,24);
   const asset=await sheet(h);
@@ -57,7 +86,21 @@ export async function mapJourney(h:Harness,t:Table){
   const hash=worldContentHash(body);
   document.chunks[layer+":0:0"]=hash;
   document.layers[0].name="PRIVATE-LAYER";
-  const config={name:"Harbor walk",description:"PRIVATE-SOURCE",geographyId:null,protected:false,mapId:map};
+  const {changeWorldTown}=await import("../src/features/worlds/world-town-service");
+  const {changeWorldBusiness}=await import("../src/features/worlds/world-business-service");
+  const {emptyShop}=await import("../src/features/worlds/world-business");
+  const {townId}=await changeWorldTown(f.godId,worldId,{action:"save",requestId:randomUUID(),id:null,revision:null,
+    geographyRevision:null,draft:{name:"Harbor Town",description:"PRIVATE-SOURCE-TOWN"}});
+  const make=(data:Record<string,unknown>)=>changeWorldBusiness(f.godId,worldId,{requestId:randomUUID(),id:null,revision:null,...data});
+  const shop=await make({action:"save-shop",townId,placeId:null,definition:{...emptyShop,name:"Pier Supply"},godNotes:"",sortOrder:0});
+  const {getWorld}=await import("../src/features/worlds/world-service");
+  const {changePeople}=await import("../src/features/worlds/peoples-service");
+  const {emptyLore}=await import("../src/features/worlds/peoples");
+  const timelineId=(await getWorld(f.godId,worldId)).selectedTimeline.id;
+  const person=await changePeople(f.godId,worldId,{action:"create",requestId:randomUUID(),timelineId,
+    draft:{...emptyLore("individual"),name:"Iona",description:"PRIVATE-SOURCE-PERSON",visibility:"ordinary"}});
+  await make({action:"save-person",geographyId:shop.id,residentId:person,role:"Keeper",note:"PRIVATE-SOURCE-NOTE",primaryContact:true,sortOrder:0});
+  const config={name:"Harbor walk",description:"PRIVATE-SOURCE",geographyId:townId,protected:false,mapId:map};
   const save=(revision:number)=>changePixelMap(f.godId,worldId,{...config,action:revision?"save":"create",requestId:randomUUID(),
     ...(revision?{revision}:{}),document,bodies:revision?{}:{[hash]:body}});
   await save(0);
@@ -103,7 +146,7 @@ export async function mapJourney(h:Harness,t:Table){
     assert.equal(r.status(),200);
     const data:TableView=await r.json();
     assert.equal(data.kind,"map");
-    assert.doesNotMatch(JSON.stringify(data),/PRIVATE-|mechanics|bodies|\.png\?world|refereeNotes/);
+    assert.doesNotMatch(JSON.stringify(data),/Harbor Town|Pier Supply|Iona|PRIVATE-|mechanics|bodies|\.png\?world|refereeNotes/);
     return data;
   };
   const deny=async(p:Page,url:string)=>{
@@ -123,13 +166,60 @@ export async function mapJourney(h:Harness,t:Table){
     await click(p,"Map");
   }
   try{
-    await setup();
-    await library.locator("[name=floor]").selectOption("open");
+    const fields="attribute_points,skill_points,max_starting_skill,points_to_unlock_next_tier,max_points_in_skill,starting_credit_amount,currency_system,fate_point_method,assigned_fate_points,created_by_user_id";
+    const empty=(await pool.query("insert into campaign (name,"+fields+") select 'Before the first Session',"+fields+" from campaign where id=$1 returning id",[f.campaignId])).rows[0].id;
+    await open(god,base+"/convergence/god/prepare?campaign="+empty);
+    await click(god,"Maps");
+    await click(god,"Add World map");
+    await library.locator("select").first().selectOption(map);
+    await library.locator("[name=confirm]").check();
+    await click(library,"Approve for this Campaign");
+    await library.getByText(/Campaign uses revision 1/).waitFor();
+    await click(library,"Close");
+    await shot(god,"00-before-session");
+    assert.equal((await pool.query("select 1 from campaign_session where campaign_id=$1",[empty])).rowCount,0);
+    assert.equal((await pool.query("select 1 from tabletop_map_state where campaign_id=$1 and subject=$2",[f.campaignId,"publication:"+map])).rowCount,0);
+    complete("Map approval works before creating a Session and stays in its own Campaign");
+    await open(god,prepare);
+    await click(god,"Maps");
+    await shot(god,"00-maps");
+    await click(god,"Add World map");
+    await library.locator("select").first().selectOption(map);
+    await library.locator("[name=floor]").waitFor();
+    assert.equal(await library.locator("[name=label]").inputValue(),"Harbor walk");
+    assert.equal(await library.locator("[name=x]").inputValue(),"16");
+    assert.equal(await library.locator("[name=y]").inputValue(),"12");
+    assert.equal(await library.locator("[name=floor]").inputValue(),"open");
+    assert.match(await library.innerText(),/3 × 3 ft per cell/);
+    if(roaming){
+      await library.getByText("Travel links (1)").click();
+      await library.getByText(/Lantern arch → Lantern Room/).waitFor();
+    }
+    await library.getByText(/Places and people/).click();
+    await library.getByText("Town · Harbor Town",{exact:true}).waitFor();
+    await library.getByText("Shop · Pier Supply",{exact:true}).waitFor();
+    await library.getByText("Iona · Pier Supply · Keeper",{exact:true}).waitFor();
+    assert.doesNotMatch(await library.textContent()??"",/PRIVATE-/);
+    await shot(god,"01-directory");
+    await library.getByText(/Places and people/).click();
+    complete("Prepare Maps adds from Worlds with automatic title, valid entrance, scale, walking surface and permitted routes");
     await library.locator("[name=confirm]").check();
     await shot(god,"01-approval");
     await click(library,"Approve for this Campaign");
     await library.getByText(/Campaign uses revision 1/).waitFor();
     await click(library,"Close");
+    const card=god.locator("article").filter({hasText:"Harbor walk"}).filter({has:god.getByRole("button",{name:"Map details"})}).last();
+    await click(card,"Map details");
+    await card.getByText(/3 × 3 ft per cell/).waitFor();
+    await card.getByText(/Places and people/).click();
+    await card.getByText("Iona · Pier Supply · Keeper",{exact:true}).waitFor();
+    await shot(god,"01-campaign");
+    await click(god,"Session Record");
+    await god.goBack();
+    await card.waitFor();
+    await god.goForward();
+    await god.getByLabel("Session Number").first().waitFor();
+    complete("Linked World town, shop, saved Individual, private notes withheld and tab navigation after approval");
     await table(god,run);
     await god.locator(".tt-map .stt-form select").selectOption(map);
     await click(god,"Open selected map");
@@ -263,7 +353,7 @@ export async function mapJourney(h:Harness,t:Table){
     await library.getByText(/Atlas revision 2/).waitFor();
     await library.locator("input[type=checkbox]").last().check();
     await click(library,"Withdraw map access");
-    await library.getByText(/No active publication/).waitFor();
+    await library.getByText(/Ready to review/).waitFor();
     await deny(player,mine);await deny(player,media);
     await click(player,"Refresh map");await player.getByText("Map unavailable").waitFor();
     await player.reload();await deny(player,mine);
@@ -306,7 +396,8 @@ async function continuityCase(h:Harness,t:Table,god:Page,api:string,prepare:stri
   const user=h.fixture.godId,campaign=h.fixture.campaignId;
   const {withWorldRequestAuthority}=await import("../src/features/worlds/world-authorization-context");
   const sessionId=(await h.pool.query("select id from session where user_id=$1 order by created_at desc limit 1",[user])).rows[0].id;
-  const as=<T,>(run:()=>Promise<T>)=>withWorldRequestAuthority({userId:user,sessionId,proof:null,review:false,operationId:randomUUID(),reads:new Map()},run);
+  let proof:import("../src/features/worlds/world-permissions").WorldEditorProof|null=null;
+  const as=<T,>(run:()=>Promise<T>)=>withWorldRequestAuthority({userId:user,sessionId,proof,review:false,operationId:randomUUID(),reads:new Map()},run);
   const {createWorld,getWorld}=await import("../src/features/worlds/world-service");
   const {changePixelMap,listPixelMaps}=await import("../src/features/worlds/pixel-map-service");
   const {createSourceRelease}=await import("../src/features/worlds/world-source-release-service");
@@ -358,6 +449,34 @@ async function continuityCase(h:Harness,t:Table,god:Page,api:string,prepare:stri
   assert.match(await publishAtlas(user,world,map,next+1),/Kept the last safe version/);
   assert.equal(await version(),next);
   h.complete("Independent continuity, external notification, unavailable revision refusal, local draft isolation, publication and incompatible geometry hold");
+  const {changeWorldTown}=await import("../src/features/worlds/world-town-service");
+  const {previewWorldGameplay,applyWorldGameplay}=await import("../src/features/worlds/world-gameplay-service");
+  const {changeWorldCollaboration}=await import("../src/features/worlds/world-collaboration-service");
+  proof={clientId:randomUUID(),token:randomBytes(32).toString("hex")};
+  const lease=await as(()=>changeWorldCollaboration(user,world,{action:"acquire-control",requestId:randomUUID(),proof}));
+  proof.fence=lease.access.editor.fence!;
+  const {townId}=await as(()=>changeWorldTown(user,world,{action:"save",requestId:randomUUID(),id:null,revision:null,
+    geographyRevision:null,draft:{name:"Quay market"}}));
+  const attached=randomUUID();
+  await as(()=>changePixelMap(user,world,{action:"create",mapId:attached,requestId:randomUUID(),
+    name:"Market Square",description:"",geographyId:townId,protected:false,document:doc,bodies:{}}));
+  const revision=(await h.pool.query("select revision from world_campaign_continuity where world_id=$1",[world])).rows[0].revision;
+  const proposal=await as(()=>previewWorldGameplay(user,world,{revision,towns:[{id:townId}]}));
+  assert.deepEqual(proposal.issues,[]);
+  await as(()=>applyWorldGameplay(user,world,{requestId:randomUUID(),previewId:proposal.id,confirm:true}));
+  await executeCommand(user,{campaign,request:randomUUID(),action:{kind:"atlas",operation:{op:"approve",expected:0,
+    settings:{...settings,map:attached,revision:1,label:"Market Square"},confirm:true}}});
+  await open(god,prepare+"&session="+t.session+"&workspace=maps");
+  const approved=god.locator("article").filter({hasText:"Market Square"}).last();
+  await click(approved,"Map details");
+  await approved.getByText(/Places and people/).click();
+  await click(approved,"Prepare Quay market for this Session");
+  await approved.getByText("Prepared for this Session").waitFor();
+  await god.screenshot({path:path.join(h.out,"05-linked-town.png")});
+  await god.reload();
+  await god.locator(".tabletop-location-prepared-grid").getByText("Quay market",{exact:true}).first().waitFor();
+  assert.equal((await h.pool.query("select count(*)::int n from world_gameplay_mapping where world_id=$1 and definition_id=$2",[world,townId])).rows[0].n,1);
+  h.complete("Linked Campaign World uses the original Town association for private Session preparation without duplicating records");
 }
 
 async function wardrobe(h:Harness){

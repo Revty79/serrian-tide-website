@@ -5,11 +5,17 @@
 ## A five-minute playtest
 
 1. In Worlds → Atlas save an ordinary map you control. A small tactical map uses three feet per square. Mark walls and closed doors with their collision settings. A painted wall without mechanics is just an illustration. For transitions, author the linked public entrance between two maps in the same World first.
-2. In Convergence → Prepare choose the Campaign and open **Campaign maps**. Inspect the saved revision in Atlas. Set a public title, clear entrance and sight distance. Coordinates start at zero in the upper left. For a decorative floor with no passability markings, explicitly allow unmarked ground only after reviewing it. Confirm the public layers and approve. Approve both endpoints to use a link.
+2. In Convergence → Prepare choose the Campaign and open **Maps → Add World map**. You can do this before your first Session. Choose a saved map. Check its title, scale, placement and linked places. Inspect it in Atlas if needed. Expand the entrance settings to adjust the starting cell, sight or camera. Coordinates start at zero in the upper left. Check the suggested walking rule carefully on illustrations. Approve the version for this Campaign. For travel, approve both ends of the link. **Campaign maps** in the toolbar opens the same review.
 3. Use **Quick Start**, select the Characters, review, select the opening map and start. A prepared Session with an opening Scene can also choose a map during review. For an active mapless Scene use **Map** → **Open selected map**. Selecting Narrative or Table keeps the existing map state. A late entrant uses **Enter map**.
 4. In Run Active open **Map**. Inspect the party by Character, choose the Player preview to check their sight, or use **Place**, click a clear cell and confirm a Character. Placement explicitly moves that Character from any other map in this Scene. The focus selector moves only the camera. Pause in Live controls to stop movement without closing chat and the tools.
 5. In another browser profile, sign in as a rostered Player and select the assigned Character and **Map**. Click a visible destination or focus the map and press WASD or the arrow keys. Click movement follows a direct line of adjacent cells. Stop or Escape cancels remaining steps. An interruption leaves the last confirmed location. Inspect a linked entrance from its exact cell and choose **Enter**. Compare both views and reload. Try placing another Player beyond sight.
 6. **Measure** uses two known cell centers. It shows straight-line distance, the bounding rectangle area and the number of visible tokens in range excluding the origin. Physical measurements use both calibration axes and the shorter horizontal route on wrapped maps. Uncalibrated values use cells. Toggle the quiet grid, zoom and recenter as needed.
+
+## What comes from Worlds
+
+Map details shows the approved version's scale, layers, structures, level and travel links. The G.O.D. can review linked places and people from the current World directory, including shops at an attached town. Use an explicit Campaign association to prepare a matching Campaign Town or Shop for a Session. Identical names alone have no effect. Adding a map leaves the original World, stock, balances, Characters and current Session positions intact. You still choose when to show a Scene. A separate Campaign can use its own approved version of the same map.
+
+The entrance suggestion checks the previous position, the center, travel links, painted walking instructions and nearby squares. It avoids scanning every cell of a World. If a clear cell is unavailable in that sample, inspect the map in Atlas and choose coordinates. Approval always checks the chosen square on the server.
 
 ## Authority and updates
 

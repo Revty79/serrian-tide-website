@@ -31,7 +31,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
   const scene = scenes?.selectedScene;
   const opening = session?.status==="planned" ? direction.opening : undefined;
   const selection = sections.find(([id]) => id === active) ?? sections[0];
-  const current = session || selection[0]==="prep" ? selection[0] : "record";
+  const current = session || selection[0]==="prep" || selection[0]==="maps" ? selection[0] : "record";
   const state = session?.status === "active" ? "In progress" : session?.status === "completed" ? "Completed · read only"
     : other ? "Another Session is active" : "Ready for start review";
   const action = (id: string, label: string) => <button className="st-button is-secondary" onClick={() => select(id)}>{label}</button>;
@@ -39,7 +39,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
     <nav className="ct-glass ct-nav" aria-label="Session workspace">
       <strong className="ct-kicker">Preparation</strong>
       {sections.map(([id,label,Icon]) => <button key={id} className="st-button" aria-current={current === id ? "page" : undefined}
-        disabled={!session && id !== "record" && id !== "prep"} onClick={() => select(id)}>
+        disabled={!session && id !== "record" && id !== "prep" && id !== "maps"} onClick={() => select(id)}>
         <Icon size={16}/>{label}{id === "scenes" && <small>{scenes?.scenes.length ?? 0}</small>}
       </button>)}
     </nav>

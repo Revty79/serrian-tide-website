@@ -3,7 +3,7 @@ import {sql} from "drizzle-orm";
 import {notify,ensure,roster,rows,type Tx,type Context,type Member} from "@/features/tabletop-session/authority";
 import {guardPlay} from "@/features/tabletop-multiplayer/state";
 import {type Room,type Spot,type Pin,type Point,type Selection,type MapOperation,same,index} from "./model";
-import {loadPin,room,store} from "./records";
+import {loadPin,room,store,mapsReady,mapUpdate} from "./records";
 import {readPublished} from "./source";
 import {terrain,type Terrain} from "./terrain";
 import {entrances} from "./source";
@@ -57,6 +57,7 @@ export async function selected(tx:Tx,c:Context,choice:Selection){
   return {pin,source,area:terrain(source,pin.data)};
 }
 export async function bind(tx:Tx,c:Context,choice:Selection){
+  ensure(await mapsReady(tx),mapUpdate);
   ensure(c.session&&c.scene&&!c.player&&!(await room(tx,c)),"An existing map retains its occupants. Use placement to move them.");
   const {pin,area}=await selected(tx,c,choice);
   const data:Room={entry:choice.map,locations:{}};
@@ -80,6 +81,7 @@ async function freeToGo(tx:Tx,c:Context,id:number){
   ensure(!pending.length,"Finish open checks, confirmations or shop visits before moving.");
 }
 export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
+  if(op.op!=="bind")ensure(await mapsReady(tx),mapUpdate);
   if(op.op==="approve"||op.op==="withdraw")return changePublication(tx,c,op);
   await playable(tx,c);
   if(op.op==="bind"){

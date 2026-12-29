@@ -5,7 +5,7 @@ import type { Source } from "./source";
 import {index, type Settings,type Point} from "./model";
 
 // Only the server sees collisions, concealed structures and authored notes.
-export function terrain(source:Source,settings:Settings){
+export function terrain(source:Source,settings:Pick<Settings,"floor"|"sight">){
   const doc=source.document,{width,height}=doc;
   const planes=new MapTerrainIndex(doc);
   const boxes=doc.objects.filter(o=>Object.keys(o.mechanics).length||o.structure).map(o=>({o,b:structureBounds(o)}));

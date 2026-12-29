@@ -56,7 +56,7 @@ export function Launch({scope,data,quick,disabled=false,initial=false,campaignNa
           <p className="stt-callout">{quick?review?.title||"Automatically numbered Session":data.sessionTitle}<br/>
             {quick?"New opening Scene":data.opening?"Open "+data.opening.title:"Start without opening a Scene"}<br/>{review?.body}</p>
           <p>{players.length?data.available.filter(p=>players.includes(p.id)).map(p=>p.name).join(", "):"Start alone"}</p>
-          {(quick||data.opening)&&<MapSelection maps={data.maps} value={map} onChange={selectMap}/>}
+          {data.mapAccess&&(quick||data.opening)&&<MapSelection maps={data.maps} value={map} onChange={selectMap}/>}
           {map&&!choice&&<p role="alert">Map unavailable. Choose another map or select mapless.</p>}
           <p>Other Scenes and all Encounters stay staged. Leaving the table keeps the Session running.</p>
           {review && <button className="st-button" onClick={()=>set(null)}>Edit setup</button>}

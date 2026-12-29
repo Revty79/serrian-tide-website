@@ -7,7 +7,7 @@ import {session as authSession} from "@/db/auth-schema";
 import {authorize,ensure,roster,rows,type Tx} from "@/features/tabletop-session/authority";
 import {pauseState} from "@/features/tabletop-multiplayer/state";
 import {index,requestScope,same} from "./model";
-import {room,loadPin} from "./records";
+import {room,loadPin,mapsReady} from "./records";
 import {aligned,combatLocked} from "./binding";
 import {terrain} from "./terrain";
 import {readPublished,entrances} from "./source";
@@ -21,6 +21,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   ensure(!scope.player||(!preview&&!focus));
   const c=await authorize(tx,{user,...scope},scope.player?"player":"owner");
   ensure(c.status==="active"&&c.sceneStatus==="active");
+  if(!await mapsReady(tx))return {kind:"mapless" as const};
   const state=await room(tx,c);
   if(!state)return {kind:"mapless" as const};
   const party=(await roster(tx,c,scope.scene)).filter(p=>!p.npc);
