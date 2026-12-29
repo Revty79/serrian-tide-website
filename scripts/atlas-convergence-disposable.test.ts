@@ -18,15 +18,17 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
-const multi=pass4 && ["M","N","Q","R"].includes(stage);
+const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
+const mapped=pass6&&["A","B","O"].includes(stage);
+const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F" || ["N","Q"].includes(stage);
+const production = stage === "F" || ["N","Q","O"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
 const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
 const pass3 = process.env.SERRIAN_TABLETOP_PASS_THREE==="1";
-const evidence = path.resolve(pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
+const evidence = path.resolve(pass6 ? "artifacts/phase0-convergence/tabletop-p6" : pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
 const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
@@ -175,7 +177,8 @@ async function main() {
     });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
-    if(table && stage==="Q") {
+    if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table);
+    else if(table && stage==="Q") {
       const running=server as ReturnType<typeof spawn>|undefined;
       assert.ok(running?.pid);
       await (await import("./tabletop-scale")).measureTables(harness,table,running.pid);
@@ -188,7 +191,7 @@ async function main() {
     if(pass3)await (await import("./tabletop-session-journey")).sessionJourney(harness);
     }
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: pass6?3:pass4?2:pass3?1:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
   } catch(error) {
     await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));

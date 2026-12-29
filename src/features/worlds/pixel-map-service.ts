@@ -54,7 +54,7 @@ export async function listPixelMaps(userId: string, worldId: string, archived = 
   )).rows.map(({ id, version }) => `${id}:${version}`) : [];
   return { ready: true, appearances, largeMaps:await pixelMapWindowsAvailable(),construction:await pixelMapConstructionAvailable(),structures:await pixelMapStructuresAvailable(),floorPlans:await pixelMapFloorPlansAvailable(),levels:await pixelMapLevelsAvailable(),entrances:await mapTransitionsAvailable(),celestial,bundled:celestial,bundledArtwork,connections:!!(await db.execute(sql`select 1 from pg_class where oid=to_regclass('public.world_pixel_parent_use')`)).rows.length, records: records.slice(0, 50).map(r=>({...r,geographyId:r.geographyId&&hidden.has(r.geographyId)?null:r.geographyId})), hasMore: records.length > 50 };
 }
-async function readBodies(tx: Pick<WorldTransaction, "execute">, chunks: MapDocument["chunks"]) {
+export async function readBodies(tx: Pick<WorldTransaction, "execute">, chunks: MapDocument["chunks"]) {
   const hashes = [...new Set(Object.values(chunks))];
   const size = (await tx.execute<{ bytes: string; n: number }>(sql`select coalesce(sum(octet_length(body::text)),0)::text bytes,count(*)::int n from world_pixel_chunk where hash=any(${sql.param(hashes)}::text[])`)).rows[0];
   if (size.n !== hashes.length) throw new WorldError("A pinned map chunk is missing. Preserve the map and its recovery backup.", 409);

@@ -821,7 +821,7 @@ Let authorized players join a running Session at a valid entry point. Protect pr
 
 | Question | Recommended working default | Confirm before |
 |---|---|---|
-| Who enters the tavern fight? | Only involved actors enter Initiative. Others keep exploring. The G.O.D. can pause everyone. Joining still requires legal arrival and the original reinforcement rules. | Pass 7 synchronization and Pass 8 combat |
+| Who enters the tavern fight? | Only involved actors enter Initiative. Other exploration pauses for G.O.D. sequencing under §26. Joining still requires legal arrival and the original reinforcement rules. | Pass 7 synchronization and Pass 8 combat |
 | Can two fights run at once? | Keep separate encounters and participant lists. Do not advance two combat clocks independently without a rule for reconciling them. Offer the G.O.D. a hold on the second fight until timing is settled. | Pass 8 |
 | How does elapsed time work for split groups? | Resolved in §26. Freeze uninvolved exploration, let the G.O.D. resume and reconcile, apply elapsed effects once. | Passes 5–8 |
 | What happens when a player disconnects? | Preserve their position and pending choices. Use only previously authorized standing orders or temporary delegation. Otherwise hold the affected decision and allow safe unrelated play. Return control on reconnect. | Pass 7 |

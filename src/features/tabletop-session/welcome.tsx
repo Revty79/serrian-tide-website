@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createCharacterForPlayer } from "@/app/characters/actions";
+import {MapSelection} from "@/features/tabletop-map/prepare";
 import type { Director } from "./read";
 import type { AtTable } from "./commands";
 import type { Invitation } from "./membership";
@@ -16,11 +17,14 @@ export function Launch({scope,data,quick,disabled=false,initial=false,campaignNa
   const router=useRouter();
   const [review,set]=useState<{characters:number[];title:string;body:string}|null>(null);
   const [open,show]=useState(initial);
+  const [map,selectMap]=useState("");
+  const openingMap=data.maps.find(m=>m.map===map&&m.data?.active);
+  const choice=openingMap?{map,pin:openingMap.pin}:undefined;
   useEffect(()=>{
     if(open && modal.current && !modal.current.open)modal.current.showModal();
   },[open]);
   function cancel(){
-    show(false);set(null);
+    show(false);set(null);selectMap("");
     const url=new URL(location.href);
     if(url.searchParams.has("quick") || url.hash==="#quick"){
       url.searchParams.delete("quick");
@@ -42,7 +46,7 @@ export function Launch({scope,data,quick,disabled=false,initial=false,campaignNa
           e.preventDefault();const d=new FormData(e.currentTarget);
           set({title:String(d.get("title")),body:String(d.get("body")),characters:d.getAll("characters").map(Number)});
         }}>
-          <p>Start mapless with a new opening Scene. You can play alone and admit others later.</p>
+          <p>Create a new opening Scene. You can play alone and admit others later.</p>
           <Prompt label="Session title (optional)"/>
           <Prompt label="Opening description for Players (optional)" name="body" multi limit={12000}/>
           <Choices members={data.available} checked={roster} title="Bring along · starts with the selected roster"/>
@@ -50,13 +54,15 @@ export function Launch({scope,data,quick,disabled=false,initial=false,campaignNa
         </form>}
         {(prepared || review) && <>
           <p className="stt-callout">{quick?review?.title||"Automatically numbered Session":data.sessionTitle}<br/>
-            {quick?"New mapless opening":data.opening?"Open "+data.opening.title:"Start without opening a Scene"}<br/>{review?.body}</p>
+            {quick?"New opening Scene":data.opening?"Open "+data.opening.title:"Start without opening a Scene"}<br/>{review?.body}</p>
           <p>{players.length?data.available.filter(p=>players.includes(p.id)).map(p=>p.name).join(", "):"Start alone"}</p>
+          {(quick||data.opening)&&<MapSelection maps={data.maps} value={map} onChange={selectMap}/>}
+          {map&&!choice&&<p role="alert">Map unavailable. Choose another map or select mapless.</p>}
           <p>Other Scenes and all Encounters stay staged. Leaving the table keeps the Session running.</p>
           {review && <button className="st-button" onClick={()=>set(null)}>Edit setup</button>}
-          <Task scope={run} action={quick?{kind:"quick",...review,confirmed:"yes"}:
-            {kind:"start",opening:data.opening?.id??null,version:data.version,confirmed:"yes"}}
-            disabled={disabled} submit={quick?"Start mapless Session":"Confirm start"}
+          <Task scope={run} action={quick?{kind:"quick",...review,map:choice,confirmed:"yes"}:
+            {kind:"start",map:choice,opening:data.opening?.id??null,version:data.version,confirmed:"yes"}}
+            disabled={disabled||!!map&&!choice} submit={quick?(choice?"Start mapped Session":"Start mapless Session"):"Confirm start"}
             after={result=>{cancel();router.push("/convergence/god/run-active?campaign="+scope.campaign+"&session="+result.session+(result.scene?"&scene="+result.scene:""));}}/>
         </>}
       </section>

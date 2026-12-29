@@ -5,8 +5,8 @@
 ## Current work
 
 - [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, Pass 7, owner records, shared DEV or Production operations.
-- **Current gate** A committed at 87c62b4fcc6a07e97a290d049465d6eff7402c2d. B focused validation passed. C map binding and storage next.
-- **One next action** Trace Campaign World authority, revision and artwork services before adding the reviewed map state schema.
+- **Current gate** C browser and service proof passed on owned fixtures. D authorized. No shared migration or deployment.
+- **One next action** Implement verified free roaming, camera and Character sprites, including mapped Quick Start and theme checks.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -102,10 +102,22 @@ Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --cond
 
 - [x] A · Record all five rulings before implementation. Updated the master plan, decision register, Initiative and combat rules, historical links and summary. Baseline matches origin/main. Remaining gaps include effect-specific awareness, a numerical Round fraction where no shared value exists, unresolved source values, posture and forced motion. Never infer them.
 - [x] B · Test unlimited signed carry, paralysis, recovery, unfinished and released effects, trajectories, escape, interrupted steps, sequencing, conflicting and independent completions, persistence and retries. Keep legacy and live combat closed.
-- [ ] C · Verify grant, pin, ordinary projection, media, revocation, updates and compatibility with two accounts, immutable source and rollback. Use isolated databases only.
+- [x] C · Verify grant, pin, ordinary projection, media, revocation, updates and compatibility with two accounts, immutable source and rollback. Use isolated databases only.
 - [ ] D · Authorized mapped Quick Start, equipped sprites, camera and free roaming, server validation, transitions, recovery and privacy. Compare both presets and scoped appearance with screenshots. Preserve existing mapless multiplayer.
 - [ ] Release · Run repository regression checks and upgrade proof from 194 as applicable. Verify signed combined publication, updater selection and actual installed rehearsal. Independent owner review separate. Stop before 7.
 
 ### B · Isolated simulator checkpoint
 
 31/31 scenarios, isolated TypeScript and affected ESLint passed. [Evidence and limits](simulator.md). Changed tabletop-simulator continuation, encounter, service and scripts/tabletop-simulator.test.ts only plus audit docs. Early failures retained in tabletop-p6. Require explicit closure of held actors and use an actually open ally response window. The original whole compiler run caught BigInt syntax and union discrimination. Replaced literals with supported BigInt calls and split revoke into its own command type. Fresh focused compile passed. Whole repository rerun required on combined input. No live combat.
+
+### C · Storage
+
+0194_tabletop_map_state appends one empty Campaign-scoped table. SQL SHA-256 6b4e0ce7e576ee2ef4787d21e1bdf8caecee191ac4254b7ce25be266dea6ea3b. Reviewed metadata, bootstrap prefix, guided plan, lifecycle scopes and A5 fixture updated. 19 bootstrap and account checks, exact schema, populated 194 and 173 → 195 passed, including foreign clients, bad approval, transaction rollback and exact no-SQL retry. Populated paired 168 → 195 restoration retained all 409 tables and 45 additions. Run scripts/guided-transaction-disposable.test.ts with --pass-four for ledger 194. Local receipts under artifacts/phase0-convergence/tabletop-p6. No shared migration. Full hosted proof outstanding.
+
+### C · First browser proof
+
+Prepare, Session launch, PlayTable, the protected /api/tabletop/atlas route, Worlds publication and the tabletop-map services use the new table and Atlas history. A3 exited 0 with five groups in owned StrictMode and PostgreSQL. The G.O.D. approved 32 × 24 at 3 ft, bound a live Scene and saw two Characters. Player scope, preview, private layers, fog, cross-account refusal, direct raw media/history/window denial, exact hidden-frame zeroes, paired missing/restored artwork, original equality and v1 after v2 save all passed. Withdrawal blocked board, media and reconnect. Preserve A1 selector timeout and A2 incorrect expectation for a marker correctly shadowed behind a wall. A3 asserts that shadow and checks the public marker in line of sight. Also retained type and link lint corrections. No shared data. Next verify actual Campaign World behavior, then movement, equipped sprites, Quick Start and full release proof.
+
+### C · Campaign independence
+
+A4 exited 0. Six browser/service groups passed in scripts/tabletop-map-journey.ts. Added a real second World, source release and independent Campaign continuity. The owner saw the later release without a pin switch. A nonexistent revision and Player approval were denied. Local draft stayed isolated. Explicit publication advanced the Campaign, then a width change retained the safe pin. No page errors. Retained aborted stream diagnostics during navigation/teardown, including a Next destination closed warning after final response. Focused compiler and lint passed. [Contract and limits](atlas.md). Still need D and final regressions, themes, release, signed updater and stop before 7.

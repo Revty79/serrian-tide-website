@@ -250,7 +250,7 @@ export function PlayerTabletopWorkspace({
     </>},
   ];
   if (shopVisit) tools.push({id:"shop",label:"Shop",body:<PlayerShopVisit characterId={view.identity.characterId} visit={shopVisit} commerce={shopCommerce!}/>});
-  return <PlayTable role="player" account={account} campaign={campaignId} title={characterName} tools={tools} rolls={visibleReceipts(view.rolls,reader.live?.cards)} selected={selected} select={select}
+  return <PlayTable scope={scope} role="player" account={account} campaign={campaignId} title={characterName} tools={tools} rolls={visibleReceipts(view.rolls,reader.live?.cards)} selected={selected} select={select}
     context={<>
       {campaigns.length>0 && <ContextPicker label="Campaign" id={campaignId} options={campaigns} href={id=>`${playerPath}?campaign=${id}`}/>}
       <ContextPicker label="Campaign Character" id={characterId} options={characters.map(item=>({id:item.characterId,name:item.characterName}))}

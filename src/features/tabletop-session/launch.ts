@@ -1,4 +1,5 @@
 import "server-only";
+import {bind} from "@/features/tabletop-map/binding";
 import { recordParticipation, recordTransition } from "@/features/tabletop-session/chronicle";
 import { eq, sql } from "drizzle-orm";
 import { campaignSession, campaignSessionScene } from "@/db/tabletop-operations-schema";
@@ -84,6 +85,10 @@ export async function launch(tx:Tx,c:Context,a:Extract<Operation,{kind:"quick"|"
     await recordTransition(tx,campaign,session,user,"Scene",scene,first.title,"start");
     await assertNoActiveSceneMemberOverlapInTransaction(tx,{campaignId:campaign,sessionId:session,sceneId:scene});
     await tx.update(campaignSessionScene).set({...transitionScene(first,"start",now),updatedAt:now}).where(eq(campaignSessionScene.id,scene));
+  }
+  if(a.map){
+    ensure(scene,"Choose an opening Scene or start mapless.");
+    await bind(tx,{campaign,user,session,scene,status:"active",sceneStatus:"active"},a.map);
   }
   await notify(tx,{campaign,session,scene});
   return {message:"Session started.",session,scene};

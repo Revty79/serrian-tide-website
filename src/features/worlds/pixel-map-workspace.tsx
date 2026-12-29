@@ -1,4 +1,5 @@
 "use client";
+import {PublishTable} from "@/features/tabletop-map/publish";
 import {MapInformationTools,type InformationState} from "./map-information-tools";
 import {informationCells,informationPresets,informationStroke,writeInformation} from "@/features/map-rendering/map-information";
 import {MapCalibration,type Ruler} from "./map-calibration";
@@ -796,6 +797,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
  {!saved&&recovery.worldPanel}
  {!saved&&pendingCommand?.action==="create"&&<CardPanel><h3>Retained map creation: {pendingCommand.name}</h3>{workspaceExpanded&&<button className={button} onClick={()=>{void exitWorkspace();}}>Exit Full Screen</button>}<p>The exact original request remains on this device. Retry checks its existing database outcome without creating another revision.</p><button className="st-button" disabled={!canEdit||busy} onClick={()=>{void send(originalRequest.current!,true);}}>Retry original creation</button><button className={button} disabled={busy} onClick={recovery.exportDraft}>Export creation draft</button></CardPanel>}
  {saved && draft && reader && <><CardPanel className={styles.saveHeader}>{workspaceExpanded&&<div className={styles.fullScreenMapPicker}>{openMapSelector}</div>}<div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto text-xl">{name}{saved.archived ? " · archived" : ""}</h3><strong>{busy ? "Working…" : retainedRequest ? "Original save retained · retry required" : dirty ? "Unsaved changes" : `Saved · revision ${saved.revision}`}</strong><button className="st-button is-primary" disabled={!editable || busy || !dirty || retainedRequest} onClick={() => { void save().catch(e => setError(e.message)); }}>Save map</button>
+    {editable&&!saved.archived&&!protectedMap&&!review&&<PublishTable key={saved.id+saved.revision} world={worldId} map={saved.id} revision={saved.revision} disabled={busy||dirty||!!retainedRequest}/>}
     <div className={styles.mapVisibility}>
       <label>Map visibility<select aria-label="Map visibility" className="st-control" value={protectedMap ? "private" : "world"} disabled={!editable || busy || retainedRequest} onChange={event => {
         setProtectedMap(event.target.value === "private"); setDirty(true);

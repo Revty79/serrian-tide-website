@@ -1,4 +1,7 @@
 "use client";
+import {SceneMap} from "@/features/tabletop-map/board";
+import type {AtTable} from "@/features/tabletop-session/commands";
+import type {MapChoice} from "@/features/tabletop-map/publication";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Map, PanelsTopLeft, Settings2, SquareArrowOutUpRight, Table2 } from "lucide-react";
@@ -11,6 +14,7 @@ import { Calculator, Preferences, Reference } from "./utilities";
 
 export type Tool = {id:string; label:string; body:ReactNode; count?:number};
 type TableProps = {
+  scope:AtTable;maps?:MapChoice[];party?:{id:number;name:string;npc:boolean}[];
   role:"god"|"player"; account:string; title:string; campaign:number; tools:Tool[]; rolls:readonly Receipt[];
   live:ReactNode; context:ReactNode; actions:ReactNode; status:ReactNode; notice?:ReactNode;
   story:ReactNode; materials:ReactNode; inspector?:ReactNode; children?:ReactNode;
@@ -20,7 +24,7 @@ type TableProps = {
 const extras = ["ledger","chat","reference","calculator","settings"];
 const views = [["Narrative",BookOpen],["Table",Table2],["Map",Map]] as const;
 
-export function PlayTable({role,account,title,campaign,tools,rolls,live,context,actions,status,notice,story,materials,inspector,children,selected,select}:TableProps) {
+export function PlayTable({scope,maps,party,role,account,title,campaign,tools,rolls,live,context,actions,status,notice,story,materials,inspector,children,selected,select}:TableProps) {
   const key = `serrian.table.layout.1:${encodeURIComponent(account)}:${role}`;
   const [layout,set] = useState(()=>defaultLayout(role));
   const [ready,start] = useState(false);
@@ -142,9 +146,7 @@ export function PlayTable({role,account,title,campaign,tools,rolls,live,context,
                 <span className="ct-kicker">At the table</span>{materials}
                 <button className="st-button" onClick={()=>open("conversation")}>Session Chat</button>
                 <button className="st-button" onClick={()=>open("chat")}>Campaign Chat</button>
-              </div> : <div className="ct-story"><Map size={32}/><h2>Map unavailable</h2>
-                <p>Published Atlas maps are not connected yet. You can keep playing without a map.</p>
-                <button className="st-button is-primary" onClick={()=>update({view:"Narrative"})}>Return to Narrative</button></div>}
+              </div> : <SceneMap key={[scope.campaign,scope.session,scope.scene,scope.player].join(":")} scope={scope} maps={maps} party={party} back={()=>update({view:"Narrative"})}/>}
           </section>
           {inspector && <aside className="ct-inspect ct-glass">{inspector}</aside>}
         </div>

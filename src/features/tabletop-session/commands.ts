@@ -1,3 +1,4 @@
+import {mapOperation,selection} from "@/features/tabletop-map/model";
 import { z } from "zod";
 
 const integer = (min:number,max=2147483647) => z.union([z.number(), z.string().regex(/^(0|[1-9][0-9]{0,9})$/)])
@@ -11,6 +12,7 @@ const confirmed = z.literal("yes");
 const amount = integer(0).default(0);
 export const categories = ["Important story development","Experience award pending","Outstanding consequence","Player achievement","Future adventure hook","Campaign canon","Custom","Private note"] as const;
 export const command = z.discriminatedUnion("kind",[
+  z.object({kind:z.literal("atlas"),operation:mapOperation}),
   z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount}),
   z.object({kind:z.literal("physical"),character:id.optional(),mode:z.enum(["allow","confirm","website","inherit"]),revision:amount}),
   z.object({kind:z.literal("review"),key:z.string().regex(/^[a-f0-9]{64}$/),accept:z.boolean()}),
@@ -18,8 +20,8 @@ export const command = z.discriminatedUnion("kind",[
   z.object({kind:z.literal("transfer"),character:id,destination:id,confirmed}),
   z.object({kind:z.literal("invite"), username:handle}),
   z.object({kind:z.literal("invitation"), invite:id, revision:id, answer:z.enum(["accept","decline","revoke","resend"])}),
-  z.object({kind:z.literal("quick"), title:z.string().trim().max(150).default(""), body:text, characters:ids, confirmed}),
-  z.object({kind:z.literal("start"), opening:id.nullable(), version:handle, confirmed}),
+  z.object({kind:z.literal("quick"),map:selection.optional(), title:z.string().trim().max(150).default(""), body:text, characters:ids, confirmed}),
+  z.object({kind:z.literal("start"),map:selection.optional(), opening:id.nullable(), version:handle, confirmed}),
   z.object({kind:z.literal("opening"), opening:id.nullable(), revision:amount}),
   z.object({kind:z.literal("admit"), characters:ids}),
   z.object({kind:z.literal("duplicate"), encounter:id.optional(), title:label}),
