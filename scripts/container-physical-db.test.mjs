@@ -436,3 +436,8 @@ test("Pass 4 manual and automatic passive custody eligibility", async t => {
   const { containerPassiveCases } = await import("./container-passive-db-cases.mjs");
   await containerPassiveCases(t, { fixture, pool, db, view, exactMove, stackMove, equipment });
 });
+
+test("Tabletop custody distinguishes retirement from a lawful inventory race", async t => {
+  const { custodyBoundary } = await import("./container-access-db-cases.mjs");
+  await custodyBoundary(t, { fixture, pool, db, actors, catalog, view, exactMove, snapshot });
+});

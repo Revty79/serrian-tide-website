@@ -5,9 +5,9 @@
 ## Current work
 
 - Owner authorization on main covers 4 → isolated 5 → conditional 6A only. Never deploy, operate shared services, change owner records, capture microphones, add paid services or enable live combat. These checkpoints do not imply independent owner acceptance. Stop after 6A. The supplied assignment is retained byte-for-byte with SHA-256 `ca3e7a035ce5abe8f223a71bdbded79eeb2394591e3473a2f1f347947f6987d4`.
-- **Current gate** Pass 4 local verification passed. Pass 5 authorized in isolation. Local migration fixture `afea6eb7c20a7b5612c9878851f4717b41a46ddf` is a test input. No Pass 4 publication yet. Latest fully qualified baseline and starting synchronized main are `d6221d492e59c1cfbf767d37e3c57d0cdedfed84`. Local progress on subsequent work stays separate from release qualification. Read this file, the assignment, latest local note in `artifacts/phase0-convergence/tabletop-p4/local.md`, Git status, diff and hosted jobs after interruption. Never restart a passed stage solely for context recovery.
-- **One next action** Reproduce the historical inventory denials and suspended actor issue in the independent simulator work.
-- **Changed paths** The audit README, this checklist, verbatim assignment, roadmap and master plan addendum. New 0193, Drizzle schema, guided plan, lifecycle and recovery tests, live route and refresh client, `tabletop-multiplayer/` in progress.
+- **Current gate** Pass 4 local gate passed on main `3d8cd57b37e1bd5b37e5bd3c005ff45eaf1e8796`. Pass 5 isolated tests verified, partial by rule coverage. Only read-only 6A analysis remains. Local migration fixture `afea6eb7c20a7b5612c9878851f4717b41a46ddf` is a test input. No Pass 4 publication yet. Latest fully qualified baseline and starting synchronized main are `d6221d492e59c1cfbf767d37e3c57d0cdedfed84`. Local progress on subsequent work stays separate from release qualification. Read this file, the assignment, latest local note in `artifacts/phase0-convergence/tabletop-p4/local.md`, Git status, diff and hosted jobs after interruption. Never restart a passed stage solely for context recovery.
+- **One next action** Check the three Atlas blockers against current readers, authorization and pinned resources without implementing a preview.
+- **Changed paths** The audit README, this checklist, verbatim assignment, roadmap and master plan addendum. New 0193, Drizzle schema, guided plan, lifecycle and recovery tests, live route and refresh client, `tabletop-multiplayer/`, isolated `tabletop-simulator/`, shared ordinary arithmetic, custody tests and [simulation evidence](simulator.md).
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
 
 | Current pass | Scope | Progress |
@@ -16,8 +16,8 @@
 | 2 | Navigation and website theme | Qualified `4b871398`. Favorites and richer pop-outs still tracked. |
 | 3 | Preparation, mapless, communication and Chronicle | Qualified below. Independent review open. |
 | 4 | Concurrent play, access, recovery, roll policy and pause | Local gate passed. Publication pending. |
-| 5 | Server-only simulation and continuous Initiative | Next. Preserve retired execution and use synthetic state. |
-| 6 | Conditional 6A preview, later equipment, map travel and movement | Awaiting 5. Material unresolved rules limit 6A to analysis. No movement authorization. |
+| 5 | Server-only simulation and continuous Initiative | Partial. 18 synthetic cases. Rule gaps tracked below. |
+| 6 | Conditional 6A preview, later equipment, map travel and movement | 6A restricted to analysis because unresolved rules remain. No movement authorization. |
 | 7 | Live interactions, merchants and improvisation | Not authorized. Preserve source and Campaign commerce isolation. |
 | 8 | Tactical play and automation | Not authorized. No live combat. |
 | 9 | Visibility and environment | Not authorized. |
@@ -72,6 +72,17 @@ All passed against `d6221d492e59c1cfbf767d37e3c57d0cdedfed84` after the initial 
 - Q on the clean build initially timed out twice on the browser request-finished signal. The captured rows and screenshots showed both messages on both clients and a cancellation after delivery. The final run requires a new visible sender confirmation plus HTTP success, row uniqueness and each viewer. It passed three groups on `87fbf531c3267ec1697669c75154c0eedf5d8e7123e37a9fe18d2738694d56a2`. Full measurements and cancelled responses in [shared table evidence](live-table.md#measured-scale). At 2/5/12 connected accounts, p95 peer observations 824/838/1,371 ms and p95 reconnect 322/832/1,338 ms, zero remaining streams. Three screenshots reviewed. No claim about remote or physical play.
 
 - Final clean build `_yqK93esU_i3Im8T_uAgZ` with normal fonts compiled and passed the website compiler, Q 3, F 36 and N 10 groups on matching inputs. F had 18 premature closures within 119 ms of a cancellation, N six within 9 ms, Q zero. N recovered in 5,443 ms, three streams to zero. Full typecheck repeated on all 3,189 roots, final changed-file lint clean. Raw receipts and the 97-capture private gallery are under `artifacts/phase0-convergence/tabletop-p4/index.html`. Preserve earlier partial attempts. Local checkpoint only. The combined release requires exact hosted validation and installed updater proof. Owner review remains independent.
+
+## Pass 5 checklist
+
+- [x] Record inventory refusal causes separately and demonstrate successful custody. Preserve all historical failures.
+- [x] Reuse the Initiative engine, signed allocation, discrete Round, earned and elapsed costs. Preserve evidence through departure, two resets, restore and return.
+- [x] Authenticate distinct controllers, seal choices, retain interruption and replay state, keep separate encounters and prove retry safety.
+- [x] Isolated board, canonical percentile pair and resource tests with original rule functions. Preserve source gaps.
+- [x] Trace Rowan and Mira, Hold and affordability, denied authority, blocked rulings, defensive windows, ties, spells and equipment. Document remaining owner questions, test matrix, release and local checkpoint.
+- [ ] Conditional 6A analysis only if any material rule remains open.
+
+Local results under `artifacts/phase0-convergence/tabletop-p5`. Run `node --conditions=react-server --import tsx --test scripts/tabletop-simulator.test.ts`. 18 tests passed including both actual sign-ins, sealed decisions, departure, saved defense, replay, fractional path, correction history, resource safety and the fixed sequence. The first static dependency check failed to resolve a directory barrel. Walk actual index files as well as direct modules. Isolated PG18 command `node --conditions=react-server --import tsx scripts/inventory-containment-disposable.test.ts --tabletop-custody` passed three TAP cases. Both historical commands rejected Combat — Coming Soon. Outside combat, one legal command succeeded and replayed with one audit. Retain Pass 1 failure. No live caller. [Source matrix and replay](simulator.md) records 019, 037, fixed trace and independent tests. 1,035 focused regressions, including all 180 retired calls in six role states, and targeted lint passed. Final types passed all 3,194 roots, units passed 3,362/3,362, final changed-file lint and 18 simulator scenarios passed. A new isolated production build after sharing ordinary arithmetic passed 36 groups, 78 stale denials, eight mixed paths and 43 unchanged legacy tables. Input `0530231fbebd6614a2152f01d9db4f910431a09cc78449aadc8386f8b6ebd5a6`, build `j44f1DJy6xPCCEqN51U86`. 16 early closures within 150 ms of observed cancellations, no client errors. Later changes to stand-alone simulation carry review and tests are covered by the final types and isolated rerun. The browser results apply to unchanged web paths only. The gallery now includes 39 additional regression captures. Hosted publication still pending.
 
 ## Conditional checks
 

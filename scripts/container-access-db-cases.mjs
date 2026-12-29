@@ -285,3 +285,55 @@ export async function containerAccessCases(t, { fixture, accessFixture, pool, db
     const final = await access(f, { instanceId: f.exact }); assert.ok(final.usable || final.custody === "stolen");
   });
 }
+
+// Independent witness for the old one-winner assertion above. Never enable
+// combat or pass a privileged completion flag to obtain a successful race.
+export async function custodyBoundary(t, { fixture, pool, db, actors, catalog, view, exactMove, snapshot }) {
+  const key=()=>randomBytes(16).toString("hex");
+  const setup=async()=>{
+    const f=await fixture();
+    await exactMove(f,f.exact,null,f.a);
+    await actors.run(f.godId,async()=>{
+      const item=await catalog.getItem(f.backpackId);
+      await catalog.saveItem({...item,containerProfile:{...item.containerProfile,retrieveInitiativeCost:0}});
+    });
+    return f;
+  };
+  const theft=(f,version)=>({characterId:f.heroId,expectedCommerceVersion:version,requestKey:key(),operation:"stolen",itemId:f.backpackId,instanceId:f.a,quantity:1,reason:"Concurrent theft"});
+  const handle=(f,command)=>db.transaction(tx=>handleInventoryInTransaction(tx,f.godId,command));
+  const audit=async f=>(await pool.query("select id from inventory_custody_event where character_id=$1",[f.heroId])).rows;
+  await t.test("Tabletop custody active combat rejects both original commands",async()=>{
+    const f=await setup();
+    await pool.query("update campaign_character set is_npc=true,npc_kind='race',npc_build_mode='detailed' where id=$1",[f.heroId]);
+    await pool.query("update campaign_session_encounter set status='active',completed_at=null where id=$1",[f.encounterId]);
+    await pool.query("update campaign_session_encounter_initiative_participant set participation_status='passed' where encounter_id=$1 and character_id<>$2",[f.encounterId,f.heroId]);
+    const version=(await view(f)).commerceVersion;
+    const command={characterId:f.heroId,expectedCommerceVersion:version,requestKey:key(),operation:"retrieve",itemId:f.exactItemId,instanceId:f.exact,quantity:1,containerInstanceId:f.a};
+    const before=await snapshot(f);
+    const result=await Promise.allSettled([
+      db.transaction(async tx=>startCombatInventory(tx,await lockOwnedEncounterRuntimeInTransaction(tx,f.encounterId,f.godId),{authority:"god-owner",userId:f.godId},command)),
+      handle(f,theft(f,version))]);
+    const reasons=result.map(r=>r.status==="rejected"?r.reason.message:"fulfilled");
+    t.diagnostic(JSON.stringify({retrieve:reasons[0],theft:reasons[1]}));
+    assert.match(reasons[0],/Combat — Coming Soon/);
+    assert.match(reasons[1],/Combat — Coming Soon/);
+    assert.deepEqual(await snapshot(f),before);
+    assert.equal((await view(f)).commerceVersion,version);
+    assert.deepEqual(await audit(f),[]);
+  });
+  await t.test("Tabletop custody outside combat one lawful competing change wins and replays",async()=>{
+    const f=await setup(),version=(await view(f)).commerceVersion;
+    const commands=[theft(f,version),{...theft(f,version),operation:"lost",reason:"Lost"}];
+    const results=await Promise.allSettled(commands.map(c=>handle(f,c)));
+    assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+    const i=results.findIndex(r=>r.status==="fulfilled");
+    const failure=results[1-i].reason.message;
+    t.diagnostic("Losing custody action: "+failure);
+    assert.match(failure,/changed|version|stale|refresh/i);
+    assert.deepEqual(await handle(f,commands[i]),results[i].value);
+    assert.equal((await audit(f)).length,1);
+    const final=await view(f);
+    assert.equal(final.instances.filter(r=>r.instanceId===f.exact).length,1);
+    assert.equal(resolveInventoryAvailability(final.accessGraph,{instanceId:f.exact}).custody,commands[i].operation);
+  });
+}

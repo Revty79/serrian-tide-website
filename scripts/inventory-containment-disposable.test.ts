@@ -53,11 +53,12 @@ test("container foundation and inventory regressions use disposable migrated Pos
     delete childEnvironment.NODE_TEST_CONTEXT;
     let executedScripts = 0;
     const failedScripts: string[] = [];
-    for (const script of ["scripts/container-physical-db.test.mjs", "scripts/lifecycle-containment-db.test.ts", "scripts/lifecycle-service-db.test.ts", "scripts/skill-framework-reference-db.test.ts", "scripts/tabletop-lifecycle-db.test.ts", "scripts/inventory-containment-db.test.mjs", "scripts/magazine-inventory-db.test.ts", "scripts/combat-completion-firearms-db.test.ts", "scripts/combat-completion-items-abilities-db.test.ts", "scripts/combat-completion-freeze-db.test.ts", "scripts/firearm-readiness-db.test.ts", "scripts/firearm-attack-db.test.ts"]) {
+    const custody = process.argv.includes("--tabletop-custody");
+    for (const script of custody ? ["scripts/container-physical-db.test.mjs"] : ["scripts/container-physical-db.test.mjs", "scripts/lifecycle-containment-db.test.ts", "scripts/lifecycle-service-db.test.ts", "scripts/skill-framework-reference-db.test.ts", "scripts/tabletop-lifecycle-db.test.ts", "scripts/inventory-containment-db.test.mjs", "scripts/magazine-inventory-db.test.ts", "scripts/combat-completion-firearms-db.test.ts", "scripts/combat-completion-items-abilities-db.test.ts", "scripts/combat-completion-freeze-db.test.ts", "scripts/firearm-readiness-db.test.ts", "scripts/firearm-attack-db.test.ts"]) {
       let output: string;
       if (process.env.CONTAINMENT_CASE_FILTER && !process.env.CONTAINMENT_CASE_FILTER.split(",").some(filter => script.includes(filter.trim()))) continue;
       executedScripts++;
-      try { output = execFileSync(process.execPath, ["--experimental-test-module-mocks", "--conditions=react-server", "--import", "tsx", "--test", "--test-reporter=tap", script], {
+      try { output = execFileSync(process.execPath, ["--experimental-test-module-mocks", "--conditions=react-server", "--import", "tsx", "--test", "--test-reporter=tap", ...(custody?["--test-name-pattern=^Tabletop custody"]:[]), script], {
         cwd: process.cwd(), windowsHide: true, encoding: "utf8", timeout: process.env.CONTAINMENT_BROWSER === "1" ? 780_000 : 180_000,
         env: { ...childEnvironment, DATABASE_URL: databaseUrl, NODE_ENV: "test", SERRIAN_DISPOSABLE_COMBAT_COMPLETION: "true" },
       }); } catch (error) {
@@ -71,6 +72,10 @@ test("container foundation and inventory regressions use disposable migrated Pos
       const executed = /# tests (\d+)/.exec(output);
       assert.ok(executed && Number(executed[1]) > 0, `${script} must execute tests, not silently skip its child runner.`);
       assert.match(output, /# fail 0\b/);
+      if(custody){
+        assert.match(output,/ok 1 - Tabletop custody/);
+        assert.match(output,/# skipped 0\b/);
+      }
     }
     assert.deepEqual(failedScripts, [], "Every selected database suite must pass; see failed TAP cases above.");
     assert.ok(executedScripts > 0, "The containment case filter must match at least one service test script.");
