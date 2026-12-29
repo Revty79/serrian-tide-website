@@ -41,11 +41,13 @@ async function changed(tx: Tx, characterId: number) {
   await publishCharacterStateInvalidationInTransaction(tx, characterId);
 }
 /** Internal completion flag is supplied only by the authorized combat action service. */
-export async function handleInventoryInTransaction(tx: Tx, userId: string, command: InventoryHandlingCommand, combatCompletion = false, formApproval?: FormEquipmentApproval) {
+export async function handleInventoryInTransaction(tx: Tx, userId: string, command: InventoryHandlingCommand, combatCompletion = false, formApproval?: FormEquipmentApproval, sceneLot?: string) {
   await authorizeInventoryInTransaction(tx, command.characterId, userId, true);
   if (!command.requestKey?.trim() || command.requestKey.length > 160 || !Number.isSafeInteger(command.itemId) || command.itemId <= 0 || !Number.isSafeInteger(command.quantity) || command.quantity <= 0
     || command.instanceId !== null && (!Number.isSafeInteger(command.instanceId) || command.instanceId <= 0 || command.quantity !== 1)) throw new Error("Choose an exact Item or a positive whole stack quantity and a retry identity.");
   if (!["drop", "stolen", "lost", "recover", "open", "close", "access-ruling", "destroy"].includes(command.operation)) throw new Error("Choose a supported inventory operation.");
+  if (command.operation === "drop" && command.note?.startsWith("Scene deposit ") && (!sceneLot || command.note !== "Scene deposit " + sceneLot))
+    throw new Error("Choose another inventory note.");
   const god = await canRuleInventory(tx, command.characterId, userId);
   if (["stolen", "lost", "access-ruling", "destroy"].includes(command.operation) && !god) throw new Error("Only the Campaign-owning G.O.D. may make this inventory ruling.");
   if (["stolen", "lost", "access-ruling", "destroy"].includes(command.operation) && !command.reason?.trim()) throw new Error("Give a reason for this G.O.D. inventory ruling.");
@@ -113,6 +115,14 @@ export async function handleInventoryInTransaction(tx: Tx, userId: string, comma
     const prior = copy ? await tx.select().from(inventoryInstanceCustody).where(eq(inventoryInstanceCustody.instanceId, copy.instanceId)).then(rows => rows[0])
       : await tx.select().from(inventoryStackCustody).where(and(eq(inventoryStackCustody.characterId, command.characterId), eq(inventoryStackCustody.id, command.custodyId ?? 0))).then(rows => rows[0]);
     if (!prior) throw new Error("This custody allocation changed. Reload inventory.");
+    // Only a server-authorized interaction may retrieve a mapped deposit in
+    // play. Normal owner recovery remains available after the Scene closes.
+    if (prior.note.startsWith("Scene deposit ") && prior.note !== "Scene deposit " + sceneLot && prior.sceneId) {
+      const [active] = await tx.select({ id: campaignSessionScene.id }).from(campaignSessionScene)
+        .innerJoin(campaignSession, eq(campaignSession.id, campaignSessionScene.sessionId))
+        .where(and(eq(campaignSessionScene.id, prior.sceneId), eq(campaignSessionScene.status,"active"), eq(campaignSession.status,"active")));
+      if (active) throw new Error("Use the object in this Scene to pick up the Item.");
+    }
     if (!god && (prior.status !== "dropped" || !scene || prior.sceneId !== scene.sceneId)) throw new Error("Players may recover their own dropped inventory only in its active Scene. Other recovery needs the Campaign-owning G.O.D.");
     if (copy) await tx.delete(inventoryInstanceCustody).where(eq(inventoryInstanceCustody.instanceId, copy.instanceId));
     else {

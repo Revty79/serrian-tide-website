@@ -5,21 +5,28 @@ import type { Source } from "./source";
 import {index, type Settings,type Point} from "./model";
 
 // Only the server sees collisions, concealed structures and authored notes.
-export function terrain(source:Source,settings:Pick<Settings,"floor"|"sight">){
+export function terrain(source:Source,settings:Pick<Settings,"floor"|"sight">,doors:ReadonlyMap<number,boolean>=new Map()){
   const doc=source.document,{width,height}=doc;
   const planes=new MapTerrainIndex(doc);
   const boxes=doc.objects.filter(o=>Object.keys(o.mechanics).length||o.structure).map(o=>({o,b:structureBounds(o)}));
-  const cache=new Map<number,{clear:boolean;opaque:boolean}>();
+  const cache=new Map<number,{clear:boolean;opaque:boolean;barrier:boolean}>();
   const wrap=(x:number)=>doc.wrapEastWest?(x%width+width)%width:x;
   function inside({x,y}:Point){return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<width&&y>=0&&y<height;}
   function cell(p:Point){
-    if(!inside(p))return {clear:false,opaque:true};
+    if(!inside(p))return {clear:false,opaque:true,barrier:true};
     const key=index(p,width),prev=cache.get(key);if(prev)return prev;
     const {x,y}=p;
-    let blocked=false,opaque=false,open=settings.floor==="open";
+    const door=doors.get(key);
+    let solid=false,blocked=false,opaque=false,open=settings.floor==="open";
     function check(m?:MapMechanics,role?:string){
+      // A runtime door can replace only the door itself, never a second
+      // wall, private floor plan, hazard or another layer's obstruction.
+      if(door!==undefined&&(m?.door==="closed"||m?.door==="open"||role==="door")&&!m?.hazard&&role!=="wall"){
+        open=true;return;
+      }
       if(m?.passability==="open"||m?.door==="open"||["corridor","room","opening","stairs"].includes(role??""))open=true;
       const barrier=role==="wall"||m?.wall||m?.door==="closed"||(role==="door"&&m?.door!=="open");
+      if(barrier||role==="window")solid=true;
       if(barrier||m?.obstructsVisibility)opaque=true;
       if(barrier||role==="window"||m?.hazard||m?.passability==="blocked")blocked=true;
     }
@@ -31,14 +38,14 @@ export function terrain(source:Source,settings:Pick<Settings,"floor"|"sight">){
         check(body.mechanics[(y%32)*32+x%32]);
       }
       const f=planes.featureAtCell(layer.id,x,y);
-      if(f?.protected||f?.geographyId&&source.hidden.has(f.geographyId)){blocked=true;opaque=true;}
+      if(f?.protected||f?.geographyId&&source.hidden.has(f.geographyId)){solid=true;blocked=true;opaque=true;}
       check(f?.mechanics,f?.floorPlan?.role);
     }
     for(const {o,b} of boxes)if(y+1>b.y0&&y<b.y1&&[x,...doc.wrapEastWest?[x-width,x+width]:[]].some(n=>n+1>b.x0&&n<b.x1)){
-      if(o.structure?.protected){blocked=true;opaque=true;}
+      if(o.structure?.protected){solid=true;blocked=true;opaque=true;}
       check(o.mechanics);
     }
-    const result={clear:open&&!blocked,opaque};cache.set(key,result);return result;
+    const result={clear:open&&!blocked&&door!==false,opaque:opaque||door===false,barrier:solid||door===false};cache.set(key,result);return result;
   }
   function visible(origin:Point){
     const seen=new Set<number>();

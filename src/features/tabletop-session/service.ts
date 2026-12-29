@@ -1,4 +1,5 @@
 import "server-only";
+import {interact} from "@/features/tabletop-interaction/commands";
 import {changeBoard} from "@/features/tabletop-map/binding";
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -16,6 +17,7 @@ import { bookmark } from "./chronicle";
 
 async function perform(tx:Tx,c:Context,a:Operation,art?:string):Promise<Result>{
   switch(a.kind){
+    case "interact":return interact(tx,c,a.operation);
     case "atlas":return changeBoard(tx,c,a.operation);
     case "pause":case "physical":case "review":case "result":case "transfer":
       return control(tx,c,a);
@@ -45,7 +47,7 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
   ensure(parsed.success,"Check the selected records, required fields and amounts.");
   const {action,request,...scope}=parsed.data;
   const recipient=action.kind==="invitation" && ["accept","decline"].includes(action.answer);
-  ensure(!scope.player || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
+  ensure(!scope.player || (action.kind==="interact"&&["act","drop"].includes(action.operation.op)) || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
   ensure(!file || action.kind==="material" && action.type==="handout");
   const mode=recipient?"recipient":scope.player?"player":"owner";
   if(file)await db.transaction(tx=>authorize(tx,{user,...scope},mode));

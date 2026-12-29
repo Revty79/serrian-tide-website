@@ -1,0 +1,206 @@
+import "server-only";
+import {randomUUID} from "node:crypto";
+import {sql} from "drizzle-orm";
+import {ensure,authorize,roster,one,type Context,type Tx} from "@/features/tabletop-session/authority";
+import {issueCalledCheckInTransaction} from "@/features/tabletop-operations/called-check-service";
+import {room,mapsReady,mapUpdate,loadPin} from "@/features/tabletop-map/records";
+import {changeBoard,playable,selected} from "@/features/tabletop-map/binding";
+import {same,type Spot} from "@/features/tabletop-map/model";
+import {access,interactions,logEvent,save} from "./records";
+import {defaultEntrance,reaches,verbs} from "./access";
+import {cells,covers,includes,needsReview,type Scene,type Target,type Audience,type Intent,type Command} from "./model";
+import {catalog,deposit,pack,take} from "./inventory";
+
+export function findTarget(data:Scene,a:{id:string;version:number}){
+  const t=data.targets.find(t=>t.id===a.id);
+  ensure(t&&t.version===a.version);
+  return t;
+}
+function empty(t:Target,positions:Record<string,Spot>){
+  return !Object.values(positions).some(p=>p.map===t.where?.map&&covers(t,p));
+}
+async function configure(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"configure"}>){
+  const {prior,readers,...values}=a;
+  const old=prior&&findTarget(data,prior);
+  ensure(!old||old.type===a.type,"Keep the original object type.");
+  ensure(old||data.targets.length<300,"This Scene is full.");
+  const board=await room(tx,c);
+  ensure(!!board===!!a.where,"Choose a position on the current map.");
+  const party=await roster(tx,c,c.scene);
+  const audience=readers.map(id=>{
+    const p=party.find(m=>!m.npc&&m.id===id);ensure(p);return {id,owner:p.owner};
+  });
+  const t:Target={...values,id:old?.id??randomUUID(),version:(old?.version??0)+1,readers:audience,inspected:[],learned:[],lots:old?.lots??[]};
+  if(t.visibility==="selected")ensure(audience.length,"Choose at least one Character.");
+  if(t.visibility==="private"||t.visibility==="public")t.readers=[];
+  ensure(!t.locked||!t.open,"Close before locking.");
+  ensure(!t.key||(await catalog(tx,c)).some(i=>i.id===t.key),"Choose a Campaign key.");
+  ensure(!t.discoverAt||t.visibility==="discoverable"&&data.targets.some(p=>p.id===t.discoverAt&&p.id!==t.id&&
+    p.where?.map===t.where?.map&&["search","furniture","chest","container"].includes(p.type)),"Choose a searchable object on this map.");
+  ensure(!!t.edge===(t.type==="entrance")&&(!t.edge||!data.targets.some(other=>other.id!==t.id&&other.where?.map===t.where?.map&&other.edge===t.edge)),
+    "Choose an unused Atlas entrance.");
+  if(a.where&&board){
+    const {area,pin,source}=await selected(tx,c,a.where);
+    const footprint=cells(t);
+    ensure(footprint.every(p=>area.inside(p)),"Keep the object on the map.");
+    if(t.type==="entrance"){
+      ensure(t.width===1&&t.height===1&&pin.data.edges.some(e=>e.id===t.edge&&same(e.from,a.where!)),"Choose the actual entrance.");
+    }else if(t.type==="door"){
+      ensure(!data.targets.some(d=>d.id!==t.id&&d.type==="door"&&d.where?.map===t.where?.map&&footprint.some(p=>covers(d,p))),
+        "Doors cannot overlap.");
+      ensure(!old||same(old.where!,a.where)&&old.where!.map===a.where.map&&old.width===t.width&&old.height===t.height,
+        "Remove the previous door before moving it.");
+      const open=new Map(footprint.map(p=>[p.y*area.width+p.x,true]));
+      const {terrain}=await import("@/features/tabletop-map/terrain");
+      const test=terrain(source,pin.data,open);
+      ensure(footprint.every(p=>test.cell(p).clear),"Choose a doorway or clear ground. A wall cannot be opened.");
+      ensure(t.open||empty(t,board.data.locations),"A Character occupies this door.");
+    }else ensure(footprint.every(p=>!area.cell(p).barrier),"Choose a location without a wall.");
+  }else ensure(t.type==="person","Open a map before placing this object.");
+  if(old)data.targets[data.targets.indexOf(old)]=t;else data.targets.push(t);
+  await logEvent(tx,c,old?"Updated "+t.name:"Introduced "+t.name,t.visibility);
+  return t;
+}
+async function current(tx:Tx,c:Context,step:number,pin:number,data:Scene){
+  ensure(c.player);
+  const actor={id:c.player,owner:c.user};
+  const board=await room(tx,c);
+  const pos=board?.data.locations[c.player];
+  ensure(!board?step===0&&pin===0:pos&&pos.owner===c.user&&pos.step===step,"Position changed. Choose again.");
+  const field=pos?await selected(tx,c,{map:pos.map,pin},data):undefined;
+  return {actor,board,pos,field};
+}
+function grant(list:Audience[],p:Audience){if(!includes(list,p))list.push(p);}
+async function resolveTarget(tx:Tx,c:Context,data:Scene,a:Intent){
+  const state=await current(tx,c,a.step,a.pin,data);
+  const pin=state.field?.pin;
+  const edge=pin?.data.edges.find(e=>e.id===a.id);
+  if(pin&&edge&&a.action==="Enter"&&pin.revision===a.version&&!data.targets.some(t=>t.where?.map===pin.data.map&&t.edge===edge.id))
+    return {...state,t:defaultEntrance(pin,edge)};
+  return {...state,t:findTarget(data,a)};
+}
+async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
+  const {actor,pos,field,board,t}=await resolveTarget(tx,c,data,a);
+  ensure(reaches(t,actor,pos,field?.area)&&(!t.where||t.where.pin===a.pin));
+  const key=!!t.key&&(await pack(tx,actor.id)).choices.some(i=>i.item===t.key);
+  ensure(verbs(t,key).includes(a.action));
+  const prior=data.requests.find(r=>includes([r.actor],actor));
+  if(!approve){
+    ensure(!prior,"Your earlier request still needs a ruling.");
+    if(needsReview(t,(await access(tx,c)).mode)){
+      data.requests.push({id:randomUUID(),actor,intent:a});
+      return "Waiting for the G.O.D.";
+    }
+  }
+  const learn=()=>{grant(t.inspected,actor);grant(t.learned,actor);};
+  switch(a.action){
+    case "Enter":{
+      const edge=field?.pin.data.edges.find(e=>e.id===t.edge);
+      ensure(pos&&edge);
+      const dest=await loadPin(tx,c.campaign,edge.destination);ensure(dest?.data.active);
+      await changeBoard(tx,c,{op:"cross",step:a.step,map:pos.map,pin:a.pin,from:pos,edge:edge.id,targetPin:dest.revision},t.id);
+      break;
+    }
+    case "Examine":grant(t.inspected,actor);break;
+    case "Read":case "Use":learn();break;
+    case "Search":
+      learn();
+      for(const hidden of data.targets)if(hidden.visibility==="discoverable"&&hidden.discoverAt===t.id&&!includes(hidden.readers,actor)){
+        grant(hidden.readers,actor);await logEvent(tx,c,"Discovery",hidden.name);
+      }
+      break;
+    case "Close":case "Deactivate":
+      ensure(t.type!=="door"||board&&empty(t,board.data.locations),"A Character occupies this door.");
+      t.open=false;t.version++;break;
+    case "Open":case "Activate":t.open=true;t.version++;break;
+    case "Lock":case "Unlock":t.locked=a.action==="Lock";t.version++;break;
+    case "Place":ensure(a.cargo);await deposit(tx,c,t,a.cargo);t.version++;break;
+    case "Take":await take(tx,c,t,a);t.version++;
+      if(!t.lots.length&&t.type==="ground"&&!t.deposit)data.targets=data.targets.filter(other=>other!==t);
+      break;
+    default:ensure(false);
+  }
+  if(!["Examine","Read","Enter","Place","Take"].includes(a.action))await logEvent(tx,c,t.name,a.action);
+  return "Done.";
+}
+async function drop(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
+  ensure(a.cargo&&c.player);
+  if(!approve){
+    const {actor,pos}=await current(tx,c,a.step,a.pin,data);
+    ensure(pos&&!data.requests.some(r=>includes([r.actor],actor)),"Resolve the current request first.");
+    if((await access(tx,c)).mode==="review"){
+      data.requests.push({id:randomUUID(),actor,intent:a,drop:true});
+      return "Waiting for the G.O.D.";
+    }
+  }
+  const {pos}=await current(tx,c,a.step,a.pin,data);
+  ensure(pos&&data.targets.length<300);
+  const t:Target={type:"ground",id:randomUUID(),version:1,name:"Dropped items",where:{x:pos.x,y:pos.y,map:pos.map,pin:a.pin},
+    description:"",contents:"",notes:"",visibility:"public",control:"default",open:true,locked:false,take:true,deposit:false,
+    width:1,height:1,automatic:false,readers:[],inspected:[],learned:[],lots:[]};
+  await deposit(tx,c,t,a.cargo);data.targets.push(t);
+  return "Placed on the ground.";
+}
+async function resolve(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"check"|"rule"}>){
+  const r=data.requests.find(p=>p.id===a.request);
+  ensure(r&&c.session&&c.scene);
+  const {actor,intent}=r;
+  if(a.op==="rule"&&a.result!=="allow"){
+    ensure(a.result==="deny"||a.note,"Describe the ruling.");
+  }else{
+    const player=await authorize(tx,{...c,player:actor.id,user:actor.owner},"player",true);
+    if(a.op==="check"){
+      ensure(!r.check);
+      if(r.drop)await current(tx,player,intent.step,intent.pin,data);
+      else{
+        const {t,pos,field}=await resolveTarget(tx,player,data,intent);
+        ensure(reaches(t,actor,pos,field?.area));
+      }
+      r.check=await issueCalledCheckInTransaction(tx,c.user,{sessionId:c.session,sceneId:c.scene,source:a.source,purpose:a.purpose,
+        recipientScope:"one",recipientCharacterIds:[actor.id],visibility:"private",idempotencyKey:"interaction-"+r.id});
+      return "Private percentile check requested. Review the result before ruling.";
+    }
+    if(r.check)await one(tx,sql`select 1 from campaign_session_called_check_request where batch_id=${r.check}
+      and recipient_character_id=${actor.id} and status<>'pending'`);
+    if(r.drop)await drop(tx,player,data,intent,true);
+    else await perform(tx,player,data,intent,true);
+  }
+  const note=({allow:"Approved",deny:"Declined",manual:"Resolved by the G.O.D."})[a.result]+(a.note?" · "+a.note:"");
+  data.replies=[...(data.replies??[]).filter(reply=>reply.actor.id!==actor.id),{actor,note}];
+  data.requests=data.requests.filter(p=>p!==r);
+  await logEvent(tx,c,"Interaction ruling",intent.action+" · "+note,actor.id);
+  return "Ruling recorded.";
+}
+export async function interact(tx:Tx,c:Context,a:Command){
+  ensure(await mapsReady(tx),mapUpdate);
+  await playable(tx,c);
+  const state=await interactions(tx,c),{data}=state;
+  let message="Saved.";
+  if(c.player){
+    data.replies=data.replies?.filter(r=>r.actor.id!==c.player);
+    if(a.op==="act")message=await perform(tx,c,data,a,false);
+    else{
+      ensure(a.op==="drop");
+      message=await drop(tx,c,data,{op:"act",action:"Place",id:randomUUID(),version:1,step:a.step,pin:a.pin,
+        cargo:{item:a.item,amount:a.amount,inventory:a.inventory,instance:a.instance}},false);
+    }
+  }else if(a.op==="mode"){
+    await save(tx,c,a.expected,{mode:a.mode});
+    await logEvent(tx,c,"Interaction control",a.mode);
+    return {message:"Interaction control updated."};
+  }else if(a.op==="configure")await configure(tx,c,data,a);
+  else if(a.op==="remove"){
+    const t=findTarget(data,a);
+    ensure(!t.lots.length&&!data.targets.some(o=>o.discoverAt===t.id),"Empty the container or unlink its discoveries first.");
+    if(t.type==="door"&&t.open){
+      const board=await room(tx,c);ensure(board&&empty(t,board.data.locations),"A Character occupies this door.");
+    }
+    data.targets=data.targets.filter(o=>o!==t);
+    await logEvent(tx,c,"Removed "+t.name,"Removed from this Scene");
+  }else{
+    ensure(a.op==="check"||a.op==="rule");
+    message=await resolve(tx,c,data,a);
+  }
+  await save(tx,c,state.revision,data);
+  return {message};
+}

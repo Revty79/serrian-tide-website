@@ -19,16 +19,17 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
-const mapped=pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
+const living=pass6&&["DOOR","TOWN","TOWNOPT"].includes(stage);
+const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F" || ["N","Q","O","WORLDOPT","CRELOPT"].includes(stage);
+const production = stage === "F" || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
 const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
 const pass3 = process.env.SERRIAN_TABLETOP_PASS_THREE==="1";
-const evidence = path.resolve(pass6 ? "artifacts/phase0-convergence/tabletop-p6" : pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
+const evidence = path.resolve(living?"artifacts/phase0-convergence/tabletop-p7":pass6 ? "artifacts/phase0-convergence/tabletop-p6" : pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
 const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {

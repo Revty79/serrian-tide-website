@@ -10,6 +10,7 @@ import type {MapChoice} from "./publication";
 import type {SurfaceView} from "./view";
 import {Placement,ruler,useTravel,type Board,type Member} from "./roaming";
 import {index,type Point} from "./model";
+import {InteractionPanel,interactionLabel} from "@/features/tabletop-interaction/controls";
 import {MapSelection} from "./prepare";
 import "./board.css";
 
@@ -37,7 +38,12 @@ function Portrait({token:t}:{token:Board["tokens"][number]}){
   </div>}</>;
 }
 function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>void;party?:Member[]}){
-  const {terrain:v,center}=data;
+  const {terrain:v,center,activity}=data;
+  const [opened,select]=useState("");
+  const [location,setLocation]=useState<Point>();
+  const choices=activity.manager?.targets.map(t=>({id:t.id,name:t.name,x:t.where?.x,y:t.where?.y,near:true,type:t.type}))??activity.markers;
+  const nearby=choices.filter(t=>t.near);
+  function open(id:string){setLocation(undefined);select(id);}
   const reader=useMemo(()=>asReader(v),[v]);
   const surface=useRef<MapSurface|null>(null);
   const fog=useRef<HTMLCanvasElement>(null);
@@ -46,7 +52,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   const [loaded,ready]=useState(false);
   const travel=useTravel(data,scope,refresh,loaded&&!failed);
   const box=useRef<HTMLDivElement>(null);
-  const [mode,tool]=useState<"walk"|"measure"|"place">("walk");
+  const [mode,tool]=useState<"walk"|"measure"|"place"|"add">("walk");
   const [points,mark]=useState<Point[]>([]);
   const [target,hover]=useState<Point>(center);
   const [lines,grid]=useState(false);
@@ -57,7 +63,10 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   },[x,y,data.camera,scope.player]);
   function pick(p:Point){
     if(p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.known.includes(index(p,v.width)))return;
-    if(mode==="walk")void travel.go(p);
+    const marker=choices.find(t=>t.x===p.x&&t.y===p.y);
+    if(mode==="add"){setLocation(p);select("add");tool("walk");}
+    else if(mode==="walk"&&marker)open(marker.id);
+    else if(mode==="walk")void travel.go(p);
     else if(mode==="place")mark([p]);
     else mark(points.length===1?[points[0],p]:[p]);
   }
@@ -93,7 +102,14 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
     return ()=>{observer.disconnect();colors.disconnect();};
   },[camera,cell,v]);
   return <><div className="tt-viewport" ref={box} tabIndex={0} aria-label="Exploration map" data-map-revision={data.atlasRevision}
-    onKeyDownCapture={e=>{if(mode==="walk")travel.key(e);}}
+    onKeyDownCapture={e=>{
+      if((e.target as HTMLElement).closest(".tt-actions,.tt-placement"))return;
+      if(e.key==="Escape"&&opened){open("");return;}
+      if(mode==="walk"&&e.key.toLowerCase()==="e"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+        e.preventDefault();open(nearby.length===1?nearby[0].id:"list");return;
+      }
+      if(mode==="walk")travel.key(e);
+    }}
     onPointerDownCapture={e=>{if(e.target instanceof HTMLCanvasElement)box.current?.focus({preventScroll:true});}}>
     <MapCanvas reader={reader} label="Published Campaign map" onError={()=>error(true)}
       onPointer={e=>{
@@ -115,6 +131,13 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
       width:Math.min(108,cell*.95),height:Math.min(108,cell*.95)}}>
       <Portrait key={t.sprite??"marker"} token={t}/><span style={{top:data.tokens.some(o=>o.y===t.y&&o.x<t.x&&o.x>=t.x-2)?"-55%":"95%"}}>{t.name}</span>
     </div>)}</>}
+    {mode==="walk"&&choices.map(t=>t.x!==undefined&&t.y!==undefined&&
+      <button type="button" className="tt-action-dot" key={t.id} aria-label={"Select "+t.name} title={t.name} data-near={t.near}
+        style={{left:`calc(50% + ${(t.x+.7-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.25-camera.y)*cell}px)`}}
+        onClick={()=>open(t.id)}>{t.type==="person"?t.name.slice(0,1):t.near?"E":"·"}</button>)}
+    <InteractionPanel activity={activity} scope={scope} party={party} selection={data.selection} step={data.step}
+      disabled={travel.busy||data.play.paused} point={location??(opened==="add"?center:undefined)}
+      selected={opened} select={open} refresh={refresh}/>
     {mode==="place"&&party&&points[0]&&<Placement data={data} party={party} point={points[0]} scope={scope} refresh={refresh}
       done={()=>{mark([]);tool("walk");}}/>}
     <div className="tt-zoom">
@@ -128,11 +151,14 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
     <button className="st-button" aria-pressed={mode==="measure"} onClick={()=>{mark([]);tool(mode==="measure"?"walk":"measure");}}>Measure</button>
     {party&&<button className="st-button" aria-pressed={mode==="place"} disabled={data.play.paused}
       onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}
+    {party&&<button className="st-button" aria-pressed={mode==="add"} disabled={data.play.paused}
+      onClick={()=>{open("");tool(mode==="add"?"walk":"add");}}>Quick Add</button>}
+    {(party||scope.player)&&<button className="st-button" onClick={()=>open("list")}>{interactionLabel(activity)}</button>}
     {scope.player&&mode==="walk"&&data.doors.map(d=><button className="st-button is-primary" key={d.id}
       disabled={travel.busy||!travel.available} onClick={()=>void travel.go(center,d)}>Enter · {d.label}</button>)}
     {travel.busy&&<button className="st-button" onClick={travel.cancel}>Stop</button>}
     <small role="status">{mode==="measure"?(points.length?ruler(points,target,data):"Choose two known cell centers for distance, area and range."):
-      mode==="place"?"Choose a destination cell.":data.play.paused?"Paused · chat and tools remain available.":
+      mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":data.play.paused?"Paused · chat and tools remain available.":
       travel.busy?"Moving…":travel.message||(scope.player?data.aligned?"Click a visible cell or focus the map and use WASD / arrows.":"Ask your G.O.D. for placement on this grid.":"Inspect with the pointer or focus on a Character.")}</small>
   </div></>;
 }
@@ -179,6 +205,7 @@ function useBoard(path:string,refresh:number){
   return !path?null:result?.path===path?result.value:undefined;
 }
 export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[];party?:Member[];back:()=>void}){
+  const [panel,open]=useState("");
   const [look,change]=useState(""),[map,choose]=useState("");
   const [epoch,refresh]=useState(0);
   const preview=look.startsWith("p");
@@ -202,6 +229,10 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
     </nav>
     {data?.kind==="map"?<Field key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
       <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":"Map unavailable"}</h2>
+      {data?.kind==="mapless"&&data.activity&&!preview&&<>
+        <button className="st-button" onClick={()=>open("list")}>Scene interactions · {interactionLabel(data.activity)}</button>
+        <InteractionPanel scope={scope} activity={data.activity} party={party} refresh={again} disabled={false} selected={panel} select={open}/>
+      </>}
       {maps&&data?.kind==="mapless"&&<Task scope={scope} submit="Open selected map" disabled={!selected} after={again}
         action={{kind:"atlas",operation:{op:"bind",map,pin:selected?.pin,expected:0}}}>
         <MapSelection maps={maps} value={map} onChange={choose}/>

@@ -8,7 +8,7 @@ import {ordinaryExportObject,ordinaryMapGeography} from "@/features/worlds/pixel
 import type {Source} from "./source";
 import {coordinates,index,type Point} from "./model";
 
-export function visual(source:Source,known:Set<number>,current:Set<number>,scope:string,query:URLSearchParams){
+export function visual(source:Source,known:Set<number>,current:Set<number>,scope:string,query:URLSearchParams,concealed=new Set<number>()){
   const doc=ordinaryMapGeography(source.document,source.hidden,true);
   const {width,height}=doc;
   const layers=doc.layers.filter(l=>l.visible&&l.opacity>0);
@@ -36,7 +36,7 @@ export function visual(source:Source,known:Set<number>,current:Set<number>,scope
     const b=structureBounds(o);
     let authorized=true;
     for(let y=Math.floor(b.y0);authorized&&y<Math.ceil(b.y1);y++)for(let x=Math.floor(b.x0);x<Math.ceil(b.x1);x++){
-      if(x<0||x>=width||y<0||y>=height||!known.has(index({x,y},width))){authorized=false;break;}
+      if(x<0||x>=width||y<0||y>=height||!known.has(index({x,y},width))||concealed.has(index({x,y},width))){authorized=false;break;}
     }
     if(authorized){
       const {id,layer,tile,x,y,width:w,height:h,turn,mirrorX,mirrorY,anchorX,anchorY}=o;
@@ -44,7 +44,7 @@ export function visual(source:Source,known:Set<number>,current:Set<number>,scope
     }
   }
   const mask=[...known].sort((a,b)=>a-b);
-  const digest=createHash("sha256").update(JSON.stringify([scope,source.model.revision,mask])).digest("hex");
+  const digest=createHash("sha256").update(JSON.stringify([scope,source.model.revision,mask,objects.map(o=>o.id)])).digest("hex");
   const media=(key:string)=>{
     const p=new URLSearchParams(query);p.set("proof",digest);p.set("resource",key);
     return "/api/tabletop/atlas?"+p.toString();

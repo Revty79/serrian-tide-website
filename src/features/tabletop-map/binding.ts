@@ -8,6 +8,9 @@ import {readPublished} from "./source";
 import {terrain,type Terrain} from "./terrain";
 import {entrances} from "./source";
 import {clearStep,facing,stepVector} from "./travel";
+import {interactions,access,logEvent} from "@/features/tabletop-interaction/records";
+import {doors} from "@/features/tabletop-interaction/access";
+import {canSee,needsReview,type Scene} from "@/features/tabletop-interaction/model";
 import {changePublication} from "./publication";
 
 export async function combatLocked(tx:Tx,session:number){
@@ -50,11 +53,11 @@ function add(area:Terrain,data:Room,pin:Pin,m:Member,at?:Point){
   }
   ensure(false,"No free entrance cell. Choose another location or continue without a map.");
 }
-export async function selected(tx:Tx,c:Context,choice:Selection){
+export async function selected(tx:Tx,c:Context,choice:Selection,runtime?:Scene){
   const pin=await loadPin(tx,c.campaign,choice.map);
   ensure(pin?.data.active&&pin.revision===choice.pin,"The approved map changed. Review the current publication.");
   const source=await readPublished(tx,c.campaign,pin.data);
-  return {pin,source,area:terrain(source,pin.data)};
+  return {pin,source,area:terrain(source,pin.data,runtime&&doors(runtime,choice.map,source.document.width))};
 }
 export async function bind(tx:Tx,c:Context,choice:Selection){
   ensure(await mapsReady(tx),mapUpdate);
@@ -68,7 +71,7 @@ export function aligned(doc:{grid?:{shape:string;spacing:number;x:number;y:numbe
   const grid=doc.grid;
   return !grid||grid.shape==="square"&&grid.spacing===1&&Number.isInteger(grid.x)&&Number.isInteger(grid.y);
 }
-async function freeToGo(tx:Tx,c:Context,id:number){
+export async function freeToGo(tx:Tx,c:Context,id:number){
   const pending=await rows(tx,sql`select 1 from campaign_session_scene_shop_visit_member
       where session_id=${c.session} and scene_id=${c.scene} and character_id=${id} and status='active'
     union all select 1 from campaign_session_called_check_request
@@ -80,7 +83,9 @@ async function freeToGo(tx:Tx,c:Context,id:number){
       and not exists(select 1 from tabletop_live_decision r where r.session_id=d.session_id and r.kind='review' and r.subject=d.subject) limit 1`);
   ensure(!pending.length,"Finish open checks, confirmations or shop visits before moving.");
 }
-export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
+// Only the interaction service passes a reviewed gate. It is never a field
+// of a player command, including when the request was manually approved.
+export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:string){
   if(op.op!=="bind")ensure(await mapsReady(tx),mapUpdate);
   if(op.op==="approve"||op.op==="withdraw")return changePublication(tx,c,op);
   await playable(tx,c);
@@ -89,7 +94,8 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
   }
   const saved=await room(tx,c);ensure(saved);
   const {revision,data}=saved;
-  const {pin,area,source}=await selected(tx,c,op);
+  const {data:runtime}=await interactions(tx,c);
+  const {pin,area,source}=await selected(tx,c,op,runtime);
   const member=(await roster(tx,c,c.scene)).find(m=>!m.npc&&m.id===(op.op==="place"?op.character:c.player));
   ensure(member);
   await freeToGo(tx,c,member.id);
@@ -105,6 +111,14 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
       "Your position changed. Check the map before moving.");
     ensure(area.cell(here).clear&&unoccupied(data,op.map,here,member.id));
     const wrap=!!source.document.wrapEastWest;
+    const cross=async (edge:Pin["data"]["edges"][number],targetPin:number)=>{
+      ensure((await entrances(tx,pin.data.world,op.map)).some(e=>e.id===edge.id&&e.revision===edge.revision),
+        "That entrance changed. Ask your G.O.D. to review it.");
+      const target=await selected(tx,c,{map:edge.destination,pin:targetPin},runtime);
+      ensure(target.pin.data.world===pin.data.world);
+      add(target.area,data,target.pin,member,edge.to);
+      await logEvent(tx,c,"Changed location",pin.data.label+" → "+target.pin.data.label);
+    };
     if(op.op==="move"){
       ensure(aligned(source.document),"Ask your G.O.D. for placement on this grid.");
       const free=(p:Point)=>area.cell(p).clear&&unoccupied(data,op.map,p,member.id);
@@ -113,13 +127,19 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation){
       here.facing=facing(stepVector(here,op.to,area.width,wrap));
       here.x=op.to.x;here.y=op.to.y;here.step++;
       remember(here,area);
+      const automatic=runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&
+        !t.locked&&canSee(t,member)&&same(t.where,here));
+      if(automatic&&!needsReview(automatic,(await access(tx,c)).mode)){
+        const edge=pin.data.edges.find(e=>e.id===automatic.edge&&same(e.from,here));
+        const destination=edge&&await loadPin(tx,c.campaign,edge.destination);
+        if(edge&&destination?.data.active)await cross(edge,destination.revision);
+      }
     }else{
       const edge=pin.data.edges.find(e=>e.id===op.edge&&same(e.from,here));
-      ensure(edge&&(await entrances(tx,pin.data.world,op.map)).some(e=>e.id===edge.id&&e.revision===edge.revision),
-        "That entrance changed. Ask your G.O.D. to review it.");
-      const target=await selected(tx,c,{map:edge.destination,pin:op.targetPin});
-      ensure(target.pin.data.world===pin.data.world);
-      add(target.area,data,target.pin,member,edge.to);
+      const gate=runtime.targets.find(t=>t.where?.map===op.map&&t.edge===op.edge);
+      ensure(edge&&(gate?gate.id===reviewedGate&&gate.where?.pin===op.pin&&!gate.locked&&canSee(gate,member):
+        reviewedGate===edge.id||(await access(tx,c)).mode==="automatic"));
+      await cross(edge,op.targetPin);
     }
   }
   await store(tx,c,"scene",revision,data);

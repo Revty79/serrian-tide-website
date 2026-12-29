@@ -1,3 +1,4 @@
+import {interaction} from "@/features/tabletop-interaction/model";
 import {mapOperation,selection} from "@/features/tabletop-map/model";
 import { z } from "zod";
 
@@ -12,6 +13,7 @@ const confirmed = z.literal("yes");
 const amount = integer(0).default(0);
 export const categories = ["Important story development","Experience award pending","Outstanding consequence","Player achievement","Future adventure hook","Campaign canon","Custom","Private note"] as const;
 export const command = z.discriminatedUnion("kind",[
+  z.object({kind:z.literal("interact"),operation:interaction}),
   z.object({kind:z.literal("atlas"),operation:mapOperation}),
   z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount}),
   z.object({kind:z.literal("physical"),character:id.optional(),mode:z.enum(["allow","confirm","website","inherit"]),revision:amount}),

@@ -1,5 +1,9 @@
 import "server-only";
 import {sql} from "drizzle-orm";
+import {interactions,access} from "@/features/tabletop-interaction/records";
+import {activity,type Activity} from "@/features/tabletop-interaction/projection";
+import {canSee,cells} from "@/features/tabletop-interaction/model";
+import {doors as runtimeDoors,defaultEntrance} from "@/features/tabletop-interaction/access";
 import {renderPose} from "./costume";
 import {db} from "@/db";
 import {and,eq,gt} from "drizzle-orm";
@@ -21,9 +25,9 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   ensure(!scope.player||(!preview&&!focus));
   const c=await authorize(tx,{user,...scope},scope.player?"player":"owner");
   ensure(c.status==="active"&&c.sceneStatus==="active");
-  if(!await mapsReady(tx))return {kind:"mapless" as const};
+  if(!await mapsReady(tx))return {kind:"mapless" as const,activity:undefined as Activity|undefined};
   const state=await room(tx,c);
-  if(!state)return {kind:"mapless" as const};
+  const {data:runtime}=await interactions(tx,c);
   const party=(await roster(tx,c,scope.scene)).filter(p=>!p.npc);
   const viewer=scope.player??preview;
   const id=viewer??focus;
@@ -31,6 +35,8 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   ensure(!id||member);
   // Preview is computed under the selected Character's actual authorization.
   if(preview&&member)await authorize(tx,{...scope,user:member.owner,player:preview},"player");
+  const who=viewer&&member?{id:viewer,owner:member.owner}:undefined;
+  if(!state)return {kind:"mapless" as const,activity:await activity(tx,c,runtime,who)};
   const positions=state.data.locations;
   const pos=id?positions[id]:undefined;
   ensure(!pos||member?.owner===pos.owner);
@@ -39,7 +45,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const source=await readPublished(tx,c.campaign,pin.data,image?.resource);
   const selection={map,pin:pin.revision};
   if(viewer&&!pos)return {kind:"waiting" as const,selection};
-  const area=terrain(source,pin.data);
+  const area=terrain(source,pin.data,runtimeDoors(runtime,map,source.document.width));
   const center=pos?{x:pos.x,y:pos.y}:pin.data.entry;
   ensure(area.cell(center).clear);
   const current=viewer?area.visible(center):boundedArea(center,area.width,area.height);
@@ -48,7 +54,10 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const query=new URLSearchParams();
   for(const [k,v] of Object.entries(input))if(v!==undefined)query.set(k,String(v));
   const scopeKey=JSON.stringify([user,login,query.toString(),map,pin.revision]);
-  const result=visual(source,known,current,scopeKey,query);
+  const concealed=new Set<number>();
+  if(who)for(const t of runtime.targets)if(t.where?.map===map&&!canSee(t,who))
+    for(const p of cells(t))concealed.add(index(p,area.width));
+  const result=visual(source,known,current,scopeKey,query,concealed);
   if(image)ensure(result.digest===image.proof);
   if(image&&!image.resource.startsWith("pose-")){
     const bytes=await safeImage(source,result,image.resource,image.edge);
@@ -72,14 +81,17 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   }
   const doors:{id:string;label:string;targetPin:number}[]=[];
   if(pos&&viewer){
+    const control=await access(tx,c);
     const links=await entrances(tx,pin.data.world,map);
     for(const e of pin.data.edges){
+      if(runtime.targets.some(t=>t.where?.map===map&&t.edge===e.id))continue;
       if(same(e.from,pos)&&links.some(d=>d.id===e.id&&d.revision===e.revision)){
         const target=await loadPin(tx,c.campaign,e.destination);
         if(target?.data.active&&target.data.world===pin.data.world){
           try{
             await readPublished(tx,c.campaign,target.data);
-            doors.push({id:e.id,label:e.label,targetPin:target.revision});
+            if(control.mode==="review")runtime.targets.push(defaultEntrance(pin,e));
+            else doors.push({id:e.id,label:e.label,targetPin:target.revision});
           }catch{ /* No destination information when a required right or file is missing. */ }
         }
       }
@@ -89,7 +101,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
   return {kind:"map" as const,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
-    terrain:result.publicView,tokens,doors};
+    terrain:result.publicView,tokens,doors,activity:await activity(tx,c,runtime,who,{pin,area,current,pos})};
 }
 export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"|"pose"}>;
 

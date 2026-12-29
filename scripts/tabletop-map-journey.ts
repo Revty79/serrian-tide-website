@@ -258,6 +258,10 @@ export async function mapJourney(h:Harness,t:Table){
     complete("Visible imported frame, zeroed hidden frame, media isolation, private history, window, metadata and file denial");
     assert.deepEqual(await original(),before);
     complete("G.O.D. approval, active Scene binding, two Characters, private fog, source equality, preview and unauthorized requests");
+    if(h.stage==="DOOR"){
+      await (await import("./tabletop-living-journey")).doors(h,t,{god,player,peer,api,mine,shot});
+      return;
+    }
     const {assetObjectPath,assetStorageRoot}=await import("../src/features/worlds/atlas-asset-storage");
     const digest=(await pool.query("select o->>'sha256' hash from atlas_asset_version, jsonb_array_elements(objects) o where asset_id=$1 and o->>'type'='pixel'",[asset])).rows[0].hash;
     const file=assetObjectPath(assetStorageRoot(),digest);

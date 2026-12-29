@@ -47,7 +47,7 @@ async function inspect(tx:Tx,c:Context,settings:Settings,prior?:Pin){
     const {document:before}=await readPublished(tx,c.campaign,old);
     const next=source.document;
     const rooms=await rows<{details:Room}>(tx,sql`select m.details from tabletop_map_state m join campaign_session s on s.id=m.session_id
-      where m.campaign_id=${c.campaign} and s.status<>'completed'`);
+      where m.campaign_id=${c.campaign} and s.status<>'completed' and m.subject ~ '^scene:[0-9]+$'`);
     const active=rooms.filter(r=>r.details.entry===settings.map||Object.values(r.details.locations).some(a=>a.map===settings.map||a.seen[settings.map]));
     if(active.length){
       const geometry=(d:typeof next)=>JSON.stringify([d.width,d.height,d.wrapEastWest,d.family,d.calibration,d.grid?.shape,d.grid?.spacing,d.grid?.x,d.grid?.y,d.level,d.parent]);
