@@ -52,6 +52,8 @@ export const CAMPAIGN_GRAPH_DELETE_STEPS = [
   { tableName: "firearm_magazine_attachment", scope: "campaign" },
   { tableName: "magazine_inventory_operation", scope: "character" },
   { tableName: "campaign_allowed_derived_ability", scope: "campaign" },
+  { tableName: "campaign_creature", scope: "campaign" },
+  { tableName: "campaign_creature_selection", scope: "campaign" },
   { tableName: "campaign_race", scope: "campaign" },
   { tableName: "campaign_allowed_race", scope: "campaign" },
   { tableName: "campaign_allowed_system", scope: "campaign" },

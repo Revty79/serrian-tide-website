@@ -255,6 +255,20 @@ async function countSerializedFrameworkSkillReferences(
   )).length;
 }
 
+// Until the reviewed Creature migration runs, neither relation exists.
+// A partial installation must still stop the preview and deletion.
+async function hasCreatureChoices(tx: LifecycleTransaction) {
+  const [tables] = (await tx.execute<{ header: boolean; entries: boolean }>(sql`select
+    to_regclass('public.campaign_creature_selection') is not null as header,
+    to_regclass('public.campaign_creature') is not null as entries`)).rows;
+  if (tables.header !== tables.entries) throw new Error("Campaign Creature migration is incomplete.");
+  return tables.header;
+}
+
+async function creatureChoiceCount(tx: LifecycleTransaction, query: SQL<CountRow>) {
+  return await hasCreatureChoices(tx) ? Number((await tx.execute<CountRow>(query)).rows[0].value) : 0;
+}
+
 function campaignDependencySpecs(campaignId: number): DependencySpec[] {
   return [
     { label: "Character sprite appearance history and artwork references", blocking: false, loadCount: async tx => {
@@ -302,6 +316,8 @@ function campaignDependencySpecs(campaignId: number): DependencySpec[] {
     { label: "Character profiles and attributes", blocking: false, query: sql<CountRow>`select ((select count(*) from campaign_character_profile p inner join campaign_character c on c.id = p.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_attribute a inner join campaign_character c on c.id = a.character_id where c.campaign_id = ${campaignId}))::int as value` },
     { label: "Character Skills, spells, and weapon overrides", blocking: false, query: sql<CountRow>`select ((select count(*) from campaign_character_skill_allocation s inner join campaign_character c on c.id = s.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_spell_document d inner join campaign_character c on c.id = d.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_weapon_override where campaign_id = ${campaignId}))::int as value` },
     { label: "Character active state", blocking: false, query: sql<CountRow>`select ((select count(*) from campaign_character_active_health h inner join campaign_character c on c.id = h.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_active_mana m inner join campaign_character c on c.id = m.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_active_condition x inner join campaign_character c on c.id = x.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_active_modifier x inner join campaign_character c on c.id = x.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_active_health_pool x inner join campaign_character c on c.id = x.character_id where c.campaign_id = ${campaignId}) + (select count(*) from campaign_character_injury x inner join campaign_character c on c.id = x.character_id where c.campaign_id = ${campaignId}))::int as value` },
+    { label: "Creature availability settings", blocking: false, loadCount: tx => creatureChoiceCount(tx, sql<CountRow>`select count(*)::int as value from campaign_creature_selection where campaign_id = ${campaignId}`) },
+    { label: "Campaign Creature selections", blocking: false, loadCount: tx => creatureChoiceCount(tx, sql<CountRow>`select count(*)::int as value from campaign_creature where campaign_id = ${campaignId}`) },
     { label: "Creature NPC snapshot profiles", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_creature_npc_profile p inner join campaign_character c on c.id = p.character_id where c.campaign_id = ${campaignId}` },
     { label: "Campaign currencies", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_derived_currency where campaign_id = ${campaignId}` },
     { label: "Character currency holdings", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_character_currency_holding h inner join campaign_character c on c.id = h.character_id where c.campaign_id = ${campaignId}` },
@@ -413,6 +429,7 @@ function creatureDependencySpecs(id: number): DependencySpec[] {
     { label: "Incoming Evolution paths", blocking: true, query: sql<CountRow>`select count(*)::int as value from creature_evolution_paths where destination_creature_id = ${id}` },
     { label: "Derived child Creatures", blocking: true, query: sql<CountRow>`select count(*)::int as value from creatures where parent_creature_id = ${id}` },
     { label: "Creature grant listings and commerce history", blocking: true, query: sql<CountRow>`select ((select count(*) from item_creature_grant where creature_id = ${id}) + (select count(*) from shop_transaction_creature where creature_id = ${id}) + (select count(*) from shop_transaction_request_line where granted_creature_id = ${id}))::int as value` },
+    { label: "Campaign Creature selections", blocking: true, loadCount: tx => creatureChoiceCount(tx, sql<CountRow>`select count(*)::int as value from campaign_creature where creature_id = ${id}`) },
     { label: "Creature NPC snapshot profiles", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_creature_npc_profile where creature_id = ${id}` },
     { label: "Temporary encounter Creature participants", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_session_encounter_participant where creature_id = ${id}` },
     { label: "Item properties linked to this Creature", blocking: true, query: sql<CountRow>`select count(*)::int as value from item_properties p inner join creatures c on c.canonical_id = p.related_creature_canonical_id where c.id = ${id}` },
@@ -808,7 +825,9 @@ async function deleteCampaignGraph(
   }
 
   const [sprites] = (await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_appearance_target') is not null available`)).rows;
+  const choices = await hasCreatureChoices(tx);
   for (const step of CAMPAIGN_GRAPH_DELETE_STEPS) {
+    if (!choices && (step.tableName === "campaign_creature" || step.tableName === "campaign_creature_selection")) continue;
     if (!sprites.available && (step.tableName === "sprite_appearance_target" || step.scope === "character-appearance")) continue;
     await tx.execute(sql`
       delete from ${sql.identifier(step.tableName)}

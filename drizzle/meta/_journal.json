@@ -1366,6 +1366,13 @@
       "when": 1798562119712,
       "tag": "0194_tabletop_map_state",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1798570156767,
+      "tag": "0195_campaign_creatures",
+      "breakpoints": true
     }
   ]
 }

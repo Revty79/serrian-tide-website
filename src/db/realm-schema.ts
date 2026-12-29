@@ -39,6 +39,22 @@ export const CHARACTER_ATTRIBUTE_KEYS = [
 
 export type CharacterAttributeKey = (typeof CHARACTER_ATTRIBUTE_KEYS)[number];
 
+// An explicit header keeps an empty selection distinct from a Campaign that
+// has never been configured. Revisions serialize edits across open tabs.
+export const campaignCreatureSelection = pgTable("campaign_creature_selection", {
+  campaignId: integer("campaign_id").primaryKey().references(() => campaign.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(1),
+}, table => [check("campaign_creature_selection_revision", sql`${table.revision} > 0`)]);
+
+export const campaignCreature = pgTable("campaign_creature", {
+  campaignId: integer("campaign_id").notNull(),
+  creatureId: integer("creature_id").notNull().references(() => creature.id, { onDelete: "restrict" }),
+}, table => [
+  primaryKey({ columns: [table.campaignId, table.creatureId] }),
+  foreignKey({ name: "campaign_creature_selection_fk", columns: [table.campaignId], foreignColumns: [campaignCreatureSelection.campaignId] }).onDelete("cascade"),
+  index("campaign_creature_definition_idx").on(table.creatureId, table.campaignId),
+]);
+
 export const campaignRace = pgTable(
   "campaign_race",
   {
