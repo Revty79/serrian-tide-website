@@ -28,7 +28,7 @@ import {
   recordGodWeaponGovernanceRollInTransaction,
   type GodWeaponGovernanceRollRequest,
 } from "@/features/items/weapon-governance-management-service";
-import { publishTabletopInvalidationInTransaction } from "@/features/tabletop-operations/tabletop-live-events";
+import { publishTabletopInvalidationInTransaction, rollAudience } from "@/features/tabletop-operations/tabletop-live-events";
 import { requireGod } from "@/lib/server-access";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -96,7 +96,7 @@ export async function recordGodRoll(input: RollRecordRequest): Promise<RollLedge
       sessionId: input.sessionId,
       sceneId: recorded.sceneId,
       encounterId: recorded.encounterId,
-      characterIds: [recorded.rollerCharacterId, recorded.targetCharacterId].filter((id): id is number => id !== null),
+      ...rollAudience(recorded),
       category: "roll",
     });
     return recorded;
@@ -119,7 +119,7 @@ export async function recordGodWeaponGovernanceRoll(
       sessionId: input.sessionId,
       sceneId: created.sceneId,
       encounterId: created.encounterId,
-      characterIds: [created.rollerCharacterId, created.targetCharacterId].filter((id): id is number => id !== null),
+      ...rollAudience(created),
       category: "roll",
     });
     return created;
@@ -143,7 +143,7 @@ export async function voidGodRoll(
       sessionId,
       sceneId: voided.sceneId,
       encounterId: voided.encounterId,
-      characterIds: [voided.rollerCharacterId, voided.targetCharacterId].filter((id): id is number => id !== null),
+      ...rollAudience(voided),
       category: "roll",
     });
     return voided;
@@ -167,7 +167,7 @@ async function publishRollAmendment(
       sessionId,
       sceneId: amended.sceneId,
       encounterId: amended.encounterId,
-      characterIds: [amended.rollerCharacterId, amended.targetCharacterId].filter((id): id is number => id !== null),
+      ...rollAudience(amended),
       category: "roll",
     });
     return amended;

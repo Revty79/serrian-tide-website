@@ -1,3 +1,4 @@
+import { Companion } from "@/features/convergence/workspace/companion";
 import { convergenceFoundation } from "@/features/convergence/foundation-service";
 import { readPlayerEncounterHistory } from "@/features/convergence/encounter-history-service";
 import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
@@ -29,7 +30,7 @@ import { PlayerTabletopWorkspace } from "@/app/realms/tabletop/player-tabletop-w
 import styles from "@/app/realms/tabletop/player-tabletop.module.css";
 
 export const metadata = { title: "Play | Convergence" };
-export default async function PlayPage({ searchParams }: { searchParams: Promise<FoundationQuery & { combat?: string | string[] }> }) {
+export default async function PlayPage({ searchParams }: { searchParams: Promise<FoundationQuery & { combat?: string | string[]; companion?: string }> }) {
   const query = await searchParams;
   const foundation = await convergenceFoundation("player", query);
   if (!foundation.eligible || !foundation.selectedCampaign || !foundation.selectedCharacter) return <FoundationPage mode="player" query={query}/>;
@@ -92,5 +93,10 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     derivedAbilityUses: runtime.derivedAbilityUses,
   };
 
-  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace key={characterId} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
+  if (query.companion === "ledger") return <Companion campaign={view.identity.campaignId}
+    title={view.identity.characterName} character={characterId} rolls={view.rolls}/>;
+  const skills = aggregate.skillAllocations.filter(skill=>skill.points>0).map(skill=>({
+    id:skill.id, name:skill.skillName, points:skill.points,
+  }));
+  return <ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace key={characterId} account={access.user.id} skills={skills} campaigns={foundation.campaigns.map(({id,name})=>({id,name}))} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider>;
 }

@@ -92,7 +92,7 @@ test("general Rolls use the ledger as free, nonmechanical records", () => {
 
 test("browser-supplied results are sent only for entered physical Rolls", () => {
   assert.match(service, /input\.method === "entered" \? input\.enteredTotal \?\? null : null/);
-  assert.match(clientActions, /method === "entered" \? Number\(enteredTotal\) : null/);
+  assert.match(clientActions, /method === "entered" \? parsePhysicalPercentileInput\(enteredTotal\) : null/);
 });
 
 test("history is visibility-filtered through the existing Roll ledger and bounded", () => {
@@ -163,8 +163,9 @@ test("responsive CSS prevents page overflow and preserves accessible controls", 
 });
 
 test("the Player Tabletop uses the shared Realms glass and site-wide branded visual language", () => {
-  assert.match(workspace, /className=\{styles\.brandMark\}/);
-  assert.match(workspace, /aria-label="Player tabletop navigation"/);
+  assert.match(workspace, /<PlayTable role="player"/);
+  assert.match(readFileSync("src/features/convergence/workspace/frame.tsx","utf8"), /font-evanescent st-brand ct-mark/);
+  assert.match(readFileSync("src/features/convergence/workspace/play-table.tsx","utf8"), /<nav className="ct-bar ct-glass" aria-label="Table tools"/);
   assert.match(css, /font-family: "Evanescent"/);
   assert.match(css, /backdrop-filter: blur\(16px\)/);
   assert.match(css, /--tabletop-gold: var\(--st-secondary\)/);

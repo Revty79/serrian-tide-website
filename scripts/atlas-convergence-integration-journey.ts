@@ -19,19 +19,29 @@ export async function activeIntegrationJourney(h:RestorationHarness,c:{god:Page;
     await god.goto(`${base}/convergence/god/run-active?campaign=${f.campaignId}&session=${sessionId}&scene=${sceneIds[1]}&workspace=scenes`);
     await transition(god,"Start Scene");
     assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_scene WHERE session_id=$1 AND status='active'",[sessionId])).rows[0].n),2);
+    const membership=async()=> (await pool.query("SELECT scene_id,character_id FROM campaign_session_scene_member WHERE scene_id=ANY($1::integer[]) ORDER BY scene_id,character_id",[sceneIds])).rows;
+    const beforeFocus=await membership();
+    for(const [index,title] of [[0,"Market arrival"],[1,"NPC conversation"]] as const) {
+      await god.getByRole("combobox",{name:/^Scene focus/}).selectOption(String(sceneIds[index]));
+      await god.waitForURL(url=>url.searchParams.get("scene")===String(sceneIds[index]));
+      await god.locator(".ct-story").getByRole("heading",{name:title,exact:true}).waitFor();
+      assert.deepEqual(await membership(),beforeFocus);
+    }
+    await god.goto(`${base}/convergence/god/run-active?campaign=${f.campaignId}&session=${sessionId}&scene=${sceneIds[1]}&workspace=scenes`);
+    h.complete("switching G.O.D. focus through the selector preserves both independent Scene rosters");
     const peerPlay=`${base}/convergence/play?campaign=${f.campaignId}&character=${h.peerCharacterId}&tab=table`;
-    await peer.goto(peerPlay);await peer.getByRole("heading",{name:"NPC conversation",exact:true}).waitFor();
+    await peer.goto(peerPlay);await peer.locator('[data-tool="table"]').getByRole("heading",{name:"NPC conversation",exact:true}).waitFor();
     assert.doesNotMatch(await peer.content(),/Restoration private perception|UNREVEALED SECRET RESTORATION CHECK|Private preparation witness|Unrevealed Scene witness/);
     await god.locator(".tabletop-scene-member").filter({hasText:"Second Voyager"}).getByRole("button",{name:"Remove",exact:true}).click();
     await god.getByText("Second Voyager was removed from this Scene.",{exact:true}).waitFor();
     await god.goto(`${active}&workspace=scenes`);
     await god.locator(".tabletop-scene-available article").filter({hasText:"Second Voyager"}).getByRole("button",{name:"Add to Scene",exact:true}).click();
-    await peer.getByRole("heading",{name:"Market arrival",exact:true}).waitFor({timeout:30000});
+    await peer.locator('[data-tool="table"]').getByRole("heading",{name:"Market arrival",exact:true}).waitFor({timeout:30000});
     assert.equal(Number((await pool.query("SELECT count(*) n FROM campaign_session_scene_member WHERE character_id=$1 AND scene_id=$2",[h.peerCharacterId,sceneIds[0]])).rows[0].n),1);
     h.complete("two simultaneous mapless Scenes, exact second Player identity, private/secret isolation and live nonspatial participation transfer");
 
     await pool.query("UPDATE shop_offering SET buying_price_override_credits=2 WHERE shop_id=$1 AND item_id=$2",[shopId,itemId]);
-    await god.goto(`${active}&workspace=scenes`);
+    await god.goto(`${active}&workspace=shops`);
     await god.locator(".tabletop-shop-visit-list article").filter({hasText:"Restoration Market"}).getByRole("button",{name:"View Visit",exact:true}).click();
     await player.goto(`${play}&tab=shop`);await player.getByRole("button",{name:"Sell",exact:true}).click();
     const sale=player.getByRole("dialog").filter({hasText:"Offer owned Items"});
@@ -86,13 +96,19 @@ export async function integrationJourney(h:RestorationHarness, resumeWorlds = fa
   await history.getByText("HIDDEN HISTORICAL COMBAT RESULT",{exact:true}).waitFor();
   assert.equal(await history.getByRole("button",{name:/Correct Interpretation|Add Ruling|Void Roll/}).count(),0);
   await player.goto(`${base}/convergence/play?campaign=${f.campaignId}&character=${f.heroId}&tab=history`);
-  await player.getByText(/Synthetic retained attack roll/).waitFor();assert.doesNotMatch(await player.content(),/HIDDEN HISTORICAL COMBAT RESULT/);
+  await player.locator('[data-tool="history"]').getByText(/Synthetic retained attack roll/).waitFor();assert.doesNotMatch(await player.content(),/HIDDEN HISTORICAL COMBAT RESULT/);
   // A real hydrated tab interaction, followed by browser history, retains exact identity.
-  const tableTab=player.getByRole("tab",{name:"Table",exact:true});
-  await player.waitForFunction(()=>{const element=document.getElementById("tabletop-tab-table");return element&&Object.keys(element).some(key=>key.startsWith("__reactProps$"));});
-  await tableTab.click();await player.locator('#tabletop-panel-table').waitFor({state:"visible"});
+  await player.getByRole("button",{name:"Tools",exact:true}).click();
+  await player.getByRole("group",{name:"All tools"}).getByRole("button",{name:"Table",exact:true}).click();
+  await player.locator('[data-tool="table"]').waitFor({state:"visible"});
   assert.equal(new URL(player.url()).searchParams.get("character"),String(f.heroId));
-  await player.goBack();await player.locator('#tabletop-panel-history').waitFor({state:"visible"});
+  await player.goBack();await player.locator('[data-tool="history"]').waitFor({state:"visible"});
+  await player.waitForFunction(()=>document.activeElement?.getAttribute("data-tool")==="history");
+  await player.goForward();
+  await player.waitForFunction(()=>document.activeElement?.getAttribute("data-tool")==="table");
+  await player.goBack();
+  await player.waitForFunction(()=>document.activeElement?.getAttribute("data-tool")==="history");
+  assert.equal(new URL(player.url()).searchParams.get("character"),String(f.heroId));
   await player.setViewportSize({width:390,height:844});assert.ok(await player.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await player.screenshot({path:path.join(out,"player-production-phone.png"),fullPage:true,caret:"initial"});
   h.complete("stored combat rolls/interpretations remain read-only, secret historical results stay server-filtered, and hydrated Player tabs/Back/mobile navigation preserve context");

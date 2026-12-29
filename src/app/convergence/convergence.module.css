@@ -14,3 +14,8 @@
 .form button { padding: .8rem 1.1rem; border: 1px solid var(--st-border); border-radius: .7rem; background: var(--st-primary-soft); color: var(--st-text); }
 .notice { border-left: 3px solid var(--st-secondary); padding-left: 1rem; }
 @media (max-width: 44rem) { .choices { grid-template-columns: minmax(0, 1fr); } .form button { width: 100%; } }
+
+.page { position:relative; overflow-wrap:anywhere; }
+.entries { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.2rem; margin:2rem 0; }
+.form, .form select { max-width:100%; }
+@media(max-width:36rem){ .page .section {padding:1rem} }

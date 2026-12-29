@@ -4,5 +4,5 @@ import { convergenceIdentity } from "@/features/convergence/foundation-service";
 
 export default async function ConvergenceLayout({ children }: { children: React.ReactNode }) {
   const { session, roles } = await convergenceIdentity().catch(() => redirect("/login"));
-  return <><AuthenticatedNavigation context="convergence" roles={roles} username={session.user.displayUsername || session.user.username || session.user.name} />{children}</>;
+  return <><div className="ct-website"><AuthenticatedNavigation context="convergence" roles={roles} username={session.user.displayUsername || session.user.username || session.user.name} /></div>{children}</>;
 }

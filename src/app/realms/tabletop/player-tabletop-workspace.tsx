@@ -1,6 +1,9 @@
 "use client";
 import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
+import { ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
+import { PlayTable, type Tool } from "@/features/convergence/workspace/play-table";
+import { Scratchpad } from "@/features/convergence/workspace/utilities";
 import Link from "next/link";
 
 import { PlayerCalledCheckPanel } from "@/app/realms/characters/[characterId]/player-called-check-panel";
@@ -20,7 +23,7 @@ import {
 } from "./player-tabletop-actions";
 import styles from "./player-tabletop.module.css";
 import { PlayerShopVisit } from "./player-shop-visit";
-import { PlayerTabletopPanel, PlayerTabletopTabs } from "./player-tabletop-tabs";
+import { PlayerAlerts } from "./player-tabletop-tabs";
 import { PlayerTabletopCampaign } from "./player-tabletop-campaign";
 import { PlayerTabletopEquipment } from "./player-tabletop-equipment";
 import type { CharacterEquipmentStateView } from "@/features/items/equipment-state";
@@ -61,7 +64,7 @@ function Section({
 }
 
 export function PlayerTabletopWorkspace({
-  specialAbilityMechanics,
+  account="", campaigns=[], skills=[], specialAbilityMechanics,
   combatEncounters = [],
   combatUnavailable = false,
   characters,
@@ -72,6 +75,7 @@ export function PlayerTabletopWorkspace({
   sourceUses,
   closeoutAwards,
 }: {
+  account?:string; campaigns?:{id:number; name:string}[]; skills?:{id:number; name:string; points:number}[];
   specialAbilityMechanics?: CharacterSpecialAbilityView;
   characters: readonly PlayerTabletopCharacterOption[];
   combatEncounters?: readonly PlayerTabletopEncounter[];
@@ -103,49 +107,18 @@ export function PlayerTabletopWorkspace({
       at: entry.endedAt!,
     })),
   ].sort((left, right) => right.at.localeCompare(left.at)).slice(0, 30);
-
-  return <main className={styles.page}>
-    <div className={styles.shell}>
-      <TabletopLiveRefresh mode="player" characterId={view.identity.characterId} scope="console" />
-      <header className={styles.hero}>
-        <Link className={styles.brandMark} href="/realms" aria-label="Return to the Realms">
-          <span>SERRIAN</span>
-          <span>TIDE</span>
-        </Link>
-        <div className={styles.heroBody}>
-          <div className={styles.heroTopline}>
-            <div>
-              <p className={styles.eyebrow}>CONVERGENCE / PLAYER</p>
-              <h1>{view.identity.characterName}</h1>
-              <p>{view.identity.campaignName} · {view.identity.playerUsername}</p>
-            </div>
-            <nav className={styles.heroNav} aria-label="Player tabletop navigation">
-              {shopVisit ? <Link href={`${playerPath}?campaign=${view.identity.campaignId}&character=${view.identity.characterId}&tab=shop`}>In {shopVisit.shop.name}</Link> : null}
-              <Link href={`/convergence/communication?campaign=${view.identity.campaignId}`}>Campaign Communication</Link>
-              <Link href="/convergence">Convergence</Link>
-              <Link href="/realms">Realms</Link>
-              <Link href={`/realms/characters/${view.identity.characterId}`}>Character Sheet</Link>
-            </nav>
-          </div>
-          <form action={playerPath} method="get" className={styles.characterSelect}>
-            <input type="hidden" name="campaign" value={view.identity.campaignId}/><label htmlFor="tabletop-character">Campaign Character</label>
-            <select id="tabletop-character" name="character" defaultValue={view.identity.characterId}>
-              {characters.map((character) => <option key={character.characterId} value={character.characterId}>{character.characterName} — {character.campaignName}</option>)}
-            </select>
-            <button type="submit">Open</button>
-          </form>
-        </div>
-      </header>
-
-      <section className={styles.statusStrip} aria-label="Current Character and Session status">
-        <div><span>Health</span><strong>{view.health.total.remainingHp ?? "—"} / {view.health.total.maximumHp ?? "—"}</strong><small>{view.health.total.damage} damage · {view.health.unresolvedInjuryCount} unresolved injuries</small></div>
-        <div><span>Mana</span><strong>{view.mana.pools.length ? view.mana.pools.reduce((sum, pool) => sum + pool.currentMana, 0) : "—"}</strong><small>{view.mana.pools.length ? `${view.mana.pools.length} canonical pool${view.mana.pools.length === 1 ? "" : "s"}` : "No resolved Mana pools"}</small></div>
-        <div><span>Table state</span><strong>{view.presence.label}</strong><small>{view.presence.detail}</small></div>
-      </section>
-
-      {combatUnavailable ? <CombatComingSoon campaignId={view.identity.campaignId} characterId={view.identity.characterId} role="player"/> : null}
-      <PlayerTabletopTabs characterId={view.identity.characterId} alerts={alerts} hasShop={shopVisit !== null} sourceRequestCount={openUses.length} sourceRequests={openUses.length ? <SourceUseQueue requests={openUses} role="player" combatActive={!view.presence.noncombatSourceUseAllowed} /> : null}>
-      <PlayerTabletopPanel id="table">
+  const [selected,select] = usePanel("tab","");
+  const {campaignId, characterId, characterName} = view.identity;
+  const waiting = alerts.filter(item=>item.requiresInput).length;
+  const tools: Tool[] = [
+    {id:"alerts",label:"Alerts",count:alerts.length+openUses.length,body:
+      <PlayerAlerts {...{alerts,select,characterId}} hasShop={!!shopVisit} sourceRequestCount={openUses.length}
+        sourceRequests={openUses.length ? <SourceUseQueue requests={openUses} role="player" combatActive={!view.presence.noncombatSourceUseAllowed}/> : null}/>},
+    {id:"notes",label:"Notes",body:<Scratchpad/>},
+    {id:"skills",label:"Skills",body:<><h3>Assigned skills</h3><p>Saved allocations · see your sheet for applied modifiers.</p>
+      <ul className="ct-list">{skills.length ? skills.map(item=><li key={item.id}>{item.name}<b>{item.points} points</b></li>) : <li>No saved allocations.</li>}</ul>
+      <Link className="st-button" href={`/realms/characters/${characterId}`}>View Character Sheet</Link></>},
+    {id:"table",label:"Table",body:<>
 
       <Section id="tabletop-context" eyebrow="LIVE CONTEXT" title="At the table">
         <div className={styles.contextGrid}>
@@ -183,16 +156,14 @@ export function PlayerTabletopWorkspace({
           </article> : null}
         </div> : <p className={styles.emptyCopy}>No Scene locations have been revealed to players.</p>}
       </Section> : null}
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="rolls">
-      {view.calledChecks ? <PlayerCalledCheckPanel view={view.calledChecks} /> : null}
-      <Section id="tabletop-dice" eyebrow="ROLL TRAY" title="General Rolls">
+    </>},
+    {id:"rolls",label:"Dice tray",count:waiting,body:<>
+      <div className="ct-free"><Section id="tabletop-dice" eyebrow="ROLL TRAY" title="General Rolls">
         <PlayerTabletopDice characterId={view.identity.characterId} enabled={view.presence.liveActionsAllowed} />
-      </Section>
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="status">
+      </Section></div>
+      {view.calledChecks ? <PlayerCalledCheckPanel view={view.calledChecks} /> : null}
+    </>},
+    {id:"status",label:"Status",body:<>
         <Section id="tabletop-state" eyebrow="ACTIVE STATE" title="Health, Mana & effects">
           <div className={styles.resourceList}>
             {view.health.tracks.map((track) => <article key={track.key}><h3>{track.name}</h3><strong>{track.remainingHp ?? "—"} / {track.maximumHp ?? "—"} HP</strong><span>{track.damage} damage{track.overDamage ? ` · ${track.overDamage} over-damage` : ""}</span></article>)}
@@ -204,9 +175,8 @@ export function PlayerTabletopWorkspace({
           </div>
         </Section>
 
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="equipment">
+    </>},
+    {id:"equipment",label:"Equipment",body:<>
       <Section id="tabletop-items" eyebrow="OWNED SOURCES" title="Items & equipment">
         <PlayerTabletopEquipment initial={equipmentState} combatId={null} />
         {view.items.length ? <div className={styles.cardGrid}>{view.items.map((item) => <article className={styles.sourceCard} key={item.ownershipKey}>
@@ -218,9 +188,8 @@ export function PlayerTabletopWorkspace({
           {!item.legacyAggregateFirearm && item.runtimeProfile.useMode !== "none" ? <PlayerTabletopItemUse characterId={view.identity.characterId} item={item} sessionId={sourceSessionId} disabled={!view.presence.noncombatSourceUseAllowed} /> : null}
         </article>)}</div> : <p className={styles.emptyCopy}>No owned Items are recorded for this Character.</p>}
       </Section>
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="spells">
+    </>},
+    {id:"spells",label:"Spells",body:<>
       <Section id="tabletop-spells" eyebrow="KNOWN MAGIC" title="Spells">
         {view.spells.length ? <div className={styles.cardGrid}>{view.spells.map((spell) => <article className={styles.sourceCard} key={spell.key}>
           <header><div><span>{spell.sourceLabel} · {spell.tradition}</span><h3>{spell.name}</h3></div><strong>{spell.manaCost === null ? "Review" : `${spell.manaCost} Mana`}</strong></header>
@@ -233,9 +202,8 @@ export function PlayerTabletopWorkspace({
           {spell.available && spell.castSource && view.presence.noncombatSourceUseAllowed ? <PlayerTabletopSpellUse characterId={view.identity.characterId} source={spell.castSource} label={spell.name} requiresGodRuling={spell.requiresGodRuling} sessionId={sourceSessionId} /> : null}
         </article>)}</div> : <p className={styles.emptyCopy}>No known or personal Spells are recorded for this Character.</p>}
       </Section>
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="abilities">
+    </>},
+    {id:"abilities",label:"Abilities",body:<>
       {specialAbilityMechanics && <Section id="tabletop-special-abilities" eyebrow="SAVED CHARACTER REFERENCE" title="Special Abilities"><CharacterSpecialAbilityReference view={specialAbilityMechanics} /></Section>}
       <Section id="tabletop-abilities" eyebrow="DERIVED ABILITIES" title="Possessed abilities">
         {view.derivedAbilities.length ? <div className={styles.cardGrid}>{view.derivedAbilities.map((ability) => <article className={styles.sourceCard} key={ability.id}>
@@ -245,9 +213,8 @@ export function PlayerTabletopWorkspace({
           {ability.requiresGodRuling ? <p className={styles.ruling}>Manual mechanics require a G.O.D. ruling.</p> : null}
         </article>)}</div> : <p className={styles.emptyCopy}>No Derived Abilities are currently possessed.</p>}
       </Section>
-      </PlayerTabletopPanel>
-
-      <PlayerTabletopPanel id="history">
+    </>},
+    {id:"history",label:"History",body:<>
       <Section id="tabletop-award-history" eyebrow="CLOSEOUTS" title="Scene & Session awards">
         {closeoutAwards.length ? <ol className={styles.awardHistory}>{closeoutAwards.map((award) => <li key={award.id}>
           <strong>{award.sceneTitle ? `Scene: ${award.sceneTitle}` : `Session: ${award.sessionTitle}`}</strong>
@@ -270,9 +237,43 @@ export function PlayerTabletopWorkspace({
           <strong>{entry.title}</strong><span>{titleCase(entry.status)}</span>
         </li>)}</ul> : <p className={styles.emptyCopy}>No encounter records.</p>}
       </Section>
-      </PlayerTabletopPanel>
-      {shopVisit ? <PlayerTabletopPanel id="shop"><PlayerShopVisit characterId={view.identity.characterId} visit={shopVisit} commerce={shopCommerce!} /></PlayerTabletopPanel> : null}
-      </PlayerTabletopTabs>
-    </div>
-  </main>;
+    </>},
+  ];
+  if (shopVisit) tools.push({id:"shop",label:"Shop",body:<PlayerShopVisit characterId={view.identity.characterId} visit={shopVisit} commerce={shopCommerce!}/>});
+  return <PlayTable role="player" account={account} campaign={campaignId} title={characterName} tools={tools} rolls={view.rolls} selected={selected} select={select}
+    context={<>
+      {campaigns.length>0 && <ContextPicker label="Campaign" id={campaignId} options={campaigns} href={id=>`${playerPath}?campaign=${id}`}/>}
+      <ContextPicker label="Campaign Character" id={characterId} options={characters.map(item=>({id:item.characterId,name:item.characterName}))}
+        href={id=>`${playerPath}?campaign=${campaignId}&character=${id}`}/>
+      <strong>{view.session?.title ?? "Waiting for an active Session"}</strong>
+    </>}
+    actions={<>
+      <Link className="st-button" href={`/realms/characters/${view.identity.characterId}`}>Character Sheet</Link>
+      <Link className="st-button" href={`/convergence/communication?campaign=${view.identity.campaignId}`}>Campaign Communication</Link>
+      {shopVisit && <button className="st-button is-primary" onClick={()=>select("shop")}>In {shopVisit.shop.name}</button>}
+    </>}
+    live={<TabletopLiveRefresh mode="player" characterId={view.identity.characterId} scope="console" />}
+    status={<section className="ct-stat" aria-label="Current Character and Session status">
+      <button className="st-button" onClick={()=>select("status")}><b>{characterName}</b>
+        <span className="ct-hp">HP {view.health.total.remainingHp ?? "—"} / {view.health.total.maximumHp ?? "—"}</span>
+        <span className="ct-mp">Mana {view.mana.pools.length ? view.mana.pools.reduce((sum,pool)=>sum+pool.currentMana,0) : "—"}</span>
+        {activeConditions.length} conditions
+      </button>
+      <button className="st-button is-secondary" onClick={()=>select("alerts")}>{waiting} checks · {openUses.length} requests</button>
+    </section>}
+    story={<>
+      <span className="ct-kicker">{view.presence.label}</span>
+      <h2>{view.scene?.title || view.session?.title || view.identity.campaignName}</h2>
+      <strong>{view.scene?.locationLabel}</strong>
+      <p>{view.scene?.description || view.presence.detail}</p>
+      {combatUnavailable ? <CombatComingSoon campaignId={view.identity.campaignId} characterId={view.identity.characterId} role="player"/> : null}
+      <div className="ct-actions">
+        <button className="st-button is-primary" onClick={()=>select("table")}>At the table</button>
+        {waiting>0 && <button className="st-button is-secondary" onClick={()=>select("rolls")}>Respond to checks</button>}
+        <button className="st-button" onClick={()=>select("history")}>History &amp; rewards</button>
+      </div>
+    </>}
+    materials={<><h3>{view.scene?.title ?? view.identity.campaignName}</h3>
+      <p>{view.scene?.description || view.presence.detail}</p>
+      <button className="st-button is-primary" onClick={()=>select("table")}>Campaign and revealed places</button></>}/>;
 }

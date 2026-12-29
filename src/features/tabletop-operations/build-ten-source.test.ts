@@ -76,11 +76,11 @@ test("the general G.O.D. Roll tray retains secure explicit recording", () => {
   assert.doesNotMatch(tray, /getHitLocationFromPercentile|recordGodWeaponGovernanceRoll|value="encounter"/);
 });
 
-test("Session workspace exposes active table, Rolls, and Closeout without replacing existing tabs", () => {
+test("Session workspace exposes active table, Rolls, and Closeout alongside all retained tools", () => {
   const workspace = read("src/app/heavens/tabletop/tabletop-workspace.tsx");
   const closeout = read("src/app/heavens/tabletop/session-closeout.tsx");
-  assert.match(workspace, /Session Record[\s\S]*Roster &amp; Prep[\s\S]*Scenes[\s\S]*Rolls[\s\S]*Closeout/);
-  assert.match(workspace, /ACTIVE TABLE/);
+  assert.match(workspace, /Session Record[\s\S]*Roster & Prep[\s\S]*Scenes[\s\S]*Dice tray[\s\S]*Closeout/);
+  assert.match(workspace, /<PlayTable role="god"[\s\S]*title="Run Active"/);
   assert.match(workspace, /<SessionRollWorkspace/);
   assert.match(workspace, /<SessionCloseout/);
   assert.match(closeout, /Only confirmed G\.O\.D\. awards change Character balances/);
@@ -88,15 +88,18 @@ test("Session workspace exposes active table, Rolls, and Closeout without replac
   assert.match(closeout, /<CloseoutAwardFields/);
 });
 
-test("Active Table Roll navigation selects, scrolls to, and focuses the shared Roll workspace", () => {
+test("Active Table Roll navigation raises the bounded window and focuses the shared Roll workspace", () => {
   const workspace = read("src/app/heavens/tabletop/tabletop-workspace.tsx");
-  assert.match(workspace, /function openRollWorkspace\(\)[\s\S]*setActiveTab\("rolls"\)[\s\S]*setRollNavigationRequest/);
-  assert.match(workspace, /rollWorkspaceRef\.current/);
-  assert.match(workspace, /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/);
-  assert.match(workspace, /focus\(\{ preventScroll: true \}\)/);
-  assert.match(workspace, /id="session-roll-workspace"[\s\S]*tabIndex=\{-1\}/);
-  assert.match(workspace, />Roll<\/button>/);
-  assert.match(workspace, /onClick=\{openRollWorkspace\}>Roll/);
+  const table = read("src/features/convergence/workspace/play-table.tsx");
+  const panel = read("src/features/convergence/workspace/tool-window.tsx");
+  assert.match(workspace, /function openRollWorkspace.*select\("rolls"\)/);
+  assert.match(workspace, /onOpenRolls=\{openRollWorkspace\}/);
+  assert.match(workspace, /id:"rolls",label:"Dice tray"[\s\S]*<SessionRollWorkspace/);
+  assert.match(table, /raise\(old,id\)[\s\S]*focus\(id\)/);
+  assert.match(table, /target\?\.focus\(\{preventScroll:true\}\)/);
+  assert.match(panel, /visibleBox\(box,area\)/);
+  assert.match(panel, /data-tool=\{id\}[\s\S]*tabIndex=\{-1\}/);
+  assert.match(table, /onClick=\{\(\)=>open\(tool.id\)\}/);
 });
 
 test("Roll Tray sends the complete corrected request and always exposes progress or failure", () => {
@@ -107,7 +110,7 @@ test("Roll Tray sends the complete corrected request and always exposes progress
     "enteredTotal", "label", "targetNumber", "notes",
   ]) assert.match(tray, new RegExp(`\\b${field}\\b`));
   assert.doesNotMatch(tray, /rollType|ROLL_TYPES|Hit Location \/ d10/);
-  assert.match(tray, /enteredTotal:\s*method === "entered" \? Number\(enteredTotal\) : null/);
+  assert.match(tray, /enteredTotal:\s*method === "entered" \? parsePhysicalPercentileInput\(enteredTotal\) : null/);
   assert.match(tray, /busy \? "Recording…"/);
   assert.match(tray, /aria-busy=\{busy\}/);
   assert.match(tray, /role="status"/);

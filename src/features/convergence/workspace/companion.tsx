@@ -1,0 +1,33 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { TabletopLiveRefresh } from "@/features/tabletop-operations/tabletop-live-refresh";
+import { Recent, type Receipt } from "./percentile";
+import "./workspace.css";
+
+// A fresh authorized page read, never a message or serialized copy from the opener.
+export function Companion({campaign,character,rolls,title}:{
+  campaign:number; character?:number; rolls:readonly Receipt[]; title:string;
+}) {
+  const router = useRouter();
+  useEffect(()=>{
+    const refresh = ()=>router.refresh();
+    const timer = setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    window.addEventListener("pageshow",refresh);
+    return ()=>{ clearInterval(timer); window.removeEventListener("focus",refresh); window.removeEventListener("pageshow",refresh); };
+  },[router]);
+  return <main className="ct-frame ct-companion">
+    <div className="ct-glass ct-pad">
+      <span className="font-evanescent st-brand ct-mark">SERRIAN TIDE</span>
+      <h1>Roll history · {title}</h1>
+      <TabletopLiveRefresh {...(character ? {mode:"player" as const,characterId:character,scope:"console" as const} :
+        {mode:"god" as const,campaignId:campaign})} onStatus={status=>{if(status==="reconnecting") router.refresh();}}/>
+      <p>Read only · Roll from your main table.</p>
+      <button className="st-button" onClick={()=>router.refresh()}>Refresh results</button>
+      <button className="st-button" onClick={()=>window.close()}>Close window</button>
+      <Recent rolls={rolls} motion="Instant"/>
+    </div>
+  </main>;
+}

@@ -84,6 +84,9 @@
   --st-info: #79b8e8;
   --st-health: #f87171;
   --st-mana: #60a5fa;
+  /* Percentile face artwork stays blue and gold across site appearances. */
+  --st-die-blue: #60a5fa;
+  --st-die-gold: #f5bb42;
 }
 
 /*

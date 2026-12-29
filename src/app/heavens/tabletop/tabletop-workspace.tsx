@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TableFrame, canLeaveTable, ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
+import { Preparation, Party } from "@/features/convergence/workspace/preparation";
+import { PlayTable, type Tool } from "@/features/convergence/workspace/play-table";
 import { useRouter } from "next/navigation";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 
@@ -41,7 +44,7 @@ import { CalledCheckWorkspace } from "./called-check-workspace";
 import { SourceUseQueue } from "@/features/tabletop-operations/source-use-queue";
 import type { SourceUseRequestView } from "@/features/tabletop-operations/source-use";
 import { LifecycleConfirmationDialog } from "./lifecycle-confirmation-dialog";
-import { SessionLocationPreparation } from "./location-workspace";
+import { SceneLocationWorkspace, SessionLocationPreparation } from "./location-workspace";
 import { previewTabletopLifecycleEntity } from "./lifecycle-actions";
 
 type Feedback = { kind: "success" | "error"; message: string };
@@ -110,12 +113,12 @@ function CampaignIntroductionDialog({
           <p>CAMPAIGN INTRODUCTION</p>
           <h2 id="tabletop-campaign-intro-title" className="font-sans">{campaignName}</h2>
         </div>
-        <button type="button" onClick={onDismiss} aria-label="Close campaign introduction">Close</button>
+        <button className="st-button" type="button" onClick={onDismiss} aria-label="Close campaign introduction">Close</button>
       </header>
       <div id="tabletop-campaign-intro-copy" className="tabletop-campaign-intro-copy">{introduction}</div>
       <footer>
         <span>Campaign reference</span>
-        <button type="button" onClick={onDismiss}>Return to Tabletop Operations</button>
+        <button className="st-button" type="button" onClick={onDismiss}>Return to Tabletop Operations</button>
       </footer>
     </article>
   </dialog>;
@@ -164,7 +167,7 @@ function SessionRosterCard({
       ? `Creature: ${entry.creatureTemplateName}`
       : entry.kindLabel;
 
-  return <article className="tabletop-roster-card">
+  return <article className="tabletop-roster-card" data-table-draft={editable && notes !== entry.prepNotes}>
     <header>
       <div>
         <span>{entry.kindLabel}</span>
@@ -193,7 +196,7 @@ function SessionRosterCard({
       </div> : null}
     </header>
     <SavedSpecialAbilityInspector characterId={entry.characterId} />
-    <label>
+    <label className="st-field">
       <span>Private prep notes</span>
       <textarea
         rows={4}
@@ -214,7 +217,7 @@ function SessionRosterCard({
       >Save Notes</button>
       <button
         type="button"
-        className="is-danger"
+        className="st-button is-danger"
         disabled={busy}
         onClick={() => void perform(
           () => removeSessionRosterMember(sessionId, entry.characterId),
@@ -226,7 +229,7 @@ function SessionRosterCard({
 }
 
 export function TabletopWorkspace({
-  encounterLibrary,
+  account = "", encounterCount = 0, encounterLibrary,
   initialData,
   initialPrepData,
   initialSceneData,
@@ -240,6 +243,7 @@ export function TabletopWorkspace({
   requestedWorkspace,
 }: {
   initialData: TabletopWorkspaceData;
+  account?: string; encounterCount?: number;
   encounterLibrary?: React.ReactNode;
   initialPrepData: SessionPrepWorkspaceData | null;
   initialSceneData: SceneWorkspaceData | null;
@@ -253,7 +257,7 @@ export function TabletopWorkspace({
   requestedWorkspace: WorkspaceTab | null;
 }) {
   const router = useRouter();
-  const { mode, godPath, preparation } = useConvergenceTabletop();
+  const { godPath, preparation } = useConvergenceTabletop();
   const selectedCampaign = initialData.campaigns.find(({ id }) => id === initialData.selectedCampaignId) ?? null;
   const selectedSession = initialData.sessions.find(({ id }) => id === requestedSessionId)
     ?? initialData.sessions[0]
@@ -266,8 +270,6 @@ export function TabletopWorkspace({
       && initialData.sessions.length === 0
       && selectedCampaign !== null,
   );
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>(requestedWorkspace ?? "record");
-  const [rollNavigationRequest, setRollNavigationRequest] = useState(0);
   const [rosterSearch, setRosterSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -276,25 +278,7 @@ export function TabletopWorkspace({
   const [deletePreview, setDeletePreview] = useState<TabletopLifecyclePreview | null>(null);
   const [transitionMode, setTransitionMode] = useState<"start" | "reopen" | null>(null);
   const [transitionPreview, setTransitionPreview] = useState<TabletopLifecyclePreview | null>(null);
-  const rollWorkspaceRef = useRef<HTMLDivElement>(null);
   const preserveScroll = useInPlaceScrollPreservation();
-
-  useEffect(() => {
-    if (activeTab !== "rolls" || rollNavigationRequest === 0) return;
-    const frame = window.requestAnimationFrame(() => {
-      const destination = rollWorkspaceRef.current;
-      if (!destination) return;
-      destination.scrollIntoView({ behavior: "smooth", block: "start" });
-      destination.focus({ preventScroll: true });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeTab, rollNavigationRequest]);
-
-  const statusCounts = useMemo(() => ({
-    planned: initialData.sessions.filter(({ status }) => status === "planned").length,
-    active: initialData.sessions.filter(({ status }) => status === "active").length,
-    completed: initialData.sessions.filter(({ status }) => status === "completed").length,
-  }), [initialData.sessions]);
   const filteredAvailable = initialPrepData?.available.filter((entry) => {
     const search = rosterSearch.trim().toLocaleLowerCase();
     return !search || [entry.name, entry.kindLabel, entry.playerName, entry.creatureTemplateName]
@@ -313,10 +297,10 @@ export function TabletopWorkspace({
   }
 
   function beginCreate(): void {
-    if (!initialData.canAuthor) return;
+    if (!initialData.canAuthor || !canLeaveTable()) return;
     setDraft(emptyMetadata(initialData.sessions));
     setCreating(true);
-    setActiveTab("record");
+    select("record");
     setFeedback(null);
   }
 
@@ -410,165 +394,83 @@ export function TabletopWorkspace({
     setFeedback(nextFeedback);
   }
 
-  function openRollWorkspace(): void {
-    setActiveTab("rolls");
-    setRollNavigationRequest((request) => request + 1);
-  }
-
-  function openCalledChecks(): void {
-    if (!initialData.canAuthor) return;
-    setCreating(false);
-    setActiveTab("checks");
-    setFeedback(null);
-  }
-
-  return <main className="tabletop-page">
-    <header className="tabletop-hero">
-      <div>
-        <p>{mode ? "CONVERGENCE / G.O.D." : "THE HEAVENS / TABLETOP OPERATIONS"}</p>
-        <h1 className="font-sans">{mode ? preparation ? "Prepare" : "Run Active" : "Tabletop Operations"}</h1>
-        <span>Organize the table. Preserve the living state of the world.</span>
-      </div>
-      <div className="tabletop-hero__actions">
-        {initialData.canAuthor && initialData.selectedCampaignId ? <TabletopLiveRefresh mode="god" campaignId={initialData.selectedCampaignId} /> : null}
-        <Link href="/heavens">Return to The Heavens</Link>
-        {mode ? <><Link href={`/convergence/god/${preparation ? "run-active" : "prepare"}${initialData.selectedCampaignId ? `?campaign=${initialData.selectedCampaignId}${selectedSession ? `&session=${selectedSession.id}` : ""}` : ""}`}>{preparation ? "Run Active" : "Prepare"}</Link><Link href={`/convergence/communication${initialData.selectedCampaignId ? `?campaign=${initialData.selectedCampaignId}` : ""}`}>Campaign Communication</Link><Link href="/convergence">Convergence</Link></> : null}
-      </div>
-    </header>
-
-    <section className="tabletop-campaigns" aria-label="Campaign selection">
-      <div>
-        <p>CAMPAIGN</p>
-        <h2 className="font-sans">Choose the table</h2>
-      </div>
-      {initialData.campaigns.length ? <select
-        value={initialData.selectedCampaignId ?? ""}
-        onChange={(event) => router.push(campaignHref(Number(event.target.value)), { scroll: false })}
-      >
-        {initialData.campaigns.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} — {campaignAccessLabel(entry, "Admin view")}</option>)}
-      </select> : <p className="tabletop-empty-inline">Create a Campaign before planning Sessions.</p>}
-    </section>
-
-    {selectedCampaign ? <>
-      <section className="tabletop-campaign-context">
-        <div><span>Selected Campaign</span><strong>{selectedCampaign.name}</strong><small className={`tabletop-campaign-access is-${selectedCampaign.accessKind}`}>{campaignAccessLabel(selectedCampaign, "Admin view")}</small></div>
-        <div className="tabletop-campaign-intro-control">
-          <button
-            type="button"
-            className="tabletop-campaign-intro-button"
-            aria-haspopup="dialog"
-            aria-controls="tabletop-campaign-intro-dialog"
-            disabled={!selectedCampaign.overview.trim()}
-            onClick={() => setCampaignIntroOpen(true)}
-          >View Campaign Intro</button>
-          <small>{selectedCampaign.overview.trim() ? "Opens the full introduction" : "No introduction has been written yet"}</small>
-        </div>
-        <dl>
-          <div><dt>Planned</dt><dd>{statusCounts.planned}</dd></div>
-          <div><dt>Active</dt><dd>{statusCounts.active}</dd></div>
-          <div><dt>Completed</dt><dd>{statusCounts.completed}</dd></div>
-        </dl>
-      </section>
-
-      {campaignIntroOpen && selectedCampaign.overview.trim() ? <CampaignIntroductionDialog
-        campaignName={selectedCampaign.name}
-        introduction={selectedCampaign.overview}
-        onDismiss={() => setCampaignIntroOpen(false)}
-      /> : null}
-
-      {feedback ? <p className={`tabletop-feedback is-${feedback.kind}`}>{feedback.message}</p> : null}
-
-      {!preparation && !creating && selectedSession && initialSessionCloseout ? <section className="tabletop-active-table">
-        <div><span>ACTIVE TABLE</span><strong>Session {selectedSession.sequenceNumber} · {selectedSession.title}</strong><small>{selectedSession.status}</small></div>
-        <div><span>Active Scenes</span><strong>{initialSessionCloseout.scenes.active}</strong><small>{initialSessionCloseout.activeContext.scenes.map(({ title }) => title).join(" · ") || "No active Scenes"}</small></div>
-        <footer>{initialData.canAuthor ? <><button type="button" onClick={openCalledChecks}>Called Checks</button><button type="button" onClick={openRollWorkspace}>Roll</button></> : null}<button type="button" onClick={() => setActiveTab("closeout")}>Session Closeout</button></footer>
-      </section> : null}
-
-      <div className="tabletop-workspace">
-        <aside className="tabletop-session-library">
-          <header><div><p>SESSION LIBRARY</p><h2 className="font-sans">Campaign Sessions</h2></div>{initialData.canAuthor ? <button type="button" onClick={beginCreate}>New Session</button> : null}</header>
-          <div className="tabletop-session-list">
-            {initialData.sessions.map((entry) => <Link
-              href={sessionHref(entry.id)}
-              key={entry.id}
-              className={selectedSession?.id === entry.id && !creating ? "is-selected" : ""}
-            >
-              <div><span>Session {entry.sequenceNumber}</span><em className={`is-${entry.status}`}>{entry.status}</em></div>
-              <strong>{entry.title}</strong>
-              <small>{entry.plannedFor ? `Planned ${entry.plannedFor}` : "No planned date"}</small>
-            </Link>)}
-            {!initialData.sessions.length ? <p className="tabletop-empty">No Sessions yet. Create Session 1 when you are ready.</p> : null}
-          </div>
-        </aside>
-
-        <section className="tabletop-editor">
-          <header>
-            <div><p>{creating ? "NEW SESSION" : activeTab === "record" ? "SESSION RECORD" : activeTab === "prep" ? "ROSTER & PREP" : activeTab === "scenes" ? "SCENES" : activeTab === "rolls" ? "ROLLS" : activeTab === "checks" ? "CALLED CHECKS & HIGH/LOW" : activeTab === "requests" ? "SPELL & ITEM REQUESTS" : "CLOSEOUT"}</p><h2 className="font-sans">{creating ? "Plan a Session" : selectedSession?.title ?? "Select a Session"}</h2></div>
-            {!creating && selectedSession ? <span className={`tabletop-status is-${selectedSession.status}`}>{selectedSession.status}</span> : null}
-          </header>
-
-          {!creating && selectedSession ? <nav className="tabletop-editor-tabs" aria-label="Session workspace">
-            <button type="button" className={activeTab === "record" ? "is-selected" : ""} onClick={() => setActiveTab("record")}>Session Record</button>
-            <button type="button" className={activeTab === "prep" ? "is-selected" : ""} onClick={() => setActiveTab("prep")}>Roster &amp; Prep <span>{initialPrepData?.roster.length ?? 0}</span></button>
-            <button type="button" className={activeTab === "scenes" ? "is-selected" : ""} onClick={() => setActiveTab("scenes")}>Scenes <span>{initialSceneData?.scenes.length ?? 0}</span></button>
-            {!preparation && initialData.canAuthor ? <><button type="button" className={activeTab === "rolls" ? "is-selected" : ""} onClick={openRollWorkspace}>Rolls <span>{initialSessionCloseout?.rolls.total ?? 0}</span></button>
-            <button type="button" className={activeTab === "checks" ? "is-selected" : ""} onClick={openCalledChecks}>Called Checks <span>{initialCalledChecks?.batches.reduce((count, batch) => count + batch.summary.pending, 0) ?? 0}</span></button>
-            </> : null}
-            {!preparation && initialData.canOperate ? <button type="button" className={activeTab === "requests" ? "is-selected" : ""} onClick={() => setActiveTab("requests")}>Requests <span>{initialSourceUses.filter(({ status }) => status === "pending").length}</span></button> : null}
-            {!preparation ? <button type="button" className={activeTab === "closeout" ? "is-selected" : ""} onClick={() => setActiveTab("closeout")}>Closeout {initialSessionCloseout?.blockers.length ? <span>{initialSessionCloseout.blockers.length}</span> : null}</button> : null}
-          </nav> : null}
-
-          {(creating || selectedSession) && (creating || activeTab === "record") ? <>
+  const [panel, select] = usePanel("workspace", preparation ? requestedWorkspace ?? "overview" : "");
+  if (!selectedCampaign) return <main className="tabletop-page">No Campaign selected. <Link href="/convergence/god">Choose a Campaign</Link></main>;
+  const session = creating ? null : selectedSession;
+  const scene = initialSceneData?.selectedScene;
+  const other = initialData.sessions.find(entry => entry.status === "active" && entry.id !== session?.id);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(session ? metadataFromSession(session) : emptyMetadata(initialData.sessions));
+  const query = `?campaign=${selectedCampaign.id}${session ? `&session=${session.id}` : ""}`;
+  const sceneHref = (id: number) => `${godPath}${query}&scene=${id}${preparation ? "&workspace=scenes" : ""}`;
+  const focus = scene ? `&scene=${scene.id}` : "";
+  const runHref = `/convergence/god/run-active${query}${focus}`;
+  const prepareHref = `/convergence/god/prepare${query}${focus}`;
+  const introduction = <button type="button" className="st-button" aria-haspopup="dialog"
+    aria-controls="tabletop-campaign-intro-dialog" disabled={!selectedCampaign.overview.trim()}
+    onClick={() => setCampaignIntroOpen(true)}>View Campaign Intro</button>;
+  const context = <>
+    <ContextPicker label="Campaign" id={selectedCampaign.id} options={initialData.campaigns.map(entry => ({
+      id: entry.id, name: `${entry.name} — ${campaignAccessLabel(entry, "Admin view")}`,
+    }))} href={campaignHref}/>
+    {session && <ContextPicker label="Session" id={session.id} href={sessionHref}
+      options={initialData.sessions.map(entry => ({ id: entry.id, name: `${entry.sequenceNumber} · ${entry.title} — ${entry.status}` }))}/>}
+    {!preparation && session && scene && <ContextPicker label="Scene focus" id={scene.id} href={sceneHref}
+      options={initialSceneData!.scenes.map(item => ({id: item.id, name: `${item.title} — ${item.status}`}))}/>}
+  </>;
+  const live = <TabletopLiveRefresh mode="god" campaignId={selectedCampaign.id} />;
+  const notices = <>
+    {feedback && <p role="status" className={`tabletop-feedback is-${feedback.kind}`}>{feedback.message}</p>}
+    {campaignIntroOpen && selectedCampaign.overview.trim() ? <CampaignIntroductionDialog
+      campaignName={selectedCampaign.name} introduction={selectedCampaign.overview} onDismiss={() => setCampaignIntroOpen(false)}/> : null}
+  </>;
+  const links = <>
+    <span className="tabletop-campaign-access">{campaignAccessLabel(selectedCampaign, "Admin view")}</span>
+    <span role="status" data-table-draft={dirty}>{busy ? "Working…" : dirty ? "Unsaved Session" : creating ? "New draft" : "✓ Saved"}</span>
+    <Link className="st-button" href={`/convergence/communication?campaign=${selectedCampaign.id}`}>Campaign Communication</Link>
+    {preparation ? <>
+      {initialData.canAuthor && session && <button className="st-button" onClick={beginCreate}>New Session</button>}
+      {session && <Link href={runHref} className="st-button is-primary">{session.status === "active" ? "Resume" : "Run Active"}</Link>}
+    </> : <Link className="st-button is-secondary" href={prepareHref}>Prepare</Link>}
+  </>;
+  const record = <div className="tabletop-editor">
+    <h3>{creating ? "Plan a Session" : session?.title}</h3>
             {!sessionEditable ? <p className="tabletop-readonly-notice">{initialData.canOperate
               ? "This completed Session is historical and read-only. Reopen it to edit the record or roster."
               : "Administrative read-only live view. Starting, completing, reopening, and operating this Session remain with the Campaign-owning G.O.D."}</p> : null}
             <div className="tabletop-form-grid">
-              <label><span>Session Number</span><input disabled={!sessionEditable || busy} type="number" min={1} step={1} value={draft.sequenceNumber} onChange={(event) => setDraft({ ...draft, sequenceNumber: Number(event.target.value) })} /></label>
-              <label><span>Planned Date</span><input disabled={!sessionEditable || busy} type="date" value={draft.plannedFor ?? ""} onChange={(event) => setDraft({ ...draft, plannedFor: event.target.value || null })} /></label>
-              <label className="is-wide"><span>Title</span><input disabled={!sessionEditable || busy} value={draft.title} placeholder="The Session title" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
-              <label className="is-wide"><span>Private G.O.D. Notes</span><textarea disabled={!sessionEditable || busy} rows={12} value={draft.godNotes} placeholder="What do I need to remember for this Session?" onChange={(event) => setDraft({ ...draft, godNotes: event.target.value })} /></label>
+              <label className="st-field"><span>Session Number</span><input className="st-control" disabled={!sessionEditable || busy} type="number" min={1} step={1} value={draft.sequenceNumber} onChange={(event) => setDraft({ ...draft, sequenceNumber: Number(event.target.value) })} /></label>
+              <label className="st-field"><span>Planned Date</span><input className="st-control" disabled={!sessionEditable || busy} type="date" value={draft.plannedFor ?? ""} onChange={(event) => setDraft({ ...draft, plannedFor: event.target.value || null })} /></label>
+              <label className="st-field is-wide"><span>Title</span><input className="st-control" disabled={!sessionEditable || busy} value={draft.title} placeholder="The Session title" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+    {creating && <label className="st-field is-wide"><span>Private G.O.D. Notes</span><textarea className="st-control" disabled={!sessionEditable || busy} rows={12} value={draft.godNotes} placeholder="What do I need to remember for this Session?" onChange={(event) => setDraft({ ...draft, godNotes: event.target.value })} /></label>}
             </div>
-            {!creating && selectedSession ? <div className="tabletop-timestamps">
+            {session && !dirty && !feedback && <p className="ct-save-time" role="status">Session {session.sequenceNumber} was saved · {displayTimestamp(session.updatedAt)}</p>}
+    {!creating && selectedSession ? <div className="tabletop-timestamps">
               <div><span>Created</span><strong>{displayTimestamp(selectedSession.createdAt)}</strong></div>
               <div><span>Started</span><strong>{displayTimestamp(selectedSession.startedAt)}</strong></div>
               <div><span>Completed</span><strong>{displayTimestamp(selectedSession.completedAt)}</strong></div>
             </div> : null}
             <div className="tabletop-actions">
-              {sessionEditable ? <button type="button" className="is-primary" disabled={busy} onClick={() => void save()}>{busy ? "Working…" : creating ? "Create Planned Session" : "Save Session"}</button> : null}
-              {creating ? <button type="button" disabled={busy} onClick={() => {
+              {sessionEditable ? <button type="button" className="st-button is-primary" disabled={busy || (!creating && !dirty)} onClick={() => void save()}>{busy ? "Working…" : creating ? "Create Planned Session" : "Save Session"}</button> : null}
+              {creating ? <button className="st-button" type="button" disabled={busy} onClick={() => {
+                if (!canLeaveTable()) return;
                 setCreating(false);
                 if (selectedSession) setDraft(metadataFromSession(selectedSession));
                 setFeedback(null);
               }}>Cancel</button> : null}
-              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Session</button> : null}
-              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "active" ? <button type="button" disabled={busy} onClick={() => setActiveTab("closeout")}>Review Session Closeout</button> : null}
-              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "completed" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Session</button> : null}
-              {!creating && selectedSession?.status === "planned" ? <button type="button" className="is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Session</button> : null}
-            </div>
-          </> : null}
-
-          {!creating && selectedSession && activeTab === "prep" && initialPrepData ? <div className="tabletop-prep-workspace">
-            <section className="tabletop-prep-context">
-              <div><span>Campaign</span><strong>{selectedCampaign.name}</strong></div>
-              <div><span>Session</span><strong>#{selectedSession.sequenceNumber} · {selectedSession.title}</strong></div>
-              <div><span>Planned</span><strong>{selectedSession.plannedFor ?? "No date"}</strong></div>
-            </section>
-
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "planned" ? <button className="st-button" type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start this Session</button> : null}
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "active" ? <button className="st-button" type="button" disabled={busy} onClick={() => select("closeout")}>Review Session Closeout</button> : null}
+              {!preparation && initialData.canOperate && !creating && selectedSession?.status === "completed" ? <button className="st-button" type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Session</button> : null}
+              {!creating && selectedSession?.status === "planned" ? <button type="button" className="st-button is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Session</button> : null}
+    </div>
+  </div>;
+  const notes = session ? <section className="tabletop-prep-notes ct-glass">
+    <header><h3>Private G.O.D. Notes</h3></header>
+    <label className="st-field">Session notes<textarea className="st-control" rows={10} value={draft.godNotes}
+      disabled={!sessionEditable || busy} onChange={event => setDraft({ ...draft, godNotes: event.target.value })}/></label>
+    {sessionEditable && <button className="st-button is-primary" disabled={busy} onClick={() => void save()}>Save Session Notes</button>}
+  </section> : null;
+  const roster = session && selectedSession && initialPrepData ? <div className="tabletop-prep-workspace">
             {!initialPrepData.editable ? <p className="tabletop-readonly-notice">This is the preserved historical roster. Reopen the Session before changing members, order, or prep notes.</p> : null}
-
-            <section className="tabletop-prep-notes">
-              <header><div><span>SESSION PREP</span><h3 className="font-sans">Private G.O.D. Notes</h3></div>{initialPrepData.editable ? <button type="button" disabled={busy} onClick={() => void save()}>Save Session Notes</button> : null}</header>
-              <textarea
-                rows={7}
-                value={draft.godNotes}
-                disabled={!initialPrepData.editable || busy}
-                placeholder="Session-wide reminders, likely beats, and preparation notes."
-                onChange={(event) => setDraft({ ...draft, godNotes: event.target.value })}
-              />
-            </section>
-
-            {initialLocationData ? <SessionLocationPreparation data={initialLocationData} canOperate={initialData.canOperate} /> : null}
-
             <section className="tabletop-roster-section">
               <header>
                 <div><span>SESSION ROSTER</span><h3 className="font-sans">At this table</h3></div>
@@ -589,7 +491,7 @@ export function TabletopWorkspace({
             </section>
 
             {initialPrepData.editable ? <section className="tabletop-available-section">
-              <header><div><span>CAMPAIGN CHARACTERS</span><h3 className="font-sans">Add to this Session</h3></div><input type="search" value={rosterSearch} placeholder="Find a Character or NPC" onChange={(event) => setRosterSearch(event.target.value)} /></header>
+              <header><div><span>CAMPAIGN CHARACTERS</span><h3 className="font-sans">Add to this Session</h3></div><input className="st-control" type="search" value={rosterSearch} placeholder="Find a Character or NPC" onChange={(event) => setRosterSearch(event.target.value)} /></header>
               {rosterGroups.map((group) => {
                 const entries = filteredAvailable.filter(({ kind }) => kind === group.kind);
                 if (!entries.length) return null;
@@ -597,43 +499,35 @@ export function TabletopWorkspace({
                   <h4>{group.title}</h4>
                   <div>{entries.map((entry) => <article key={entry.characterId}>
                     <div><strong>{entry.name}</strong><small>{entry.playerName ? `Player: ${entry.playerName}` : entry.creatureTemplateName ? `Creature: ${entry.creatureTemplateName}` : entry.kindLabel}</small></div>
-                    <button type="button" disabled={busy} onClick={() => void addRosterMember(entry.characterId, entry.name)}>Add</button>
+                    <button className="st-button" type="button" disabled={busy} onClick={() => void addRosterMember(entry.characterId, entry.name)}>Add</button>
                   </article>)}</div>
                 </div>;
               })}
               {!filteredAvailable.length ? <p className="tabletop-empty">{initialPrepData.available.length ? "No available Characters match that search." : "Every Campaign Character and NPC is already on this roster."}</p> : null}
             </section> : null}
-          </div> : null}
-
-          {!creating && selectedSession && activeTab === "scenes" && initialSceneData ? <><SceneWorkspace
-            key={initialSceneData.selectedSceneId ?? "no-scene"}
-            initialData={initialSceneData}
-            initialLocationData={initialLocationData}
-            initialShopVisitData={initialShopVisitData}
-            session={selectedSession}
-            campaignName={selectedCampaign.name}
-          />{encounterLibrary}</> : null}
-
-          {!creating && selectedSession && activeTab === "rolls" && initialRollWorkspace ? <div ref={rollWorkspaceRef} id="session-roll-workspace" tabIndex={-1} aria-label="Session Roll Tray and Ledger"><SessionRollWorkspace key={`${initialRollWorkspace.initialHistory.rolls[0]?.id ?? "empty"}:${initialRollWorkspace.initialHistory.rolls.length}`} workspace={initialRollWorkspace} /></div> : null}
-
-          {!creating && selectedSession && activeTab === "checks" && initialCalledChecks ? <CalledCheckWorkspace
-            key={selectedSession.id}
-            view={initialCalledChecks}
-            sceneId={initialSceneData?.selectedSceneId ?? null}
-            encounterId={null}
-          /> : null}
-
-          {!creating && selectedSession && activeTab === "requests" ? <SourceUseQueue requests={initialSourceUses} role="god" /> : null}
-          {!creating && selectedSession && activeTab === "closeout" && initialSessionCloseout ? <SessionCloseout canOperate={initialData.canOperate} data={initialSessionCloseout} onOpenScenes={() => setActiveTab("scenes")} onOpenRolls={openRollWorkspace} onOpenCalledChecks={openCalledChecks} /> : null}
-
-          {!creating && !selectedSession ? <p className="tabletop-empty">Select or create a Session to begin.</p> : null}
-        </section>
-      </div>
-
-      <aside className="tabletop-boundary">
-        <strong>The roster references living Campaign Characters.</strong>
-        <span>Completing a Session preserves its roster and never resets Health, Mana, Conditions, Injuries, Inventory, Charges, Equipment, spells, or Creature NPC snapshots.</span>
-      </aside>
+          </div> : null;
+  const scenes = session && selectedSession && initialSceneData ? <SceneWorkspace
+    key={initialSceneData.selectedSceneId ?? "no-scene"} initialData={initialSceneData}
+    session={selectedSession} campaignName={selectedCampaign.name}/> : null;
+  const maps = <div className="ct-glass ct-pad">
+    <h3>Session locations</h3><p>Prepare towns and places here. Published Atlas maps are not yet available at the table.</p>
+    {initialLocationData && <SessionLocationPreparation data={initialLocationData} canOperate={initialData.canOperate}/>}
+  </div>;
+  const shops = <div className="ct-glass ct-pad">
+    <h3>Shops &amp; Loot</h3><p>Manage current placements and visits. Loot authoring is unavailable here.</p>
+    {scene && initialLocationData ? <SceneLocationWorkspace data={initialLocationData} visits={initialShopVisitData} canOperate={initialData.canOperate}/> : <p>Choose a Scene for shop placements.</p>}
+  </div>;
+  const encounters = encounterLibrary ?? <p>Plan a Scene first. Each Encounter belongs to a Scene.</p>;
+  const npcs = <div className="ct-glass ct-pad"><h3>Campaign NPCs &amp; Creatures</h3>
+    {[...(initialPrepData?.roster ?? []),...(initialPrepData?.available ?? [])].filter(entry => entry.kind !== "pc").map(entry =>
+      <details key={entry.characterId}><summary>{entry.name} · {entry.kindLabel}</summary>
+        <p>{entry.creatureTemplateName}</p>
+        {initialPrepData?.roster.some(item => item.characterId === entry.characterId)
+          ? <button className="st-button" onClick={() => select("prep")}>Inspect in roster</button>
+          : initialPrepData?.editable && <button className="st-button" disabled={busy} onClick={() => void addRosterMember(entry.characterId,entry.name)}>Add to roster</button>}
+      </details>)}
+    <button className="st-button is-secondary" onClick={() => select("prep")}>Manage full roster</button></div>;
+  const dialogs = <>
       {selectedSession ? <LifecycleConfirmationDialog
         open={initialData.canOperate && transitionMode !== null}
         titleId="transition-tabletop-session-title"
@@ -678,6 +572,53 @@ export function TabletopWorkspace({
         onCancel={() => { setDeleteConfirmationOpen(false); setDeletePreview(null); setFeedback(null); }}
         onConfirm={removeSelected}
       /> : null}
-    </> : <section className="tabletop-no-campaign"><h2 className="font-sans">No Campaigns available</h2><p>Tabletop Operations begins with a Campaign owned by this G.O.D.</p><Link href="/heavens/campaigns/new">Create Campaign</Link></section>}
-  </main>;
+  </>;
+  if (preparation || !session || !selectedSession) return <TableFrame title={preparation ? "Prepare" : "Run Active"}
+    live={live} context={context} actions={links} notice={notices}>
+    <Preparation active={panel} select={select} session={session} prep={initialPrepData} scenes={initialSceneData}
+      other={other} introduction={introduction} runHref={runHref} sceneHref={sceneHref}
+      notes={draft.godNotes} encounters={encounterCount}
+      panels={{ record, prep: roster, scenes, encounters, npcs, maps, shops, notes }}/>
+    {dialogs}
+  </TableFrame>;
+
+  function openRollWorkspace() { select("rolls"); }
+  function openCalledChecks() { select("checks"); }
+  const tools: Tool[] = [
+    {id:"record", label:"Session Record", body:record}, {id:"prep",label:"Roster & Prep",body:roster},
+    {id:"scenes",label:"Scenes",body:scenes}, {id:"encounters",label:"Encounters",body:encounters},
+    {id:"npcs", label:"NPCs & Creatures",body:npcs}, {id:"maps",label:"Locations",body:maps},
+    {id:"shops",label:"Shops & Loot",body:shops}, {id:"notes",label:"Private notes",body:notes},
+  ];
+  if (initialRollWorkspace && initialData.canAuthor) tools.push({id:"rolls",label:"Dice tray",body:
+    <SessionRollWorkspace key={scene?.id} workspace={initialRollWorkspace}/>});
+  if (initialCalledChecks && initialData.canAuthor) tools.push({id:"checks",label:"Called Checks",
+    count:initialCalledChecks.batches.reduce((n,batch) => n+batch.summary.pending,0),
+    body:<CalledCheckWorkspace key={selectedSession.id} view={initialCalledChecks} sceneId={scene?.id ?? null} encounterId={null}/>});
+  if (initialData.canOperate) tools.push({id:"requests",label:"Requests",count:initialSourceUses.filter(item => item.status === "pending").length,
+    body:<SourceUseQueue requests={initialSourceUses} role="god"/>});
+  if (initialSessionCloseout) tools.push({id:"closeout",label:"Session Closeout",count:initialSessionCloseout.blockers.length,
+    body:<SessionCloseout canOperate={initialData.canOperate} data={initialSessionCloseout} onOpenScenes={() => select("scenes")} onOpenRolls={openRollWorkspace} onOpenCalledChecks={openCalledChecks}/>});
+  return <PlayTable role="god" account={account} title="Run Active" context={context} live={live} notice={notices} actions={links}
+    campaign={selectedCampaign.id} tools={tools} selected={panel} select={select} rolls={initialRollWorkspace?.initialHistory.rolls ?? []}
+    status={<><strong>{session.title}</strong> · {session.status}
+      {session.status === "planned" && <button className="st-button is-primary" disabled={busy || !!other || dirty} onClick={() => void openTransitionConfirmation("start")}>Start Session</button>}
+      {other && <Link href={sessionHref(other.id)}>Resume {other.title}</Link>}</>}
+    story={<><span className="ct-kicker">{scene ? `Scene in focus · ${scene.status}` : "Narrative"}</span>
+      <h2>{scene?.title || session.title}</h2><strong>{scene?.locationLabel}</strong>
+      <p>{scene?.description || "Set the scene aloud or write a description in Scenes."}</p>
+      <button className="st-button is-primary" onClick={() => select("scenes")}>Manage Scenes</button></>}
+    inspector={<>
+      <h3>Party</h3><Party prep={initialPrepData} scenes={initialSceneData}/>
+      <button className="st-button" onClick={() => select("prep")}>Inspect roster</button>
+      <hr/><h3>Active Scenes</h3>
+      {initialSceneData?.scenes.filter(item => item.status === "active").map(item =>
+        <Link key={item.id} className="ct-row" href={sceneHref(item.id)} aria-current={scene?.id === item.id}>{item.title}<small>{item.memberCount} present</small></Link>)}
+      <button className="st-button" onClick={() => select("encounters")}>Encounters · {encounterCount}</button>
+      <button className="st-button" onClick={openCalledChecks}>Request check</button>
+      <hr/>{introduction}
+    </>} materials={<><h3>{scene?.title || session.title}</h3><p>{scene?.description}</p>
+      <button className="st-button" onClick={() => select("shops")}>Review placements and visibility</button></>}>
+    {dialogs}
+  </PlayTable>;
 }

@@ -1,0 +1,3 @@
+# Preserve the owner-supplied source bytes, including Markdown hard breaks.
+serrian-tide-tabletop-master-plan-v2.md -text whitespace=-blank-at-eol
+serrian-tide-tabletop-design-guide.pdf binary

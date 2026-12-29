@@ -191,7 +191,16 @@ function EncounterRollHistory({ workspace }: { workspace: RollWorkspaceView }) {
 }
 
 export function SessionRollWorkspace({ workspace }: { workspace: RollWorkspaceView }) {
-  const [rolls, setRolls] = useState(workspace.initialHistory.rolls.filter(isTabletopReferenceRoll));
+  const [loaded, setRolls] = useState<RollLedgerEntry[]>([]);
+  const [filtered, setFiltered] = useState(false);
+  // Merge refreshed initial receipts with pages loaded by this viewer. Never
+  // remount a pending correction or the tray when another participant rolls.
+  const latest = new Map(loaded.map(roll=>[roll.id,roll]));
+  for (const roll of workspace.initialHistory.rolls.filter(isTabletopReferenceRoll)) {
+    const local=latest.get(roll.id);
+    if ((!local && !filtered) || (local && roll.amendments.length>=local.amendments.length)) latest.set(roll.id,roll);
+  }
+  const rolls = [...latest.values()].sort((a,b)=>b.id-a.id);
   const [nextBeforeId, setNextBeforeId] = useState(workspace.initialHistory.nextBeforeId);
   const [scope, setScope] = useState<ScopeFilter>("session");
   const [characterId, setCharacterId] = useState("");
@@ -221,6 +230,7 @@ export function SessionRollWorkspace({ workspace }: { workspace: RollWorkspaceVi
     setFeedback("");
     try {
       const page = await getGodRollHistory(workspace.session.id, filters());
+      setFiltered(!!(characterId || method || visibility || purposeKind || status || scope==="scene"));
       setRolls(page.rolls.filter(isTabletopReferenceRoll));
       setNextBeforeId(page.nextBeforeId);
     } catch (error) {
@@ -246,7 +256,7 @@ export function SessionRollWorkspace({ workspace }: { workspace: RollWorkspaceVi
   }
 
   function updateRoll(updated: RollLedgerEntry): void {
-    setRolls((current) => current.map((roll) => roll.id === updated.id ? updated : roll));
+    setRolls(current=>[updated,...current.filter(roll=>roll.id!==updated.id)]);
   }
 
   return <section className="session-roll-workspace">

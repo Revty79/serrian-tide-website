@@ -39,7 +39,11 @@ export function TabletopLiveRefresh(props: TabletopLiveRefreshProps & { onRefres
         refresh();
       });
       source.addEventListener("invalidation", refresh);
-      source.onerror = () => { setStatus("reconnecting"); callbacks.current.onStatus?.("reconnecting"); };
+      source.onerror = () => {
+        setStatus("reconnecting"); callbacks.current.onStatus?.("reconnecting");
+        // A refused reconnect may reflect revoked authority. Re-read the page guard.
+        if (source.readyState === EventSource.CLOSED && navigator.onLine) refresh();
+      };
     };
     const offline = () => {
       source?.close();

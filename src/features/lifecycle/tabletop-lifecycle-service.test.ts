@@ -94,7 +94,7 @@ test("the preserved Tabletop implementation is read-only for foreign administrat
   assert.match(sessionActions, /editable: canAuthor && context\.status !== "completed"/);
   assert.match(sceneActions, /assertOwnedRootManager\(actor, context\.ownerUserId, "Session"\)/);
   assert.match(encounterActions, /assertOwnedRootManager\(actor, context\.ownerUserId, "Scene"\)/);
-  assert.match(tabletopWorkspace, /initialData\.canAuthor \? <button type="button" onClick=\{beginCreate\}>New Session/);
+  assert.match(tabletopWorkspace, /initialData\.canAuthor && session && <button className="st-button" onClick=\{beginCreate\}>New Session/);
   assert.match(tabletopWorkspace, /initialData\.canOperate && !creating && selectedSession\?\.status === "planned"/);
   assert.match(sceneWorkspace, /initialData\.canOperate && !creating && selectedScene\?\.status === "active"/);
   assert.match(encounterActions, /canManagePersistent: canManageOwnedRoot\(actor, context\.ownerUserId\)/);

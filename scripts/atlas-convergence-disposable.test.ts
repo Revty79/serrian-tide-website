@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,7 +23,7 @@ const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PROD
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
 const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
-const evidence = path.resolve(rebuild ? "artifacts/phase0-convergence/tabletop-p1" : "artifacts/atlas-convergence-restoration");
+const evidence = path.resolve(rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
 const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
@@ -34,6 +34,10 @@ async function freePort() {
   assert.ok(![3000, 3001, 5432, 5433].includes(address.port)); return address.port;
 }
 async function main() {
+  if (rebuild && existsSync(out)) {
+    assert.equal(path.dirname(out),evidence);
+    await rename(out,path.join(evidence,stage+"-"+Date.now()));
+  }
   await mkdir(out, { recursive: true });
   const root = await mkdtemp(path.join(tmpdir(), "serrian-atlas-convergence-")), data = path.join(root, "postgres");
   const dbPort = await freePort(), appPort = await freePort(); assert.notEqual(dbPort, appPort);
@@ -87,6 +91,7 @@ async function main() {
     const fixture = await app.db.transaction(tx => screenFixture(tx, "restoration-main"));
     const retained = await app.db.transaction(tx => screenFixture(tx, "restoration-retained-open"));
     await pool.query("UPDATE campaign_character_profile SET credits_remaining=100 WHERE character_id=$1", [fixture.heroId]);
+    if (rebuild) await pool.query("UPDATE campaign SET name='The Shattered Coast' WHERE id=$1",[fixture.campaignId]);
     // Synthetic completed history is fixture setup, not an executed combat outcome.
     await pool.query("UPDATE campaign_session SET status='completed',completed_at=now() WHERE id=$1", [fixture.sessionId]);
     await pool.query("UPDATE campaign_session_scene SET status='completed',completed_at=now() WHERE session_id=$1", [fixture.sessionId]);
@@ -103,7 +108,7 @@ async function main() {
     await pool.query("INSERT INTO user_role(user_id,role) VALUES($1,'admin'),($1,'player') ON CONFLICT DO NOTHING", [retained.godId]);
     for (const id of [...actors.values(), retained.playerId]) await pool.query("UPDATE account SET password=$1 WHERE user_id=$2 AND provider_id='credential'", [hashed, id]);
     let peerCharacterId: number | undefined;
-    if (stage === "F") {
+    if (stage === "F" || rebuild) {
       await pool.query("INSERT INTO campaign_player(campaign_id,user_id) VALUES($1,'restoration-admin-player')",[fixture.campaignId]);
       peerCharacterId = (await pool.query("INSERT INTO campaign_character(campaign_id,player_user_id,name) VALUES($1,'restoration-admin-player','Second Voyager') RETURNING id",[fixture.campaignId])).rows[0].id;
       await pool.query("INSERT INTO campaign_character_profile(character_id,race_id,hp_multiplier_steps,base_magic_steps,credits_remaining) SELECT $1,race_id,hp_multiplier_steps,base_magic_steps,100 FROM campaign_character_profile WHERE character_id=$2",[peerCharacterId,fixture.heroId]);

@@ -16,13 +16,14 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
       <CardPanel className={styles.section} aria-labelledby="convergence-campaign"><h2 id="convergence-campaign">Choose a Campaign</h2>
         <p>{mode === "god" ? "Only active Campaigns you own appear here." : "Only active Campaigns whose membership includes this account appear here."}</p>
         {data.campaigns.length ? <ContextSelectForm className={styles.form} action={action} fallbackLabel="Choose Campaign">
-          <label>Campaign<select key={data.selectedCampaign?.id ?? "none"} name="campaign" defaultValue={data.selectedCampaign?.id ?? ""}><option value="">Choose a Campaign</option>{data.campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
+          <label className="st-field">Campaign<select className="st-control" key={data.selectedCampaign?.id ?? "none"} name="campaign" defaultValue={data.selectedCampaign?.id ?? ""}><option value="">Choose a Campaign</option>{data.campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
         </ContextSelectForm> : <p>No eligible Campaigns are currently available.</p>}
+        {data.selectedCampaign && <p>Selected Campaign · <strong>{data.selectedCampaign.name}</strong></p>}
       </CardPanel>
       {mode === "player" && data.selectedCampaign ? <CardPanel className={styles.section}><h2>Choose your Character</h2>
         {data.characters.length ? <ContextSelectForm className={styles.form} action={action} fallbackLabel="Choose Character">
           <input type="hidden" name="campaign" value={data.selectedCampaign.id} />
-          <label>Character<select key={`${data.selectedCampaign.id}:${data.selectedCharacter?.id ?? "none"}`} name="character" defaultValue={data.selectedCharacter?.id ?? ""}><option value="">Choose a Character</option>{data.characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
+          <label className="st-field">Character<select className="st-control" key={`${data.selectedCampaign.id}:${data.selectedCharacter?.id ?? "none"}`} name="character" defaultValue={data.selectedCharacter?.id ?? ""}><option value="">Choose a Character</option>{data.characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
         </ContextSelectForm> : <p>No active Player Character is assigned to this account in the selected Campaign. Existing Character management remains in Realms.</p>}
         {data.selectedCharacter ? <p>Selected Character: <strong>{data.selectedCharacter.name}</strong>. <Link href={`/realms/characters/${data.selectedCharacter.id}`}>Open existing Character sheet</Link></p> : null}
       </CardPanel> : null}

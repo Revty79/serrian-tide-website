@@ -23,7 +23,7 @@ function Participant({ entry, encounter, first, last, onChanged }: { entry: Enco
     setBusy(true); setMessage("");
     try { await work(); setMessage(success); onChanged(); } catch (error) { setMessage(error instanceof Error ? error.message : "The participant could not be changed."); } finally { setBusy(false); }
   }
-  return <article className="tabletop-scene-member" aria-label={`Encounter participant: ${entry.name}`}>
+  return <article data-table-draft={notes !== entry.prepNotes} className="tabletop-scene-member" aria-label={`Encounter participant: ${entry.name}`}>
     <div><span>{entry.kindLabel}</span><strong>{entry.name}</strong>{entry.creatureTemplateName && <small>{entry.creatureTemplateName}</small>}</div>
     <label className="st-field">Participant preparation notes<textarea className="st-control" value={notes} disabled={!encounter.editable || busy} onChange={event => setNotes(event.target.value)}/></label>
     {encounter.editable ? <div className={styles.actions}>
@@ -37,7 +37,7 @@ function Participant({ entry, encounter, first, last, onChanged }: { entry: Enco
 }
 function EncounterEditor({ encounter, onChanged }: { encounter: CampaignEncounterDetail; onChanged: () => void }) {
   const [draft, setDraft] = useState(() => metadata(encounter)), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
-  return <form aria-label="Encounter preparation" onSubmit={async event => {
+  return <form data-table-draft={JSON.stringify(draft) !== JSON.stringify(metadata(encounter))} aria-label="Encounter preparation" onSubmit={async event => {
     event.preventDefault(); if (busy) return; setBusy(true); setMessage("");
     try { const saved = await updateCampaignSessionEncounter({ id: encounter.id, ...draft }); setDraft({ title: saved.title, sequenceNumber: saved.sequenceNumber, encounterType: saved.encounterType, description: saved.description, godNotes: saved.godNotes }); setMessage("Encounter preparation saved."); onChanged(); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Preparation could not be saved. Your entered draft is retained."); } finally { setBusy(false); }
@@ -58,7 +58,7 @@ export function EncounterLibrary({ data }: { data: EncounterWorkspaceData }) {
   const router = useRouter(), { godPath, preparation } = useConvergenceTabletop();
   const [title, setTitle] = useState(""), [kind, setKind] = useState<EncounterType>("combat"), [description, setDescription] = useState(""), [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [arrival, setArrival] = useState("");
-  const sceneLink = (id: number) => `${godPath}?campaign=${data.campaignId}&session=${data.sessionId}&scene=${data.sceneId}&workspace=scenes&encounter=${id}`;
+  const sceneLink = (id: number) => `${godPath}?campaign=${data.campaignId}&session=${data.sessionId}&scene=${data.sceneId}&workspace=encounters&encounter=${id}`;
   const raw = data.selectedEncounter;
   const selected = raw ? { ...raw, editable: raw.editable && (raw.encounterType !== "combat" || raw.status === "planned") } : null;
   return <section className={styles.library} aria-label="Encounter library">
@@ -90,7 +90,7 @@ export function EncounterLibrary({ data }: { data: EncounterWorkspaceData }) {
         try { await addCampaignSessionEncounterParticipant(selected.id, Number(arrival)); setArrival(""); setMessage("Participant added to the Encounter."); router.refresh(); } catch (error) { setMessage(error instanceof Error ? error.message : "Participant could not be added."); } finally { setBusy(false); }
       }}><label className="st-field">Scene member<select aria-label="Scene member" className="st-control" value={arrival} onChange={event => setArrival(event.target.value)}><option value="">Choose a Character or NPC</option>{selected.availableSceneMembers.map(entry => <option key={entry.characterId} value={entry.characterId}>{entry.name}</option>)}</select></label><button className="st-button" disabled={busy || !arrival}>Add to Encounter</button></form><CreaturePicker key={selected.id} encounterId={selected.id} preparationOnly disabled={busy} onAdded={() => router.refresh()}/></div> : null}
     </article> : null}
-    {data.canCreate ? <details className="tabletop-scene-editor"><summary>Prepare an Encounter</summary><form aria-label="New Encounter" onSubmit={async event => {
+    {data.canCreate ? <details className="tabletop-scene-editor"><summary>Prepare an Encounter</summary><form data-table-draft={!!(title || description || notes)} aria-label="New Encounter" onSubmit={async event => {
       event.preventDefault(); if (busy) return; setBusy(true); setMessage("");
       try { const entry = await createCampaignSessionEncounter({ sceneId: data.sceneId, title, encounterType: kind, sequenceNumber: Math.max(0, ...data.encounters.map(item => item.sequenceNumber)) + 1, description, godNotes: notes }); setTitle(""); setDescription(""); setNotes(""); router.push(sceneLink(entry.id), { scroll: false }); } catch (error) { setMessage(error instanceof Error ? error.message : "Encounter could not be prepared. Your entered draft is retained."); } finally { setBusy(false); }
     }}><div className={styles.fields}>

@@ -15,7 +15,7 @@ test("preserved G.O.D. combat entry retains Scene tools", () => {
   assert.match(page, /<EncounterLibrary/);
   assert.match(workspace, /<SceneWorkspace/);
   assert.match(workspace, /<CalledCheckWorkspace/);
-  assert.match(scene, /<SceneLocationWorkspace/);
+  assert.match(workspace, /scene && initialLocationData \? <SceneLocationWorkspace data=\{initialLocationData\} visits=\{initialShopVisitData\}/);
 });
 
 test("the dedicated combat components are removed from the application", () => {

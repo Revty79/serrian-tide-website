@@ -55,7 +55,15 @@ export async function preparationJourney(h: RestorationHarness) {
     h.complete("current Atlas V2 entry, nested/native bookmarks, stale authoring/historical/Town-placement refusals and retained World readers");
 
     const prepare = `${base}/convergence/god/prepare?campaign=${f.campaignId}`;
-    await page.goto(prepare); await page.getByRole("heading", { name: "Prepare", exact: true }).waitFor(); await hydrated(page);
+    await page.goto(base+"/convergence");
+    await page.getByRole("heading",{name:"Convergence",exact:true}).waitFor();
+    await screenshot(page,path.join(out,"01-entry.png"));
+    await page.getByRole("link",{name:/I'm Here as G.O.D./}).click();
+    await page.locator('select[name="campaign"]').selectOption(String(f.campaignId));
+    await page.waitForURL(url=>url.searchParams.get("campaign")===String(f.campaignId));
+    await page.getByRole("link",{name:/Prepare/}).first().click();
+    await page.waitForURL(prepare);
+    await page.getByRole("heading", { name: "Prepare", exact: true }).waitFor(); await hydrated(page);
     await noRetiredLinks(page);
     await page.getByRole("button", { name: "New Session", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill("Mapless restoration Session");
@@ -65,7 +73,31 @@ export async function preparationJourney(h: RestorationHarness) {
     const sessionId = Number(new URL(page.url()).searchParams.get("session"));
     assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1", [sessionId])).rows[0].status, "planned");
     assert.equal(await page.getByRole("button", { name: "Start Session", exact: true }).count(), 0);
-    await page.getByRole("button", { name: /^Roster & Prep/ }).click();
+    await page.getByRole("button",{name:"Session Record",exact:true}).click();
+    const record = page.locator(".tabletop-form-grid").getByLabel("Title",{exact:true});
+    await record.fill("Keep my draft");
+    let warned = false;
+    page.once("dialog",async dialog=>{warned=true;await dialog.dismiss();});
+    await page.getByRole("link",{name:"Exit to website"}).click();
+    assert.equal(warned,true);
+    await page.getByRole("button",{name:"Notes",exact:true}).click();
+    await page.getByRole("button",{name:"Session Record",exact:true}).click();
+    assert.equal(await record.inputValue(),"Keep my draft");
+    const refreshed=page.waitForResponse(response=>response.request().method()==="GET" && response.url().includes("/convergence/god/prepare?") && response.headers()["content-type"]?.includes("text/x-component"));
+    await page.context().setOffline(true);
+    await page.getByText("Reconnecting",{exact:true}).waitFor();
+    await page.context().setOffline(false);
+    await (await refreshed).finished();
+    await page.getByText("Live",{exact:true}).waitFor();
+    assert.equal(await record.inputValue(),"Keep my draft");
+    await record.fill("Mapless restoration Session · revised");
+    await page.getByText("Unsaved Session",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Save Session",exact:true}).click();
+    await page.getByText(/Session [0-9]+ was saved/).waitFor();
+    assert.equal((await pool.query("SELECT title FROM campaign_session WHERE id=$1",[sessionId])).rows[0].title,"Mapless restoration Session · revised");
+    await page.locator(".tabletop-editor").getByRole("heading",{name:"Mapless restoration Session · revised",exact:true}).waitFor();
+    await screenshot(page,path.join(out,"03-session.png"));
+    await page.getByRole("button", { name: /^Players/ }).click();
     const characterNames = (await pool.query("SELECT id,name,is_npc FROM campaign_character WHERE id=ANY($1::int[]) ORDER BY id", [[f.heroId, f.defenderId, ...(h.peerCharacterId ? [h.peerCharacterId] : [])]])).rows;
     assert.equal(characterNames.find(character => character.id === f.defenderId)?.is_npc, true);
     for (const character of characterNames) {
@@ -77,7 +109,7 @@ export async function preparationJourney(h: RestorationHarness) {
     h.complete("G.O.D. creates a planned Session, saves private metadata and references existing Characters/NPCs without activation");
 
     async function createScene(title: string, memberId: number) {
-      await page.getByRole("button", { name: /^Scenes / }).click();
+      await page.getByRole("button", { name: /^Scenes/ }).click();
       await page.getByRole("button", { name: "New Scene", exact: true }).click();
       const editor = page.locator(".tabletop-scene-editor").filter({ has: page.getByLabel("Location / Setting", { exact: true }) });
       await editor.getByLabel("Title", { exact: true }).fill(title);
@@ -103,7 +135,7 @@ export async function preparationJourney(h: RestorationHarness) {
     h.complete("two mapless Scenes, descriptive locations, private notes and separate Character/NPC membership are prepared without activation");
 
     async function createEncounter(sceneId: number, title: string, kind: "social" | "combat", memberId: number) {
-      await page.goto(`${prepare}&session=${sessionId}&scene=${sceneId}&workspace=scenes`);
+      await page.goto(`${prepare}&session=${sessionId}&scene=${sceneId}&workspace=encounters`);
       const library = page.getByRole("region", { name: "Encounter library", exact: true });
       await library.getByText("Prepare an Encounter", { exact: true }).click();
       const form = page.getByRole("form", { name: "New Encounter", exact: true });
@@ -148,6 +180,12 @@ export async function preparationJourney(h: RestorationHarness) {
     await screenshot(page, path.join(out, "prepare-encounter-desktop.png"));
     h.complete("social and combat preparation, existing NPC/Character references and Creature catalog quantity persist without Initiative");
 
+    await page.goto(prepare+"&session="+f.sessionId); await hydrated(page);
+    await page.getByRole("combobox",{name:"Session",exact:true}).selectOption(String(sessionId));
+    await page.waitForURL(url=>Number(url.searchParams.get("session"))===sessionId);
+    await page.getByRole("heading",{name:"Session overview"}).waitFor();
+    await page.locator(".ct-preview").filter({hasText:"Private preparation witness — never sent to Players."}).waitFor();
+    await screenshot(page,path.join(out,"02-overview.png"));
     for (const [actor, campaign] of [["outsider", f.campaignId], ["all", f.campaignId], ["god", retained.campaignId]] as const) {
       const response = await contexts.get(actor)!.request.get(`${base}/convergence/god/prepare?campaign=${campaign}`);
       assert.equal(response.status(), 404, `${actor}: ${response.status()}`);
@@ -195,18 +233,19 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
   try {
     if (!resumeAfterChecks) {
     await player.goto(play); await player.getByRole("heading", {name:"Rowan",exact:true}).waitFor(); await hydrated(player);
+    await screenshot(player,path.join(out,"10-waiting.png"));
     assert.match(await player.locator("main").innerText(), /Waiting for an active Session/);
     assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1",[sessionId])).rows[0].status,"planned");
     assert.doesNotMatch(await player.content(),/Private preparation witness|Unrevealed Scene witness|Prepared encounter private witness/);
     await god.goto(`${active}&workspace=scenes`); await god.getByRole("heading", {name:"Run Active",exact:true}).waitFor(); await hydrated(god);
     await dialogTransition("Start Session");
     await dialogTransition("Start Scene");
-    await god.goto(`${active}&workspace=scenes&encounter=${socialId}`);
+    await god.goto(`${active}&workspace=encounters&encounter=${socialId}`);
     god.once("dialog", d=>d.accept());
     await god.getByRole("button",{name:"Start Noncombat Encounter",exact:true}).click();
     await god.getByRole("button",{name:"Complete Noncombat Encounter",exact:true}).waitFor();
     await player.goto(`${play}&tab=table`);
-    await player.getByRole("heading",{name:"Market arrival",exact:true}).waitFor();
+    await player.locator('[data-tool="table"]').getByRole("heading",{name:"Market arrival",exact:true}).waitFor();
     assert.match(await player.locator("main").innerText(), /A public description/);
     assert.doesNotMatch(await player.content(),/Private preparation witness|Unrevealed Scene witness|Prepared encounter private witness/);
     await noRetiredLinks(god); await noRetiredLinks(player);
@@ -237,6 +276,7 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     h.complete("live private Called Check delivery, original physical percentile mechanics, immutable ledger and secret G.O.D. result isolation");
 
     }
+    if (h.peerCharacterId && !resumeAfterChecks) await (await import("./tabletop-workspace-journey")).tableJourney(h,god,player,active,play,sessionId);
     // Additional disposable catalog/location fixtures; the live UI performs the visit and commerce.
     let shopId = (await pool.query("SELECT id FROM shop WHERE campaign_id=$1 AND name='Restoration Market'",[f.campaignId])).rows[0]?.id;
     let itemId = (await pool.query("SELECT id FROM items WHERE canonical_id='RESTORATION-CHART'")).rows[0]?.id;
@@ -249,7 +289,7 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     await pool.query("INSERT INTO campaign_session_prepared_shop(session_id,campaign_id,shop_id,sort_order) VALUES($1,$2,$3,0)",[sessionId,f.campaignId,shopId]);
     await pool.query("INSERT INTO campaign_session_scene_shop(scene_id,session_id,campaign_id,shop_id,sort_order,revealed) VALUES($1,$2,$3,$4,0,true)",[sceneIds[0],sessionId,f.campaignId,shopId]);
     }
-    await god.goto(`${active}&workspace=scenes`);
+    await god.goto(`${active}&workspace=shops`);
     if (!(await pool.query("SELECT id FROM campaign_session_scene_shop_visit WHERE session_id=$1 AND status='active'",[sessionId])).rows.length) {
     await god.locator(".tabletop-shop-entry-list article").filter({hasText:"Restoration Market"}).getByRole("button",{name:"Enter Shop",exact:true}).click();
     const entry = god.getByRole("dialog",{name:"Enter Restoration Market",exact:true});
@@ -283,9 +323,10 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     h.complete("two authenticated actors exchange Campaign messages through the unchanged Convergence communication service");
     if (h.stage === "F") await (await import("./atlas-convergence-integration-journey")).activeIntegrationJourney(h,{god,player,sessionId,sceneIds,shopId,itemId,active,play});
 
-    await god.goto(`${active}&workspace=scenes&encounter=${socialId}`);
+    await god.goto(`${active}&workspace=encounters&encounter=${socialId}`);
     god.once("dialog",d=>d.accept()); await god.getByRole("button",{name:"Complete Noncombat Encounter",exact:true}).click();
     await god.getByText("Noncombat Encounter completed.",{exact:true}).waitFor();
+    await god.goto(`${active}&workspace=scenes`);
     await dialogTransition("Complete Scene");
     // The second prepared Scene and combat remain unused preparation, as allowed by original closeout rules.
     await god.goto(`${active}&workspace=closeout`);
@@ -304,6 +345,7 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     await screenshot(god,path.join(out,"active-session-finalized.png")); await screenshot(player,path.join(out,"player-history.png"));
     await noRetiredLinks(god); await noRetiredLinks(player);
     h.complete("explicit noncombat Encounter/Scene closeout and Session finalization; exact manual XP, persistent health and unused combat preparation/history retained");
+    if (h.peerCharacterId && !resumeAfterChecks) await (await import("./tabletop-workspace-journey")).themeJourney(h,sessionId);
     await writeFile(path.join(out,"active.json"),JSON.stringify({sessionId,sceneIds,socialId,shopId,itemId,completed:true},null,2));
   } catch(error) {
     await screenshot(god,path.join(out,"active-failure-god.png")).catch(()=>{}); await screenshot(player,path.join(out,"active-failure-player.png")).catch(()=>{});

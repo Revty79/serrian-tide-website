@@ -1,5 +1,6 @@
 "use client";
 
+import { parsePhysicalPercentileInput } from "@/features/tabletop-operations/roll-runtime";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
@@ -34,38 +35,40 @@ export function PlayerTabletopDice({
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [busy, startTransition] = useTransition();
 
+  const retry = useRef<{payload:string;key:string} | null>(null);
+  const submitting = useRef(false);
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current=true;
     setMessage(null);
-    startTransition(() => {
-      void recordPlayerTabletopFreeRoll(characterId, {
-        method,
-        visibility,
-        enteredTotal: method === "entered" ? Number(enteredTotal) : null,
-        label,
-        idempotencyKey: idempotencyKey(),
-      }).then((result) => {
-        setMessage({ error: false, text: `Roll recorded: ${result.resultTotal}.` });
+    startTransition(async () => {
+      try {
+        const details = { method, visibility, enteredTotal: method === "entered" ? parsePhysicalPercentileInput(enteredTotal) : null, label };
+        const payload = JSON.stringify([characterId,details]);
+        if (retry.current?.payload !== payload) retry.current={payload,key:idempotencyKey()};
+        const result = await recordPlayerTabletopFreeRoll(characterId,{...details,idempotencyKey:retry.current.key});
+        retry.current=null;
+        setMessage({ error:false, text:`Roll recorded: ${result.resultTotal}.` });
         setEnteredTotal("");
         router.refresh();
-      }).catch((error: unknown) => {
-        setMessage({
-          error: true,
-          text: error instanceof Error ? error.message : "The Roll could not be recorded.",
-        });
-      });
+      } catch (error) {
+        setMessage({error:true,text:error instanceof Error ? error.message : "The Roll could not be recorded."});
+      } finally {
+        submitting.current=false;
+      }
     });
   }
 
   return <form className={styles.diceForm} onSubmit={submit}>
     <div className={styles.formGrid}>
-      <label><span>Method</span><select value={method} onChange={(event) => setMethod(event.target.value as "random" | "entered")}><option value="random">Website Roll</option><option value="entered">Physical result</option></select></label>
-      <label><span>Visibility</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as "table" | "private")}><option value="table">Table</option><option value="private">Private to you and G.O.D.</option></select></label>
-      <label className={styles.wideField}><span>Label</span><input value={label} maxLength={160} onChange={(event) => setLabel(event.target.value)} /></label>
-      {method === "entered" ? <label><span>Physical Roll (1–100)</span><input inputMode="numeric" min={1} max={100} required type="number" value={enteredTotal} onChange={(event) => setEnteredTotal(event.target.value)} /></label> : null}
+      <label className="st-field"><span>Method</span><select className="st-control" value={method} onChange={(event) => setMethod(event.target.value as "random" | "entered")}><option value="random">Website Roll</option><option value="entered">Physical result</option></select></label>
+      <label className="st-field"><span>Visibility</span><select className="st-control" value={visibility} onChange={(event) => setVisibility(event.target.value as "table" | "private")}><option value="table">Table</option><option value="private">Private to you and G.O.D.</option></select></label>
+      <label className={`st-field ${styles.wideField}`}><span>Label</span><input className="st-control" value={label} maxLength={160} onChange={(event) => setLabel(event.target.value)} /></label>
+      {method === "entered" ? <label className="st-field"><span>Physical Roll (1–100)</span><input className="st-control" inputMode="numeric" pattern="[0-9]{1,3}" maxLength={3} required type="text" value={enteredTotal} onChange={(event) => setEnteredTotal(event.target.value)} /></label> : null}
     </div>
     <p className={styles.helpText}>A general Roll is logged as free and is not linked to a Called Check, action, target, or consequence.</p>
-    <button type="submit" disabled={busy || !enabled || (method === "entered" && !enteredTotal)}>{busy ? "Recording…" : "Roll percentile"}</button>
+    <button className="st-button is-primary" type="submit" disabled={busy || !enabled || (method === "entered" && !enteredTotal)}>{busy ? "Recording…" : "Roll percentile"}</button>
     {!enabled ? <p className={styles.notice}>This Character must be rostered in an active Session before a Roll can be recorded.</p> : null}
     {message ? <p className={message.error ? styles.error : styles.notice} role={message.error ? "alert" : "status"}>{message.text}</p> : null}
   </form>;

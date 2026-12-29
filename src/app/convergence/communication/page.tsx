@@ -26,7 +26,7 @@ export default async function CampaignCommunication({ searchParams }: { searchPa
   if (campaignId === null) return <main className={styles.page}>
     <header className={styles.header}><p className={styles.eyebrow}>Convergence</p><h1>Campaign Communication</h1></header>
     <CardPanel className={styles.section}><h2>Choose a Campaign</h2><p>Existing Campaign owners and members can use their authorized channels without an active gameplay Session.</p>
-      {campaigns.length ? <ContextSelectForm className={styles.form} action="/convergence/communication" fallbackLabel="Open Campaign Communication"><label>Campaign<select name="campaign" required defaultValue=""><option value="" disabled>Choose a Campaign</option>{campaigns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></ContextSelectForm> : <p>No Campaign conversations are currently available to this account.</p>}
+      {campaigns.length ? <ContextSelectForm className={styles.form} action="/convergence/communication" fallbackLabel="Open Campaign Communication"><label className="st-field">Campaign<select className="st-control" name="campaign" required defaultValue=""><option value="" disabled>Choose a Campaign</option>{campaigns.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></ContextSelectForm> : <p>No Campaign conversations are currently available to this account.</p>}
     </CardPanel><nav className={styles.links} aria-label="Communication return navigation"><Link href="/convergence">Back to Convergence</Link><Link href="/commons">The Commons</Link><Link href="/access">Return to Pathways</Link></nav>
   </main>;
   if (!campaigns.some(([id]) => id === campaignId)) notFound();

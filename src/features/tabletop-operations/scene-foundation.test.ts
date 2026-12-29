@@ -183,7 +183,8 @@ test("Scene mutations cannot write persistent Character, NPC, or Active State ta
 test("Scenes UI extends the Session workspace without Encounter or Initiative controls", () => {
   const workspace = readSource("src/app/heavens/tabletop/tabletop-workspace.tsx");
   const sceneWorkspace = readSource("src/app/heavens/tabletop/scene-workspace.tsx");
-  assert.match(workspace, />Scenes <span>/);
+  assert.match(workspace, /id:"scenes",label:"Scenes",body:scenes/);
+  assert.match(readSource("src/features/convergence/workspace/preparation.tsx"), /"scenes","Scenes"[\s\S]*scenes\?\.scenes.length/);
   assert.match(sceneWorkspace, /SCENE LIBRARY/);
   assert.match(sceneWorkspace, /Location \/ Setting/);
   assert.match(sceneWorkspace, /Private G\.O\.D\. Notes/);

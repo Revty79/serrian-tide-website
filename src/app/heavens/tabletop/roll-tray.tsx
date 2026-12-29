@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import {
   PERCENTILE_ROLL_LABEL,
+  parsePhysicalPercentileInput,
   type RollMethod,
   type RollPurpose,
   type RollVisibility,
@@ -55,7 +56,7 @@ export function RollTray({
   const [targetReason, setTargetReason] = useState("");
   const [bonuses, setBonuses] = useState("");
   const [penalties, setPenalties] = useState("");
-  const [visibility, setVisibility] = useState<RollVisibility>("god-only");
+  const [visibility, setVisibility] = useState<RollVisibility>("table");
   const [notes, setNotes] = useState("");
   const [enteredTotal, setEnteredTotal] = useState("");
   const [lastRoll, setLastRoll] = useState<RollLedgerEntry | null>(null);
@@ -103,7 +104,7 @@ export function RollTray({
         method,
         visibility,
         purposeKind,
-        enteredTotal: method === "entered" ? Number(enteredTotal) : null,
+        enteredTotal: method === "entered" ? parsePhysicalPercentileInput(enteredTotal) : null,
         label,
         notes,
       };
@@ -151,28 +152,28 @@ export function RollTray({
     {contextCompleted ? <p className="tabletop-readonly-notice">This context is completed and its Roll history is read-only. Reopen it before recording a new scoped Roll.</p> : null}
 
     <div className="roll-tray-methods" aria-label="Roll method">
-      <button type="button" className={method === "random" ? "is-selected" : ""} onClick={() => setMethod("random")}>Random</button>
-      <button type="button" className={method === "entered" ? "is-selected" : ""} onClick={() => setMethod("entered")}>Enter Physical</button>
+      <button type="button" className={method === "random" ? "st-button is-primary is-selected" : "st-button"} onClick={() => setMethod("random")}>Random</button>
+      <button type="button" className={method === "entered" ? "st-button is-primary is-selected" : "st-button"} onClick={() => setMethod("entered")}>Enter Physical</button>
     </div>
 
     <div className="roll-tray-grid">
-      <label><span>Scope</span><select value={scope} onChange={(event) => setScope(event.target.value as RollTrayScope)}>
+      <label className="st-field"><span>Scope</span><select className="st-control" value={scope} onChange={(event) => setScope(event.target.value as RollTrayScope)}>
         <option value="session">Current Session</option>
         {workspace.selectedScene ? <option value="scene">Current Scene</option> : null}
       </select></label>
-      <label><span>Purpose</span><select value={purposeKind} onChange={(event) => setPurposeKind(event.target.value as RollPurpose)}>{TABLETOP_ROLL_PURPOSES.map((purpose) => <option key={purpose} value={purpose}>{purpose[0].toUpperCase() + purpose.slice(1)}</option>)}</select></label>
+      <label className="st-field"><span>Purpose</span><select className="st-control" value={purposeKind} onChange={(event) => setPurposeKind(event.target.value as RollPurpose)}>{TABLETOP_ROLL_PURPOSES.map((purpose) => <option key={purpose} value={purpose}>{purpose[0].toUpperCase() + purpose.slice(1)}</option>)}</select></label>
       <div className="roll-tray-percentile-note"><span>Roll</span><strong>Serrian Tide Percentile</strong><small>One result from 1–100 for a free Roll or a recorded check.</small></div>
-      {method === "entered" ? <label><span>Result</span><input type="number" min={1} max={100} step="1" value={enteredTotal} onChange={(event) => setEnteredTotal(event.target.value)} placeholder="73" /><small>Enter 100 for a physical percentile 00 result.</small></label> : <div className="roll-tray-random-note"><span>Result</span><strong>Generated securely by the server</strong><small>The browser cannot submit the random result.</small></div>}
-      <label><span>Visibility</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as RollVisibility)}><option value="god-only">G.O.D. Only</option><option value="private">Private: Roller + G.O.D.</option><option value="table">Show to Table</option></select></label>
-      <label><span>Character</span><select value={rollerCharacterId} onChange={(event) => setRollerCharacterId(event.target.value)}><option value="">No Character context</option>{characters.map((character) => <option key={character.characterId} value={character.characterId}>{character.name}</option>)}</select></label>
-      <label className="is-wide"><span>Label</span><input maxLength={200} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Stealth, research, G.O.D. reference…" /></label>
-      <label><span>Manual Roll-over Target</span><input type="number" step="any" value={targetNumber} onChange={(event) => setTargetNumber(event.target.value)} placeholder="Leave blank for a free Roll" /><small>A supplied target is evaluated once by the shared percentile engine.</small></label>
-      {targetNumber !== "" ? <label><span>Target label / reason</span><input maxLength={200} value={targetReason} onChange={(event) => setTargetReason(event.target.value)} placeholder="G.O.D.-set target" /></label> : null}
-      {targetNumber !== "" ? <label><span>Bonuses</span><textarea rows={2} value={bonuses} onChange={(event) => setBonuses(event.target.value)} placeholder={"Explicit bonus: 10"} /><small>One Label: magnitude per line. Bonuses lower the target.</small></label> : null}
-      {targetNumber !== "" ? <label><span>Penalties</span><textarea rows={2} value={penalties} onChange={(event) => setPenalties(event.target.value)} placeholder="Explicit penalty: 20" /><small>One Label: magnitude per line. Penalties raise the target.</small></label> : null}
-      {targetPreview ? <div className="roll-tray-target-preview"><span>Target preview</span><strong>{targetPreview.originalTarget} - {targetPreview.totalBonuses} + {targetPreview.totalPenalties} = {targetPreview.finalTarget}</strong><small>Original target - bonuses + penalties = final roll-over target. Pass 1 recalculates the recorded result on the server.</small></div> : null}
-      <label className="is-wide"><span>Notes</span><textarea rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional table context." /></label>
+      {method === "entered" ? <label className="st-field"><span>Result</span><input className="st-control" type="text" inputMode="numeric" maxLength={3} value={enteredTotal} onChange={(event) => setEnteredTotal(event.target.value)} placeholder="73" /><small>Enter 00 or 100 for double-ott.</small></label> : <div className="roll-tray-random-note"><span>Result</span><strong>Generated securely by the server</strong><small>The browser cannot submit the random result.</small></div>}
+      <label className="st-field"><span>Visibility</span><select className="st-control" value={visibility} onChange={(event) => setVisibility(event.target.value as RollVisibility)}><option value="god-only">G.O.D. Only</option><option value="private">Private: Roller + G.O.D.</option><option value="table">Show to Table</option></select></label>
+      <label className="st-field"><span>Character</span><select className="st-control" value={rollerCharacterId} onChange={(event) => setRollerCharacterId(event.target.value)}><option value="">No Character context</option>{characters.map((character) => <option key={character.characterId} value={character.characterId}>{character.name}</option>)}</select></label>
+      <label className="st-field is-wide"><span>Label</span><input className="st-control" maxLength={200} value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Stealth, research, G.O.D. reference…" /></label>
+      <label className="st-field"><span>Manual Roll-over Target</span><input className="st-control" type="number" step="any" value={targetNumber} onChange={(event) => setTargetNumber(event.target.value)} placeholder="Leave blank for a free Roll" /><small>A supplied target is evaluated once by the shared percentile engine.</small></label>
+      {targetNumber !== "" ? <label className="st-field"><span>Target label / reason</span><input className="st-control" maxLength={200} value={targetReason} onChange={(event) => setTargetReason(event.target.value)} placeholder="G.O.D.-set target" /></label> : null}
+      {targetNumber !== "" ? <label className="st-field"><span>Bonuses</span><textarea className="st-control" rows={2} value={bonuses} onChange={(event) => setBonuses(event.target.value)} placeholder={"Explicit bonus: 10"} /><small>One Label: magnitude per line. Bonuses lower the target.</small></label> : null}
+      {targetNumber !== "" ? <label className="st-field"><span>Penalties</span><textarea className="st-control" rows={2} value={penalties} onChange={(event) => setPenalties(event.target.value)} placeholder="Explicit penalty: 20" /><small>One Label: magnitude per line. Penalties raise the target.</small></label> : null}
+      {targetPreview ? <div className="roll-tray-target-preview"><span>Target preview</span><strong>{targetPreview.originalTarget} - {targetPreview.totalBonuses} + {targetPreview.totalPenalties} = {targetPreview.finalTarget}</strong><small>Original target - bonuses + penalties = final roll-over target. The server recalculates the recorded result.</small></div> : null}
+      <label className="st-field is-wide"><span>Notes</span><textarea className="st-control" rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional table context." /></label>
     </div>
-    <footer><button type="button" className="is-primary" disabled={busy || contextCompleted || method === "entered" && enteredTotal === ""} onClick={() => void submit()}>{busy ? "Recording…" : method === "random" ? "ROLL" : "RECORD PHYSICAL ROLL"}</button><span>Recorded Rolls remain in the Session ledger.</span></footer>
+    <footer><button type="button" className="st-button is-primary" disabled={busy || contextCompleted || method === "entered" && enteredTotal === ""} onClick={() => void submit()}>{busy ? "Recording…" : method === "random" ? "ROLL" : "RECORD PHYSICAL ROLL"}</button><span>Recorded Rolls remain in the Session ledger.</span></footer>
   </section>;
 }

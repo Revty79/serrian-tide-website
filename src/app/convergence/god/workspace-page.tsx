@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { Companion } from "@/features/convergence/workspace/companion";
+import { notFound, redirect } from "next/navigation";
 import { convergenceFoundation } from "@/features/convergence/foundation-service";
 import { convergenceSelectionId } from "@/features/convergence/foundation";
 import { ConvergenceTabletopProvider } from "@/features/convergence/tabletop-navigation";
@@ -22,6 +23,7 @@ export type GodWorkspaceQuery = FoundationQuery & {
   scene?: string | string[];
   encounter?: string | string[];
   workspace?: string | string[];
+  companion?: string;
   combat?: string | string[];
 };
 function selection(value?: string | string[]) {
@@ -47,6 +49,10 @@ export async function GodWorkspacePage({ mode, query }: { mode: "prepare" | "run
   const encounters = scenes?.selectedSceneId ? await getSceneEncounterWorkspace(scenes.selectedSceneId, requestedEncounter) : null;
   if (requestedEncounter !== null && !encounters?.encounters.some(e => e.id === requestedEncounter)) notFound();
   const requestedTab = Array.isArray(query.workspace) ? query.workspace[0] : query.workspace;
+  // Legacy Scene bookmarks showed the selected Encounter inline.
+  if (requestedEncounter !== null && (requestedTab === undefined || requestedTab === "scenes")) {
+    redirect(`/convergence/god/${mode}?campaign=${campaignId}&session=${selectedSessionId}&scene=${scenes!.selectedSceneId}&encounter=${requestedEncounter}&workspace=encounters${query.companion === "ledger" ? "&companion=ledger" : ""}`);
+  }
   const tabs = mode === "prepare" ? ["record", "prep", "scenes"] : ["record", "prep", "scenes", "rolls", "checks", "requests", "closeout"];
   const tab = tabs.includes(requestedTab ?? "") ? requestedTab as "record" | "prep" | "scenes" | "rolls" | "checks" | "requests" | "closeout" : requestedScene !== null || requestedEncounter !== null ? "scenes" : null;
   const live = mode === "run-active" && selectedSessionId !== null;
@@ -57,8 +63,13 @@ export async function GodWorkspacePage({ mode, query }: { mode: "prepare" | "run
     live ? getGodTabletopSourceUses(selectedSessionId!) : [],
     live && scenes?.selectedSceneId ? getGodShopVisitWorkspace(scenes.selectedSceneId) : null,
   ]);
+  if (query.companion !== undefined) {
+    if (query.companion !== "ledger" || !rolls) notFound();
+    return <Companion campaign={campaignId} title={rolls.session.title} rolls={rolls.initialHistory.rolls}/>;
+  }
   return <ConvergenceTabletopProvider mode={mode}><TabletopWorkspace
     key={`${campaignId}:${selectedSessionId ?? "new"}:${mode}`}
+    account={foundation.session.user.id} encounterCount={encounters?.encounters.length ?? 0}
     initialData={workspace} initialPrepData={prep} initialSceneData={scenes} initialLocationData={locations}
     initialShopVisitData={visits} initialRollWorkspace={rolls} initialSessionCloseout={closeout}
     initialCalledChecks={checks} initialSourceUses={uses} requestedSessionId={selectedSessionId} requestedWorkspace={tab}

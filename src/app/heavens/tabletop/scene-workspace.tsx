@@ -1,5 +1,7 @@
 "use client";
 
+import { canLeaveTable } from "@/features/convergence/workspace/frame";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
@@ -10,8 +12,6 @@ import {
 } from "@/features/tabletop-operations/scene-foundation";
 import type { TabletopLifecyclePreview } from "@/features/lifecycle/tabletop-lifecycle-types";
 import { useInPlaceScrollPreservation } from "@/lib/in-place-scroll";
-import type { LocationPlacementWorkspace } from "@/features/tabletop-operations/location-placement-service";
-import type { GodShopVisitWorkspace } from "@/features/tabletop-operations/shop-visit-service";
 
 import { startCampaignSession, type CampaignSessionSummary } from "./actions";
 import { LifecycleConfirmationDialog } from "./lifecycle-confirmation-dialog";
@@ -30,7 +30,6 @@ import {
   type SceneMemberView,
   type SceneWorkspaceData,
 } from "./scene-actions";
-import { SceneLocationWorkspace } from "./location-workspace";
 import { CloseoutAwardFields, CloseoutAwardHistory, useCloseoutAwardDraft } from "./closeout-award-fields";
 
 type Feedback = { kind: "success" | "error"; message: string };
@@ -138,14 +137,10 @@ function SceneMemberCard({
 
 export function SceneWorkspace({
   initialData,
-  initialLocationData,
-  initialShopVisitData,
   session,
   campaignName,
 }: {
   initialData: SceneWorkspaceData;
-  initialLocationData: LocationPlacementWorkspace | null;
-  initialShopVisitData: GodShopVisitWorkspace | null;
   session: CampaignSessionSummary;
   campaignName: string;
 }) {
@@ -184,12 +179,14 @@ export function SceneWorkspace({
   }
 
   function beginCreate(): void {
+    if (!canLeaveTable()) return;
     setDraft(emptySceneMetadata(initialData));
     setCreating(true);
     setFeedback(null);
   }
 
   function openScene(sceneId: number): void {
+    if (!canLeaveTable()) return;
     setCreating(false);
     if (selectedScene?.id === sceneId) setDraft(metadataFromScene(selectedScene));
     setFeedback(null);
@@ -307,7 +304,7 @@ export function SceneWorkspace({
   const editorVisible = creating || selectedScene !== null;
   const editorEditable = creating || selectedScene?.editable === true;
 
-  return <div className="tabletop-scenes-workspace">
+  return <div className="tabletop-scenes-workspace" data-table-draft={editorEditable && JSON.stringify(draft) !== JSON.stringify(creating || !selectedScene ? emptySceneMetadata(initialData) : metadataFromScene(selectedScene))}>
     {feedback ? <p className={`tabletop-scene-feedback is-${feedback.kind}`}>{feedback.message}</p> : null}
     <section className="tabletop-scene-context">
       <div><span>Campaign</span><strong>{campaignName}</strong></div>
@@ -319,7 +316,7 @@ export function SceneWorkspace({
       <section className="tabletop-scene-library" aria-label="Scene selector">
         <header>
           <div><span>SCENE LIBRARY</span><h3 className="font-sans">Session Scenes</h3></div>
-          {initialData.canCreate ? <button type="button" disabled={busy} onClick={beginCreate}>New Scene</button> : null}
+          {initialData.canCreate ? <button type="button" className="st-button" disabled={busy} onClick={beginCreate}>New Scene</button> : null}
         </header>
         <div>
           {initialData.scenes.map((scene) => <button
@@ -347,11 +344,11 @@ export function SceneWorkspace({
             ? "This Scene or its parent Session is historical and read-only. Reopen the parent Session and then the Scene to make corrections."
             : "Administrative read-only live view. Starting, completing, reopening, and operating this Scene remain with the Campaign-owning G.O.D."}</p> : null}
           <div className="tabletop-scene-form">
-            <label><span>Scene Number</span><input disabled={!editorEditable || busy} type="number" min={1} step={1} value={draft.sequenceNumber} onChange={(event) => setDraft({ ...draft, sequenceNumber: Number(event.target.value) })} /></label>
-            <label><span>Location / Setting</span><input disabled={!editorEditable || busy} value={draft.locationLabel} placeholder="Abandoned Highway Bridge" onChange={(event) => setDraft({ ...draft, locationLabel: event.target.value })} /></label>
-            <label className="is-wide"><span>Title</span><input disabled={!editorEditable || busy} value={draft.title} placeholder="The Bridge" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
-            <label className="is-wide"><span>Description</span><textarea disabled={!editorEditable || busy} rows={6} value={draft.description} placeholder="What is happening in this Scene?" onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-            <label className="is-wide"><span>Private G.O.D. Notes</span><textarea disabled={!editorEditable || busy} rows={6} value={draft.godNotes} placeholder="What do I need to remember while running this Scene?" onChange={(event) => setDraft({ ...draft, godNotes: event.target.value })} /></label>
+            <label className="st-field"><span>Scene Number</span><input className="st-control" disabled={!editorEditable || busy} type="number" min={1} step={1} value={draft.sequenceNumber} onChange={(event) => setDraft({ ...draft, sequenceNumber: Number(event.target.value) })} /></label>
+            <label className="st-field"><span>Location / Setting</span><input className="st-control" disabled={!editorEditable || busy} value={draft.locationLabel} placeholder="Abandoned Highway Bridge" onChange={(event) => setDraft({ ...draft, locationLabel: event.target.value })} /></label>
+            <label className="st-field is-wide"><span>Title</span><input className="st-control" disabled={!editorEditable || busy} value={draft.title} placeholder="The Bridge" onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
+            <label className="st-field is-wide"><span>Description</span><textarea className="st-control" disabled={!editorEditable || busy} rows={6} value={draft.description} placeholder="What is happening in this Scene?" onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
+            <label className="st-field is-wide"><span>Private G.O.D. Notes</span><textarea className="st-control" disabled={!editorEditable || busy} rows={6} value={draft.godNotes} placeholder="What do I need to remember while running this Scene?" onChange={(event) => setDraft({ ...draft, godNotes: event.target.value })} /></label>
           </div>
 
           {!creating && selectedScene ? <div className="tabletop-timestamps">
@@ -361,17 +358,17 @@ export function SceneWorkspace({
           </div> : null}
 
           <div className="tabletop-actions">
-            {editorEditable ? <button type="button" className="is-primary" disabled={busy} onClick={() => void saveScene()}>{busy ? "Working…" : creating ? "Create Planned Scene" : "Save Scene"}</button> : null}
-            {creating ? <button type="button" disabled={busy} onClick={() => {
+            {editorEditable ? <button type="button" className="st-button is-primary" disabled={busy} onClick={() => void saveScene()}>{busy ? "Working…" : creating ? "Create Planned Scene" : "Save Scene"}</button> : null}
+            {creating ? <button type="button" className="st-button" disabled={busy} onClick={() => {
               setCreating(false);
               if (selectedScene) setDraft(metadataFromScene(selectedScene));
               setFeedback(null);
             }}>Cancel</button> : null}
-            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Scene</button> : null}
-            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "planned" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("start-parent")}>Start Session</button> : null}
-            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("complete")}>Complete Scene</button> : null}
-            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "completed" && initialData.sessionStatus === "active" ? <button type="button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Scene</button> : null}
-            {!creating && selectedScene?.status === "planned" && initialData.sessionStatus !== "completed" ? <button type="button" className="is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "active" ? <button type="button" className="st-button" disabled={busy} onClick={() => void openTransitionConfirmation("start")}>Start Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "planned" && initialData.sessionStatus === "planned" ? <button type="button" className="st-button" disabled={busy} onClick={() => void openTransitionConfirmation("start-parent")}>Start parent Session</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "active" ? <button type="button" className="st-button" disabled={busy} onClick={() => void openTransitionConfirmation("complete")}>Complete Scene</button> : null}
+            {!preparation && initialData.canOperate && !creating && selectedScene?.status === "completed" && initialData.sessionStatus === "active" ? <button type="button" className="st-button" disabled={busy} onClick={() => void openTransitionConfirmation("reopen")}>Reopen Scene</button> : null}
+            {!creating && selectedScene?.status === "planned" && initialData.sessionStatus !== "completed" ? <button type="button" className="st-button is-danger" disabled={busy} onClick={() => void openDeleteConfirmation()}>Delete Planned Scene</button> : null}
           </div>
 
           {!creating && selectedScene ? <section className="tabletop-scene-members">
@@ -390,11 +387,11 @@ export function SceneWorkspace({
             </div>
 
             {selectedScene.editable ? <div className="tabletop-scene-available">
-              <header><div><span>SESSION ROSTER</span><h4 className="font-sans">Add to Scene</h4></div><input type="search" value={memberSearch} placeholder="Find a roster member" onChange={(event) => setMemberSearch(event.target.value)} /></header>
+              <header><div><span>SESSION ROSTER</span><h4 className="font-sans">Add to Scene</h4></div><input className="st-control" type="search" value={memberSearch} placeholder="Find a roster member" onChange={(event) => setMemberSearch(event.target.value)} /></header>
               <div>
                 {availableMembers.map((entry) => <article key={entry.characterId}>
                   <div><strong>{entry.name}</strong><small>{entry.playerName ? `Player: ${entry.playerName}` : entry.creatureTemplateName ? `Creature: ${entry.creatureTemplateName}` : entry.kindLabel}</small></div>
-                  <button type="button" disabled={busy} onClick={() => void addMember(entry.characterId, entry.name)}>Add to Scene</button>
+                  <button type="button" className="st-button" disabled={busy} onClick={() => void addMember(entry.characterId, entry.name)}>Add to Scene</button>
                 </article>)}
                 {!availableMembers.length ? <p className="tabletop-empty">{selectedScene.availableRosterMembers.length ? "No roster members match that search." : "Every Session Roster member is already in this Scene."}</p> : null}
               </div>
@@ -403,7 +400,6 @@ export function SceneWorkspace({
         </> : <p className="tabletop-empty">Select a Scene or create a new one.</p>}
       </section>
     </div>
-    {initialLocationData ? <SceneLocationWorkspace data={initialLocationData} visits={initialShopVisitData} canOperate={initialData.canOperate} /> : null}
     {selectedScene ? <CloseoutAwardHistory view={selectedScene.closeoutAwards} label="Scene" /> : null}
     {selectedScene ? <LifecycleConfirmationDialog
       open={initialData.canOperate && transitionMode !== null}

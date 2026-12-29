@@ -100,3 +100,10 @@ export async function publishCharacterStateInvalidationInTransaction(tx: LiveEve
     await publishTabletopInvalidationInTransaction(tx, { ...session, sceneId: null, encounterId: null, characterIds: [characterId], category: "character-state" });
   }
 }
+
+// The notification itself must not disclose a secret check, even to its subject.
+export function rollAudience(roll: Pick<import("./roll-runtime-service").RollLedgerEntry, "visibility" | "rollerCharacterId" | "targetCharacterId">) {
+  if (roll.visibility === "table") return { characterIds: [roll.rollerCharacterId, roll.targetCharacterId].filter((id): id is number => id !== null) };
+  if (roll.visibility === "private" && roll.rollerCharacterId !== null) return { characterIds: [roll.rollerCharacterId] };
+  return { audience: "god-only" as const, characterIds: [] };
+}

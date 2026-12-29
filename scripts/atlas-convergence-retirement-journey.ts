@@ -7,7 +7,7 @@ import type {RestorationHarness} from "./atlas-convergence-journey";
 
 export async function retirementJourney(h: RestorationHarness) {
   const {base, pool, retained: r, contexts, checkout, dist, out} = h;
-  const main = `${base}/convergence/god/run-active?campaign=${r.campaignId}&session=${r.sessionId}&scene=${r.sceneId}&encounter=${r.encounterId}&workspace=scenes`;
+  const main = `${base}/convergence/god/run-active?campaign=${r.campaignId}&session=${r.sessionId}&scene=${r.sceneId}&encounter=${r.encounterId}&workspace=encounters`;
   const owner = contexts.get("all")!;
   const playerContext = await h.browser.newContext({viewport:{width:1440,height:1000}});
   const response = await playerContext.request.post(`${base}/api/auth/sign-in/email`, {headers:{Origin:base},data:{email:`${r.playerId}@example.invalid`,password:"Restoration-Owned-Fixture-Only!"}});
@@ -60,7 +60,7 @@ export async function retirementJourney(h: RestorationHarness) {
     await named("prepareCharacterItemUse",[{sourceCharacterId:r.heroId,itemId:r.weaponId,itemInstanceId:null,targetCharacterId:r.heroId,effectSelections:{}}],playerUrl,playerContext);
     h.complete("mixed lifecycle, type conversion, Creature spawning/Initiative, generic combat Rolls and sheet Item paths cannot mutate unfinished combat");
 
-    await page.goto(main.replace("workspace=scenes","workspace=closeout"));
+    await page.goto(main.replace("workspace=encounters","workspace=closeout"));
     await page.getByText("Closeout blocked",{exact:true}).waitFor();
     assert.equal(await page.getByRole("button",{name:"Finalize Session",exact:true}).isDisabled(),true);
     h.complete("unfinished combat retains real Session closeout blockers; no forced end, fabricated result or silent completion");
