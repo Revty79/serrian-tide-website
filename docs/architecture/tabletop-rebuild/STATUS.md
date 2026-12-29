@@ -4,9 +4,9 @@
 
 ## Current work
 
-- [Current assignment](continuation-05-06.md) on main after c43226ae. [Five rulings](../../rules/tabletop-continuation.md) supersede the prior blockers and stop. Preserve all legacy fences. No live combat, owner records, shared DEV or Production operations. Pass 7 is queued behind complete verification and reporting.
-- **Current gate** Local Creature supplement and Maps verified. Signed b09122aa publication and installed proof pending. No live operation.
-- **One next action** Verify b09122aa hosted and independent origin results and installed command, deliver 5/6 report, then continue authorized Pass 7 with these local supplements retained.
+- [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. No shared operation, Production deployment or Pass 8.
+- **Current gate** Pass 7A after qualified main 59408b2a927f1b127276d608401c80dc9bbc872e, ledger 196. No shared operation.
+- **One next action** Add server-owned interaction state and access projections with current Atlas geometry and Scene authority. See living-world.md.
 - Verified baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -18,8 +18,8 @@
 | 3 | Preparation, mapless, communication and Chronicle | Qualified below. Independent review open. |
 | 4 | Concurrent play, access, recovery, roll policy and pause | Qualified at c43226ae. |
 | 5 | Server-only simulation and continuous Initiative | 31 isolated cases after continuation. See evidence and remaining source limits. |
-| 6 | Conditional 6A preview, later equipment, map travel and movement | 6A corrections and mapped 6 authorized in order. |
-| 7 | Live interactions, merchants and improvisation | Not authorized. Preserve source and Campaign commerce isolation. |
+| 6 | Conditional 6A preview, later equipment, map travel and movement | Delivered with 5 at b09122aa, Maps and Creatures at 59408b2a. |
+| 7 | Live interactions, merchants and improvisation | Authorized. Entry review complete, 7A next. |
 | 8 | Tactical play and automation | Not authorized. No live combat. |
 | 9 | Visibility and environment | Not authorized. |
 | 10 | Traditional tabletop qualification | Not authorized. Verify favorites, pop-outs and all retained journeys here. |
@@ -187,3 +187,9 @@ Owner supplement SHA-256 2f6f24a538be6b3fa6dd633e0d9f4f3c6851f5399695176ab34aff1
 ### Local Creature handoff
 
 All 3,222 original TypeScript inputs passed after the fixes. Full lint passed with the existing unrelated LoreFamily warning. Focused lint on all remaining modified TypeScript and module files passed cleanly. Diff checks passed. Preserve the separate 196 baseline and ordered implementation. A signed release for the supplement, including the new actual installed migration checks, is still due. These local checks do not change the earlier b09122aa image or authorize a live installation.
+
+### Pass 5 and 6 and both supplements delivered · Pass 7 entry
+
+- b09122aac22e7935aefdd789e39d99ec4974794e passed validation 52577776647, recovery 52577776638, Ubuntu 52577776639, publisher 52577776653, installed 52598126257 (173 → 195). Signed digest sha256:3c39f5986b4611cb50152569f2215b5edf8a37e6e4251e6c9d638bdf1585df40. Independent updater selection first at qualification.
+- Maps fc8ffcd1eb247fde3c893c85341eef3a2ebc4cb5, schema e0d56d82ba0b70b09b67ba7fa5a91d03c92bf5fb, combined 59408b2a927f1b127276d608401c80dc9bbc872e passed validation 52605136165, recovery 52605136250, Ubuntu 52605136295, publisher 52605136318 and installed 52623282788 (173 → 196, including original Campaign and Creature IDs and repeat). All listed jobs passed attempt 1. Signed digest sha256:f2e6ce0ac76a95360cb406b6196a9e9c8b20d54f6252cff971c87280c2e1e626, independently verified and selected first. Local reports and galleries under artifacts/phase0-convergence/tabletop-p6. Both reports delivered. Read-only DEV still at 195 on recheck with only 0195 pending. No installation or deployment.
+- [Pass 7 plan](living-world.md) recorded before implementation. Govern all new writes with current authority, preserve the existing services and do not advance to Pass 8.
