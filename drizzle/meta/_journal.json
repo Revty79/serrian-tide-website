@@ -1359,6 +1359,13 @@
       "when": 1798531867301,
       "tag": "0193_tabletop_live_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798562119712,
+      "tag": "0194_tabletop_map_state",
+      "breakpoints": true
     }
   ]
 }

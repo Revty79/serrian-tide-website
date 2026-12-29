@@ -157,6 +157,12 @@
       "tag": "0193_tabletop_live_decisions",
       "when": 1798531867301,
       "sha256": "b08f3b8197376656612f3cb19e9da7e1a57362de49023cb6c587a8438df22e36"
+    },
+    {
+      "idx": 194,
+      "tag": "0194_tabletop_map_state",
+      "when": 1798562119712,
+      "sha256": "6b4e0ce7e576ee2ef4787d21e1bdf8caecee191ac4254b7ce25be266dea6ea3b"
     }
   ]
 }

@@ -116,3 +116,20 @@ export const tabletopLiveDecision = pgTable("tabletop_live_decision", {
   check("live_decision_valid",sql`${t.kind} in ('pause','physical','submission','review','audience') and ${t.revision}>0
     and length(${t.subject}) between 1 and 200 and jsonb_typeof(${t.details})='object'`),
 ]);
+
+// Campaign publications persist across Sessions. Scene and position records
+// belong to a specific Session. Never store an editor document or image bytes.
+export const tabletopMapState = pgTable("tabletop_map_state", {
+  ...scope(),
+  sessionId: integer("session_id"),
+  subject: text("subject").notNull(),
+  revision: integer("revision").notNull(),
+  details: jsonb("details").notNull(),
+}, t => [
+  foreignKey({name:"map_state_session_fk",columns:[t.sessionId,t.campaignId],foreignColumns:[campaignSession.id,campaignSession.campaignId]}).onDelete("cascade"),
+  uniqueIndex("map_state_subject").on(t.campaignId,t.subject),
+  index("map_state_session").on(t.sessionId,t.actor),
+  check("map_state_valid",sql`${t.revision}>0 and length(${t.subject}) between 1 and 200 and jsonb_typeof(${t.details})='object'
+    and ((${t.sessionId} is null and ${t.subject} like 'publication:%') or
+      (${t.sessionId} is not null and ${t.subject} like 'scene:%'))`),
+]);

@@ -670,7 +670,7 @@ async function main() {
     assert.equal(oldLedger.length,188);
     await fixture.migrateCurrent();
     const ledger = (await pool.query("select hash,created_at from drizzle.__drizzle_migrations order by created_at")).rows;
-    assert.equal(ledger.length,194);
+    assert.equal(ledger.length,195);
     assert.deepEqual(ledger.slice(0,oldLedger.length),oldLedger);
     assert.deepEqual(await mechanics(),before);
     assert.equal((await pool.query("select count(*)::int n from sprite_appearance_target where item_id is not null")).rows[0].n,fixtureEquipment.length);
@@ -1158,7 +1158,7 @@ async function main() {
         }))).sort((a,b) => a.asset_id.localeCompare(b.asset_id));
         const savedAssets = (await pool.query("select asset_id,version,collection_id,collection_version,sha256,bytes from sprite_bundled_asset order by asset_id,version")).rows;
         assert.deepEqual(savedAssets,registered);
-        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, touchEmulated:mobile, retainedLedger:188, updatedLedger:194, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateEquipmentAccessVerified:true, privateByDefault:true, adminCanonDefaultsVerified:true, raceDefaultPinnedOnCharacterSave:true, explicitBlankAppearanceRetained:true, nativeMeasurements },null,2)+"\n");
+        await writeFile(path.join(evidence,"browser-qualification.json"),JSON.stringify({ native:true, touchEmulated:mobile, retainedLedger:188, updatedLedger:195, historicalSpriteCount:historicalSprites.assets.length, animatedSpriteCount:registered.length-historicalSprites.assets.length, character:existing.id, npc:npc.id, creature:wolf.id, originalMechanicsRetained:true, equipmentStatesVerified:true, privateEquipmentAccessVerified:true, privateByDefault:true, adminCanonDefaultsVerified:true, raceDefaultPinnedOnCharacterSave:true, explicitBlankAppearanceRetained:true, nativeMeasurements },null,2)+"\n");
       } catch (error) {
         await player.screenshot({path:path.join(evidence,"browser-player-failure.png")}).catch(()=>{});
         await god.screenshot({path:path.join(evidence,"browser-god-failure.png")}).catch(()=>{});
