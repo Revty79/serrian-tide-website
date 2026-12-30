@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "@/components/auth-card.module.css";
 import { useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
 import { CredentialForm } from "@/components/credential-form";
@@ -55,12 +56,12 @@ export function ResetPasswordForm({ token, invalidLink }: { token?: string; inva
   </div>;
 
   if (invalid) return <div className="mt-8 space-y-5 text-center">
-    <p role="alert" className="text-red-300">This reset link is missing, expired, or has already been used. Request a new link.</p>
+    <p role="alert" className="text-red-300">This reset link is missing, expired, or has already been used. Try another saved recovery code.</p>
     <Link href="/forgot-password" className="st-button is-primary">Get help resetting your password</Link>
-    <p><Link href="/login" className="text-sm text-amber-200">Return to sign in</Link></p>
+    <p><Link href="/login" className={styles.link}>Return to sign in</Link></p>
   </div>;
 
-  return <CredentialForm onSubmit={submit} className="mt-8 space-y-5">
+  return <CredentialForm onSubmit={submit} className={styles.fields}>
     <div className="st-field">
       <label htmlFor="new-password">New password</label>
       <PasswordInput id="new-password" name="newPassword" label="new password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} maxLength={128} required disabled={pending} aria-describedby="new-password-rules" />
@@ -73,7 +74,7 @@ export function ResetPasswordForm({ token, invalidLink }: { token?: string; inva
     </div>
     <p className="text-sm text-slate-400">Resetting your password signs out your existing sessions and invalidates your old recovery codes. Save a new set in Profile after signing in.</p>
     {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
-    <button type="submit" disabled={pending} className="st-button is-primary w-full">{pending ? "Resetting password..." : "Reset password"}</button>
-    <p className="text-center"><Link href="/login" className="text-sm text-amber-200">Return to sign in</Link></p>
+    <button type="submit" disabled={pending} className={styles.submit}>{pending ? "Resetting password..." : "Reset password"}</button>
+    <p className="text-center"><Link href="/login" className={styles.link}>Return to sign in</Link></p>
   </CredentialForm>;
 }

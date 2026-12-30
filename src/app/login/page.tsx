@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { AuthCard } from "@/components/auth-card";
+import styles from "@/components/auth-card.module.css";
 import { CredentialForm } from "@/components/credential-form";
 import { PasswordInput } from "@/components/password-input";
 
@@ -13,11 +15,13 @@ export default function LoginPage() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
     setError("");
     setIsSubmitting(true);
@@ -27,10 +31,12 @@ export default function LoginPage() {
         ? await authClient.signIn.email({
             email: username,
             password,
+            rememberMe,
           })
         : await authClient.signIn.username({
             username,
             password,
+            rememberMe,
           });
 
       if (result.error) {
@@ -48,185 +54,62 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative z-10 flex min-h-screen items-center justify-center px-6 py-12">
-      <section className="w-full max-w-md">
-        <div
-          className="
-            rounded-3xl
-            border
-            border-white/10
-            bg-black/35
-            p-8
-            shadow-2xl
-            backdrop-blur-md
-            sm:p-10
-          "
-        >
-          <div className="text-center">
-            <Link href="/" className="inline-block">
-              <h1
-                className="
-                  font-evanescent
-                  bg-gradient-to-r
-                  from-purple-500
-                  via-amber-300
-                  to-purple-500
-                  bg-clip-text
-                  text-4xl
-                  tracking-tight
-                  text-transparent
-                  drop-shadow-lg
-                  sm:text-5xl
-                "
-              >
-                SERRIAN TIDE
-              </h1>
-            </Link>
-
-            <h2 className="font-sans mt-7 text-2xl text-slate-100">
-              Enter the Realms
-            </h2>
-
-            <p className="mt-2 text-sm text-slate-400">
-              Sign in to continue your journey.
-            </p>
-          </div>
-
-          <CredentialForm onSubmit={handleSubmit} className="mt-8 space-y-6">
-            <div>
-              <label
-                htmlFor="username"
-                className="mb-2 block text-sm font-medium text-slate-300"
-              >
-                Username or Email
-              </label>
-
-              <input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                className="
-                  w-full
-                  rounded-xl
-                  border
-                  border-white/10
-                  bg-black/35
-                  px-4
-                  py-3
-                  text-slate-100
-                  outline-none
-                  transition
-                  placeholder:text-slate-400
-                  focus:border-amber-300/60
-                  focus:ring-2
-                  focus:ring-amber-300/10
-                "
-                placeholder="Enter your username or email"
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-2 block text-sm font-medium text-slate-300"
-              >
-                Password
-              </label>
-
-              <PasswordInput
-                id="password"
-                name="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="
-                  w-full
-                  rounded-xl
-                  border
-                  border-white/10
-                  bg-black/35
-                  px-4
-                  py-3
-                  text-slate-100
-                  outline-none
-                  transition
-                  placeholder:text-slate-400
-                  focus:border-amber-300/60
-                  focus:ring-2
-                  focus:ring-amber-300/10
-                "
-                placeholder="Enter your password"
-                required
-              />
-            </div>
-
-            {error && (
-              <p className="text-center text-sm text-red-300">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="
-                inline-flex
-                w-full
-                items-center
-                justify-center
-                rounded-full
-                border
-                border-amber-300/50
-                bg-amber-300/10
-                px-6
-                py-3
-                font-semibold
-                text-amber-100
-                shadow-2xl
-                transition
-                hover:border-amber-300/80
-                hover:bg-amber-300/20
-                hover:shadow-2xl
-                disabled:cursor-not-allowed
-                disabled:opacity-50
-              "
-            >
-              {isSubmitting ? "Entering..." : "Enter"}
-            </button>
-          </CredentialForm>
-
-          <div className="mt-7 space-y-3 text-center">
-            <div>
-              <Link href="/forgot-password" className="text-sm text-amber-200 transition hover:text-amber-100">Forgot your password?</Link>
-            </div>
-            <div>
-              <span className="text-sm text-slate-400">
-                New to Serrian Tide?{" "}
-              </span>
-
-              <Link
-                href="/register"
-                className="text-sm text-amber-200 transition hover:text-amber-100"
-              >
-                Create Account
-              </Link>
-            </div>
-
-            <div>
-              <Link
-                href="/"
-                className="text-sm text-slate-400 transition hover:text-amber-200"
-              >
-                ← Return to the beginning
-              </Link>
-            </div>
-          </div>
+    <AuthCard current="/login">
+      <CredentialForm onSubmit={handleSubmit} className={styles.fields}>
+        <div className={styles.field}>
+          <label htmlFor="username">Username or Email</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="Enter your username or email"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+          />
         </div>
-      </section>
-    </main>
+
+        <div className={styles.field}>
+          <label htmlFor="password">Password</label>
+          <PasswordInput
+            className=""
+            id="password"
+            name="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your password"
+            required
+          />
+        </div>
+
+        <div className={styles.options}>
+          <div className={styles.remember}>
+            <label>
+              <input name="rememberMe" type="checkbox" checked={rememberMe}
+                onChange={event => setRememberMe(event.target.checked)} />
+              Remember Me
+            </label>
+            <details onBlur={event => { event.currentTarget.open = false; }} onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}>
+              <summary aria-label="About Remember Me"><span aria-hidden="true">?</span></summary>
+              <p className={styles.hint}>Keep me signed in after I close my browser. On a shared device, uncheck this and log out when finished.</p>
+            </details>
+          </div>
+          <Link href="/forgot-password" className={styles.link}>Forgot your password?</Link>
+        </div>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <button type="submit" disabled={isSubmitting} className={styles.submit}>
+          {isSubmitting ? "Entering..." : "Enter"}
+        </button>
+      </CredentialForm>
+    </AuthCard>
   );
 }

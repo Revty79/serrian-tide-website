@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { getPageHelp, pageHelpTopics } from "@/features/guidance/page-help";
@@ -19,6 +20,9 @@ function PageGuide({ pathname }: { pathname: string }) {
   const query = search.trim().toLocaleLowerCase();
   const topics = pageHelpTopics(guide).filter(([name, text]) => !query || `${name} ${text}`.toLocaleLowerCase().includes(query));
   return <aside className={styles.bar} aria-label="Page guidance">
+    {["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname) && (
+      <Link className={styles.home} href="/">← Back to Home</Link>
+    )}
     <button type="button" className={styles.open} onClick={() => dialog.current?.showModal()}><span aria-hidden="true">?</span> Help with this page</button>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby={`${id}-title`} onClick={(event) => {
       if (event.target === event.currentTarget) {

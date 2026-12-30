@@ -11,7 +11,7 @@ export default async function ResetPasswordPage({ searchParams }: {
   const token = typeof query.token === "string" && query.token.length <= 256 ? query.token : undefined;
 
   return (
-    <AuthCard title="Choose a new password" description="Set a new password for your Serrian Tide account.">
+    <AuthCard current="/forgot-password" title="Choose a new password" description="Set a new password for your Serrian Tide account.">
       <ResetPasswordForm token={token} invalidLink={Boolean(query.error) || !token} />
     </AuthCard>
   );

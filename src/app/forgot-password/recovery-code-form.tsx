@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "@/components/auth-card.module.css";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { GuidedField } from "@/components/field-guidance";
@@ -38,14 +39,14 @@ export function RecoveryCodeForm() {
     }
   }
 
-  return <CredentialForm className="mt-8 space-y-5" onSubmit={submit}>
+  return <CredentialForm className={styles.fields} onSubmit={submit}>
     <GuidedField label="Recovery code" help="Enter one of the password recovery codes you previously generated in Profile. Spaces and hyphens are optional. A valid code proves account ownership and can be used once.">
       <input name="recoveryCode" type="text" className="st-control w-full" autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} maxLength={128} required disabled={pending} />
     </GuidedField>
     <p className="text-sm text-slate-400">After using a code, you have ten minutes to set a new password. If you lose the reset page, use another saved code.</p>
     {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
-    <button type="submit" className="st-button is-primary w-full" disabled={pending}>{pending ? "Checking code..." : "Continue to reset password"}</button>
+    <button type="submit" className={styles.submit} disabled={pending}>{pending ? "Checking code..." : "Continue to reset password"}</button>
     <p className="text-sm text-slate-400">Recovery codes must be saved in Profile before you forget your password. If you have no saved codes and cannot sign in, the server owner will need to help restore access.</p>
-    <p className="text-center"><Link href="/login" className="text-sm text-amber-200">Return to sign in</Link></p>
+    <p className="text-center"><Link href="/login" className={styles.link}>Return to sign in</Link></p>
   </CredentialForm>;
 }

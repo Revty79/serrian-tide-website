@@ -17,3 +17,18 @@
 .topics p { margin: 0; }
 @media (max-width: 500px) { .dialog { padding: .85rem; } .header { flex-wrap: wrap; } }
 @media print { .bar, .dialog { display: none; } }
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  margin-right: auto;
+  min-height: 2.75rem;
+  color: var(--st-secondary-soft-text);
+  font-size: .91rem;
+}
+.home:hover { text-decoration: underline; }
+.home:focus-visible { outline: 2px solid var(--st-focus); outline-offset: 2px; }
+@media (max-width: 22rem) {
+  .bar:has(.home) { flex-wrap: wrap; }
+  .home { font-size: .8rem; }
+}

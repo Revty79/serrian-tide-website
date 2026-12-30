@@ -1,36 +1,274 @@
 .main {
   position: relative;
-  z-index: 10;
-  display: flex;
-  min-height: 100vh;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem 1.5rem;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 28rem);
+  place-content: center;
+  padding: clamp(1rem, 3vh, 3rem) min(1.5rem, 4vw);
+  overflow-wrap: anywhere;
 }
 
 .card {
-  width: 100%;
-  max-width: 28rem;
-  padding: 2rem;
-  border: 1px solid var(--st-border);
-  border-radius: 1.5rem;
-  background: var(--st-surface);
+  --edge: color-mix(in srgb, var(--st-text) 18%, transparent);
+  --soft: color-mix(in srgb, var(--st-text) 54%, var(--st-muted));
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: 2rem 2.5rem;
+  text-align: center;
   color: var(--st-text);
-  box-shadow: 0 1.5rem 3rem var(--st-shadow);
 }
 
-.header { text-align: center; }
-.brand {
-  display: inline-block;
-  background: var(--st-brand-gradient);
-  background-clip: text;
-  color: transparent;
-  font-size: 2.5rem;
-  line-height: 1.15;
+/* Keep the backdrop on a sibling layer so fixed hints follow the viewport. */
+.card::before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -1;
+  border-radius: 1.5rem;
+  border: 1px solid var(--st-border);
+  background: color-mix(in srgb, var(--st-page) 48%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 25px 50px -12px var(--st-shadow);
 }
-.title { margin-top: 1.75rem; font-size: 1.5rem; color: var(--st-text-strong); }
-.description { margin-top: 0.5rem; font-size: 0.875rem; color: var(--st-muted); }
 
-@media (min-width: 640px) {
-  .card { padding: 2.5rem; }
+.heading h1, .card p, .card h2 {
+  margin: 0;
 }
+
+.heading h1 {
+  font-size: min(3rem, 16vw);
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -.025em;
+}
+
+.heading a {
+  text-decoration: none;
+  border-radius: 0.4rem;
+}
+
+.heading p {
+  margin: 0.9rem 0 1.35rem;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.tabs {
+  margin-bottom: 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--st-surface) 64%, transparent);
+}
+
+.tabs a {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0.75rem;
+  padding: 0.4rem 0.1rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tabs a:hover { background: var(--st-surface-raised); }
+
+.tabs a[aria-current="page"] {
+  color: var(--st-on-secondary);
+  background: var(--st-secondary);
+  box-shadow: 0 0.25rem 1.25rem var(--st-secondary-soft);
+}
+
+.tabs a:focus-visible { outline-offset: 1px; }
+
+.card .notice {
+  margin: 0.75rem 0 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--soft);
+}
+
+.fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  text-align: left;
+}
+
+.fields > p {
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+
+.field label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--soft);
+  margin-bottom: 0.4rem;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--st-page) 48%, transparent);
+  color: var(--st-text);
+  scroll-margin-block: 5rem;
+}
+.field input:has(+ button) { padding-right: 5rem; }
+.field input::placeholder { color: var(--st-muted); }
+.field input:focus {
+  border-color: var(--st-secondary);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--st-secondary-border);
+}
+
+.note, .options, .link {
+  font-size: 0.875rem;
+}
+
+.note {
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.field .note { margin-top: 0.375rem; }
+.card .error { display: block; color: var(--st-danger); }
+.card .pass { color: var(--st-success); }
+
+.options, .remember, .remember label, .remember summary {
+  display: flex;
+  align-items: center;
+}
+
+.options {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: -0.25rem;
+}
+
+.remember label {
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.remember input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--st-secondary);
+  flex: none;
+}
+
+.remember summary {
+  list-style: none;
+  min-height: 2.75rem;
+  cursor: pointer;
+  justify-content: center;
+  min-width: 2.75rem;
+  color: var(--st-secondary-soft-text);
+}
+
+.remember summary span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  text-align: center;
+  border: 1px solid var(--st-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.link {
+  padding: 0;
+  color: var(--st-secondary-soft-text);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover { text-decoration: underline; }
+
+.submit {
+  scroll-margin-block: 2rem;
+  width: 100%;
+  min-height: 3.125rem;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--st-secondary) 55%, transparent);
+  border-radius: 100rem;
+  background: color-mix(in srgb, var(--st-secondary) 10%, transparent);
+  color: var(--st-secondary-soft-text);
+  box-shadow: 0 25px 50px -12px var(--st-shadow);
+}
+
+.submit:hover:enabled {
+  border-color: var(--st-secondary);
+  background: color-mix(in srgb, var(--st-secondary) 18%, transparent);
+}
+
+.fields:disabled :is(button, input) { cursor: wait; }
+.submit:disabled { background: var(--st-surface-raised); }
+@media (max-width: 30rem) {
+  .card { padding: 1.5rem min(1.25rem, 5vw); }
+  .heading h1 { font-size: min(2.25rem, 16vw); }
+  .tabs a { font-size: 0.875rem; }
+  .field input:not([type="checkbox"]) { padding-left: .75rem; }
+}
+
+@media (max-height: 57rem) {
+  .card { padding-block: 1.25rem; }
+  .heading p { margin-block: 0.65rem 1rem; }
+  .fields { gap: 0.75rem; }
+  .field input { padding-block: .625rem; }
+  .tabs { margin-bottom: 1rem; }
+  .card .notice { margin-block: 0.5rem 1rem; }
+  .main:has(input[name="confirmPassword"]) { padding-block: 0.75rem; }
+  .card:has(input[name="confirmPassword"]) { padding-block: 1rem; }
+  .fields:has(input[name="confirmPassword"]) { gap: 0.625rem; }
+  .fields:has(input[name="confirmPassword"]) label { margin-bottom: 0.25rem; }
+}
+
+@media (forced-colors: active) {
+  .card::before { background: Canvas; }
+  .tabs a[aria-current="page"] { border: 2px solid Highlight; }
+  .heading a { color: LinkText; }
+  .field input:focus { outline: 2px solid Highlight; }
+}
+
+.card :is(button, a, summary):focus-visible { outline: 2px solid var(--st-focus); }
+.card button { cursor: pointer; }
+.card button:disabled { opacity: .65; cursor: wait; }
+.card h2 { color: var(--st-text-strong); font-weight: 600; font-size: 1.15rem; }
+.card :is(.error, .pass) { text-align: center; }
+.remember { position: relative; }
+.remember summary::-webkit-details-marker { display: none; }
+.remember .hint {
+  position: absolute;
+  z-index: 2;
+  bottom: 100%;
+  left: 0;
+  width: min(18rem, 75vw);
+  background: var(--st-surface);
+  border: 1px solid var(--edge);
+  border-radius: .75rem;
+  padding: .8rem;
+  color: var(--st-text);
+  box-shadow: 0 .5rem 1rem var(--st-shadow);
+}
+.fields > .link { text-align: center; }
