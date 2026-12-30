@@ -162,7 +162,7 @@ async function main() {
         environment.NODE_OPTIONS = "--max-old-space-size=3328";
         await execute(["node_modules/next/dist/bin/next", "build"]);
         await execute(["node_modules/next/dist/bin/next", "typegen"]);
-        await execute(["node_modules/typescript/bin/tsc", "--project", "tsconfig.website.json", "--noEmit", "--incremental", "false"]);
+        await execute(["ops/typecheck-website.mjs", "--project", "tsconfig.website.json", "--noEmit", "--incremental", "false"]);
         delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
         delete environment.SERRIAN_BUILD_CPUS;
         delete environment.NODE_OPTIONS;

@@ -99,6 +99,13 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,p
     await god.locator(".tt-viewport").waitFor();
   };
   await focus(a.id,"Lantern Room");
+  // Wait for each browser to render its own arrival. A late poll may
+  // still show Rowan's sprite on the old map while the smith is loading.
+  for(const [v,title,at] of [[a,"Lantern Room","4, 3"],[b,"Lantern Room","3, 3"],[c,"Blacksmith","3, 3"],[d,"Harbor walk","16, 15"]] as const){
+    await v.p.locator(".tt-bar strong").filter({hasText:title}).waitFor();
+    await v.p.locator(".tt-map footer").filter({hasText:at+" ·"}).waitFor();
+    await v.p.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+  }
   await shot(god,"04-tavern");await shot(c.p,"05-smith");await shot(d.p,"06-alley");
   complete("3–5 · Two tavern arrivals, one smith, one alley. Independent legal steps, stairs, focus and preserved positions");
   const hero=clients[0];

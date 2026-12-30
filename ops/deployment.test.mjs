@@ -7,6 +7,7 @@ import {sourceFingerprint,stampBuild,verifyBuild,RELEASE_FILES,RELEASE_DIRECTORI
 import {origins,safeProbeFailure} from "./host-probe.mjs";
 import {spawnSync} from "node:child_process";
 import {buildWebsite} from "./build-website.mjs";
+import {verifyCoverage} from "./typecheck-website.mjs";
 test("CI fixture loads under the repository runtime and refuses without explicit ownership",()=>{
  const environment={...process.env};delete environment.SERRIAN_A5_OWNED_FIXTURE;
  const result=spawnSync(process.execPath,["--conditions=react-server","--import","tsx","scripts/deployment-a5-fixture.ts"],{env:environment,encoding:"utf8",windowsHide:true});
@@ -14,8 +15,45 @@ test("CI fixture loads under the repository runtime and refuses without explicit
 });
 test("strict production TypeScript remains mandatory before any completed build receipt",async()=>{
  const calls=[],environment={SERRIAN_BUILD_COMMIT:"a".repeat(40),SERRIAN_BUILD_HEAP_MIB:"3328",SERRIAN_BUILD_CPUS:"1"};let stamped=0;
- await assert.rejects(buildWebsite({environment,metrics:false,run:async args=>{calls.push(args);if(args.includes("node_modules/typescript/bin/tsc"))throw Error("real type error");},stamp:async()=>{stamped++;}}));assert.equal(stamped,0);assert.equal(calls.length,3);assert(calls[1].includes("typegen"));assert(calls[2].includes("--noEmit"));assert(calls[2].includes("tsconfig.website.json"));
+ await assert.rejects(buildWebsite({environment,metrics:false,run:async args=>{calls.push(args);if(args.includes("ops/typecheck-website.mjs"))throw Error("real type error");},stamp:async()=>{stamped++;}}));assert.equal(stamped,0);assert.equal(calls.length,3);assert(calls[1].includes("typegen"));assert(calls[2].includes("--noEmit"));assert(calls[2].includes("tsconfig.website.json"));
  await buildWebsite({environment,metrics:false,run:async()=>{},stamp:async()=>{stamped++;}});assert.equal(stamped,1);
+});
+test("production type coverage rejects missing, duplicate, different and incomplete programs",()=>{
+ const first={group:"maps",digest:"same",files:["atlas","route"],checked:["atlas"]};
+ const last={...first,group:"application",checked:["route"]};
+ assert.equal(verifyCoverage([first,last]),2);
+ assert.throws(()=>verifyCoverage([first]));
+ for(const changed of [{digest:"changed"},{checked:[]},{checked:["atlas"]},{checked:["stray"]},{files:["route"]}]){
+   assert.throws(()=>verifyCoverage([first,{...last,...changed}]));
+ }
+});
+test("real production compiler agrees with tsc on imported types, generated validators and both semantic groups",async()=>{
+ const cwd=await mkdtemp(path.join(tmpdir(),"website-types-"));
+ const source="src/features/worlds/atlas.ts",validator=".next/types/validator.ts";
+ const files=["tsconfig.website.json",source,validator,"src/shared.ts"];
+ for(const folder of ["src/features/worlds",".next/types"])await mkdir(path.join(cwd,folder),{recursive:true});
+ try{
+   await writeFile(path.join(cwd,files[0]),JSON.stringify({compilerOptions:{strict:true,skipLibCheck:true,types:[],target:"ES2022"},files:[source,validator]}));
+   const run=file=>spawnSync(process.execPath,[path.resolve(file),"--project",files[0],"--noEmit","--incremental","false"],{cwd,encoding:"utf8",windowsHide:true});
+   for(const failure of ["none","atlas","route","import"]){
+     await writeFile(path.join(cwd,source),'import type {Value} from "../../shared";export const value:Value='+(failure==="atlas"?'"bad"':"1")+";");
+     await writeFile(path.join(cwd,validator),'import {value} from "../../src/features/worlds/atlas";const v:'+(failure==="route"?"string":"number")+"=value;");
+     await writeFile(path.join(cwd,"src/shared.ts"),"export type Value=number;"+(failure==="import"?'const x:Value="wrong";':""));
+     for(const bin of ["node_modules/typescript/bin/tsc","ops/typecheck-website.mjs"]){
+       const result=run(bin);
+       assert.equal(result.signal,null);
+       if(failure==="none")assert.equal(result.status,0,result.stdout+result.stderr);
+       else{
+         assert.notEqual(result.status,0);
+         assert.match(result.stdout+result.stderr,/TS2322/);
+       }
+     }
+   }
+ }finally{
+   for(const file of files)await unlink(path.join(cwd,file)).catch(error=>{if(error.code!=="ENOENT")throw error;});
+   const {rmdir}=await import("node:fs/promises");
+   for(const dir of [".next/types",".next","src/features/worlds","src/features","src",""])await rmdir(path.join(cwd,dir));
+ }
 });
 test("invalid build commit fails before Next or runtime credentials are used",()=>{
  const result=spawnSync(process.execPath,["ops/build-website.mjs"],{env:{...process.env,SERRIAN_BUILD_COMMIT:"incorrect",DATABASE_URL:"synthetic-sensitive-value-must-not-print"},encoding:"utf8",windowsHide:true});assert.notEqual(result.status,0);assert(!result.stderr.includes("synthetic-sensitive-value-must-not-print"));

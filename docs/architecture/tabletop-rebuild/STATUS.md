@@ -4,9 +4,9 @@
 
 ## Current work
 
-- [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. No shared operation, Production deployment or Pass 8.
-- **Current gate** Pass 7A–7D local implementation and verification complete, ledger 196 unchanged. See exact release receipts for eligibility.
-- **One next action** Verify publication, recovery, installed command and updater against the final SHA, then stop before Pass 8.
+- [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. Passes 8 and 9 are queued behind full Pass 7 qualification and reporting. No deployment or shared service operation.
+- **Current gate** Pass 7 build correction after two reproducible TypeScript heap refusals. No new migration.
+- **One next action** Qualify corrected main with the unchanged release gates and report before the queued Pass 8 and 9 assignment.
 - Last qualified source before Pass 7 is 59408b2a927f1b127276d608401c80dc9bbc872e, ledger 196. The living-world register tracks current work. Read it with the latest entries below and compare actual Git and workflow results on resumption.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
@@ -21,8 +21,8 @@
 | 5 | Server-only simulation and continuous Initiative | 31 isolated cases after continuation. See evidence and remaining source limits. |
 | 6 | Conditional 6A preview, later equipment, map travel and movement | Delivered with 5 at b09122aa, Maps and Creatures at 59408b2a. |
 | 7 | Live interactions, merchants and improvisation | 7A–7C implemented. See the integrated 7D results below. |
-| 8 | Tactical play and automation | Not authorized. No live combat. |
-| 9 | Visibility and environment | Not authorized. |
+| 8 | Tactical play and automation | Queued after Pass 7 reporting. Only new rebuilt gameplay, no retired mutations. |
+| 9 | Visibility and environment | Queued after Pass 8. Stop before 10. |
 | 10 | Traditional tabletop qualification | Not authorized. Verify favorites, pop-outs and all retained journeys here. |
 | 11 | Blueprints and authored progression | Not authorized. |
 | 12 | Unattended and publication qualification | Not authorized. Store stays outside. |
@@ -218,3 +218,7 @@ The development exercise reached all 22 steps and mapless play. An interrupted r
 ### Pass 7D · local qualification
 
 Eight optimized runs, 113 groups, 123 private screenshots, 3,374 unit cases and the disposable commerce suite passed. See [the full checklist, walkthrough, timings and failures](living-world.md). Keep the exact signed receipt in the delivery and local tabletop-p7/release.md. No shared migrations, deployment or live combat.
+
+### Release correction · full production type coverage
+
+See [Pass 7 release attempts](living-world.md#pass-7--production-compiler-correction). The current owner queue covers rebuilt combat and environment only after Pass 7 qualifies and is reported. The retired mutation surfaces remain closed. No shared operation, deployment or Pass 10.
