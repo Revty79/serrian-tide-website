@@ -19,7 +19,7 @@ type Board=NonNullable<Site>;
 function layout(s:Board,b:Battle,a:Actor,preview:boolean){
   const {area,field,table,scene}=s;
   const viewer=preview&&a.player?{id:a.id,owner:a.player}:undefined;
-  const visible=viewer&&a.at?s.vision(a.at,viewer):undefined;
+  const visible=a.player&&a.at?s.vision(a.at,{id:a.id,owner:a.player}):undefined;
   const occupants=b.actors.filter(p=>p.id!==a.id&&!p.waiting&&!p.absent&&(!viewer||!p.hidden));
   const occupied=new Set<number>();
   for(const [id,p] of Object.entries(table.locations))if(p.map===field.map&&Number(id)!==a.id)occupied.add(index(p,area.width));

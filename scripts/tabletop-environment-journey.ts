@@ -22,6 +22,7 @@ export async function environmentJourney(h:Harness,t:Table){
   const pages:Page[]=[];
   const create=async(name:string)=>{
     const p=await h.contexts.get(name)!.newPage();pages.push(p);
+    p.on("console",m=>{if(m.type()==="error"&&m.text().includes("Each child in a list"))h.errors.push(m.text());});
     p.setDefaultTimeout(26000);p.setDefaultNavigationTimeout(95000);
     return p;
   };
@@ -51,6 +52,50 @@ export async function environmentJourney(h:Harness,t:Table){
       await click(panel,label);
       await god.locator('.tt-sight[data-version="'+(rev+1)+'"]').waitFor();
     };
+    if(h.stage.startsWith("LIGHT")){
+      await click(panel,"Lighting");
+      await send("Make surroundings dark");
+      assert.deepEqual((await read(a,f.heroId)).terrain.personal,[400]);
+      await panel.getByText("Character and Creature sight",{exact:true}).click();
+      await panel.getByLabel("Observer").selectOption(String(peer));
+      await panel.getByLabel("Sight in darkness").fill("3");
+      await panel.getByLabel("Sense or ruling").fill("The lookout can see in the passage");
+      await send("Set sight");
+      const sight=await read(b,peer);
+      assert.ok(sight.dim.includes(400)&&sight.tokens.some(t=>t.id===f.heroId));
+      assert.ok(!(await read(a,f.heroId)).tokens.some(t=>t.id===peer));
+      complete("Personal dark sight is independent and follows only the configured range");
+      await panel.getByText("Add a light or darkness",{exact:true}).click();
+      await panel.locator('select[name="source"]').selectOption("Lantern");
+      await panel.getByLabel("Name for the carrier").fill("Harbor lamp");
+      await panel.getByLabel("Radius in squares").fill("3");
+      await panel.locator('select[name="carrier"]').selectOption(String(f.heroId));
+      await panel.getByLabel("Effect or ruling").fill("PRIVATE light ruling");
+      await panel.getByLabel("Active",{exact:true}).uncheck();
+      await send("Add source");
+      assert.equal((await read(b,peer)).lights.length,0);
+      assert.ok(!JSON.stringify(await read(a,f.heroId)).includes("PRIVATE light ruling"));
+      await click(a,"Activate Harbor lamp");
+      await a.getByRole("button",{name:"Extinguish Harbor lamp"}).waitFor();
+      const lit=await read(a,f.heroId);
+      assert.ok(lit.terrain.personal.includes(403)&&!lit.terrain.personal.includes(396));
+      await shot(a,"01-lantern");
+      await a.locator(".tt-viewport").focus();
+      await a.keyboard.press("ArrowLeft");
+      await a.getByText(/15, 12 ·/).waitFor();
+      const moved=await read(a,f.heroId);
+      assert.ok(!moved.terrain.personal.includes(403)&&moved.terrain.personal.includes(396));
+      assert.ok(moved.terrain.known.includes(403));
+      await shot(a,"02-moving");
+      complete("Carried light illuminates the new location. The old edge becomes memory");
+      await click(a,"Extinguish Harbor lamp");
+      await a.getByRole("button",{name:"Activate Harbor lamp"}).waitFor();
+      assert.deepEqual((await read(a,f.heroId)).terrain.personal,[399]);
+      assert.deepEqual((await read(god,f.heroId)).terrain.personal,[399]);
+      await shot(god,"03-settings");
+      complete("Only the carrier gets controls. Extinguishing restores personal sight in the preview too");
+      return;
+    }
     const actor=panel.getByLabel("Who sees this?");
     const square=async(x:number,y:number,action:string)=>{
       const area=panel.getByLabel("Area action");

@@ -91,13 +91,13 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       canvas.width=w;canvas.height=h;
       const c=canvas.getContext("2d");if(!c)return;
       c.fillStyle=getComputedStyle(canvas).getPropertyValue("--st-page").trim();c.fillRect(0,0,w,h);
-      const now=new Set(v.current);
+      const now=new Set(v.current),dim=new Set(data.dim);
       c.globalAlpha=.54;
       for(const i of v.known){
         const x=w/2+(i%v.width-camera.x)*cell,y=h/2+(Math.floor(i/v.width)-camera.y)*cell;
         const left=Math.round(x),top=Math.round(y),width=Math.round(x+cell)-left,height=Math.round(y+cell)-top;
         c.clearRect(left,top,width,height);
-        if(!now.has(i))c.fillRect(left,top,width,height);
+        if(!now.has(i)||dim.has(i)){c.globalAlpha=now.has(i)?.23:.54;c.fillRect(left,top,width,height);}
       }
     }
     const observer=new ResizeObserver(draw);observer.observe(canvas);draw();
@@ -105,7 +105,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
     for(let p:HTMLElement|null=canvas.parentElement;p;p=p.parentElement)
       colors.observe(p,{attributes:true,attributeFilter:["style","data-appearance-theme-scope"]});
     return ()=>{observer.disconnect();colors.disconnect();};
-  },[camera,cell,v]);
+  },[camera,cell,v,data.dim]);
   return <><div className="tt-viewport" ref={box} tabIndex={0} aria-label="Exploration map" data-map-revision={data.atlasRevision}
     onKeyDownCapture={e=>{
       if((e.target as HTMLElement).closest(".tt-actions,.tt-placement"))return;
@@ -170,6 +170,10 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
     <button className="st-button" aria-pressed={mode==="measure"} onClick={()=>{mark([]);tool(mode==="measure"?"walk":"measure");}}>Measure</button>
     {party&&data.environment&&<button className="st-button" aria-pressed={mode==="fog"} disabled={!!plan.actor}
       onClick={()=>{open("");mark([]);tool(mode==="fog"?"walk":"fog");}}>Visibility</button>}
+    {data.dark&&<small>Dark surroundings</small>}
+    {scope.player&&data.lights.map(l=><Task key={l.id} scope={scope} disabled={data.play.paused} after={refresh}
+      submit={(l.on?"Extinguish ":"Activate ")+l.label} action={{kind:"environment",...data.selection,revision:0,
+        order:{op:"toggle",id:l.id,version:l.version,on:!l.on}}}/>)}
     {data.sharing&&<small>Party terrain · personal sight for actions</small>}
     {party&&<button className="st-button" aria-pressed={mode==="place"} disabled={data.play.paused}
       onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}

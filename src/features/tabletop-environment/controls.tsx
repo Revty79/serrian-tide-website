@@ -1,4 +1,5 @@
 "use client";
+import {Lighting} from "./lighting";
 import {useState} from "react";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
@@ -8,6 +9,7 @@ import type {EnvironmentAction} from "./model";
 
 type Props={data:Board;scope:AtTable;refresh:()=>void;points:Point[];close:()=>void};
 export function Visibility({data,scope,refresh,points,close}:Props){
+  const [light,page]=useState(false);
   const [id,choose]=useState(0);
   const [notice,say]=useState("");
   if(!data.environment||scope.player)return null;
@@ -21,7 +23,10 @@ export function Visibility({data,scope,refresh,points,close}:Props){
   const common={scope,after:(reply:{message:string})=>{say(reply.message);refresh();},disabled:!!id&&!individual||data.stopped};
   return <section aria-label="Visibility" className="tt-placement tt-sight" data-version={state.revision}>
     <header><strong>Visibility</strong><button className="st-button" onClick={close}>Close</button></header>
+    <nav><button className="st-button" aria-pressed={!light} onClick={()=>page(false)}>Fog</button>
+      <button className="st-button" aria-pressed={light} onClick={()=>page(true)}>Lighting</button></nav>
     <small role="status">{notice}</small>
+    {light?<Lighting data={data} scope={scope} at={points.at(-1)??data.center} refresh={common.after}/>:<>
     <label className="st-field">Who sees this?
       <select className="st-control" value={id} onChange={e=>{choose(Number(e.target.value));say("");}}>
         <option value={0}>Everyone on this map</option>
@@ -47,7 +52,7 @@ export function Visibility({data,scope,refresh,points,close}:Props){
         <Task {...common} submit="Apply area" action={f=>command({op:"area",...target,
           action:f.get("action")==="hide"?"hide":f.get("action")==="clear"?"clear":"show",
           from:{x:Number(f.get("ax")),y:Number(f.get("ay"))},to:{x:Number(f.get("bx")),y:Number(f.get("by"))}})}>
-          <div className="tt-coords" key={[from.x,from.y,to.x,to.y].join(",")}>
+          <><div className="tt-coords" key={[from.x,from.y,to.x,to.y].join(",")}>
             {[from,to].map((p,i)=>(["x","y"] as const).map(axis=><label key={i+axis} className="st-field">{i?"B":"A"} {axis}
               <input className="st-control" type="number" name={(i?"b":"a")+axis} defaultValue={p[axis]} required min={0}
                 max={(axis==="x"?data.terrain.width:data.terrain.height)-1}/></label>))}
@@ -55,10 +60,10 @@ export function Visibility({data,scope,refresh,points,close}:Props){
           <select className="st-control" name="action" aria-label="Area action">
             <option value="show">Reveal terrain</option><option value="hide">Conceal, including memory</option>
             <option value="clear">Return area to normal</option>
-          </select>
+          </select></>
         </Task>
       </details>
       {own&&<Task {...common} submit="Use Scene fog and clear personal areas" action={command({op:"inherit",character:id})}/>}
-    </div>
+    </div></>}
   </section>;
 }

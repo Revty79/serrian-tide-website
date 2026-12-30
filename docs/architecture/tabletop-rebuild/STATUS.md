@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** Pass 8 local functional checkpoint and 9A first website journey passed. No shared changes or combined release yet.
-- **One next action** 9B individual senses and light, then 9C discovery, 9D hazards, adventure, regression and exact release. Dashboard preview follows qualification on main.
+- **Current gate** 9A and 9B browser paths passed locally after the React key correction. See battle.md. No shared operation.
+- **One next action** 9C private checks, discovery, combat knowledge and sound, followed by 9D hazards, integrated adventure and release checks. Dashboard follows qualification.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -273,3 +273,5 @@ See [conditions](battle.md#8b--conditions-and-independent-applications). The nex
 8D · 22 successful local browser journeys across the incremental work, 78 groups. See battle.md for the section 8 crosswalk, prior failures and outstanding verification. New higher Holding response and visibility controls verified. Main only. No shared operations.
 
 9A fog-ui-a and 81 focused tests passed. See battle.md for receipts and the retained fixture refusal. Ledger unchanged.
+
+9A committed as 0576be48. 9B light-ui-b verified carrying, switching and personal dark sight on the owned website.

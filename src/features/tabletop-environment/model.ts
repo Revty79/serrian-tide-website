@@ -9,14 +9,26 @@ export const bounds=z.strictObject({from:point,to:point});
 const settings=z.strictObject({op:z.literal("fog"),mode,share:z.boolean(),markers:z.boolean(),...target});
 const zone=z.strictObject({op:z.literal("area"),...bounds.shape,...target,
   action:z.enum(["show","hide","clear"])});
+const length=z.int().min(0).max(32);
+const reason=z.string().trim().min(1).max(240);
+const ambient=z.strictObject({op:z.literal("ambient"),dark:z.boolean()});
+const senses=z.strictObject({op:z.literal("senses"),character:id,range:length,night:length,reason});
+const ordinary=z.strictObject({op:z.literal("ordinary"),character:id});
+const source=z.enum(["Torch","Lantern","Light","Magical light","Darkness"]);
+const lamp=z.strictObject({op:z.literal("lamp"),id:z.uuid().optional(),source,label:z.string().trim().min(1).max(60),
+  range:length,at:point.optional(),carrier:id.optional(),on:z.boolean(),reason});
+const toggle=z.strictObject({op:z.literal("toggle"),id:z.uuid(),version:id,on:z.boolean()});
+const remove=z.strictObject({op:z.literal("unlight"),id:z.uuid()});
 const forget=z.strictObject({op:z.literal("inherit"),character:id});
 export const environment=z.strictObject({kind:z.literal("environment"),...selection.shape,
-  revision:z.int().nonnegative(),order:z.discriminatedUnion("op",[settings,zone,forget])});
+  revision:z.int().nonnegative(),order:z.discriminatedUnion("op",[settings,zone,forget,ambient,senses,ordinary,lamp,toggle,remove])});
 export type EnvironmentAction=z.infer<typeof environment>;
 export type Rule=Point&{end:Point;show:boolean};
 export type Fog={mode:"automatic"|"manual";share:boolean;markers:boolean};
 export type Personal={owner:string;fog?:Fog;areas?:Rule[]};
-export type Conditions={revision:number;fog:Fog;areas:Rule[];personal:Record<number,Personal>};
+export type Sense=Pick<z.infer<typeof senses>,"range"|"night"|"reason">&{owner:string};
+export type Lamp=Omit<z.infer<typeof lamp>,"op"|"id"|"carrier">&{id:string;version:number;carrier?:Observer};
+export type Conditions={dark?:boolean;senses?:Record<number,Sense>;lamps?:Lamp[];revision:number;fog:Fog;areas:Rule[];personal:Record<number,Personal>};
 export type Observer=Audience;
 export const initial=():Conditions=>({revision:0,fog:{mode:"automatic",share:false,markers:false},areas:[],personal:{}});
 export function personal(state:Conditions,who:Observer){

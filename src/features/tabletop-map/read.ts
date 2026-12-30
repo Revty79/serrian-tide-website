@@ -32,7 +32,8 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   if(!await mapsReady(tx))return {kind:"mapless" as const,battle:undefined as BattleView,activity:undefined as Activity|undefined};
   const state=await room(tx,c);
   const {data:runtime}=await interactions(tx,c);
-  const party=(await roster(tx,c,scope.scene)).filter(p=>!p.npc);
+  const cast=await roster(tx,c,scope.scene);
+  const party=cast.filter(p=>!p.npc);
   const viewer=scope.player??preview;
   const id=viewer??focus;
   const member=party.find(m=>m.id===id);
@@ -131,8 +132,11 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   return {kind:"map" as const,battle,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
     terrain:result.publicView,tokens,doors,lastSeen,
-    stopped:pause.paused,sharing:sight?.settings.share,
-    environment:who?undefined:{state:{...stateOfMap,personal:Object.fromEntries(party.flatMap(m=>{
+    dim:sight?.dim??[],dark:!!stateOfMap.dark,lights:who?(stateOfMap.lamps??[])
+      .filter(l=>l.carrier?.id===who.id&&l.carrier.owner===who.owner)
+      .map(({id,version,label,on})=>({id,version,label,on})):[],
+    stopped:pause.paused||battle?.kind==="battle"&&battle.paused,sharing:sight?.settings.share,
+    environment:who?undefined:{range:pin.data.sight,npcs:cast.filter(m=>m.npc).map(({id,name})=>({id,name})),state:{...stateOfMap,personal:Object.fromEntries(party.flatMap(m=>{
       const settings=personal(stateOfMap,m);
       return settings?[[m.id,settings] as const]:[];
     }))},party:party.filter(m=>positions[m.id]?.owner===m.owner&&positions[m.id].map===map).map(({id,name})=>({id,name}))},

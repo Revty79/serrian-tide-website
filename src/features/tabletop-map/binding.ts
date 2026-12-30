@@ -1,4 +1,5 @@
 import "server-only";
+import {illumination} from "@/features/tabletop-environment/light";
 import {observe} from "@/features/tabletop-environment/memory";
 import {conditions,sight} from "@/features/tabletop-environment/sight";
 import {sql} from "drizzle-orm";
@@ -56,8 +57,10 @@ export async function selected(tx:Tx,c:Context,choice:Selection,runtime?:Scene){
   const source=await readPublished(tx,c.campaign,pin.data);
   const area=terrain(source,pin.data,runtime&&doors(runtime,choice.map,source.document.width));
   const state=runtime&&conditions(runtime,choice.map);
+  const carriers=state?.lamps?.some(l=>l.carrier&&l.on)?(await room(tx,c))?.data:undefined;
+  const light=state&&illumination(area,state,carriers,choice.map);
   function vision(origin:Point,who:{id:number;owner:string}){
-    return state?sight(area,origin,who,state).direct:area.visible(origin);
+    return state?sight(area,origin,who,state,light).direct:area.visible(origin);
   }
   return {pin,source,area,vision};
 }

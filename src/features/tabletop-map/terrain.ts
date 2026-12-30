@@ -47,9 +47,8 @@ export function terrain(source:Source,settings:Pick<Settings,"floor"|"sight">,do
     }
     const result={clear:open&&!blocked&&door!==false,opaque:opaque||door===false,barrier:solid||door===false};cache.set(key,result);return result;
   }
-  function visible(origin:Point){
+  function visible(origin:Point,r=settings.sight){
     const seen=new Set<number>();
-    const r=settings.sight;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
       if(dx*dx+dy*dy>r*r)continue;
       const end={x:wrap(origin.x+dx),y:origin.y+dy};

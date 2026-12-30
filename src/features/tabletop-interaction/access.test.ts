@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {randomUUID} from "node:crypto";
 import {canSee,needsReview as review,interaction,type Target} from "./model";
+import {initial} from "@/features/tabletop-environment/model";
+import {perspective} from "@/features/tabletop-environment/sight";
 import {doors,playerTarget,reaches,verbs} from "./access";
 import type {Spot} from "@/features/tabletop-map/model";
 import {terrain} from "@/features/tabletop-map/terrain";
@@ -52,4 +54,25 @@ test("Refuse supplied outcomes, gate bypasses, unbounded dimensions and invalid 
   for(const fields of [{amount:0},{amount:1.5},{approved:true},{recipient:123},{price:0},{key:99},{step:-1}])
     assert.ok(!interaction.safeParse({...action,...fields}).success);
   assert.ok(!interaction.safeParse({op:"configure",...base,width:13}).success);
+});
+
+test("carried light, darkness and personal sight respect actual doors and walls",()=>{
+  const state=initial(),room={entry:map,locations:{[who.id]:at}};
+  state.dark=true;
+  const lamp={id:randomUUID(),version:1,carrier:who,on:true,label:"Beam",source:"Magical light" as const,range:3,reason:"Test"};
+  const opened={...base,locked:false,open:true};
+  const see=(t=opened)=>perspective(area(t),room,who,[who],state);
+  const target=4+32*6;
+  assert.equal(see().direct.has(target),false);
+  state.lamps=[lamp];
+  assert.equal(see().direct.has(target),true);
+  assert.equal(see(base).direct.has(target),false);
+  state.lamps.push({...lamp,id:randomUUID(),source:"Darkness",carrier:undefined,at:{x:4,y:6},range:1});
+  assert.equal(see().direct.has(target),false);
+  state.senses={[who.id]:{owner:who.owner,range:4,night:2,reason:"Personal"}};
+  assert.equal(see().direct.has(target),true);
+  assert.equal(see(base).direct.has(target),false);
+  assert.equal(see().dim.includes(target),true);
+  state.senses[who.id].owner="prior";
+  assert.equal(see().direct.has(target),false);
 });

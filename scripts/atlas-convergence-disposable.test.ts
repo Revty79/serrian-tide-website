@@ -20,7 +20,7 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const scenes=["FOG"];
+const scenes=["LIGHT","FOG"];
 const fights=[...scenes,"BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);

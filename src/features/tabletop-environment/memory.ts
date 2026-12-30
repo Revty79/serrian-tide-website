@@ -10,6 +10,7 @@ import {coordinates,index,type Point,type Pin,type Room} from "@/features/tablet
 import type {Source} from "@/features/tabletop-map/source";
 import type {Terrain} from "@/features/tabletop-map/terrain";
 import type {Observer} from "./model";
+import {illumination} from "./light";
 import {conditions,perspective} from "./sight";
 
 const key=(data:unknown)=>createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -78,12 +79,13 @@ export async function observe(tx:Tx,c:Context,board:Room,s:Scene,field:Field,par
   const {area,source,pin}=field;
   const map=pin.data.map;
   const state=conditions(s,map);
+  const light=illumination(area,state,board,map);
   const snapshot=capture(source);
   const observed=new Date().toISOString();
   for(const who of party){
     const origin=board.locations[who.id];
     if(!origin||origin.owner!==who.owner||origin.map!==map)continue;
-    const {direct,shown,settings}=perspective(area,board,who,party,state);
+    const {direct,shown,settings}=perspective(area,board,who,party,state,light);
     const id=subject(who,pin,source);
     const [prior]=await rows<{details:Memory}>(tx,sql`select details from tabletop_map_state where campaign_id=${c.campaign}
       and session_id is null and subject=${id} for update`);

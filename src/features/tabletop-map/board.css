@@ -40,3 +40,6 @@
 .tt-sight .tt-coords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
 .tt-last{position:absolute;transform:translate(-50%,-50%);pointer-events:none;max-width:10rem;font-size:.75rem;
   border:1px dashed var(--st-border-strong);background:var(--st-surface);color:var(--st-text);border-radius:.4rem;padding:.25rem}
+.tt-sight nav{display:flex;gap:.4rem;margin-block:.4rem}
+.tt-sight nav [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--st-primary)}
+.tt-source{display:grid;padding-block:.45rem;border-block-start:1px solid var(--st-border-strong);overflow-wrap:anywhere}
