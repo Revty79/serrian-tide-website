@@ -1,4 +1,6 @@
 import "server-only";
+import {allowed} from "@/features/tabletop-environment/hazard-policy";
+import {enterHazards} from "@/features/tabletop-environment/danger";
 import {detect} from "@/features/tabletop-environment/detection";
 import {illumination} from "@/features/tabletop-environment/light";
 import {observe} from "@/features/tabletop-environment/memory";
@@ -68,12 +70,18 @@ export async function selected(tx:Tx,c:Context,choice:Selection,runtime?:Scene){
 export async function bind(tx:Tx,c:Context,choice:Selection){
   ensure(await mapsReady(tx),mapUpdate);
   ensure(c.session&&c.scene&&!c.player&&!(await room(tx,c)),"An existing map retains its occupants. Use placement to move them.");
-  const {data:scene}=await interactions(tx,c);
+  const {data:scene,revision}=await interactions(tx,c);
   const field=await selected(tx,c,choice,scene);
   const {pin,area}=field;
   const data:Room={entry:choice.map,locations:{}};
   const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
   for(const m of players)add(area,data,pin,m);
+  let changed=false;
+  for(const m of players){
+    ensure(allowed(scene,choice.map,m,data.locations[m.id]),"Keep the entrance clear of blocking hazards.");
+    if((await enterHazards(tx,c,scene,m,choice.map,data.locations[m.id])).changed)changed=true;
+  }
+  if(changed)await save(tx,c,revision,scene);
   await observe(tx,c,data,scene,field,players);
   await store(tx,c,"scene",0,data);await notify(tx,c);
 }
@@ -112,6 +120,14 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
   const member=players.find(m=>m.id===(op.op==="place"?op.character:c.player));
   ensure(member);
   await freeToGo(tx,c,member.id);
+  const priorSpot=data.locations[member.id]&&{...data.locations[member.id]};
+  let changed=false,stop=false;
+  async function enter(){
+    const position=data.locations[member!.id];
+    ensure(allowed(runtime,position.map,member!,position),"Movement stopped. Ask the G.O.D. to review this area.");
+    const trip=await enterHazards(tx,c,runtime,member!,position.map,position,priorSpot?.map===position.map?priorSpot:undefined);
+    changed||=trip.changed;stop||=trip.stop;
+  }
   if(op.op==="place"){
     ensure(!c.player&&revision===op.expected);
     add(area,data,pin,member,op.at);
@@ -140,7 +156,8 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
         "Movement stopped. Choose another route or ask your G.O.D.");
       here.facing=facing(stepVector(here,op.to,area.width,wrap));
       here.x=op.to.x;here.y=op.to.y;here.step++;
-      const automatic=runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&
+      await enter();
+      const automatic=!stop&&runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&
         !t.locked&&canSee(t,member)&&same(t.where,here));
       if(automatic&&!needsReview(automatic,(await access(tx,c)).mode)){
         const edge=pin.data.edges.find(e=>e.id===automatic.edge&&same(e.from,here));
@@ -155,10 +172,12 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
       await cross(edge,op.targetPin);
     }
   }
-  if(await detect(tx,c,runtime,{field:destination,party:players,room:data})&&!shared)await save(tx,c,prior.revision,runtime);
+  if(op.op!=="move"||destination.pin.data.map!==pin.data.map)await enter();
+  const detection=await detect(tx,c,runtime,{field:destination,party:players,room:data});
+  if((changed||detection)&&!shared)await save(tx,c,prior.revision,runtime);
   await observe(tx,c,data,runtime,destination,players);
   await store(tx,c,"scene",revision,data);
   // Peers recheck on a fixed cadence. A move outside sight must not cause
   // a private event to be broadcast to the rest of the Campaign.
-  return {message:"Position saved."};
+  return {message:stop?"Movement stopped at the current square. Check nearby or ask the G.O.D.":"Position saved.",interrupted:stop};
 }

@@ -1,4 +1,6 @@
 import "server-only";
+import {contact,known,canHandle} from "@/features/tabletop-environment/hazard-policy";
+import {verbs as options} from "@/features/tabletop-environment/hazard-model";
 import {readGodCalledCheckWorkspaceInTransaction} from "@/features/tabletop-operations/called-check-service";
 import {sql} from "drizzle-orm";
 import {markets} from "./market";
@@ -48,6 +50,14 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
     paths,catalog:await catalog(tx,c),edges:field?.pin.data.edges.map(e=>({id:e.id,label:e.label,...e.from}))??[]};
   const clues=who?data.secrets?.filter(s=>s.attempts.some(a=>a.status==="Found"&&includes([a.actor],who))).map(s=>s.clue):undefined;
   const secrets=!who?data.secrets?.filter(s=>s.field?.map===map):undefined;
-  return {clues:clues??[],secrets,markers,manager,bag,pending,reply,review:control.mode==="review"};
+  const here=(data.hazards??[]).filter(h=>h.field?.map===map);
+  const risks=who?here.filter(h=>known(h,who)&&contact(h,field?.pos,field?.area,field?.current)).map(h=>{
+    const events=h.attempts.filter(e=>includes([e.actor],who));
+    const examined=events.some(e=>e.verb==="Examine"&&e.status==="Allowed");
+    return {id:h.id,version:h.version,name:h.publicName,state:h.state,detail:examined?h.detail:undefined,
+      blocked:h.blocked&&h.state==="Armed",safe:includes(h.bypassed,who),actions:options.filter(v=>canHandle(h,who,v)),
+      decisions:events.map(e=>({verb:e.verb,status:e.status}))};
+  }):[];
+  return {risks,hazards:who?undefined:here,clues:clues??[],secrets,markers,manager,bag,pending,reply,review:control.mode==="review"};
 }
 export type Activity=Awaited<ReturnType<typeof activity>>;

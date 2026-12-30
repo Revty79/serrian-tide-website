@@ -1,4 +1,5 @@
 "use client";
+import {Hazards,Risks} from "@/features/tabletop-environment/hazard-controls";
 import {Discoveries} from "@/features/tabletop-environment/discovery";
 import {useRouter} from "next/navigation";
 import {useState,type ReactNode} from "react";
@@ -9,7 +10,7 @@ import type {Activity} from "./projection";
 import {objectTypes,type Target} from "./model";
 import "./interaction.css";
 
-type Props={activity:Activity;scope:AtTable;refresh:()=>void;disabled:boolean;party?:{id:number;name:string;npc:boolean}[];
+type Props={activity:Activity;scope:AtTable;refresh:()=>void;disabled:boolean;stopped?:boolean;party?:{id:number;name:string;npc:boolean}[];
   selection?:Selection;point?:Point;step?:number;select:(id:string)=>void;selected:string};
 type Manager=NonNullable<Activity["manager"]>;
 type Context=Pick<Props,"scope"|"refresh"|"disabled">;
@@ -177,6 +178,7 @@ function Player({p}:{p:Props}){
   const ask=t?.review?"Request ":"";
   return <>
     {!t&&<><Action ctx={ctx} submit="Search the area" command={{op:"discovery",order:{act:"search",...position}}}/>
+      <Risks {...ctx} step={p.step} selection={p.selection} risks={p.activity.risks}/>
       {p.activity.clues.map((clue,i)=><p key={i}>Discovery · {clue}</p>)}</>}
     {p.activity.reply&&<p role="status">{p.activity.reply}</p>}
     {pending&&<small>{pending.action} · {pending.check?"Check requested":"Awaiting a ruling"}</small>}
@@ -224,6 +226,7 @@ export function InteractionPanel(p:Props){
         submit={m.control.mode==="review"?"Switch to automatic":"Require G.O.D. approval"}/>
       <Requests p={p} m={m}/>
       <Discoveries {...p}/>
+      <Hazards {...p} disabled={p.stopped??p.disabled} items={m.catalog} hazards={p.activity.hazards??[]}/>
       <button className="st-button is-primary" onClick={()=>p.select("add")}>Quick Add</button>
       {m.targets.map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name} · {label(o.type)}{o.talks?.length?" · speaking":""}</button>)}
     </>:<Player key={p.selected} p={p}/>}
@@ -231,7 +234,7 @@ export function InteractionPanel(p:Props){
 }
 export function interactionLabel(a:Activity){
   return a.manager?(a.manager.control.mode==="review"?"G.O.D. control":"Automatic")+" · "+a.manager.requests.length+(a.manager.requests.length===1?" request":" requests"):
-    a.pending?"Waiting · "+a.pending.action:"Nearby · "+a.markers.filter(t=>t.near).length+" (E)";
+    a.pending?"Waiting · "+a.pending.action:"Nearby · "+(a.markers.filter(t=>t.near).length+a.risks.length)+" (E)";
 }
 
 function Exchange({ctx,m,t}:{ctx:Props;m:Manager;t:Target}){

@@ -5,7 +5,7 @@ import type {Audience} from "@/features/tabletop-interaction/model";
 const id=z.int().positive().max(2147483647);
 const name=z.string().trim().min(1).max(160);
 const clue=z.string().trim().min(1).max(500);
-const method=z.discriminatedUnion("kind",[
+export const method=z.discriminatedUnion("kind",[
   z.strictObject({kind:z.literal("attribute"),attributeKey:z.enum(["STR","DEX","CON","INT","WIS","CHR"])}),
   z.strictObject({kind:z.literal("skill"),endpointSkillId:id,rootToEndpointSkillIds:z.array(id).min(1).max(100)})
 ]);

@@ -1,4 +1,5 @@
 import "server-only";
+import {detectHazards} from "@/features/tabletop-environment/handling";
 import {discover,detect} from "@/features/tabletop-environment/detection";
 import {observe} from "@/features/tabletop-environment/memory";
 import {randomUUID} from "node:crypto";
@@ -204,6 +205,10 @@ export async function interact(tx:Tx,c:Context,a:Command){
     const field=pin&&map?await selected(tx,c,{map,pin:pin.revision},data):undefined;
     ensure(!!field===!!board);
     message=await discover(tx,c,data,o,{room:board?.data,party,field});
+    if(o.act==="search"&&c.player){
+      const me={id:c.player,owner:c.user},pos=board?.data.locations[c.player];
+      await detectHazards(tx,c,data,me,pos,field?.area,pos&&field?.vision(pos,me));
+    }
     if(field&&board)await observe(tx,c,board.data,data,field,party);
     await save(tx,c,state.revision,data);
     return {message};

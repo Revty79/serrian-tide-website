@@ -45,6 +45,64 @@ export async function environmentJourney(h:Harness,t:Table){
       assert.ok(!JSON.stringify(data).includes("PRIVATE-TABLETOP-BATTLE"));
       return data;
     }
+    if(h.stage.startsWith("TRAP")){
+      await god.getByRole("button",{name:/^Automatic ·/}).click();
+      const panel=god.locator(".tt-hazards");
+      await panel.locator("summary").first().click();
+      async function add(x:number,name:string,damage:boolean){
+        await panel.getByText("Add a hazard",{exact:true}).click();
+        const form=panel.locator("form").filter({hasText:"Private source"});
+        await form.getByLabel("Private source").fill("Secret "+name);
+        await form.getByLabel("Name after discovery").fill(name);
+        await form.getByLabel("What examination reveals").fill("There is a retaining pin");
+        await form.getByLabel("Square x").fill(String(x));
+        await form.getByLabel("Square y").fill("12");
+        await form.getByLabel("When to trigger").selectOption("entry");
+        if(damage){
+          await form.getByLabel("Apply final damage").check();
+          await form.getByLabel("Damage after defenses").fill("3");
+        }
+        await form.getByText("Repeated effects, tools and actions").click();
+        await form.getByLabel("Detect",{exact:true}).check();
+        await form.getByLabel("Disarm",{exact:true}).check();
+        await form.getByLabel("Rule or ruling").fill("Source specifies the result");
+        await click(form,"Place hazard");
+        await panel.locator("summary").filter({hasText:"Secret "+name}).waitFor();
+      }
+      await add(15,"Grate",false);
+      await add(14,"Hot stone",true);
+      const hp=async()=>Number((await h.pool.query("select total_damage from campaign_character_active_health where character_id=$1",[f.heroId])).rows[0].total_damage);
+      const initial=await hp();
+      const health=Number((await a.locator(".ct-hp").first().innerText()).match(/\d+/)?.[0]);
+      assert.ok(!JSON.stringify(await read(a,f.heroId)).match(/Secret Grate|retaining pin|Hot stone/));
+      await a.getByRole("button",{name:/^Nearby/}).click();
+      const menu=a.locator(".tt-actions");
+      await click(menu,"Search the area");
+      await click(menu,"Examine");
+      await menu.getByText("There is a retaining pin").waitFor();
+      await shot(a,"01-examine");
+      await click(menu,"Disarm");
+      await menu.getByText(/Grate · Disarmed/).waitFor();
+      await click(menu,"Close panel");
+      complete("Private trap placement and detection, examination and disarm with the website controls");
+      const move=async(x:number)=>{
+        await a.locator(".tt-viewport").focus();
+        await a.keyboard.press("ArrowLeft");
+        await a.getByText(new RegExp(x+", 12 ·")).waitFor();
+      };
+      await move(15);assert.equal(await hp(),initial);
+      await move(14);assert.equal(await hp(),initial+3);
+      await a.locator(".ct-hp").filter({hasText:"HP "+(health-3)+" /"}).first().waitFor();
+      await shot(a,"02-stopped");
+      await enter(a,play(f.heroId));assert.equal(await hp(),initial+3);
+      const records=await h.pool.query("select body from tabletop_moment where session_id=$1 and caption='Trap · Secret Hot stone'",[session]);
+      assert.equal(records.rowCount,1);
+      assert.match(records.rows[0].body,/3 damage/);
+      assert.ok(!JSON.stringify(await read(b,peer)).includes("Secret Hot stone"));
+      await shot(god,"03-traps");
+      complete("Entering an armed area once causes three final damage with source in the private Chronicle. The disarmed trap stays inert");
+      return;
+    }
     if(h.stage.startsWith("VEIL")){
       const {executeCommand}=await import("../src/features/tabletop-session/service");
       const {createNpcDefinitionInTransaction}=await import("../src/features/campaigns/definition-constructor-service");

@@ -1,0 +1,5 @@
+.tt-hazards{margin-block:.5rem;max-width:35rem;overflow-wrap:anywhere}
+.tt-hazards[open],.tt-hazards details[open],.tt-hazards .stt-form fieldset{display:grid;gap:.55rem;min-width:0;grid-template-columns:minmax(0,1fr)}
+.tt-hazards summary{cursor:pointer;min-height:2.5rem;color:var(--st-primary)}
+.tt-hazards .st-control{min-width:0;max-width:100%;width:100%}
+.tt-hazards details{border-inline-start:1px solid var(--st-border-strong);padding-inline-start:.65rem}

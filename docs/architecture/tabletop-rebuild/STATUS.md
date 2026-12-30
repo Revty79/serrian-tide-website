@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 9C live discovery passed including independent Creature and room visibility. Combined release still open.
-- **One next action** 9D hazards, the four-Player adventure, scale and regression checks, then release qualification before the dashboard preview.
+- **Current gate** 9D local hazard paths passed including HP, movement, combat and replay. Combined verification remains open.
+- **One next action** Complete the four-Player web adventure and 9 qualification matrix, regressions and scale. Qualify the combined release before the dashboard preview on main.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -277,3 +277,5 @@ See [conditions](battle.md#8b--conditions-and-independent-applications). The nex
 9A committed as 0576be48. 9B light-ui-b verified carrying, switching and personal dark sight on the owned website.
 
 9B at 7afc1316. 9C private checks and separate visual responses passed, including veil-ui-a and the mapless concurrency exercise. The updated progress and tests are in battle.md.
+
+9C at a63e7665. 9D receipts and limitations are in battle.md. No database migration or shared operation.

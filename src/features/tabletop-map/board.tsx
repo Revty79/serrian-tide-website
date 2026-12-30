@@ -153,7 +153,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
         style={{left:`calc(50% + ${(t.x+.7-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.25-camera.y)*cell}px)`}}
         onClick={()=>open(t.id)}>{t.portrait?<Image alt="" src={t.portrait} width={35} height={35} unoptimized/>:t.type==="person"?t.name.slice(0,1):t.near?"E":"·"}</button>)}
     <InteractionPanel activity={activity} scope={scope} party={party} selection={data.selection} step={data.step}
-      disabled={travel.busy||data.play.paused} point={location??(opened==="add"?center:undefined)}
+      disabled={travel.busy||data.play.paused} stopped={data.stopped} point={location??(opened==="add"||opened==="list"?center:undefined)}
       selected={opened} select={open} refresh={refresh}/>
     {mode==="place"&&party&&points[0]&&<Placement data={data} party={party} point={points[0]} scope={scope} refresh={refresh}
       done={()=>{mark([]);tool("walk");}}/>}
@@ -290,7 +290,7 @@ export function Nearby({scope,party,showMap}:{scope:AtTable;party?:Member[];show
       <InteractionPanel activity={data.activity} scope={scope} party={party} disabled={data.kind==="map"&&data.play.paused}
         refresh={()=>refresh(n=>n+1)} selected={panel} select={open}
         selection={data.kind==="map"?data.selection:undefined} step={data.kind==="map"?data.step:undefined}
-        point={data.kind==="map"&&panel==="add"?data.center:undefined}/>:
+        stopped={data.kind==="map"?data.stopped:undefined} point={data.kind==="map"&&(panel==="add"||panel==="list")?data.center:undefined}/>:
       panel&&<div className="tt-actions"><p>{data===undefined?"Checking nearby…":"Choose an active Scene or enter the map first."}</p>
         <button className="st-button" onClick={showMap}>View map</button>
         <button className="st-button" onClick={()=>open("")}>Close panel</button></div>}

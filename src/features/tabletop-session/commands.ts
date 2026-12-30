@@ -1,3 +1,4 @@
+import {hazard} from "@/features/tabletop-environment/hazard-model";
 import {environment} from "@/features/tabletop-environment/model";
 import {battle} from "@/features/tabletop-battle/model";
 import {interaction} from "@/features/tabletop-interaction/model";
@@ -15,7 +16,7 @@ const confirmed = z.literal("yes");
 const amount = integer(0).default(0);
 export const categories = ["Important story development","Experience award pending","Outstanding consequence","Player achievement","Future adventure hook","Campaign canon","Custom","Private note"] as const;
 export const command = z.discriminatedUnion("kind",[
-  battle,environment,
+  battle,environment,hazard,
   z.object({kind:z.literal("interact"),operation:interaction}),
   z.object({kind:z.literal("atlas"),operation:mapOperation}),
   z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount}),
@@ -48,5 +49,5 @@ export const envelope = z.object({request:z.string().uuid(),campaign:id,session:
 export type Operation = z.infer<typeof command>;
 export type Input = z.infer<typeof envelope>;
 export type AtTable = Omit<Input,"action"|"request">;
-export type Result = {message:string; session?:number; scene?:number; encounter?:number};
+export type Result = {message:string; interrupted?:boolean; session?:number; scene?:number; encounter?:number};
 export const bookmarkLabel = (category:string) => category === "Private note" ? category : category === "Campaign canon" ? category : "Bookmark · "+category;

@@ -44,7 +44,7 @@ export function Task({scope,action,children,submit,after,disabled,guard=true,res
       if(sent.current?.body!==body)sent.current={body,id:newRequest()};
       running.current=true; wait(true); report(undefined);
       try{
-        const gated=["review","transfer","admit","atlas","interact","battle","environment"].includes(String(value.kind));
+        const gated=["review","transfer","admit","atlas","interact","battle","environment","hazard"].includes(String(value.kind));
         const reply=await actAtTable({...scope,playRevision:gated?live?.stamp.revision:undefined,request:sent.current.id,action:value},file);
         report(reply);
         if(!reply.error){

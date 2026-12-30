@@ -11,7 +11,7 @@ export async function discoverySkills(scope:AtTable){
   return db.transaction(async tx=>{
     ensure(Number.isSafeInteger(campaign)&&session&&Number.isSafeInteger(session)&&scene&&Number.isSafeInteger(scene));
     const c=await authorize(tx,{campaign,session,scene,user:user.id},"owner");
-    ensure(c.status==="active"&&c.sceneStatus==="active");
+    ensure(c.status!=="completed"&&(c.sceneStatus==="active"||c.sceneStatus==="planned"));
     return (await readGodCalledCheckWorkspaceInTransaction(tx,session,user.id)).skillPaths
       .filter(p=>p.valid).map(p=>({path:p.rootToEndpointSkillIds.join(":"),label:p.pathLabel}));
   },{accessMode:"read only"});

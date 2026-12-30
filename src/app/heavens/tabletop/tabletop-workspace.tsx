@@ -1,4 +1,5 @@
 "use client";
+import {Hazards} from "@/features/tabletop-environment/hazard-controls";
 import {MapLibrary,WorldMapPanel,type MapLaunch} from "@/features/tabletop-map/prepare";
 import { LiveControls } from "@/features/tabletop-multiplayer/panel";
 
@@ -531,6 +532,8 @@ export function TabletopWorkspace({
     session={selectedSession} campaignName={selectedCampaign.name}/> : null;
   const maps = <div className="ct-glass ct-pad">
     <WorldMapPanel locations={initialLocationData} campaign={selectedCampaign.id} library={mapLibrary} ready={direction.mapAccess} maps={direction.maps}/>
+    {session&&scene&&direction.mapAccess&&direction.sceneStatus==="planned"&&
+      <Hazards scope={scope} maps={direction.maps} items={direction.items} hazards={direction.hazards}/>}
     {!session&&<p>Choose or plan a Session to add Campaign towns and places.</p>}
     {initialLocationData && <SessionLocationPreparation data={initialLocationData} canOperate={initialData.canOperate}/>}
   </div>;

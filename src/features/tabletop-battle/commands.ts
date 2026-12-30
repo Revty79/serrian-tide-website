@@ -1,4 +1,5 @@
 import "server-only";
+import {roundWeather} from "@/features/tabletop-environment/weather";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
 import {ensure,notify,one,roster,type Tx,type Context} from "@/features/tabletop-session/authority";
@@ -103,7 +104,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"
     case "award":return [...await settlePaths(tx,c,b,o),...await settleContests(tx,c,b)];
     case "round":
       boundary(b);
-      return [{summary:"Began Round "+b.engine.runtime.roundNumber,actors:[],evidence:b.engine.participants}];
+      return [{summary:"Began Round "+b.engine.runtime.roundNumber,actors:[],evidence:b.engine.participants},...await roundWeather(tx,c,b)];
     case "join":{
       const a=await reinforce(tx,c,b,o);
       return [{summary:a.name+(o.nextRound?" will join next Round.":" arrived."),actors:[a.id],evidence:o}];

@@ -46,6 +46,7 @@ export function useTravel(data:Board,scope:AtTable,refresh:()=>void,ready:boolea
           operation:{...selection,step:step+i,from,...motion}}});
         if(answer.error){report(answer.message);break;}
         from=p;refresh();
+        if(answer.interrupted){report(answer.message);break;}
         if(steps.length>i+1)await new Promise(done=>setTimeout(done,175));
       }
     }catch{report("Connection interrupted. Check your position before moving again.");}

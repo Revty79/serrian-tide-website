@@ -1,4 +1,7 @@
 import "server-only";
+import {allowed} from "@/features/tabletop-environment/hazard-policy";
+import {enterHazards} from "@/features/tabletop-environment/danger";
+import {endPendingInitiativeAction} from "@/features/tabletop-operations/initiative-runtime";
 import {roll} from "./rolls";
 import {measurePath} from "@/features/tabletop-operations/tactical-path";
 import {readTimingLimbsInTransaction} from "@/features/tabletop-operations/combat-injury-timing-service";
@@ -30,7 +33,7 @@ function layout(s:Board,b:Battle,a:Actor,preview:boolean){
   return {width:area.width,height:area.height,wrap:s.wrap,feet:field.feet,footprint:{width:a.width,height:a.height},obstacles:[],
     clearCell(x:number,y:number){
       const code=index({x,y},area.width);
-      return (!visible||visible.has(code))&&area.cell({x,y}).clear&&!occupied.has(code)&&!occupants.some(p=>occupies(p,x,y));
+      return allowed(scene,field.map,{id:a.id,owner:a.player??""},{x,y})&&(!visible||visible.has(code))&&area.cell({x,y}).clear&&!occupied.has(code)&&!occupants.some(p=>occupies(p,x,y));
     }};
 }
 
@@ -90,12 +93,21 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
     if(tied.length)b.conflict={ids:[...losers],tied,rolls};
   }
   if(b.conflict)return logs;
-  let changed=false,npcs=false;
+  let changed=false,npcs=false,environment=false;
   for(const m of due){
     const move=!losers.has(m.id);
     logs.push(land(b,m.work,move));
     if(!move)continue;
     const a=actor(b,m.id);
+    const trip=await enterHazards(tx,c,s.scene,{id:a.id,owner:a.player??""},s.field.map,m.step.to,m.step.from,b.encounter,a);
+    if(trip.changed){
+      environment=true;
+      logs.push({actors:[a.id],summary:"Entered an environmental effect.",private:true,evidence:{at:m.step.to,stop:trip.stop}});
+      if(trip.stop&&m.work.route){
+        if(b.engine.pendingActions.some(p=>p.id===m.work.id&&p.status==="active"))b.engine=endPendingInitiativeAction(b.engine,m.work.id);
+        m.work.route.through=m.work.route.steps.length;
+      }
+    }
     if(a.player){
       const p=s.table.locations[a.id];
       ensure(p&&p.owner===a.player&&p.map===s.field.map&&same(p,m.step.from));
@@ -109,6 +121,6 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
   }
   if(changed||npcs)await observe(tx,c,s.table,s.scene,s,(await roster(tx,c,c.scene)).filter(m=>!m.npc));
   if(changed)await store(tx,c,"scene",s.revision,s.table);
-  if(npcs)await save(tx,c,s.interactionsRevision,s.scene);
+  if(npcs||environment)await save(tx,c,s.interactionsRevision,s.scene);
   return logs;
 }
