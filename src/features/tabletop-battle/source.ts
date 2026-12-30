@@ -10,6 +10,7 @@ import {index} from "@/features/tabletop-map/model";
 import {stepVector} from "@/features/tabletop-map/travel";
 import {runtime} from "./clock";
 import {site} from "./admission";
+import {checkHandling} from "./inventory";
 import {handling,prepare} from "./equipment";
 import {sources} from "./catalog";
 import {actor,initiative,ordinary,type Actor,type Review,type Measure,type Battle,type Locked} from "./state";
@@ -81,6 +82,12 @@ export function matching(b:Battle,m:Measure){
 }
 
 export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection:Selection){
+  if(selection.gear){
+    const {context,who}=await list(tx,c,b,id);
+    const result=await checkHandling(tx,b,context,who,id,selection);
+    ensure(result.kind==="ready","Confirm the handling cost before proceeding.");
+    return {context,who,review:result.review,handling:result.handling};
+  }
   const {context,who,choice,measure,distance,a,target,source,attack}=await candidate(tx,c,b,id,selection);
   if(source.preparation){
     const {review,input}=await prepare(tx,b,context,who,id,source,selection);

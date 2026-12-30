@@ -14,6 +14,7 @@ export const entrant=z.strictObject({
 }).refine(e=>!!e.character!==!!e.creature);
 export type Entrant=z.infer<typeof entrant>;
 export const selection=z.strictObject({key:z.string().regex(/^[a-f0-9]{64}$/),target:id,mode:z.enum(["melee","ranged"]).optional(),
+  gear:z.strictObject({quantity:positive,destination:positive.optional(),ruling:z.strictObject({cost:z.number().nonnegative(),reason}).optional()}).optional(),
   distance:z.number().nonnegative().optional(),rounds:positive.optional(),firingMode:positive.optional(),duration:positive.optional(),aim:z.int().nonnegative().optional(),
   hands:z.union([z.literal(1),z.literal(2)]).optional()});
 export type Selection=z.infer<typeof selection>;
@@ -31,6 +32,8 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("recover"),...change,remaining:z.int().nonnegative(),parts:positive,mayStop:z.boolean()}),
   z.strictObject({op:z.literal("disposition"),actor:id,resume:z.boolean()}),
   z.strictObject({op:z.literal("choose"),actor:id,pick}),
+  z.strictObject({op:z.literal("askCost"),actor:id,selection}),
+  z.strictObject({op:z.literal("ruleCost"),request:positive,cost:z.number().nonnegative().nullable(),reason}),
   z.strictObject({op:z.literal("range"),actor:id,selection}),
   z.strictObject({op:z.literal("distance"),request:positive,accept:z.boolean(),reason,modifier:z.number().nonnegative().optional()}),
   z.strictObject({op:z.literal("offer"),...change,label,cost:fact}),

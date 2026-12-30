@@ -81,11 +81,11 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
     ensure(due.some(w=>!w.plan&&!w.defense?.length),"Resolve the outstanding rulings first.");
     for(const w of due){
       if(w.plan||w.defense?.length||w.aim)continue;
-      if(w.equipment){
+      if(w.gear||w.equipment){
         await reconcileFirearmPreparationAfterResponderInTransaction(tx,w.declaration!,c.user);
-        const [row]=await rows<{status:string}>(tx,sql`select status from campaign_character_firearm_preparation
-          where id=${w.equipment} and action_declaration_id=${w.declaration} and encounter_id=${b.encounter}`);
-        ensure(row?.status==="completed","Review the weapon and ammunition to complete this action.");
+        const [row]=await rows<{status:string}>(tx,sql`select status from campaign_session_encounter_action_declaration
+          where id=${w.declaration} and pending_action_id=${w.id} and encounter_id=${b.encounter}`);
+        ensure(row?.status==="resolved","Review the inventory to complete this action.");
         w.settled=true;
         logs.push({summary:actor(b,w.actor).name+" · "+w.label+" completed",actors:[w.actor],evidence:{preparation:w.equipment}});
         continue;

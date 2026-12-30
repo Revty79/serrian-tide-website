@@ -104,6 +104,16 @@ async function costFor(tx: Tx, context: Context, actor: ActionDeclarationActor, 
   return ruling;
 }
 
+export async function previewInventoryHandling(tx: Tx, context: Context, actor: ActionDeclarationActor, command: CombatInventoryCommand) {
+  await assertCombatWritableInTransaction(tx, context.encounterId);
+  await assertActionChoiceAuthority(tx, context, actor, command.characterId);
+  const approval = await readFormEquipmentApprovalInTransaction(tx, context.encounterId, command.characterId,
+    "equipment-operation", inventoryFormOperationRef(command));
+  const selected = await inspect(tx, actor.userId, command, approval);
+  if (selected.cost === null && !command.rulingRequestId && !command.initiativeRuling) return null;
+  return costFor(tx, context, actor, command, selected.cost);
+}
+
 export async function requestInventoryCost(tx: Tx, context: Context, actor: ActionDeclarationActor, command: CombatInventoryCommand) {
   await assertCombatWritableInTransaction(tx, context.encounterId);
   await assertActionChoiceAuthority(tx, context, actor, command.characterId);

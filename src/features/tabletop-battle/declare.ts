@@ -10,6 +10,7 @@ import {readOpenDeclarationCheckpoint,finishDeclarationCheckpointChoiceInTransac
 import {ensure,one,type Tx,type Context} from "@/features/tabletop-session/authority";
 import {actor,ordinary,type Battle,type Entry,type Locked} from "./state";
 import {seal} from "./flow";
+import {handle} from "./inventory";
 import {prepareSources} from "./source";
 import {prepareContests} from "./grapple";
 import {planRoutes} from "./path-service";
@@ -29,6 +30,14 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
   // Every actor in a sealed group is rechecked against the original point
   // and their own live membership. Preparing the draft spends nothing.
   const queue=await prepareSources(tx,c,{...b,sealed:[]},check);
+  const immediate=queue.find(q=>q.handling&&q.review.cost===0);
+  if(immediate?.handling){
+    ensure(d.actor===immediate.id&&!b.responding);
+    const result=await handle(tx,immediate.context,immediate.who,immediate.handling);
+    ensure(!result);
+    b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
+    return [{summary:actor(b,d.actor).name+" · "+immediate.review.name,actors:[d.actor],evidence:immediate.review}];
+  }
   const instant=queue.find(q=>q.preparation&&q.review.cost===0);
   if(instant?.preparation){
     ensure(instant.id===d.actor&&!b.responding,"Finish the other decisions before instant handling.");
@@ -50,6 +59,13 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
     const key=await createActionDeclarationDraftInTransaction(tx,q.context,q.who,q.draft);
     await lockActionDeclarationInTransaction(tx,q.context,q.who,key);
     drafts.push({...q,key});
+  }
+  for(const {handling,context,who,id,review} of queue){
+    if(!handling)continue;
+    const resultIds=await handle(tx,context,who,handling);
+    ensure(resultIds);
+    b.work.push({...resultIds,actor:id,source:"authored",label:review.name,gear:true,review});
+    result.push({summary:actor(b,id).name+" began "+review.name,actors:[id],evidence:{review,...resultIds}});
   }
   for(const {preparation,context,who,id,review} of queue){
     if(!preparation)continue;
@@ -79,6 +95,7 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
     b.work.push({id:action,actor:id,label:review.name,source:"authored",review,declaration:key,cell:review.melee?actor(b,review.target).at:undefined});
     result.push({summary:actor(b,id).name+" began "+review.name,actors:[id],evidence:{review,action,key}});
   }
+  if(b.costs)b.costs=b.costs.filter(r=>!group.some(p=>p.actor===r.actor));
   if(b.distances)b.distances=b.distances.filter(r=>!group.some(p=>p.actor===r.actor));
   if(queue.length)b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
   const before=b.engine;

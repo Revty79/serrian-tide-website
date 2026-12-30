@@ -6,16 +6,18 @@ import {envelope} from "@/features/tabletop-session/commands";
 import {authorize,ensure,Refusal} from "@/features/tabletop-session/authority";
 import {current} from "./records";
 import {windows,prepareResponses} from "./response";
+import {inventory,checkHandling} from "./inventory";
+import {withBattleRules} from "./authority";
 import {candidate,matching,list,inspectSource} from "./source";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
-  token:z.uuid(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
+  token:z.uuid(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
 }).strict();
 export async function reviewAction(input:unknown){
   const {user}=await requireSession();
   try{
-    const {token,actor:id,choice,opportunity,...scope}=query.parse(input);
+    const {token,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
     return await db.transaction(async tx=>{
       const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner",true);
       const b=(await current(tx,c,true))?.data;
@@ -30,6 +32,18 @@ export async function reviewAction(input:unknown){
         return {kind:"responses" as const,choices:choices.map(({key,label,cost})=>({key,label,cost}))};
       }
       ensure(!b.ended&&!pending.length);
+      if(gear||choice?.gear){
+        const {context,who}=await list(tx,c,b,id);
+        if(choice?.gear){
+          const result=await withBattleRules(tx,c,b,()=>checkHandling(tx,b,context,who,id,choice));
+          if(result.kind==="cost")return {kind:"cost" as const,key:result.move.requestKey,name:result.name};
+          return {kind:"review" as const,review:result.review};
+        }
+        const {options,containers}=await inventory(tx,id,who.userId);
+        return {kind:"gear" as const,containers:containers.filter(c=>c.open),
+          options:options.map(({key,name,details,max,instanceId})=>({key,name,max,instanceId,
+            unavailable:details.kind!=="handle"&&details.cost===null,stow:details.kind==="handle"&&details.operation==="stow",fill:details.kind==="fill"}))};
+      }
       if(choice){
         if(a.player){
           const {measure}=await candidate(tx,c,b,id,choice);
