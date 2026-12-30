@@ -170,3 +170,16 @@ test("stop at every paid boundary, account for injury and reject occupied swept 
   assert.throws(()=>measurePath({...board,footprint:{width:2,height:2},obstacles:[{x:3002,y:3000}]},path,2,[]));
   assert.equal(measurePath(board,path,2,[{key:"L",name:"Left leg",disabled:true},{key:"R",name:"Right leg",disabled:false}]).cost,5);
 });
+
+test("reveal and conceal are absolute, keep the pointer and reject ineffective changes",()=>{
+  const b=setup({...member(1),player:"owner"},{...member(-2),hidden:true});
+  const before=structuredClone(b.engine);
+  for(const visible of [true,false]){
+    const change={op:"reveal" as const,actor:-2,visible};
+    adjust(b,change);
+    assert.equal(b.actors[1].hidden,!visible);
+    assert.throws(()=>adjust(b,change));
+    assert.throws(()=>adjust(b,{...change,actor:1}));
+    assert.deepEqual(b.engine,before);
+  }
+});

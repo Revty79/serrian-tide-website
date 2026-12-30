@@ -26,7 +26,7 @@ function Exceptions({saved={},personal=false}:{saved?:Overrides;personal?:boolea
       <select className="st-control" name={key} defaultValue={saved[key]??""}>
         <option value="">Use {personal?"table":"preset"}</option><Levels/>
       </select></label>)}
-    {!personal&&<small>Only supported actions run. Missing rules, exceptional effects, awards and transfers still require review.</small>}
+    {!personal&&<small>Automatic reward review opens the next recorded source. Automatic loot review lists available containers. Confirm awards and transfers yourself. Missing rules and exceptional effects stop the run.</small>}
   </details>;
 }
 function Reaction({initial="ask"}:{initial?:string}){

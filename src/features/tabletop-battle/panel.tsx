@@ -106,7 +106,8 @@ function Movement({ctx,p,plan}:{ctx:Controls;p:Person;plan:Planner}){
     <div className="tb-line">{[[-1,0,"←"],[0,-1,"↑"],[0,1,"↓"],[1,0,"→"]].map(([x,y,label])=>
       <button key={label} className="st-button" onClick={()=>plan.nudge(+x,+y)}>{label}</button>)}</div>
     {preview?<div role="status">{Number(preview.feet.toFixed(6))} ft · {preview.cost} Initiative · {left} left
-      <details><summary>Review {path.length} steps</summary>{preview.steps.map((s,i)=>
+      {preview.injury&&<p>{preview.injury} Each step rounds up.</p>}
+      <details><summary>Review {path.length} {path.length===1?"step":"steps"}</summary>{preview.steps.map((s,i)=>
         <div key={i}>{s.to.x}, {s.to.y} · {s.feet} ft · {s.cost} Initiative</div>)}</details></div>:
       !!path.length&&<span role="alert">Choose clear, visible squares that fit the whole token.</span>}
     <div className="tb-line">
@@ -192,7 +193,7 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
         <label><input type="checkbox" name="stop"/> Physically able to stop</label></>}
       <Explanation/>
     </Task>}
-    {!p.player&&<Action ctx={ctx} label={p.hidden?"Reveal":"Conceal"} order={{op:"reveal",actor:p.id,visible:!p.hidden}}/>}
+    {!p.player&&<Action ctx={ctx} label={p.hidden?"Reveal":"Conceal"} order={{op:"reveal",actor:p.id,visible:!!p.hidden}}/>}
   </details>;
 }
 
@@ -243,7 +244,7 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
             <details><summary>Quick Add participant</summary><Roster data={data} setup={b.setup} b={b} ctx={ctx}/></details></>}
           {b.ended&&b.next==="Choose"&&<p>Resolve outstanding actions before returning to exploration.</p>}
           {b.ended&&b.next==="Advance"&&<Action ctx={ctx} label="Advance continued actions" order={{op:"step"}}/>}
-          {b.ended&&b.next==="Reconcile"&&<Rewards scope={scope} token={b.token} key={b.token} refresh={refresh}/>}
+          {b.ended&&b.next==="Reconcile"&&<Rewards settings={b.automation!.settings} scope={scope} token={b.token} key={b.token} refresh={refresh}/>}
           <details key={b.ended?"reconcile":"finish"}><summary>{b.ended?"Reconcile and return to exploration":"End encounter"}</summary>
             <Task scope={scope} disabled={b.ended&&b.next!=="Reconcile"} after={()=>{if(b.ended)open(false);refresh();}} submit={b.ended?"Resume exploration":"End combat"}
               action={f=>command(b.token,{op:b.ended?"reconcile":"finish",reason:value(f,"reason")})}>

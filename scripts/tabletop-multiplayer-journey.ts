@@ -5,11 +5,11 @@ import path from "node:path";
 import type { Locator,Page,Request } from "playwright-core";
 import type { RestorationHarness as Harness } from "./atlas-convergence-journey";
 
-export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:number,actors:Map<string,string>,hash:string,scale:boolean|number){
+export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:number,actors:Map<string,string>,hash:string,scale:boolean|number|"split"){
   const campaign=f.campaignId;
   const id=async(s:string,values:unknown[])=>Number((await pool.query(s,values)).rows[0].id);
   const characters=new Map([["player",f.heroId],["admin-player",peer]]);
-  if(scale)for(let i=3;i<=(typeof scale==="number"?scale:11);i++){
+  if(scale)for(let i=3;i<=(typeof scale==="number"?scale:scale==="split"?3:11);i++){
     const name="extra-"+i,user="table-"+name;
     actors.set(name,user);
     await pool.query('insert into "user"(id,name,email,email_verified,username,display_username) values($1,$1,$2,true,$1,$1)',[user,user+"@example.invalid"]);
@@ -33,7 +33,7 @@ export async function seedTable(pool:Harness["pool"],f:Harness["fixture"],peer:n
   let n=0;
   for(const char of characters.values()){
     await pool.query("insert into campaign_session_roster(session_id,campaign_id,character_id,sort_order) values($1,$2,$3,$4)",[session,campaign,char,n]);
-    await pool.query("insert into campaign_session_scene_member(scene_id,session_id,campaign_id,character_id,sort_order) values($1,$2,$3,$4,$5)",[first,session,campaign,char,n++]);
+    await pool.query("insert into campaign_session_scene_member(scene_id,session_id,campaign_id,character_id,sort_order) values($1,$2,$3,$4,$5)",[scale==="split"&&n===2?second:first,session,campaign,char,n++]);
   }
   await pool.query("insert into campaign_session_prepared_shop(session_id,campaign_id,shop_id) values($1,$2,$3)",[session,campaign,shop]);
   await pool.query("insert into campaign_session_scene_shop(scene_id,session_id,campaign_id,shop_id,revealed) values($1,$2,$3,$4,true)",[first,session,campaign,shop]);

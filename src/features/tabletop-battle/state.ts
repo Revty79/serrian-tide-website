@@ -194,6 +194,7 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
       break;
     case "reveal":
       requireRule(!a.player,"Player appearance follows the map.");
+      requireRule(a.hidden===cmd.visible,"That visibility change is already in effect.");
       a.hidden=!cmd.visible;
       summary=a.hidden?"Concealed":"Revealed";
       break;

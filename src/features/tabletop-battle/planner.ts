@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {movementInjuryTiming} from "@/features/tabletop-operations/combat-injury-timing";
 import {measurePath} from "@/features/tabletop-operations/tactical-path";
 import {line} from "@/features/tabletop-map/travel";
 import {index,type Point} from "@/features/tabletop-map/model";
@@ -39,9 +40,11 @@ export function usePlanner(scope:string,data?:TableView|null){
       for(let i=0;i<p.width;i++)for(let j=0;j<p.height;j++)blocked.add(index({x:p.at.x+i,y:p.at.y+j},v.width));
     }
     try{
-      return measurePath({width:v.width,height:v.height,wrap:v.wrap,feet:b.feet,footprint:{width:who.width,height:who.height},
+      const limbs=b.injuries[who.id]??[];
+      const route=measurePath({width:v.width,height:v.height,wrap:v.wrap,feet:b.feet,footprint:{width:who.width,height:who.height},
         obstacles:[],clearCell(x,y){return visible.has(y*v.width+x)&&!blocked.has(y*v.width+x);}},
-        [origin,...path],who.detail.speed,b.injuries[who.id]??[]);
+        [origin,...path],who.detail.speed,limbs);
+      return {...route,injury:movementInjuryTiming(route.feet/who.detail.speed,limbs).explanation};
     }catch{return;}
   }
   return {actor:who?.id,path,start,cancel,pick,nudge,undo,preview:preview(),end};

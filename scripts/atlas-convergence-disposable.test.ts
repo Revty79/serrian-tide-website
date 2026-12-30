@@ -20,7 +20,7 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const fights=["BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS"];
+const fights=["BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
@@ -140,7 +140,7 @@ async function main() {
       await pool.query("INSERT INTO campaign_character_active_health(character_id,total_damage) VALUES($1,0)",[peerCharacterId]);
       for (const [visibility,label] of [["table","Synthetic retained attack roll"],["god-only","HIDDEN HISTORICAL COMBAT RESULT"]]) await pool.query("INSERT INTO campaign_session_roll(campaign_id,session_id,scene_id,encounter_id,roller_character_id,recorded_by_user_id,method,visibility,purpose_kind,label,result_total) VALUES($1,$2,$3,$4,$5,$6,'entered',$7,'attack',$8,60)",[fixture.campaignId,fixture.sessionId,fixture.sceneId,fixture.encounterId,fixture.heroId,fixture.godId,visibility,label]);
     }
-    const table=multi?await (await import("./tabletop-multiplayer-journey")).seedTable(pool,fixture,peerCharacterId!,actors,hashed,stage.startsWith("TOWN")?4:stage==="Q"):null;
+    const table=multi?await (await import("./tabletop-multiplayer-journey")).seedTable(pool,fixture,peerCharacterId!,actors,hashed,stage.startsWith("TOWN")?4:stage.startsWith("CLAIM")?"split":stage==="Q"):null;
     const chat = await import("../src/features/chat/chat-service");
     for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");

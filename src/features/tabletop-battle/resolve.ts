@@ -14,15 +14,19 @@ import {actor,unresolved,type Battle,type Entry,type Work} from "./state";
 import type {Order} from "./model";
 
 async function effects(tx:Tx,b:Battle,plan:number){
-  const result=await rows<{original:string|null;explanation:string[]|null;locations:{number:number;name:string;poolKey:string|null}[]|null;id:number;kind:string;status:string;target:number;amount:unknown;result:unknown;summary:string|null;reason:string;ordinary:boolean;location:number|null;supported:boolean}>(tx,sql`select id,effect_type kind,status,
+  const result=await rows<{original:string|null;base:string|null;final:string|null;explanation:(string|{message?:string})[]|null;locations:{number:number;name:string;poolKey:string|null}[]|null;id:number;kind:string;status:string;target:number;amount:unknown;result:unknown;summary:string|null;reason:string;ordinary:boolean;location:number|null;supported:boolean}>(tx,sql`select id,effect_type kind,status,
     authored_value_json#>>'{incomingOriginalEffect,kind}' as original,
+    authored_value_json#>>'{incomingOriginalEffect,amount}' as base,
+    final_value_json#>>'{effect,amount}' as final,
     authored_value_json#>'{incomingEffectResolution,issues}' as explanation,
     target_participant_id target,applied_result_json->>'summary' summary,amendment_reason reason,
     effect_key=('ordinary-attack:target:'||target_participant_id) as ordinary,application_supported as supported,
     authored_value_json#>'{incomingEffectResolution,input,target,applicationLocations}' as locations,
     coalesce(final_value_json,authored_value_json)->'application'->'hitLocationNumber' as location,coalesce(final_value_json,calculated_value_json) amount,applied_result_json result
     from campaign_session_encounter_effect where plan_id=${plan} and encounter_id=${b.encounter} order by id`);
-  return result.map(({locations,...e})=>({...e,locations:locations?.filter(l=>!!l.poolKey).map(({number,name})=>({number,name}))??null}));
+  return result.map(({locations,explanation,...e})=>({...e,
+    explanation:Array.isArray(explanation)?explanation.flatMap(v=>typeof v==="string"?[v]:typeof v?.message==="string"?[v.message]:[]):[],
+    locations:locations?.filter(l=>!!l.poolKey).map(({number,name})=>({number,name}))??null}));
 }
 export async function decisions(tx:Tx,b:Battle){
   const results=[];

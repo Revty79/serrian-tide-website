@@ -21,10 +21,23 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
   const reward=h.stage.startsWith("AWARD");
-  const automation=h.stage.startsWith("AUTO");
+  const pace=h.stage.startsWith("PACE");
+  const sentry=h.stage.startsWith("SENTRY");
+  const automation=sentry||pace||h.stage.startsWith("AUTO");
   const swing=h.stage.startsWith("SWING");
-  const mapped=swing||h.stage.startsWith("TACTIC");
-  if(mapped)await (await import("./tabletop-battle-map")).tacticalField(f.godId,h.worldId,f.campaignId,session,first);
+  const injury=h.stage.startsWith("ARMOR");
+  const claim=h.stage.startsWith("CLAIM");
+  const mapped=sentry||claim||injury||swing||h.stage.startsWith("TACTIC");
+  if(mapped){
+    const {tacticalField}=await import("./tabletop-battle-map");
+    const field=await tacticalField(f.godId,h.worldId,f.campaignId,session,first);
+    if(claim){
+      const {executeCommand}=await import("../src/features/tabletop-session/service");
+      await executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,playRevision:0,request:crypto.randomUUID(),
+        action:{kind:"atlas",operation:{op:"place",...field,expected:1,character:h.peerCharacterId!,at:{x:18,y:12}}}});
+      await tacticalField(f.godId,h.worldId,f.campaignId,session,t.second);
+    }
+  }
   const pages:Page[]=[];
   const create=async(name:string)=>{
     const p=await h.contexts.get(name)!.newPage();pages.push(p);
@@ -35,6 +48,23 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
+  if(sentry){
+    const {creatureAttack}=await import("../src/db/creature-schema");
+    const {eq}=await import("drizzle-orm");
+    const {emptyAttackAuthoring}=await import("../src/features/attacks/attack-authoring");
+    await db.update(creatureAttack).set({authoring:{...emptyAttackAuthoring(),initiativeCost:4,mode:"melee",
+      range:{unit:"feet",reach:5,short:null,medium:null,long:null},magical:false}}).where(eq(creatureAttack.creatureId,f.templateId));
+  }
+  const mask=h.stage.startsWith("MASK")?await (async()=>{
+  const {createNpcDefinitionInTransaction}=await import("../src/features/campaigns/definition-constructor-service");
+  const npc=await db.transaction(tx=>createNpcDefinitionInTransaction(tx,f.godId,{campaignId:f.campaignId,origin:"creature",
+    buildMode:"detailed",sourceId:f.templateId,name:"Veiled lookout",roleLabel:"Guardian"}));
+  const planned=Number((await pool.query("insert into campaign_session_encounter(campaign_id,session_id,scene_id,title,sequence_number,encounter_type,status,god_notes) values($1,$2,$3,'At the gate',12,'combat','planned','Secret passphrase') returning id",[f.campaignId,session,first])).rows[0].id);
+  for(const [order,id] of [f.heroId,h.peerCharacterId!,npc].entries()){
+    await pool.query("insert into campaign_session_encounter_participant(campaign_id,session_id,scene_id,encounter_id,character_id,sort_order) values($1,$2,$3,$4,$5,$6)",[f.campaignId,session,first,planned,id,order]);
+  }
+  return {npc,planned};
+  })():undefined;
   const crossing=h.stage.startsWith("CROSS");
   if(crossing){
     const {campaignCharacterItem,campaignCharacterItemEquipmentState}=await import("../src/db/realm-schema");
@@ -43,7 +73,20 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await db.insert(campaignCharacterItemEquipmentState).values({characterId,itemId,state:"wielded",quantity:1});
   }
   const delayed=h.stage.startsWith("DELAY");
-  const power=delayed||h.stage.startsWith("POWER");
+  if(injury)await db.transaction(async tx=>{
+    const characterId=h.peerCharacterId!;
+    const {armorLocation,armorLocationReference,armorProfile,item}=await import("../src/db/item-schema");
+    const {campaignCharacterItem,campaignCharacterItemEquipmentState}=await import("../src/db/realm-schema");
+    const [armor]=await tx.insert(item).values({canonicalId:"GREAVE-"+crypto.randomUUID().toUpperCase(),name:"Brass greave",catalogScope:"equipment",
+      equipmentGroup:"armor",recordType:"Armor",family:"Armor",category:"Armor",priceBasis:"unit"}).returning();
+    const itemId=armor.id;
+    await tx.insert(armorProfile).values({itemId,baseSoak:3,coverage:"Left Lower Leg"});
+    await tx.insert(armorLocationReference).values({locationCode:"5",locationName:"Left Lower Leg",sortOrder:5}).onConflictDoNothing();
+    await tx.insert(armorLocation).values({itemId,locationCode:"5"});
+    await tx.insert(campaignCharacterItem).values({characterId,itemId,quantity:1,unitCostCredits:0});
+    await tx.insert(campaignCharacterItemEquipmentState).values({characterId,itemId,state:"worn",quantity:1});
+  });
+  const power=injury||delayed||h.stage.startsWith("POWER");
   const suspend=h.stage.startsWith("CAST");
   if(delayed){
     const {campaignCharacterActiveHealthPool}=await import("../src/db/realm-schema");
@@ -54,7 +97,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     const [smoke]=await db.insert(itemPower).values({itemId:f.weaponId,name:"Smoke",description:"A veil of smoke",trigger:"activated",
       activationLabel:"Release smoke",resourceCostKind:"none",resolutionMode:"automatic",initiativeCost:null,sortOrder:0}).returning();
     await db.insert(itemPowerEffect).values({itemPowerId:smoke.id,sortOrder:0,schemaVersion:2,
-      effectJson:delayed?
+      effectJson:injury?{kind:"health.damage",amount:19,application:"localized"}:delayed?
         {kind:"health.heal",amount:1,scope:"full-body",timing:{mode:"over-time",frequency:"combat-rounds",applications:2,firstApplication:"next-interval"}}:
         {kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
   }
@@ -104,10 +147,17 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     const god=await create("god"),a=await create("player"),b=await create("admin-player");
     await enter(god,run);
     await click(god,"Start a fight");
+    if(mask){
+      await panel(god).getByLabel("Start from").selectOption(String(mask.planned));
+      assert.equal(await panel(god).getByLabel("Encounter name").inputValue(),"At the gate");
+      assert.ok(await panel(god).getByRole("checkbox",{name:"Veiled lookout",exact:true}).isChecked());
+      assert.ok(await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).isChecked());
+      await panel(god).getByRole("checkbox",{name:"Hidden",exact:true}).check();
+    }
     await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).check();
     await panel(god).getByRole("checkbox",{name:"Second Voyager",exact:true}).check();
     if(automation||reward)await panel(god).locator('input[value="creature'+f.templateId+'"]').check();
-    if(swing){
+    if(swing||sentry){
       const key="creature"+f.templateId;
       await panel(god).locator('input[value="'+key+'"]').check();
       await panel(god).locator('input[name="'+key+'x"]').fill("16");
@@ -115,7 +165,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     }
     await shot(god,"01-start");
     await click(panel(god),"Start combat");
-    const saved=await until(s=>s.actors.length===(swing||automation||reward?3:2));
+    const saved=await until(s=>s.actors.length===(swing||automation||reward||mask?3:2));
     const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
@@ -145,6 +195,54 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    const closeStep=async(title:string,button:string)=>{
+      const form=panel(god).locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
+      await form.locator("summary").first().click();
+      assert.equal(await form.locator("[name=reason]").inputValue(),"");
+      await form.locator("[name=reason]").fill("One shared period. All clear.");
+      await click(form,button);
+    };
+    if(mask){
+      assert.equal(saved.prepared,mask.planned);
+      assert.notEqual(saved.encounter,mask.planned);
+      const spy=saved.actors.find(a=>a.id===mask.npc);
+      assert.ok(spy?.hidden&&spy.name==="Veiled lookout");
+      const concealed=/Veiled lookout|Secret passphrase/;
+      for(const [p,id] of [[a,f.heroId],[b,peer]] as const){
+        const body=await (await p.request.get(api+"&player="+id)).json();
+        assert.doesNotMatch(JSON.stringify(body),concealed);
+        assert.equal(body.battle.participants.length,2);
+        assert.equal((await p.request.get(api+"&preview="+id)).status(),404);
+        assert.equal((await p.request.get(api+"&player="+id+"&focus="+mask.npc)).status(),404);
+        assert.doesNotMatch(await p.locator("body").innerText(),concealed);
+      }
+      await panel(god).locator(".tb-list button").filter({hasText:"Veiled lookout"}).click();
+      await god.getByLabel("Map focus").selectOption("p"+f.heroId);
+      await panel(god).getByText(/^Rowan · active$/).waitFor();
+      assert.doesNotMatch(await panel(god).innerText(),concealed);
+      const preview=await (await god.request.get(api+"&preview="+f.heroId)).json();
+      assert.deepEqual(preview.battle,view.battle);
+      assert.deepEqual(await state(),saved);
+      await shot(god,"02-preview");
+      await god.getByLabel("Map focus").selectOption("");
+      await panel(god).locator(".tb-list button").filter({hasText:"Veiled lookout"}).click();
+      const detail=panel(god).locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
+      await detail.locator("summary").first().click();
+      await click(detail,"Reveal");
+      await until(s=>s.actors.some(a=>a.id===mask.npc&&!a.hidden));
+      await panel(a).locator(".tb-list button").filter({hasText:"Veiled lookout"}).waitFor();
+      await enter(b,play(peer));
+      const visible=await (await b.request.get(api+"&player="+peer)).json();
+      assert.ok(visible.battle.participants.some((p:{id:number})=>p.id===mask.npc));
+      assert.doesNotMatch(JSON.stringify(visible),/Secret passphrase/);
+      complete("Prepared roster and existing NPC. Two filtered Player payloads, denied alternate scopes, exact G.O.D. preview, reveal and reconnect");
+      await closeStep("End encounter","End combat");
+      await closeStep("Reconcile and return to exploration","Resume exploration");
+      await until(s=>s.reconciled);
+      assert.equal((await pool.query("select status from campaign_session_encounter where id=$1",[mask.planned])).rows[0].status,"planned");
+      complete("Prepared source remains available after the separate fight closes");
+      return;
+    }
     if(reward){
       const pg=panel(god);
       const npc=saved.actors.find(a=>a.id<0)!;
@@ -271,6 +369,46 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
         await form.locator("input[name=reason]").fill("Training round");
         await button.click();
       };
+      if(sentry){
+        const foe=saved.actors.find(a=>a.id<0)!;
+        for(const [p,id] of [[a,f.heroId],[b,peer]] as const){
+          await enter(p,play(id));
+          const mine=await fold(panel(p),"My standing orders");
+          await mine.getByLabel("On my turn").selectOption(p===a?"hold":"pass");
+          if(p===a)await mine.getByLabel("When attacked").selectOption("dodge");
+          await click(mine,"Save my orders");
+          await until(s=>!!s.control?.standing[id]);
+        }
+        await enter(god,run);
+        const settings=await fold(pg,/^Automation ·/);
+        const group=await fold(await fold(settings,"NPC and Creature orders"),"Give new orders");
+        await group.locator('input[value="'+foe.id+'"]').check();
+        await group.getByLabel("At their turn").selectOption("strike");
+        await group.locator('input[name=foes][value="'+f.heroId+'"]').check();
+        await save(group,"Assign orders");
+        await settings.locator("summary").filter({hasText:foe.name}).waitFor();
+        const modes=await fold(settings,"How much should run?");
+        await modes.locator("select[name=preset]").selectOption("automatic");
+        const overrides=await fold(modes,"Individual settings");
+        await overrides.locator("select[name=damage]").selectOption("manual");
+        await save(modes,"Save settings");
+        await pg.locator("summary").filter({hasText:"Automation · Automatic"}).waitFor();
+        await click(settings,"Run up to 8");
+        await settings.getByText(/Manual action needed · Damage/).waitFor();
+        const paid=await until(s=>s.work.some(w=>!!w.declaration));
+        for(const [id,balance] of [[f.heroId,21],[peer,22],[foe.id,10]]){
+          assert.equal(paid.engine.participants.find(p=>p.characterId===id)?.currentInitiative,balance);
+        }
+        assert.equal(paid.work.length,1);
+        assert.equal(paid.work[0].plan,undefined);
+        await shot(god,"02-before-damage");
+        await click(pg,"Resolve actions");
+        await until(s=>!!s.work[0].plan||!!s.work[0].defense?.length);
+        const rolls=await pool.query("select visibility from campaign_session_roll where encounter_id=$1 order by id",[saved.encounter]);
+        assert.deepEqual(rolls.rows.map(r=>r.visibility),["god-only","private"]);
+        complete("Automated known melee strike, explicitly authorized held Dodge, exact balances and mandatory manual damage stop");
+        return;
+      }
       const add=await fold(pg,"Quick Add participant");
       await add.locator('input[value="creature'+f.templateId+'"]').check();
       await save(add,"Bring in participant");
@@ -278,6 +416,76 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       const enemies=added.actors.filter(a=>a.id<0);
       assert.equal(enemies.length,2);
       await pg.locator(".tb-list button").filter({hasText:enemies[1].name}).waitFor();
+      const replay=(await import("./tabletop-battle-replay")).trace(added);
+      if(pace){
+        const inspect=async(name:string)=>pg.locator(".tb-list button").filter({hasText:name}).click();
+        const holdBoth=async()=>{
+          for(const npc of enemies){
+            await inspect(npc.name);
+            await choose(god,"Hold");
+            if(npc===enemies[0])await pg.getByText(/Locked\. Waiting/).waitFor();
+          }
+        };
+        const manage=async(name:string,change:string)=>{
+          await inspect(name);
+          const detail=await fold(pg,"Manage participant");
+          await detail.getByRole("combobox",{name:"Change",exact:true}).selectOption(change);
+          return detail;
+        };
+        await enter(a,play(f.heroId));
+        await choose(a,"Hold");
+        await panel(a).getByText(/Locked\. Waiting/).waitFor();
+        await enter(b,play(peer));
+        await choose(b,"Hold");
+        await click(pg,"Advance Initiative");
+        await pg.getByText(/^Round 1 · Initiative 14$/).waitFor();
+        await holdBoth();
+        await click(pg,"Next Round");
+        replay.holdRound(await until(s=>s.engine.runtime.roundNumber===2));
+        await pg.getByText(/^Round 2 · Initiative 44$/).waitFor();
+        complete("Manual four-participant hold, Initiative carry and Round boundary match the independent replay");
+        const correct=await manage("Second Voyager","balance");
+        await correct.getByLabel("New balance").fill("-2");
+        await save(correct,"Record change");
+        const debt=await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.currentInitiative===-2));
+        replay.run({kind:"adjust",actor:peer,delta:-46,reason:"Training round"});
+        replay.compare(debt);
+        for(const [i,label] of ["Signal","Raise flag"].entries()){
+          const action=await manage("Rowan","offer");
+          await action.getByLabel("What can they do?").fill(label);
+          await action.getByLabel("Initiative cost").fill("4");
+          await save(action,"Record change");
+          await choose(a,label);
+          replay.choose(f.heroId,{label,cost:4});
+          const committed=await until(s=>s.engine.pendingActions.some(p=>p.label===label));
+          replay.compare(committed);
+          await click(pg,"Advance Initiative");
+          const spent=await until(s=>s.engine.runtime.timelineInitiative===40-i*4);
+          replay.run({kind:"advance"});
+          replay.compare(spent);
+          await pg.getByText(new RegExp("^Round 2 · Initiative "+(40-i*4)+"$")).waitFor();
+        }
+        await choose(a,"Hold");
+        replay.choose(f.heroId,"hold");
+        await click(pg,"Advance Initiative");
+        replay.run({kind:"advance"});
+        await pg.getByText(/^Round 2 · Initiative 28$/).waitFor();
+        await holdBoth();
+        for(const npc of enemies)replay.choose(npc.id,"hold");
+        await click(pg,"Next Round");
+        const third=await until(s=>s.engine.runtime.roundNumber===3);
+        replay.run({kind:"round",closeHolds:true});
+        replay.compare(third);
+        await pg.getByText(/^Round 3 · Initiative 58$/).waitFor();
+        assert.equal(third.engine.participants.find(p=>p.characterId===peer)?.currentInitiative,20);
+        await shot(god,"02-three-rounds");
+        complete("Two faster commitments, unbounded carry and recovery from minus two match the simulator at each commitment, payment and next Round");
+        await closeStep("End encounter","End combat");
+        await closeStep("Reconcile and return to exploration","Resume exploration");
+        await until(s=>s.reconciled);
+        complete("Multi-Round encounter closes with both Players and both Creature occurrences");
+        return;
+      }
       const settings=await fold(pg,/^Automation ·/);
       const orders=await fold(settings,"NPC and Creature orders");
       const group=await fold(orders,"Give new orders");
@@ -325,6 +533,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       await shot(god,"02-handoff");
       await click(pg,"Next Round");
       const second=await until(s=>s.engine.runtime.roundNumber===2);
+      replay.holdRound(second);
       assert.ok(second.engine.participants.every(p=>p.currentInitiative===2*p.normalTotalInitiative));
       await pg.getByText(/^Round 2 · Initiative /).waitFor();
       complete("Control handoff, automatic progression and manual Round boundary with signed carry");
@@ -390,7 +599,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       await pa.getByRole("radio",{name:"Second Voyager"}).check();
       await click(pa,"Review action");
       await pa.getByText(/3 Initiative · 19 left/).waitFor();
-      await pa.getByText(delayed?"Effects · Base healing 1":"Effects · Apply Marked").waitFor();
+      await pa.getByText(injury?"Effects · Base damage 19":delayed?"Effects · Base healing 1":"Effects · Apply Marked").waitFor();
       await shot(a,"03-preview");
       await click(pa,"Commit action");
       await pa.getByText(/Locked\. Waiting/).waitFor();
@@ -401,10 +610,62 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       await click(panel(b),"Confirm No defense");
       await click(pg,"Advance Initiative");
       await click(pg,"Resolve actions");
+      if(injury){
+        const ruling=pg.locator("details").filter({hasText:"Damage · Second Voyager · Needs a ruling"}).last();
+        await ruling.locator("summary").first().click();
+        await ruling.getByText(/Choose an authoritative hit location/).waitFor();
+        await ruling.locator("select[name=decision]").selectOption("location");
+        await ruling.locator("select[name=location]").selectOption("5");
+        await ruling.getByLabel("Reason for the record").first().fill("A hit to the lower left leg");
+        await click(ruling,"Review ruling");
+        const result=pg.locator("details").filter({hasText:"Damage · Second Voyager · calculated"}).last();
+        await result.locator("summary").first().waitFor();
+        if(!await result.getByText(/Left Lower Leg · Damage 16/).isVisible())await result.locator("summary").first().click();
+        await result.getByText(/Left Lower Leg · Damage 16 \(base 19\)/).waitFor();
+        await shot(god,"04-worn-armor");
+        const confirm=pg.locator("form").filter({hasText:"Remaining effects"});
+        await confirm.getByRole("combobox").selectOption("approve");
+        await confirm.getByLabel("Reason for the record").fill("Apply the protected hit once");
+        await click(confirm,"Confirm decision");
+      }
       const final=await until(s=>!!s.work[0]?.settled);
       const applied=await pool.query("select status,target_participant_id from campaign_session_encounter_effect where plan_id=$1",[final.work[0].plan]);
       assert.deepEqual(applied.rows,[{status:"applied",target_participant_id:peer}]);
       assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,0);
+      if(injury){
+        const health=async()=>assert.deepEqual((await pool.query("select pool_key,damage from campaign_character_active_health_pool where character_id=$1 and damage>0",[peer])).rows,[{pool_key:"leftLeg",damage:16}]);
+        await health();
+        await choose(a,"Pass");
+        await until(s=>s.engine.participants.some(p=>p.characterId===f.heroId&&p.participationStatus==="passed"));
+        await click(pg,"Next Round");
+        const round=await until(s=>s.engine.runtime.roundNumber===2);
+        const balance=round.engine.participants.find(p=>p.characterId===peer)!.currentInitiative;
+        await enter(b,play(peer));
+        const move=async()=>{
+          await click(panel(b),"Move");
+          await click(panel(b),"↑");
+          await panel(b).getByText(new RegExp("3 ft · 3 Initiative · "+(balance-3)+" left")).waitFor();
+          await panel(b).getByText(/One of two legs is incapacitated/).waitFor();
+        };
+        await move();
+        await shot(b,"05-injured-preview");
+        await click(panel(b),"Cancel");
+        assert.deepEqual(await state(),round);
+        await move();
+        await click(panel(b),"Confirm move");
+        await until(s=>s.engine.pendingActions.some(p=>p.actorCharacterId===peer&&p.status==="active"));
+        await click(pg,"Advance Initiative");
+        const progressed=await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.currentInitiative<balance));
+        if(progressed.engine.pendingActions.some(p=>p.actorCharacterId===peer&&p.status==="active")){
+          await choose(a,"Pass");
+          await click(pg,"Advance Initiative");
+        }
+        const moved=await until(s=>s.actors.find(a=>a.id===peer)?.at?.y===11);
+        assert.equal(moved.engine.participants.find(p=>p.characterId===peer)?.currentInitiative,balance-3);
+        await health();
+        complete("Location ruling applies worn protection once, left leg incapacity doubles raw movement before rounding, preview cancels and next Round charges three");
+        return;
+      }
       if(delayed){
         const check=async(round:number)=>{
           const receipt=await pool.query("select remaining_applications,status from campaign_session_periodic_health_effect where encounter_id=$1 and character_id=$2",[saved.encounter,peer]);
@@ -508,13 +769,67 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       complete("Private "+(circle?"area":"targeted")+" spell preview and cancel, sealed choice, one Mana charge, one Roll, exact recipients and reload");
       return;
     }
-    const closeStep=async(title:string,button:string)=>{
-      const form=panel(god).locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
-      await form.locator("summary").first().click();
-      assert.equal(await form.locator("[name=reason]").inputValue(),"");
-      await form.locator("[name=reason]").fill("One shared period. All clear.");
-      await click(form,button);
-    };
+    if(claim){
+      const other=t.characters.get("extra-3")!;
+      const c=await create("extra-3");
+      const lighthouse=base+"/api/tabletop/atlas?campaign="+f.campaignId+"&session="+session+"&scene="+t.second+"&player="+other;
+      const readOther=async()=>{
+        const response=await c.request.get(lighthouse);
+        assert.equal(response.status(),200);
+        return response.json();
+      };
+      await enter(c,play(other));
+      await c.getByText("Exploration is on hold. Your place is saved.").waitFor();
+      const before=await readOther();
+      assert.deepEqual(before.battle,{kind:"waiting"});
+      assert.ok(before.play.paused);
+      assert.equal(saved.actors.some(a=>a.id===other),false);
+      await c.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+      await c.locator(".tt-viewport").press("ArrowRight");
+      await shot(c,"02-lighthouse");
+      for(const [page,direction] of [[b,"←"],[a,"→"]] as const){
+        await click(panel(page),"Move");
+        await click(panel(page),direction);
+        await panel(page).getByText(/3 ft · 2 Initiative · 20 left/).waitFor();
+        await click(panel(page),"Confirm move");
+        if(page===b)await panel(b).getByText(/Locked\. Waiting/).waitFor();
+      }
+      await click(panel(god),"Advance Initiative");
+      const at=await until(s=>s.engine.runtime.timelineInitiative===20);
+      const rolls=await pool.query("select result_total,visibility from campaign_session_roll where encounter_id=$1 and label='Contested space'",[at.encounter]);
+      assert.equal(rolls.rowCount,2);
+      assert.equal(!!at.conflict,rolls.rows[0].result_total===rolls.rows[1].result_total);
+      if(at.conflict){
+        const menu=panel(god).locator("form").filter({hasText:"Tied claim"});
+        await menu.getByRole("combobox").selectOption(String(peer));
+        await menu.getByLabel("Reason for the record").fill("No defending occupant. Second Voyager takes the square.");
+        await click(menu,"Resolve tie");
+      }
+      const final=await until(s=>!s.conflict&&s.actors.some(a=>a.at?.x===17));
+      assert.equal(final.actors.filter(a=>a.at?.x===17).length,1);
+      assert.ok(final.engine.participants.every(p=>p.currentInitiative===20));
+      await shot(god,"03-contested");
+      const waiting=await readOther();
+      assert.deepEqual(waiting.center,before.center);
+      assert.equal(waiting.step,before.step);
+      assert.deepEqual(waiting.battle,before.battle);
+      complete("Opposed claim with two paid steps and exactly one occupant. Lighthouse stays paused outside the encounter");
+      await closeStep("End encounter","End combat");
+      await closeStep("Reconcile and return to exploration","Resume exploration");
+      await until(s=>s.reconciled);
+      await enter(c,play(other));
+      await c.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
+      const after=await readOther();
+      assert.equal(after.battle,undefined);
+      assert.equal(after.play.paused,false);
+      assert.deepEqual(after.center,before.center);
+      await c.locator(".tt-viewport").press("ArrowRight");
+      await c.waitForFunction(x=>document.querySelector("footer.tt-bar")?.textContent?.includes(x),String(before.center.x+1)+", "+before.center.y);
+      const moved=await readOther();
+      assert.equal(moved.step,before.step+1);
+      complete("Separate Scene restored without movement or Initiative. One new exploration step after reconciliation");
+      return;
+    }
     if(fire){
       const pa=panel(a),pg=panel(god);
       const load=async()=>Number((await pool.query("select loaded_rounds from campaign_character_firearm_state where item_instance_id=$1",[fire.instance.id])).rows[0].loaded_rounds);

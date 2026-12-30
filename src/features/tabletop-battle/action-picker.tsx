@@ -1,5 +1,5 @@
 "use client";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {BattleView} from "./read";
@@ -205,9 +205,25 @@ export function Distances({scope,refresh,table}:Controls){
   </Task>);
 }
 export function Outcomes({scope,refresh,table}:Controls){
+  const review=useRef<{token:string;effect:number}|null>(null);
+  const results=useRef<HTMLDivElement>(null);
+  const reviewed=(effect:number)=>()=>{
+    review.current={token:table.token,effect};
+    refresh();
+  };
+  useEffect(()=>{
+    const target=review.current;
+    if(!target||target.token===table.token)return;
+    review.current=null;
+    const heading=results.current?.querySelector<HTMLElement>(`[data-effect="${target.effect}"] > summary`);
+    if(!heading)return;
+    heading.closest("details")!.open=true;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:"center",inline:"nearest"});
+  },[table.token]);
   if(!table.outcomes.length)return null;
   const pending=table.outcomes.filter(o=>!o.plan&&!o.defense?.length);
-  return <>
+  return <div ref={results}>
     {!!pending.length&&!table.outcomes.some(o=>o.defense?.length)&&<Task scope={scope} submit="Resolve actions" after={refresh}
       action={f=>({kind:"battle",token:table.token,order:{op:"resolve",areas:pending.flatMap(o=>o.areas?[{work:o.work,
         groups:o.areas.map((_,i)=>f.getAll("area"+o.work+"-"+i).map(Number))}]:[])}})}>
@@ -227,17 +243,22 @@ export function Outcomes({scope,refresh,table}:Controls){
           <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label><Reason/>
       </Task>)}
       {o.plan&&<details open><summary>{o.label} · review effects</summary>
-        {o.effects.map(e=><details key={e.id}><summary>{e.kind} · {table.participants.find(a=>a.id===e.target)?.name} · {e.status}</summary>
+        {o.effects.map(e=><details key={e.id} data-effect={e.id}><summary>{e.kind==="health.damage"?"Damage":e.kind==="health.heal"?"Healing":e.kind} · {table.participants.find(a=>a.id===e.target)?.name} · {e.status==="requires-god-ruling"?"Needs a ruling":e.status}</summary>
+          {e.final&&["health.damage","health.heal"].includes(e.kind)&&<p>
+            {e.location!==null&&e.locations?.some(l=>l.number===e.location)?e.locations.find(l=>l.number===e.location)?.name+" · ":""}
+            {e.status==="requires-god-ruling"?"Proposed ":""}{e.kind==="health.damage"?"Damage":"Healing"} {e.final}
+            {e.base&&e.base!==e.final?" (base "+e.base+")":""}
+          </p>}
           {e.reason&&<p>{e.reason}</p>}
           {e.summary&&<p>{e.summary}</p>}
           <details><summary>Calculation</summary><pre>{JSON.stringify(e.amount,null,2)}</pre></details>
           {e.ordinary&&e.locations?.length!==0&&["requires-god-ruling","calculated","approved"].includes(e.status)&&
-            <HitRuling scope={scope} refresh={refresh} table={table} work={o.work} effect={e}/>}
-          {!e.ordinary&&e.original&&e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Review ruling"
+            <HitRuling scope={scope} refresh={reviewed(e.id)} table={table} work={o.work} effect={e}/>}
+          {!e.ordinary&&e.original&&e.status==="requires-god-ruling"&&<Task scope={scope} after={reviewed(e.id)} submit="Review ruling"
             action={f=>({kind:"battle",token:table.token,order:{op:"incoming",work:o.work,effect:e.id,decision:f.get("decision"),
               location:f.get("location")?Number(f.get("location")):undefined,
               amount:f.get("amount")?Number(f.get("amount")):undefined,reason:f.get("reason")}})}>
-            {Array.isArray(e.explanation)&&e.explanation.filter(v=>typeof v==="string").map((v,i)=><small key={i}>{v}</small>)}
+            {e.explanation.filter(v=>v!==e.summary&&v!==e.reason).map((v,i)=><small key={i}>{v}</small>)}
             <label className="st-field">How should this affect the recipient?
               <select required name="decision" defaultValue="" className="st-control">
                 <option value="">Choose a ruling</option>
@@ -266,5 +287,5 @@ export function Outcomes({scope,refresh,table}:Controls){
           </select></label><Reason/>
         </Task></details>}
     </div>)}
-  </>;
+  </div>;
 }

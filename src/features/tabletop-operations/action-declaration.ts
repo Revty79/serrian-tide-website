@@ -477,12 +477,17 @@ export function deriveResponderCandidates(
         requiresGodConfirmation: false,
       };
     }
-    const included = initiativePositionIsInActionWindow(window, participant.currentInitiative);
+    // A participant who held at a higher point may intervene when this
+    // action starts. Keep their own balance for the subsequent response.
+    const heldAbove = participant.participationStatus === "holding" && participant.currentInitiative > window.startInitiative;
+    const included = heldAbove || initiativePositionIsInActionWindow(window, participant.currentInitiative);
     return {
       characterId: participant.characterId,
       initiativePosition: participant.currentInitiative,
       included,
-      reason: included
+      reason: heldAbove
+        ? `Holding at ${participant.currentInitiative} permits intervention at ${window.startInitiative}.`
+        : included
         ? `${participant.participationStatus === "holding" ? "Holding" : "Active"} Initiative ${participant.currentInitiative} is reached by the inclusive ${window.startInitiative} to ${window.nominalCompletionInitiative} window.`
         : `Initiative ${participant.currentInitiative} lies outside the inclusive ${window.startInitiative} to ${window.nominalCompletionInitiative} window.`,
       requiresGodConfirmation: false,

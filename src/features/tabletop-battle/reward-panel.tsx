@@ -1,5 +1,6 @@
 "use client";
-import {useState} from "react";
+import {useCallback,useEffect,useState} from "react";
+import {effective,type Settings} from "./policy";
 import {Task,Prompt} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import {allocateCreatureExperience,type CreatureExperienceMode} from "@/features/tabletop-operations/combat-xp";
@@ -8,14 +9,15 @@ import type {Order} from "./model";
 
 type Report=Extract<Awaited<ReturnType<typeof reviewEnd>>,{kind:"review"}>;
 type Award=Extract<Order,{op:"grant"}>["reward"];
-type Props={scope:AtTable;token:string;refresh:()=>void};
+type Props={settings:Settings;scope:AtTable;token:string;refresh:()=>void};
 type Source={key:string;id:number;name:string;kind:Award["kind"];value?:number;credit?:number};
 
-function AwardForm({report,source,scope,token,refresh}:Props&{report:Report;source:Source}){
+function AwardForm({settings,report,source,scope,token,refresh}:Props&{report:Report;source:Source}){
   const {kind,id}=source;
-  const [amount,change]=useState(source.value?.toString()??"");
+  const manual=effective(settings,["rewards"])==="manual";
+  const [amount,change]=useState(manual&&kind==="creature"?"":source.value?.toString()??"");
   const [mode,choose]=useState<CreatureExperienceMode>("shared-split");
-  const [credit,set]=useState(source.credit??0);
+  const [credit,set]=useState(manual?0:source.credit??0);
   const [members,select]=useState<number[]>([]);
   const [fame,update]=useState("");
   const single=kind==="creature-kill-fame"||kind==="creature"&&mode==="killer-only";
@@ -62,18 +64,34 @@ function AwardForm({report,source,scope,token,refresh}:Props&{report:Report;sour
 }
 
 export function Rewards(props:Props){
-  const {scope,token}=props;
+  const {scope,token,settings}=props;
+  const rewardMode=effective(settings,["rewards"]);
+  const lootMode=effective(settings,["loot"]);
   const [report,set]=useState<Report>();
   const [key,pick]=useState("");
   const [error,warn]=useState("");
   const [busy,wait]=useState(false);
-  async function load(){
+  const {campaign,session,scene}=scope;
+  const auto=rewardMode==="automatic"||lootMode==="automatic";
+  const load=useCallback(async()=>{
     warn("");wait(true);
     try{
-      const result=await reviewEnd({campaign:scope.campaign,session:scope.session,scene:scope.scene,token});
-      if(result.kind==="error")warn(result.message);else set(result);
+      const result=await reviewEnd({campaign,session,scene,token});
+      if(result.kind==="error"){warn(result.message);return;}
+      // Only prepare a review. The owner authorizes the exact award.
+      if(rewardMode==="automatic"){
+        const next=result.creatures.find(c=>c.value!==undefined&&!result.awarded.includes("creature:"+c.id));
+        if(next)pick("creature:"+next.id);
+      }
+      set(result);
     }catch{warn("Reconnect to check the rewards.");}finally{wait(false);}
-  }
+  },[campaign,session,scene,token,rewardMode]);
+  useEffect(()=>{
+    if(!auto)return;
+    const timer=setTimeout(load,0);
+    return ()=>clearTimeout(timer);
+  },[load,auto]);
+  if(auto&&!report&&!error)return <p role="status">Checking rewards and loot…</p>;
   if(!report)return <><button className="st-button" disabled={busy} onClick={load}>Review rewards and loot</button>
     {error&&<p role="alert">{error}</p>}</>;
   const sources:Source[]=[{kind:"encounter",key:"encounter",id:0,name:"Additional encounter XP"},
@@ -84,7 +102,7 @@ export function Rewards(props:Props){
   return <div className="tb-inspect">
     {report.warnings.map((w,i)=><p key={i}>{w}</p>)}
     {!!report.effects&&<p>Effects continuing in this Scene · {report.effects}</p>}
-    <details><summary>Loot in this Scene · {report.loot.length}</summary>
+    <details open={lootMode==="automatic"}><summary>Loot in this Scene{lootMode==="manual"?"":" · "+report.loot.length}</summary>
       {report.loot.map(l=><div key={l.id}><strong>{l.name} · {l.visibility}</strong>
         <p>{l.contents.join(", ")} · {l.locked?"Locked":l.take?"Taking allowed":"Ask first"}</p></div>)}
       <small>Use the existing containers and Shops &amp; Loot after returning to exploration. Visibility, access and ownership still apply.</small>

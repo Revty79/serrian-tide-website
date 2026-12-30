@@ -283,3 +283,12 @@ test("migration 0025 is additive and anchors declarations to the existing Initia
     "campaign_session_encounter_action_declaration_event",
   ].includes(name!)));
 });
+
+test("a higher held balance may intervene at the start of a lower action", () => {
+  const window = deriveActionWindow(20, snapshot());
+  const choices = deriveResponderCandidates(window, 11, [
+    participant(12, 23, "holding"), participant(13, 23), participant(14, 23, "passed"),
+    participant(15, 11, "holding"), participant(16, 23, "suspended"),
+  ]);
+  assert.deepEqual(choices.filter(p => p.included).map(p => [p.characterId, p.initiativePosition]), [[12, 23]]);
+});

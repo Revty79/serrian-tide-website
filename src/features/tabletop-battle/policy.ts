@@ -4,7 +4,7 @@ export const functions={
   flow:"Advance Initiative",round:"Next Round",actors:"NPC decisions",route:"NPC movement",target:"Choose targets",
   path:"Check movement",attack:"Resolve attacks",defense:"Resolve defenses",response:"Use reaction preferences",
   damage:"Damage",armor:"Armor and protection",magic:"Spell effects",conditions:"Conditions",
-  forced:"Forced movement",environment:"Environment",rewards:"Rewards",loot:"Loot"
+  forced:"Forced movement",environment:"Environment",rewards:"Prepare rewards",loot:"Review available loot"
 } as const;
 export type FunctionKey=keyof typeof functions;
 export const keys=Object.keys(functions) as FunctionKey[];
