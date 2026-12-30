@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { verifyAccessPreview } from "./access-preview-browser";
 import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -235,6 +236,11 @@ async function main(): Promise<void> {
     const anonymousContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const adminPage = await login(adminContext, baseUrl, fixture.adminEmail);
     const playerPage = await login(playerContext, baseUrl, fixture.playerEmail);
+
+    if (process.argv.includes("--access-preview")) {
+      await verifyAccessPreview(baseUrl, adminPage, playerPage, anonymousContext, pool, fixture);
+      return;
+    }
 
     await adminPage.goto(`${baseUrl}/admin`);
     assert.equal(await adminPage.getByRole("link", { name: /APPEARANCE/ }).getAttribute("href"), "/admin/appearance");

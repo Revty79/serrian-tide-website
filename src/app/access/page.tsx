@@ -14,7 +14,9 @@ import {
 
 import styles from "./access.module.css";
 
-export default async function AccessPage() {
+export default async function AccessPage({ searchParams }: {
+  searchParams: Promise<{ dashboard?: string | string[] }>;
+}) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -34,6 +36,11 @@ export default async function AccessPage() {
     assignedRoles.map((entry) => entry.role),
     assignedRoles.some(entry=>entry.role==="god"||entry.role==="admin")?false:await hasWorldsInvitationAccess(session.user.id),
   );
+
+  if (process.env.NODE_ENV === "development" && (await searchParams).dashboard === "preview") {
+    const { DashboardPreview } = await import("./preview/dashboard");
+    return <DashboardPreview username={session.user.name} cards={availableOptions} />;
+  }
 
   return (
     <main className="relative z-10 flex min-h-screen items-center justify-center px-6 py-12">
