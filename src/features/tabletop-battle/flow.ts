@@ -74,7 +74,7 @@ export function advance(b:Battle):Entry[]{
   const results:Entry[]=[];
   for(const span of b.engine.pendingActions){
     const prior=current.pendingActions.find(p=>p.id===span.id);
-    if(span.actionKind==="tactical-move"||span.actionKind==="contest"||!prior||prior.status!=="active"||span.status!=="completed")continue;
+    if(b.work.some(w=>w.id===span.id&&w.declaration)||span.actionKind==="tactical-move"||span.actionKind==="contest"||!prior||prior.status!=="active"||span.status!=="completed")continue;
     const id=span.actorCharacterId;
     results.push({summary:actor(b,id).name+" finished "+span.label,actors:[id],evidence:{span,after:initiative(b,id).currentInitiative}});
   }

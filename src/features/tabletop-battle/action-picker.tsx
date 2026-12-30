@@ -1,0 +1,145 @@
+"use client";
+import {useRef,useState} from "react";
+import {Task} from "@/features/tabletop-session/controls";
+import type {AtTable} from "@/features/tabletop-session/commands";
+import type {BattleView} from "./read";
+import type {Review} from "./state";
+import type {Selection} from "./model";
+import {reviewAction} from "./actions";
+
+type Table=Extract<BattleView,{kind:"battle"}>;
+type Result=Awaited<ReturnType<typeof reviewAction>>;
+type Source=Extract<Result,{kind:"options"}>["options"][number];
+
+export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Table["participants"][number];scope:AtTable;refresh:()=>void}){
+  const [list,show]=useState<Source[]>();
+  const [error,warn]=useState("");
+  const [chosen,select]=useState<Source>();
+  const [pending,wait]=useState(false);
+  const [review,preview]=useState<{choice:Selection;facts:Review}>();
+  const nonce=useRef(0);
+  function clear(){nonce.current++;wait(false);warn("");show(undefined);preview(undefined);select(undefined);}
+  async function inspect(choice?:Selection){
+    const request=++nonce.current;
+    wait(true);warn("");
+    try{
+      const response=await reviewAction({...scope,token:table.token,actor:actor.id,choice});
+      if(request!==nonce.current)return;
+      if(response.kind==="error")warn(response.message);
+      if(response.kind==="options")show(response.options);
+      if(choice&&response.kind==="review")preview({choice,facts:response.review});
+    }catch{if(request===nonce.current)warn("Reconnect and review the action again.");}
+    finally{if(request===nonce.current)wait(false);}
+  }
+  const targets=table.participants.filter(t=>t.state&&t.state!=="Away"&&t.state!=="Arriving"&&
+    (t.id!==actor.id||!chosen||!["weapon","creature-attack","race-natural-attack"].includes(chosen.kind)));
+  const facts=review?.facts;
+  return <div className="tb-inspect">
+    {!list?<button className="st-button" disabled={pending} onClick={()=>void inspect()}>Weapons, items & powers</button>:
+      !list.length?<p>No equipped weapons, attacks or active powers to choose from.</p>:
+      !review?<form className="tb-inspect" onSubmit={e=>{
+        e.preventDefault();if(!chosen)return;
+        const data=new FormData(e.currentTarget);
+        void inspect({key:chosen.key,target:Number(data.get("target")),hands:data.has("hands")?Number(data.get("hands")) as 1|2:undefined,
+          mode:data.has("mode")?String(data.get("mode")) as "melee"|"ranged":undefined});
+      }}>
+        <label className="st-field">Action source<select className="st-control" required disabled={pending} value={chosen?.key??""}
+          onChange={e=>{select(list.find(s=>s.key===e.target.value));warn("");}}>
+          <option value="">Choose a weapon, item or power</option>
+          {list.map(s=><option key={s.key} value={s.key}>{s.name}{s.instanceId?" · copy "+s.instanceId:""}</option>)}
+        </select></label>
+        {chosen?.unavailable?<p>{chosen.unavailable}</p>:chosen&&<>
+          {chosen.rangeMode==="hybrid"&&<label className="st-field">Attack mode<select name="mode" className="st-control" disabled={pending}>
+            <option value="melee">Melee</option><option value="ranged">Ranged</option></select></label>}
+          {chosen.handedness?.toLowerCase()==="versatile"&&<label className="st-field">Hands<select name="hands" className="st-control" disabled={pending}>
+            <option value="1">One</option><option value="2">Two</option></select></label>}
+          <label className="st-field">Target<select name="target" key={chosen.key} className="st-control" disabled={pending} required defaultValue="">
+            <option value="">Choose a target</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <button disabled={pending} type="submit" className="st-button">Review action</button>
+        </>}
+      </form>:facts&&<>
+        <strong>{facts.name} → {targets.find(t=>t.id===facts.target)?.name}</strong>
+        <p>{facts.cost} Initiative · {(actor.initiative??0)-facts.cost} left{facts.distance!==undefined?" · "+Number(facts.distance.toFixed(6))+" ft":""}</p>
+        {facts.targetNumber!==null&&<span>Roll {facts.targetNumber} or higher</span>}
+        {facts.modifiers.map((m,i)=><span key={i}>{m.label} · {m.value}</span>)}
+        {facts.resources.map((r,i)=><span key={i}>{r.name} · {r.amount??"Review"}</span>)}
+        {facts.effects.length>0&&<span>Effects · {facts.effects.join(", ")}</span>}
+        <Task scope={scope} submit="Commit action" disabled={facts.cost>(actor.initiative??0)} after={()=>{clear();refresh();}}
+          action={{kind:"battle",token:table.token,order:{op:"choose",actor:actor.id,pick:{source:"authored",use:{...review.choice,review:facts.review}}}}}/>
+      </>}
+    {pending&&<small role="status">Checking the current Character…</small>}
+    {error&&<span role="alert">{error}</span>}
+    {(list||pending||error)&&<button className="st-button" onClick={clear}>Cancel</button>}
+  </div>;
+}
+
+type Reaction=Extract<Result,{kind:"responses"}>["choices"][number];
+type Controls={scope:AtTable;refresh:()=>void;table:Table};
+export function Response({table,scope,refresh,request:r}:Controls&{request:Table["responses"][number]}){
+  const [options,set]=useState<Reaction[]>();
+  const [chosen,choose]=useState<Reaction>();
+  const [error,warn]=useState("");
+  async function inspect(){
+    try{
+      const result=await reviewAction({...scope,token:table.token,actor:r.actor,opportunity:r.id});
+      if(result.kind==="responses")set(result.choices);
+      else if(result.kind==="error")warn(result.message);
+    }catch{warn("Reconnect to review your response.");}
+  }
+  return <div className="tb-inspect">
+    <strong>{r.name} · {r.attacker?"Action by "+r.attacker:"Incoming action"}</strong>
+    {r.controls&&!r.review?chosen?<div className="tb-line">
+      <Task scope={scope} after={refresh} submit={"Confirm "+chosen.label} action={{kind:"battle",token:table.token,
+        order:{op:"respond",actor:r.actor,opportunity:r.id,choice:chosen.key}}}/>
+      <button className="st-button" onClick={()=>choose(undefined)}>Back</button></div>:
+      options?<>{options.map(o=><button key={o.key} className="st-button" onClick={()=>choose(o)}>{o.label} · {o.cost} Initiative</button>)}
+        <small>Only currently available responses are shown. Ask the G.O.D. about exceptions.</small></>:
+        <button className="st-button" onClick={()=>void inspect()}>Review responses</button>:
+      !r.review&&<p>Waiting for the Player.</p>}
+    {error&&<span role="alert">{error}</span>}
+    {table.setup&&<details open={r.review}><summary>Check awareness and eligibility</summary>
+      <Task scope={scope} after={refresh} submit="Record eligibility"
+        action={f=>({kind:"battle",token:table.token,order:{op:"awareness",opportunity:r.id,allow:f.get("answer")==="yes",reason:f.get("reason")}})}>
+        <label className="st-field">Can they respond?<select name="answer" required className="st-control" defaultValue="">
+          <option value="">Choose</option><option value="yes" disabled={r.blocked}>Aware and eligible</option>
+          <option value="no">Unable to respond</option></select></label>
+        <Reason/>
+      </Task>
+    </details>}
+  </div>;
+}
+function Reason(){
+  return <label className="st-field">Reason for the record<input className="st-control" required name="reason" maxLength={600}/></label>;
+}
+export function Outcomes({scope,refresh,table}:Controls){
+  if(!table.outcomes.length)return null;
+  const pending=table.outcomes.filter(o=>!o.plan&&!o.defense?.length);
+  return <>
+    {!!pending.length&&!table.outcomes.some(o=>o.defense?.length)&&<Task scope={scope} submit="Resolve actions" after={refresh}
+      action={{kind:"battle",token:table.token,order:{op:"resolve"}}}>
+      <p>{pending.map(o=>o.label).join(", ")}</p>
+      <small>Check defenses, then apply confirmed costs and supported effects together.</small>
+    </Task>}
+    {table.outcomes.map(o=><div key={o.work}>
+      {o.defense?.map(reaction=><Task key={reaction} scope={scope} after={refresh} submit="Rule on defense"
+        action={f=>({kind:"battle",token:table.token,order:{op:"ruleDefense",work:o.work,reaction,success:f.get("result")==="yes",reason:f.get("reason")}})}>
+        <label className="st-field">{o.label} · did the defense succeed?<select className="st-control" name="result" required defaultValue="">
+          <option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label><Reason/>
+      </Task>)}
+      {o.plan&&<details open><summary>{o.label} · review effects</summary>
+        {o.effects.map(e=><details key={e.id}><summary>{e.kind} · {table.participants.find(a=>a.id===e.target)?.name} · {e.status}</summary>
+          <pre>{JSON.stringify(e.amount,null,2)}</pre>
+          {e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Record manual effect"
+            action={f=>({kind:"battle",token:table.token,order:{op:"ruleEffect",work:o.work,effect:e.id,decision:"record",outcome:f.get("outcome"),reason:f.get("reason")}})}>
+            <label className="st-field">Table outcome<input name="outcome" required maxLength={600} className="st-control"/></label><Reason/>
+          </Task>}
+        </details>)}
+        <Task scope={scope} after={refresh} submit="Confirm decision" action={f=>({kind:"battle",token:table.token,
+          order:{op:"ruleEffect",work:o.work,decision:f.get("decision"),reason:f.get("reason")}})}>
+          <label className="st-field">Remaining effects<select className="st-control" name="decision" defaultValue="" required>
+            <option value="">Choose</option><option value="approve">Approve and apply</option><option value="decline">Decline this plan</option>
+          </select></label><Reason/>
+        </Task></details>}
+    </div>)}
+  </>;
+}

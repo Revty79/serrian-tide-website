@@ -4,6 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
+import {ActionPicker,Response,Outcomes} from "./action-picker";
 import type {Planner} from "./planner";
 import type {BattleView} from "./read";
 import type {Entrant,Order} from "./model";
@@ -132,6 +133,7 @@ function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
         {selected.source==="pass"&&<p>Finish your choices for this Round. Keep unused Initiative.</p>}
         <div className="tb-line"><Action ctx={{...ctx,refresh:()=>{select("");ctx.refresh();}}} order={{op:"choose",actor:p.id,pick:{source:selected.source,target:selected.source==="Grapple"?target:undefined}}} disabled={selected.cost<0||selected.cost>(p.initiative??0)||selected.source==="Grapple"&&!target} label={"Confirm "+selected.label}/>
           <button className="st-button" onClick={()=>select("")}>Cancel</button></div></div>}
+    {!selected&&p.options.some(o=>o.source==="hold")&&<ActionPicker key={b.token} table={b} actor={p} scope={ctx.scope} refresh={ctx.refresh}/>}
     {b.setup&&p.detail?.pending?.moving&&<details><summary>Interrupt movement</summary>
       <Task scope={ctx.scope} submit="Stop movement" after={ctx.refresh} action={f=>command(ctx.token,{op:"stop",actor:p.id,reason:value(f,"reason")})}>
         <p>Charge the current step. Keep the last reached square.</p><Explanation/></Task></details>}
@@ -186,6 +188,8 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
           {b.setup&&<Action ctx={ctx} order={{op:"pause",paused:!b.paused}} label={b.paused?"Resume fight":"Pause fight"}/>}</div>
         <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>{plan.cancel();inspect(a.id);}} aria-pressed={p?.id===a.id}>
           <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
+        {!preview&&!b.paused&&b.responses.map(r=><Response key={b.token+r.id} table={b} request={r} scope={scope} refresh={refresh}/>)}
+        {b.setup&&!b.paused&&<Outcomes scope={scope} table={b} refresh={refresh}/>}
         {p&&<fieldset disabled={preview||b.paused} key={p.id}><Inspect plan={plan} ctx={ctx} p={p} b={b}/></fieldset>}
         {b.setup&&!b.paused&&<>
           {b.rulings?.map(r=><Task key={r.work} scope={scope} submit="Record outcome" after={refresh}

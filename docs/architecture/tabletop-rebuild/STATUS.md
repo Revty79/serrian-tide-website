@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 8B movement, opposed spaces and grapple controls tested. Overall combat remains in development.
-- **One next action** Integrate exact authored action previews and settlement with the same Initiative and response records. Keep the retirement fences in place.
+- **Current gate** 8B equipped weapon, sealed choices, pending responses and routine resolution tested. The rest of the matrix remains open.
+- **One next action** Reconcile suspended declarations with the physical impact and existing action lifecycle, then test additional sources and reactions.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -241,3 +241,5 @@ Use the owner’s revised Visual Upgrade handoff (SHA-256 18fd6161b1040b182783ba
 ### 8B · Path and grapple checkpoint
 
 See [battle.md](battle.md) for the four-group mapped development browser run, the 45-case suite, the focused compiler and lint results, and the pending regression list. Continue directly on main. The revised visual pass stays behind the current combined qualification.
+
+8B · See battle.md for strike-a, dodge-a and align-a. Remain on main. No shared changes.

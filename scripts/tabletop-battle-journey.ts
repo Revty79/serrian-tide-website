@@ -89,6 +89,47 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(h.stage.startsWith("STRIKE")){
+      const blade=async()=>{
+        await click(panel(a),"Weapons, items & powers");
+        await panel(a).getByRole("combobox",{name:"Action source"}).selectOption({label:"Fixture Shortsword"});
+        await panel(a).getByRole("combobox",{name:"Target",exact:true}).selectOption(String(peer));
+        await click(panel(a),"Review action");
+        await panel(a).getByText(/4 Initiative · 18 left/).waitFor();
+      };
+      await blade();
+      await shot(a,"02-attack-preview");
+      await click(panel(a),"Cancel");assert.deepEqual(await state(),saved);
+      await blade();
+      await click(panel(a),"Commit action");
+      await panel(a).getByText(/Locked\. Waiting/).waitFor();
+      assert.deepEqual((await state())?.engine,saved.engine);
+      const hidden=await (await god.request.get(api)).json();
+      assert.doesNotMatch(JSON.stringify(hidden.battle),/Fixture Shortsword|stack:1/);
+      await choose(b,"Hold");
+      const waiting=await until(s=>s.work.some(w=>!!w.declaration));
+      await panel(b).getByRole("button",{name:"Review responses"}).waitFor();
+      await panel(god).getByText("Waiting for the Player.",{exact:true}).waitFor();
+      assert.ok(await panel(god).getByRole("button",{name:"Advance Initiative"}).isDisabled());
+      await enter(b,play(peer));assert.deepEqual(await state(),waiting);
+      await click(panel(b),"Review responses");
+      await panel(b).getByText(/No defense · 0 Initiative/).waitFor();
+      await shot(b,"03-defense");
+      await click(panel(b),"Dodge · 1 Initiative");
+      await click(panel(b),"Confirm Dodge");
+      await until(s=>s.engine.participants.find(p=>p.characterId===peer)?.currentInitiative===21);
+      complete("Equipped weapon, private cancellation, sealed hold, reconnected defense and one-point Dodge");
+      await click(panel(god),"Advance Initiative");
+      await until(s=>s.engine.runtime.timelineInitiative===18);
+      await click(panel(god),"Resolve actions");
+      const settled=await until(s=>!!s.work[0].plan||!!s.work[0].defense?.length);
+      await shot(god,"04-outcome");
+      const rolls=await pool.query("select visibility from campaign_session_roll where encounter_id=$1",[saved.encounter]);
+      assert.equal(rolls.rowCount,2);assert.ok(rolls.rows.every(p=>p.visibility==="private"));
+      const outcome=settled.work[0];
+      complete("Two private rolls with "+(outcome.settled?"settled effects":outcome.plan?"effect review":"exceptional defense review"));
+      return;
+    }
     if(mapped){
       const field=a.locator(".tt-viewport");
       await field.locator('[aria-busy="false"] canvas').waitFor();

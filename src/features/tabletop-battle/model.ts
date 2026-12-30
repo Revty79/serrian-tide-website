@@ -13,7 +13,10 @@ export const entrant=z.strictObject({
   ruling:z.strictObject({dexterity:fact,movement:fact,reason}).optional()
 }).refine(e=>!!e.character!==!!e.creature);
 export type Entrant=z.infer<typeof entrant>;
-export const pick=z.strictObject({source:label,target:id.optional(),path:z.array(point).min(1).max(128).optional()});
+export const selection=z.strictObject({key:z.string().regex(/^[a-f0-9]{64}$/),target:id,mode:z.enum(["melee","ranged"]).optional(),
+  hands:z.union([z.literal(1),z.literal(2)]).optional()});
+export type Selection=z.infer<typeof selection>;
+export const pick=z.strictObject({source:label,target:id.optional(),use:selection.extend({review:z.string().regex(/^[a-f0-9]{64}$/)}).optional(),path:z.array(point).min(1).max(128).optional()});
 export type PickAction=z.infer<typeof pick>;
 const change={actor:id,reason};
 export const order=z.discriminatedUnion("op",[
@@ -35,6 +38,11 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("stop"),...change}),
   z.strictObject({op:z.literal("award"),...change}),
   z.strictObject({op:z.literal("reset"),reason}),
+  z.strictObject({op:z.literal("resolve")}),
+  z.strictObject({op:z.literal("ruleDefense"),work:positive,reaction:positive,success:z.boolean(),reason}),
+  z.strictObject({op:z.literal("ruleEffect"),work:positive,decision:z.enum(["approve","decline","record"]),effect:positive.optional(),outcome:reason.optional(),reason}),
+  z.strictObject({op:z.literal("awareness"),opportunity:positive,allow:z.boolean(),reason}),
+  z.strictObject({op:z.literal("respond"),actor:id,opportunity:positive,choice:z.string().min(1).max(160)}),
   z.strictObject({op:z.literal("step")}),
   z.strictObject({op:z.literal("round")}),
   z.strictObject({op:z.literal("pause"),paused:z.boolean()}),

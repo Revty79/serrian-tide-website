@@ -19,13 +19,16 @@ export type Field=Selection&{feet:number;scaleReason?:string};
 export type Route=ReturnType<typeof measurePath>&{through:number};
 export type Contest={kind:"Grapple"|"Strength"|"Grappling";target:number;cost:number;cell?:Point;
   attempt?:number;resistance?:number};
-export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest};
+export type Review={key:string;name:string;target:number;distance?:number;cost:number;modifiers:{label:string;value:number}[];
+  resources:{name:string;amount:number|null}[];targetNumber:number|null;effects:string[];review:string};
+export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;review?:Review};
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean};
-export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean};
+export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;defense?:number[];plan?:number};
 export type Battle={
   encounter:number;scene:number;title:string;prepared?:number;token:string;
   engine:clock.InitiativeEngineState;actors:Actor[];field?:Field;sealed:Locked[];
   offers:{actor:number;label:string;cost:number;reason:string;id:string}[];work:Work[];
+  aware?:number[];
   rulings?:{work:number;reason:string}[];
   conflict?:{ids:number[];tied:number[];rolls:Record<string,number>};
   point:Fraction;allocated:number[];grants:Grant[];paused:boolean;ended:boolean;reconciled:boolean;
@@ -86,8 +89,11 @@ export function checkpoints(b:Battle){
 export function nextEvent(b:Battle){
   return clock.getNextInitiativeTimelineEvent(b.engine,checkpoints(b));
 }
+export function unresolved(b:Battle){
+  return b.work.filter(w=>w.declaration&&!w.settled&&b.engine.pendingActions.some(a=>a.id===w.id&&a.status==="completed"));
+}
 export function ordinary(b:Battle){
-  if(b.rulings?.length||b.conflict||b.ended||b.actors.some(a=>a.disposition!==undefined))return [];
+  if(b.rulings?.length||b.conflict||b.ended||unresolved(b).length||b.actors.some(a=>a.disposition!==undefined))return [];
   const event=nextEvent(b);
   if(event.kind!=="normal-opportunity"||event.initiative!==b.engine.runtime.timelineInitiative)return [];
   return event.characterIds.filter(id=>!b.sealed.some(s=>s.actor===id));

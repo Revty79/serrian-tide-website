@@ -6,7 +6,9 @@ import {readTimingLimbsInTransaction} from "@/features/tabletop-operations/comba
 import {index} from "@/features/tabletop-map/model";
 import {current,history} from "./records";
 import {grappleCost} from "@/features/tabletop-operations/round-continuity";
-import {nextEvent,ordinary,type Actor,type Battle} from "./state";
+import {actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./state";
+import {decisions} from "./resolve";
+import {windows} from "./response";
 import {choices} from "./flow";
 
 async function setup(tx:Tx,c:Context){
@@ -59,6 +61,19 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
   if(c.scene!==b.scene||b.field?.map!==sight?.map||viewer&&!b.actors.some(a=>a.id===viewer&&a.player===c.user))
     return {kind:"waiting" as const};
   const active=project(b,viewer,sight);
+  const pending=await windows(tx,b);
+  const outcomes=!viewer&&!pending.length&&!b.conflict&&!b.rulings?.length?await decisions(tx,b):[];
+  if(unresolved(b).length&&!viewer)active.next="Resolve";
+  if(pending.length){
+    active.next=viewer?undefined:"Respond";
+    for(const person of active.participants)person.options=[];
+  }
+  const responses=pending.flatMap(w=>{
+    if(viewer&&(viewer!==w.responder||w.requiresReview))return [];
+    const attacker=active.participants.find(p=>p.id===w.attacker);
+    return [{id:w.id,actor:w.responder,name:actor(b,w.responder).name,review:w.requiresReview,blocked:w.blocked,
+      controls:viewer?viewer===w.responder:!actor(b,w.responder).player,attacker:attacker?.name}];
+  });
   const injuries:Record<number,Awaited<ReturnType<typeof readTimingLimbsInTransaction>>>={};
   for(const p of active.participants)if(p.options.some(o=>o.source==="hold")){
     injuries[p.id]=await readTimingLimbsInTransaction(tx,b.encounter,p.id);
@@ -74,6 +89,6 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
     if(viewer&&(e.private||!e.actors.includes(viewer)||e.actors.some(id=>id!==viewer)))return [];
     return [{round:r.round,point:r.point,summary:e.summary,by:viewer?undefined:r.by,detail:viewer?undefined:e.evidence}];
   }));
-  return {kind:"battle" as const,token:b.token,injuries,setup:viewer?undefined:await setup(tx,c),events,...active};
+  return {kind:"battle" as const,token:b.token,injuries,responses,outcomes,setup:viewer?undefined:await setup(tx,c),events,...active};
 }
 export type BattleView=Awaited<ReturnType<typeof viewBattle>>;

@@ -8,14 +8,18 @@ import {mapsReady,mapUpdate} from "@/features/tabletop-map/records";
 import {prepareTabletopLifecycleMutationInTransaction} from "@/features/lifecycle/tabletop-lifecycle-service";
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
 import type {Command,Order} from "./model";
-import {actor,adjust,boundary,finish,type Battle,type Entry} from "./state";
+import {actor,adjust,boundary,finish,unresolved,type Battle,type Entry} from "./state";
 import {initiate,reinforce,placement,site} from "./admission";
-import {gripTarget,prepareContests,settleContests,ruleGrip} from "./grapple";
+import {gripTarget,settleContests,ruleGrip} from "./grapple";
 import {interrupt} from "./travel";
-import {planRoutes,settlePaths} from "./path-service";
-import {advance,seal} from "./flow";
+import {resolve} from "./resolve";
+import {answer,windows} from "./response";
+import {choose} from "./declare";
+import {settlePaths} from "./path-service";
+import {advance} from "./flow";
 import {withBattleRules} from "./authority";
-import {pendingId,persistClock} from "./clock";
+import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
+import {persistClock} from "./clock";
 import {current,persist} from "./records";
 
 async function close(tx:Tx,c:Context,b:Battle){
@@ -38,7 +42,7 @@ async function conclude(tx:Tx,c:Context,b:Battle){
 
 async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promise<Entry[]>{
   if(c.player){
-    ensure((o.op==="choose"||o.op==="disposition")&&o.actor===c.player);
+    ensure((o.op==="choose"||o.op==="disposition"||o.op==="respond")&&o.actor===c.player);
     ensure(b.actors.some(a=>a.id===c.player&&a.player===c.user));
   }else if(o.op==="choose"||o.op==="disposition"){
     ensure(!actor(b,o.actor).player,"That decision belongs to the Player.");
@@ -49,8 +53,16 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
     return [{summary:o.paused?"Combat paused":"Combat resumed",actors:[]}];
   }
   ensure(!b.paused,"The G.O.D. paused combat. Pending decisions are saved.");
+  const pending=await windows(tx,b);
+  if(o.op==="awareness"||o.op==="respond")return answer(tx,c,b,pending,o);
+  ensure(!pending.length,"Resolve the pending responses before continuing.");
+  if(o.op==="resolve"||o.op==="ruleEffect"||o.op==="ruleDefense"){
+    ensure(!b.conflict&&!b.rulings?.length,"Finish the outstanding ruling first.");
+    return resolve(tx,c,b,o);
+  }
   if(o.op==="grip")return ruleGrip(b,o.work,o.success,o.reason);
   ensure(!b.rulings?.length,"Resolve the open ruling before continuing.");
+  ensure(!unresolved(b).length||o.op==="award","Resolve the completed actions first.");
   ensure(!b.conflict||o.op==="award","Resolve the tied claim first.");
   if(o.op==="reset"){
     ensure(b.sealed.length);
@@ -60,14 +72,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
   ensure(!b.ended||["recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
   switch(o.op){
-    case "choose":{
-      const request={actor:o.actor,pick:o.pick};
-      await planRoutes(tx,c,b,[...b.sealed,request]);
-      await prepareContests(tx,c,b,[...b.sealed,request]);
-      const ids:number[]=[];
-      for(const pick of [...b.sealed.map(s=>s.pick),o.pick])if(!["pass","hold"].includes(pick.source))ids.push(await pendingId(tx));
-      return seal(b,request,ids);
-    }
+    case "choose":return choose(tx,c,b,{actor:o.actor,pick:o.pick});
     case "step":return [...advance(b),...await settlePaths(tx,c,b),...await settleContests(tx,c,b)];
     case "grappling":{
       const a=actor(b,o.actor);
@@ -119,7 +124,7 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   const saved=await current(tx,c,true);
   const o=command.order;
   ensure(saved?.data.token===command.token,"The encounter changed. Review the table before acting.");
-  const before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;
+  let before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;
   let b:Battle,events:Entry[];
   if(o.op==="start"){
     ensure(!c.player&&(!saved||saved.data.reconciled));
@@ -135,7 +140,8 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
       ensure(b.actors.every(a=>!a.player||a.absent||present.some(m=>m.id===a.id&&m.owner===a.player&&!m.npc)),
         "The roster changed. Ask the G.O.D. to review control.");
     }
-    events=await act(tx,c,b,o);
+    events=await withBattleRules(tx,c,b,()=>act(tx,c,b,o));
+    if(o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
     if(o.op!=="choose"||!b.sealed.length)b.token=randomUUID();
