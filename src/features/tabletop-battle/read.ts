@@ -2,10 +2,11 @@ import "server-only";
 import {sql} from "drizzle-orm";
 import {rows,roster,type Context,type Tx} from "@/features/tabletop-session/authority";
 import {listCreatureCatalogInTransaction} from "@/features/tabletop-operations/creature-spawn-service";
-import {getNextInitiativeTimelineEvent} from "@/features/tabletop-operations/initiative-runtime";
+import {readTimingLimbsInTransaction} from "@/features/tabletop-operations/combat-injury-timing-service";
 import {index} from "@/features/tabletop-map/model";
 import {current,history} from "./records";
-import {ordinary,type Actor,type Battle} from "./state";
+import {grappleCost} from "@/features/tabletop-operations/round-continuity";
+import {nextEvent,ordinary,type Actor,type Battle} from "./state";
 import {choices} from "./flow";
 
 async function setup(tx:Tx,c:Context){
@@ -25,7 +26,7 @@ export function apparent(a:Actor,sight?:Sight){
 }
 export function project(b:Battle,viewer?:number,sight?:Sight){
   const pending=ordinary(b);
-  const event=getNextInitiativeTimelineEvent(b.engine);
+  const event=nextEvent(b);
   const participants=b.actors.filter(a=>!viewer||a.id===viewer||apparent(a,sight)).map(a=>{
     const own=viewer===a.id;
     const controls=viewer?own:!a.player;
@@ -33,16 +34,21 @@ export function project(b:Battle,viewer?:number,sight?:Sight){
     const span=b.engine.pendingActions.find(p=>p.actorCharacterId===a.id&&(p.status==="active"||p.status==="interrupted"));
     const state=a.waiting?"Arriving":a.absent?"Away":a.unable??(a.frozen?"Paralyzed":a.disposition?"Decision needed":
       span?"Committed":row?.participationStatus);
-    return {id:a.id,name:a.name,side:a.side,at:a.at,width:a.width,height:a.height,own,state,
+    return {id:a.id,name:a.name,side:a.side,at:a.at,width:a.width,height:a.height,own,state,held:(!viewer||own)&&!!a.heldBy,
       hidden:viewer?undefined:a.hidden,player:!!a.player,initiative:row?.currentInitiative,
       current:pending.includes(a.id)||b.sealed.some(s=>s.actor===a.id),controls,decide:controls&&!!a.disposition,
       options:controls&&row?choices(b,a.id):[],
       detail:!viewer||own?{movement:a.capacity.movementMode,speed:a.capacity.baseMovement,allocation:a.capacity.normalTotalInitiative,
-        locked:b.sealed.some(s=>s.actor===a.id),pending:span?{label:span.label,spent:span.initiativeSpent,left:span.remainingInitiativeCost}:undefined}:undefined};
+        locked:b.sealed.some(s=>s.actor===a.id),pending:span?{moving:span.actionKind==="tactical-move"&&span.status==="active",label:span.label,spent:span.initiativeSpent,left:span.remainingInitiativeCost}:undefined}:undefined};
   });
   const {timelineInitiative:point,roundNumber:round}=b.engine.runtime;
   return {title:b.title,round,point,paused:b.paused,ended:b.ended,participants,
-    next:viewer?undefined:b.actors.some(a=>a.disposition!==undefined)||pending.length||b.sealed.length?"Choose":
+    rulings:viewer?undefined:b.rulings?.map(r=>{
+      const w=b.work.find(w=>w.id===r.work)!;
+      return {...r,action:w.label,by:w.actor,against:w.contest!.target};
+    }),
+    conflict:viewer?undefined:b.conflict?.tied,locked:!viewer&&b.sealed.length>0,
+    next:viewer?undefined:b.rulings?.length||b.conflict||b.actors.some(a=>a.disposition!==undefined)||pending.length||b.sealed.length?"Choose":
       event.kind!=="none"?"Advance":b.ended?"Reconcile":"Round",
     feet:b.field?.feet};
 }
@@ -50,9 +56,17 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
   const saved=await current(tx,c);
   const b=saved?.data;
   if(!b||b.reconciled)return viewer?undefined:{kind:"setup" as const,token:b?.token,setup:await setup(tx,c)};
-  if(c.scene!==b.scene||viewer&&(!b.actors.some(a=>a.id===viewer&&(!c.player||a.player===c.user))||b.field?.map!==sight?.map))
+  if(c.scene!==b.scene||b.field?.map!==sight?.map||viewer&&!b.actors.some(a=>a.id===viewer&&a.player===c.user))
     return {kind:"waiting" as const};
   const active=project(b,viewer,sight);
+  const injuries:Record<number,Awaited<ReturnType<typeof readTimingLimbsInTransaction>>>={};
+  for(const p of active.participants)if(p.options.some(o=>o.source==="hold")){
+    injuries[p.id]=await readTimingLimbsInTransaction(tx,b.encounter,p.id);
+    for(const o of p.options)if(["Grapple","Strength","Grappling"].includes(o.source)){
+      try{o.cost=grappleCost(b.actors.find(a=>a.id===p.id)?.hands??"",injuries[p.id]);}
+      catch{o.label+=" · Review hands";o.cost=-1;}
+    }
+  }
   const records=await history(tx,c,b.encounter);
   const events=records.flatMap(r=>r.events.flatMap(e=>{
     // Narrative summaries are visible only to their audience at resolution.
@@ -60,6 +74,6 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
     if(viewer&&(e.private||!e.actors.includes(viewer)||e.actors.some(id=>id!==viewer)))return [];
     return [{round:r.round,point:r.point,summary:e.summary,by:viewer?undefined:r.by,detail:viewer?undefined:e.evidence}];
   }));
-  return {kind:"battle" as const,token:b.token,setup:viewer?undefined:await setup(tx,c),events,...active};
+  return {kind:"battle" as const,token:b.token,injuries,setup:viewer?undefined:await setup(tx,c),events,...active};
 }
 export type BattleView=Awaited<ReturnType<typeof viewBattle>>;

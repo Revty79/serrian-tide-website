@@ -10,6 +10,9 @@ import * as clock from "@/features/tabletop-operations/initiative-runtime";
 import type {Command,Order} from "./model";
 import {actor,adjust,boundary,finish,type Battle,type Entry} from "./state";
 import {initiate,reinforce,placement,site} from "./admission";
+import {gripTarget,prepareContests,settleContests,ruleGrip} from "./grapple";
+import {interrupt} from "./travel";
+import {planRoutes,settlePaths} from "./path-service";
 import {advance,seal} from "./flow";
 import {withBattleRules} from "./authority";
 import {pendingId,persistClock} from "./clock";
@@ -46,15 +49,45 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
     return [{summary:o.paused?"Combat paused":"Combat resumed",actors:[]}];
   }
   ensure(!b.paused,"The G.O.D. paused combat. Pending decisions are saved.");
+  if(o.op==="grip")return ruleGrip(b,o.work,o.success,o.reason);
+  ensure(!b.rulings?.length,"Resolve the open ruling before continuing.");
+  ensure(!b.conflict||o.op==="award","Resolve the tied claim first.");
+  if(o.op==="reset"){
+    ensure(b.sealed.length);
+    b.sealed=[];
+    return [{summary:"G.O.D. reopened the simultaneous choices. Nothing was spent.",actors:[],evidence:o}];
+  }
   ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
-  ensure(!b.ended||["recover","disposition","step","reconcile"].includes(o.op),"Combat has ended.");
+  ensure(!b.ended||["recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
   switch(o.op){
     case "choose":{
+      const request={actor:o.actor,pick:o.pick};
+      await planRoutes(tx,c,b,[...b.sealed,request]);
+      await prepareContests(tx,c,b,[...b.sealed,request]);
       const ids:number[]=[];
       for(const pick of [...b.sealed.map(s=>s.pick),o.pick])if(!["pass","hold"].includes(pick.source))ids.push(await pendingId(tx));
-      return seal(b,{actor:o.actor,pick:o.pick},ids);
+      return seal(b,request,ids);
     }
-    case "step":return advance(b);
+    case "step":return [...advance(b),...await settlePaths(tx,c,b),...await settleContests(tx,c,b)];
+    case "grappling":{
+      const a=actor(b,o.actor);
+      ensure(await gripTarget(tx,b,{...a,grappling:undefined},"Grappling")===undefined,"A saved Grappling check is available.");
+      a.grappling={value:o.value,reason:o.reason};
+      return [{summary:"Grappling target recorded for "+a.name,actors:[o.actor],evidence:o,private:true}];
+    }
+    case "hands":{
+      const a=actor(b,o.actor);
+      a.hands=o.hands;
+      return [{summary:"The G.O.D. reviewed grappling anatomy for "+a.name,actors:[o.actor],evidence:o}];
+    }
+    case "release":{
+      const a=actor(b,o.actor);
+      ensure(a.heldBy);
+      delete a.heldBy;
+      return [{summary:a.name+" was released.",actors:[o.actor],evidence:o}];
+    }
+    case "stop":return [interrupt(b,o.actor,o.reason)];
+    case "award":return [...await settlePaths(tx,c,b,o),...await settleContests(tx,c,b)];
     case "round":
       boundary(b);
       return [{summary:"Began Round "+b.engine.runtime.roundNumber,actors:[],evidence:b.engine.participants}];

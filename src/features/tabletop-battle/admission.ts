@@ -32,14 +32,14 @@ export async function site(tx:Tx,c:Context,choice?:Pick<Opening,"map"|"pin"|"fee
   }
   ensure(choice?.map&&choice.pin,"Select the active map for this fight.");
   const {map,pin}=choice;
-  const {data}=await interactions(tx,c);
+  const {data,revision:interactionsRevision}=await interactions(tx,c);
   const board=await selected(tx,c,{map,pin},data);
   ensure(aligned(board.source.document),"Use an aligned square grid for tactical play.");
   const measured=squareFeet(board.source.document.calibration);
   const feet=choice.feet??measured;
   ensure(feet&&(feet===measured||choice.scaleReason),"Confirm the square size in feet and explain any correction.");
   const field:Field={map,pin,feet,scaleReason:choice.scaleReason};
-  return {field,table:table.data,area:board.area,scene:data};
+  return {field,table:table.data,revision:table.revision,area:board.area,wrap:!!board.source.document.wrapEastWest,scene:data,interactionsRevision};
 }
 export type Site=Awaited<ReturnType<typeof site>>;
 export function occupies(a:Actor,x:number,y:number){

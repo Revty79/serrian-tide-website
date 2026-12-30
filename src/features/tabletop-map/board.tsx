@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import Image from "next/image";
 import {MapCanvas} from "@/features/map-rendering/map-surface";
 import type {MapCamera,MapRenderReader,MapSurface} from "@/features/map-rendering/model";
+import {usePlanner,type Planner} from "@/features/tabletop-battle/planner";
 import {BattlePanel} from "@/features/tabletop-battle/panel";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
@@ -38,7 +39,7 @@ function Portrait({token:t}:{token:Board["tokens"][number]}){
       onLoad={()=>show(true)} onError={()=>show(false)} />
   </div>}</>;
 }
-function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>void;party?:Member[]}){
+function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:AtTable;refresh:()=>void;party?:Member[]}){
   const {terrain:v,center,activity}=data;
   const [opened,select]=useState("");
   const [location,setLocation]=useState<Point>();
@@ -56,7 +57,8 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   const [mode,tool]=useState<"walk"|"measure"|"place"|"add">("walk");
   const [points,mark]=useState<Point[]>([]);
   const [target,hover]=useState<Point>(center);
-  const [lines,grid]=useState(false);
+  const [lines,grid]=useState<boolean>();
+  const showGrid=lines??data.battle?.kind==="battle";
   const cell=camera.zoom*64;
   const {x,y}=center;
   useEffect(()=>{
@@ -64,6 +66,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   },[x,y,data.camera,scope.player]);
   function pick(p:Point){
     if(p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.known.includes(index(p,v.width)))return;
+    if(plan.actor){plan.pick(p);return;}
     const marker=choices.find(t=>t.x===p.x&&t.y===p.y);
     if(mode==="add"){setLocation(p);select("add");tool("walk");}
     else if(mode==="walk"&&marker)open(marker.id);
@@ -75,7 +78,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
     if(!map)return;
     const {x,y}=center;
     map.fit(data.revision===undefined?{x0:x-5,y0:y-4,x1:x+6,y1:y+5}:{x0:x-9,y0:y-6,x1:x+10,y1:y+7});
-    map.grid(lines);
+    map.grid(showGrid);
     map.center({x:x+.5,y:y+.5});
   }
   useEffect(()=>{
@@ -105,6 +108,12 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
   return <><div className="tt-viewport" ref={box} tabIndex={0} aria-label="Exploration map" data-map-revision={data.atlasRevision}
     onKeyDownCapture={e=>{
       if((e.target as HTMLElement).closest(".tt-actions,.tt-placement"))return;
+      if(plan.actor){
+        const step:Record<string,[number,number]>={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+        if(e.key==="Escape")plan.cancel();
+        if(step[e.key]){e.preventDefault();plan.nudge(...step[e.key]);}
+        return;
+      }
       if(e.key==="Escape"&&opened){open("");return;}
       if(mode==="walk"&&e.key.toLowerCase()==="e"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
         e.preventDefault();open(nearby.length===1?nearby[0].id:"list");return;
@@ -125,6 +134,8 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
           surface.current?.center({x:center.x+.5,y:center.y+.5});
       }}/>
     {!failed&&<><canvas aria-hidden className="tt-fog" ref={fog}/>
+    {plan.path.map((p,i)=><div key={"route"+i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
+      top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i+1}</div>)}
     {points.map((p,i)=><div key={i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
       top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i?"B":"A"}</div>)}
     {data.tokens.map(t=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
@@ -148,7 +159,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
     </div>
   </div>
   <div className="tt-bar tt-roam">
-    <button className="st-button" aria-pressed={lines} onClick={()=>{grid(!lines);surface.current?.grid(!lines);}}>Grid</button>
+    <button className="st-button" aria-pressed={showGrid} onClick={()=>{grid(!showGrid);surface.current?.grid(!showGrid);}}>Grid</button>
     <button className="st-button" aria-pressed={mode==="measure"} onClick={()=>{mark([]);tool(mode==="measure"?"walk":"measure");}}>Measure</button>
     {party&&<button className="st-button" aria-pressed={mode==="place"} disabled={data.play.paused}
       onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}
@@ -159,7 +170,7 @@ function Field({data,scope,refresh,party}:{data:Board;scope:AtTable;refresh:()=>
       disabled={travel.busy||!travel.available} onClick={()=>void travel.go(center,d)}>Enter · {d.label}</button>)}
     {travel.busy&&<button className="st-button" onClick={travel.cancel}>Stop</button>}
     <small role="status">{mode==="measure"?(points.length?ruler(points,target,data):"Choose two known cell centers for distance, area and range."):
-      mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":data.play.paused?"Paused · chat and tools remain available.":
+      mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":plan.actor?"Choose a route on the map.":data.battle?.kind==="battle"?"Combat · use the Initiative tracker.":data.play.paused?"Paused · chat and tools remain available.":
       travel.busy?"Moving…":travel.message||(scope.player?data.aligned?"Click a visible cell or focus the map and use WASD / arrows.":"Ask your G.O.D. for placement on this grid.":"Inspect with the pointer or focus on a Character.")}</small>
   </div></>;
 }
@@ -215,21 +226,22 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
     ...scope.player?{player:String(scope.player)}:look?{[preview?"preview":"focus"]:look.slice(1)}:{}
   }).toString():"";
   const data=useBoard(path,epoch);
+  const plan=usePlanner(path,data);
   const selected=maps?.find(m=>m.map===map);
   const again=()=>refresh(n=>n+1);
   return <div className="tt-map">
     <nav className="tt-bar" aria-label="Map controls">
       {data?.kind==="map"&&<><strong>{data.title}</strong><small>v{data.atlasRevision} · {data.terrain.width} × {data.terrain.height}</small>
-        {data.play.paused&&<strong>Play paused</strong>}</>}
+        {data.play.paused&&data.battle?.kind!=="battle"&&<strong>Play paused</strong>}</>}
       {party&&<select className="st-control" aria-label="Map focus" value={look} onChange={e=>change(e.target.value)}>
         <option value="">G.O.D. · entrance</option>
         {party.filter(p=>!p.npc).map(p=><optgroup key={p.id} label={p.name}><option value={"g"+p.id}>Focus on {p.name}</option>
           <option value={"p"+p.id}>View as {p.name}</option></optgroup>)}
       </select>}
-      {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel key={look} scope={scope} data={data} refresh={again} preview={preview}/>}
+      {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel plan={plan} key={look} scope={scope} data={data} refresh={again} preview={preview}/>}
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
-    {data?.kind==="map"?<Field key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
+    {data?.kind==="map"?<Field plan={plan} key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
       <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":data?.kind==="mapless"&&data.battle?.kind==="battle"?"Mapless combat":"Map unavailable"}</h2>
       {data?.kind==="mapless"&&data.activity&&!preview&&<>
         <button className="st-button" onClick={()=>open("list")}>Scene interactions · {interactionLabel(data.activity)}</button>

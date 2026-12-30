@@ -5,6 +5,8 @@ export type Board = {
   width:number; height:number; feet:number;
   footprint:{width:number;height:number};
   obstacles:Square[];
+  wrap?:boolean;
+  clearCell?:(x:number,y:number)=>boolean;
 };
 
 function positive(n:number) {
@@ -16,7 +18,7 @@ export function measurePath(board:Board, path:Square[], movement:number, limbs:T
   positive(board.feet);
   positive(movement);
   for(const n of [board.width,board.height,board.footprint.width,board.footprint.height]){
-    if(!Number.isSafeInteger(n)||n<=0||n>1024) throw new Error("Unsupported board.");
+    if(!Number.isSafeInteger(n)||n<=0||n>32768) throw new Error("Unsupported board.");
   }
   if(!path.length) throw new Error("Origin is required.");
   const blocked=new Set(board.obstacles.map(p=>p.x+","+p.y));
@@ -25,13 +27,14 @@ export function measurePath(board:Board, path:Square[], movement:number, limbs:T
     if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<0||y<0||x+width>board.width||y+height>board.height)
       throw new Error("Footprint is outside the board.");
     for(let i=0;i<width;i++)for(let j=0;j<height;j++)
-      if(blocked.has((x+i)+","+(y+j)))throw new Error("Footprint or swept corner is occupied.");
+      if(blocked.has((x+i)+","+(y+j))||board.clearCell&&!board.clearCell(x+i,y+j))throw new Error("Footprint or swept corner is occupied.");
   }
   clear(path[0]);
   const legs=limbs.filter(l=>/\b(?:legs?|forelegs?|hindlegs?)\b/i.test(l.name));
   if(legs.some(l=>l.disabled)&&(legs.length!==2||legs.every(l=>l.disabled)))throw new Error("Movement needs an anatomy ruling.");
   const steps=path.slice(1).map((p,i)=>{
-    const from=path[i], dx=Math.abs(p.x-from.x),dy=Math.abs(p.y-from.y);
+    const from=path[i], gap=Math.abs(p.x-from.x),dy=Math.abs(p.y-from.y);
+    const dx=board.wrap?Math.min(gap,board.width-gap):gap;
     clear(p);
     if(Math.max(dx,dy)!==1)throw new Error("One adjacent square per step is required.");
     if(dx&&dy){clear({x:from.x,y:p.y});clear({x:p.x,y:from.y});}

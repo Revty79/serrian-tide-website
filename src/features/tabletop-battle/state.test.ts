@@ -4,6 +4,8 @@ import {calculateNormalTotalInitiative} from "@/features/tabletop-operations/ini
 import {roundedDecimalShare} from "@/lib/decimal";
 import {add,adjust,boundary,finish,initiative,ordinary,start,type Actor,type Battle} from "./state";
 import {advance,seal} from "./flow";
+import {measurePath} from "@/features/tabletop-operations/tactical-path";
+import {arrivals,contest,interrupt,land} from "./travel";
 import {battle} from "./model";
 
 function member(id:number,dexterity=25,baseMovement=2):Actor{
@@ -113,4 +115,58 @@ test("ending does not strand continued work behind participants with no further 
   assert.deepEqual(b.engine.participants.map(p=>p.currentInitiative),[5,4,8]);
   assert.deepEqual(ordinary(b),[]);
   assert.throws(()=>advance(b),/no further/);
+});
+
+function square(){
+  const b=setup(member(1),member(2));
+  b.field={map:"153f734c-86bc-4cde-9aea-fca77abf5a72",pin:1,feet:3};
+  b.actors[0].at={x:3,y:2};b.actors[1].at={x:5,y:2};
+  return b;
+}
+const board={width:32768,height:32768,feet:3,footprint:{width:1,height:1},obstacles:[]};
+function walk(b:Battle,id:number,...path:{x:number;y:number}[]){
+  const from=b.actors.find(a=>a.id===id)!.at!;
+  const route={through:0,...measurePath(board,[from,...path],2,[])};
+  return seal(b,{actor:id,pick:{source:"move",path},route});
+}
+test("a step interrupts the clock without charging the next or crossing the diagonal early",()=>{
+  const b=square();
+  walk(b,1,{x:4,y:3},{x:4,y:4});walk(b,2,{x:6,y:2});
+  advance(b);
+  const due=arrivals(b);
+  assert.equal(due.length,1);
+  land(b,due[0].work,true);
+  assert.equal(initiative(b,1).currentInitiative,10);
+  interrupt(b,1,"A shout");
+  assert.equal(initiative(b,1).currentInitiative,9);
+  assert.deepEqual(b.actors.map(a=>a.at),[{x:3,y:2},{x:6,y:2}]);
+  assert.throws(()=>interrupt(b,1,"repeat"));
+  assert.deepEqual(ordinary(b),[2]);
+});
+test("a contested arrival needs a saved percentile result, an exact tie has no automatic victor",()=>{
+  for(const reverse of [false,true]){
+    const b=square();
+    for(const id of reverse?[2,1]:[1,2])walk(b,id,{x:4,y:2});
+    advance(b);
+    const due=arrivals(b);
+    assert.equal(due.length,2);
+    const tied=contest(due,()=>47);
+    assert.deepEqual(tied.tied.sort(),[1,2]);
+    const result=contest(due,id=>id===2?60:20);
+    assert.deepEqual(result.lost,[1]);
+  }
+});
+test("stop at every paid boundary, account for injury and reject occupied swept cells",()=>{
+  const b=square();
+  choice(b,2,"hold");walk(b,1,{x:2,y:2},{x:1,y:2});
+  for(const x of [2,1]){
+    advance(b);
+    const [m]=arrivals(b);
+    land(b,m.work,true);
+    assert.equal(b.actors[0].at?.x,x);
+  }
+  assert.equal(initiative(b,1).currentInitiative,8);
+  const path=[{x:3000,y:3000},{x:3001,y:3001}];
+  assert.throws(()=>measurePath({...board,footprint:{width:2,height:2},obstacles:[{x:3002,y:3000}]},path,2,[]));
+  assert.equal(measurePath(board,path,2,[{key:"L",name:"Left leg",disabled:true},{key:"R",name:"Right leg",disabled:false}]).cost,5);
 });

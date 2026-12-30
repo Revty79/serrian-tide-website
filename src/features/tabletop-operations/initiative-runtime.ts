@@ -257,7 +257,17 @@ export function enrollLateInitiativeParticipant(
   };
 }
 
-export function getNextInitiativeTimelineEvent(state: InitiativeEngineState): InitiativeTimelineEvent {
+// A committed path has a settlement point at the end of each physical
+// step. Keep the full commitment in the ledger and stop at the first
+// unpaid step boundary, including for retained Initiative above the clock.
+type Checkpoints = ReadonlyMap<number, number>;
+function nextCost(action: PendingInitiativeActionState, stops?: Checkpoints) {
+  const stop = stops?.get(action.id);
+  if (stop === undefined) return action.remainingInitiativeCost;
+  return Math.min(positive(decimalSubtract(stop, action.initiativeSpent), "Next checkpoint"), action.remainingInitiativeCost);
+}
+
+export function getNextInitiativeTimelineEvent(state: InitiativeEngineState, stops?: Checkpoints): InitiativeTimelineEvent {
   requireActiveRuntime(state);
   const timeline = state.runtime.timelineInitiative;
   const completionCandidates = state.pendingActions.flatMap((action) => {
@@ -268,8 +278,9 @@ export function getNextInitiativeTimelineEvent(state: InitiativeEngineState): In
       && action.initiativeSpent < action.originalInitiativeCost) {
       return [{ id: action.id, initiative: decimalSubtract(availableThisRound, Math.min(1, action.remainingInitiativeCost)) }];
     }
-    if (action.remainingInitiativeCost <= availableThisRound) {
-      return [{ id: action.id, initiative: decimalSubtract(availableThisRound, action.remainingInitiativeCost) }];
+    const due = nextCost(action, stops);
+    if (due <= availableThisRound) {
+      return [{ id: action.id, initiative: decimalSubtract(availableThisRound, due) }];
     }
     return [];
   });
@@ -454,8 +465,8 @@ export function advanceInitiativeTimeline(
   });
 }
 
-export function advanceInitiativeToNextEvent(state: InitiativeEngineState): InitiativeEngineState {
-  const event = getNextInitiativeTimelineEvent(state);
+export function advanceInitiativeToNextEvent(state: InitiativeEngineState, stops?: Checkpoints): InitiativeEngineState {
+  const event = getNextInitiativeTimelineEvent(state, stops);
   if (event.kind === "none") throw new Error("There is no further Initiative event in this Round.");
   if (event.kind === "normal-opportunity" && event.initiative === state.runtime.timelineInitiative) {
     throw new Error("The current Initiative opportunity must act, Hold, Pass, or be resolved by the G.O.D. before time advances.");
@@ -466,15 +477,12 @@ export function advanceInitiativeToNextEvent(state: InitiativeEngineState): Init
       const action = actionById(resolved, actionId);
       const actor = participantById(resolved, action.actorCharacterId);
       const portion = (action.actionKind.startsWith("firearm-attack:") || action.actionKind.startsWith("magazine-fill:") || /^firearm-preparation:(load|reload)$/.test(action.actionKind)) && action.originalInitiativeCost > 1 && action.initiativeSpent < action.originalInitiativeCost;
-      const spent = portion ? Math.min(1, action.remainingInitiativeCost) : action.remainingInitiativeCost;
+      const spent = portion ? Math.min(1, action.remainingInitiativeCost) : nextCost(action, stops);
       if (action.status !== "active" || spent > Math.max(0, actor.currentInitiative)) {
         throw new Error("The retained Initiative completion is no longer resolvable.");
       }
-      resolved = replaceParticipant(resolved, settleAllDeferredCost({
-        ...actor,
-        currentInitiative: decimalSubtract(actor.currentInitiative, spent),
-        lastSatisfiedStep: resolved.runtime.stepNumber,
-      }));
+      const updated = { ...actor, currentInitiative: decimalSubtract(actor.currentInitiative, spent), lastSatisfiedStep: resolved.runtime.stepNumber };
+      resolved = replaceParticipant(resolved, stops?.has(action.id) && spent < action.remainingInitiativeCost ? updated : settleAllDeferredCost(updated));
       resolved = replaceAction(resolved, {
         ...action,
         initiativeSpent: decimalAdd(action.initiativeSpent, spent),

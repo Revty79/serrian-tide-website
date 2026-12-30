@@ -37,7 +37,8 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   // Preview is computed under the selected Character's actual authorization.
   if(preview&&member)await authorize(tx,{...scope,user:member.owner,player:preview},"player");
   const who=viewer&&member?{id:viewer,owner:member.owner}:undefined;
-  if(!state)return {kind:"mapless" as const,battle:await viewBattle(tx,c,viewer),activity:await activity(tx,c,runtime,who)};
+  const battleScope=who?{...c,user:who.owner,player:who.id}:c;
+  if(!state)return {kind:"mapless" as const,battle:await viewBattle(tx,battleScope,viewer),activity:await activity(tx,c,runtime,who)};
   const positions=state.data.locations;
   const pos=id?positions[id]:undefined;
   ensure(!pos||member?.owner===pos.owner);
@@ -100,7 +101,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   }
   const pause=await pauseState(tx,scope.session);
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
-  const battle=await viewBattle(tx,c,viewer,{map,width:area.width,visible:current});
+  const battle=await viewBattle(tx,battleScope,viewer,{map,width:area.width,visible:current});
   if(battle?.kind==="battle")for(const person of battle.participants){
     if(!person.at||person.player||person.state==="Away"||person.state==="Arriving"||!current.has(index(person.at,area.width)))continue;
     tokens.push({id:person.id,name:person.name,...person.at,mine:false,sprite:undefined,facing:"south"});

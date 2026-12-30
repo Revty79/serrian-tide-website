@@ -1,6 +1,7 @@
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
 import {beginRound, later, suspend, recoverBalance, type Grant, type Point as Fraction} from "@/features/tabletop-operations/round-continuity";
 import type {ResolvedInitiativeCapacity} from "@/features/tabletop-operations/initiative-capacity-service";
+import type {measurePath} from "@/features/tabletop-operations/tactical-path";
 import type {Point,Selection} from "@/features/tabletop-map/model";
 import type {Entrant,Order,PickAction} from "./model";
 
@@ -10,15 +11,23 @@ export type Actor={
   ruling?:string; absent?:boolean; waiting?:boolean; unable?:string;
   frozen?:{reason:string;aware:boolean;action?:number};
   disposition?:number;
+  heldBy?:number;
+  grappling?:{value:number;reason:string};
+  hands?:"one-handed"|"two-handed";
 };
 export type Field=Selection&{feet:number;scaleReason?:string};
-export type Locked={actor:number;pick:PickAction};
+export type Route=ReturnType<typeof measurePath>&{through:number};
+export type Contest={kind:"Grapple"|"Strength"|"Grappling";target:number;cost:number;cell?:Point;
+  attempt?:number;resistance?:number};
+export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest};
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean};
-export type Work={id:number;actor:number;source:string;label:string;reason?:string};
+export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean};
 export type Battle={
   encounter:number;scene:number;title:string;prepared?:number;token:string;
   engine:clock.InitiativeEngineState;actors:Actor[];field?:Field;sealed:Locked[];
   offers:{actor:number;label:string;cost:number;reason:string;id:string}[];work:Work[];
+  rulings?:{work:number;reason:string}[];
+  conflict?:{ids:number[];tied:number[];rolls:Record<string,number>};
   point:Fraction;allocated:number[];grants:Grant[];paused:boolean;ended:boolean;reconciled:boolean;
 };
 
@@ -66,9 +75,20 @@ export function boundary(b:Battle){
   b.point={round:r.roundNumber,remaining:1,parts:1};
   b.grants=[];
 }
+export function checkpoints(b:Battle){
+  const stops=new Map<number,number>();
+  for(const {id,route} of b.work){
+    if(!route||route.through===route.steps.length)continue;
+    stops.set(id,route.steps.slice(0,route.through+1).reduce((n,step)=>n+step.cost,0));
+  }
+  return stops;
+}
+export function nextEvent(b:Battle){
+  return clock.getNextInitiativeTimelineEvent(b.engine,checkpoints(b));
+}
 export function ordinary(b:Battle){
-  if(b.ended||b.actors.some(a=>a.disposition!==undefined))return [];
-  const event=clock.getNextInitiativeTimelineEvent(b.engine);
+  if(b.rulings?.length||b.conflict||b.ended||b.actors.some(a=>a.disposition!==undefined))return [];
+  const event=nextEvent(b);
   if(event.kind!=="normal-opportunity"||event.initiative!==b.engine.runtime.timelineInitiative)return [];
   return event.characterIds.filter(id=>!b.sealed.some(s=>s.actor===id));
 }

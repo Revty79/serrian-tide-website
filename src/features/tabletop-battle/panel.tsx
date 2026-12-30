@@ -4,6 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
+import type {Planner} from "./planner";
 import type {BattleView} from "./read";
 import type {Entrant,Order} from "./model";
 import "./panel.css";
@@ -86,21 +87,54 @@ function Roster({data,setup,ctx,b}:{data:Table;setup:Setup;ctx:Controls;b?:Activ
   </div>;
 }
 
-function Inspect({ctx,p,b}:{ctx:Controls;p:Person;b:Active}){
-  const [pick,select]=useState("");
-  const selected=p.options.find(o=>o.source===pick);
+function Movement({ctx,p,plan}:{ctx:Controls;p:Person;plan:Planner}){
+  const {preview,path}=plan;
+  const left=(p.initiative??0)-(preview?.cost??0);
   return <div className="tb-inspect">
-    <h3>{p.name} · {p.state}</h3>
+    <strong>Move · {p.name}</strong>
+    <span>Click the map to add steps, or use the arrows. The server checks terrain as you move.</span>
+    <div className="tb-line">{[[-1,0,"←"],[0,-1,"↑"],[0,1,"↓"],[1,0,"→"]].map(([x,y,label])=>
+      <button key={label} className="st-button" onClick={()=>plan.nudge(+x,+y)}>{label}</button>)}</div>
+    {preview?<div role="status">{Number(preview.feet.toFixed(6))} ft · {preview.cost} Initiative · {left} left
+      <details><summary>Review {path.length} steps</summary>{preview.steps.map((s,i)=>
+        <div key={i}>{s.to.x}, {s.to.y} · {s.feet} ft · {s.cost} Initiative</div>)}</details></div>:
+      !!path.length&&<span role="alert">Choose clear, visible squares that fit the whole token.</span>}
+    <div className="tb-line">
+      <Action ctx={{...ctx,refresh:()=>{plan.cancel();ctx.refresh();}}} label="Confirm move"
+        disabled={!preview||left<0} order={{op:"choose",actor:p.id,pick:{source:"move",path}}}/>
+      <button className="st-button" disabled={!path.length} onClick={plan.undo}>Undo step</button>
+      <button className="st-button" onClick={plan.cancel}>Cancel</button>
+    </div>
+  </div>;
+}
+
+function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
+  const [pick,select]=useState("");
+  const [target,aim]=useState(0);
+  const selected=p.options.find(o=>o.source===pick);
+  if(plan.actor===p.id)return <Movement ctx={ctx} p={p} plan={plan}/>;
+  return <div className="tb-inspect">
+    <h3>{p.name} · {p.state}{p.held?" · Grappled":""}</h3>
     {p.detail&&<p>{p.detail.movement} · {p.detail.speed} ft per point · +{p.detail.allocation} per Round</p>}
     {p.detail?.pending&&<p>{p.detail.pending.label} · {p.detail.pending.spent} spent · {p.detail.pending.left} left</p>}
     {p.detail?.locked&&<p>Locked. Waiting for the other choices.</p>}
     {p.decide&&<div className="tb-line">{[true,false].map(resume=><Action key={String(resume)} ctx={ctx} label={resume?"Continue":"Abandon"} order={{op:"disposition",actor:p.id,resume}}/>)}</div>}
-    {!selected?<div className="tb-line">{p.options.map(o=><button className="st-button" key={o.source} onClick={()=>select(o.source)}>{o.label}</button>)}</div>:
+    {!selected?<div className="tb-line">{p.options.map(o=><button className="st-button" key={o.source} disabled={o.cost<0} onClick={()=>{aim(0);if(o.source==="move")plan.start(p.id);else select(o.source);}}>{o.label}</button>)}</div>:
       <div><strong>{selected.label}</strong><p>{selected.cost} Initiative · {(p.initiative??0)-selected.cost} left</p>
+        {selected.source==="Grapple"&&<>
+          <label className="st-field">Choose a target<select className="st-control" value={target} onChange={e=>aim(+e.target.value)}>
+            <option value={0}>Select a participant</option>
+            {b.participants.filter(a=>a.id!==p.id&&a.state&&!["Away","Arriving"].includes(a.state)).map(a=>
+              <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          <small>The G.O.D. checks contact and resolves the hold at the table.</small></>}
+        {["Strength","Grappling"].includes(selected.source)&&<p>Opposed {selected.source} · a failed escape still costs Initiative.</p>}
         {selected.source==="hold"&&<p>Keep your balance and stay ready to intervene.</p>}
         {selected.source==="pass"&&<p>Finish your choices for this Round. Keep unused Initiative.</p>}
-        <div className="tb-line"><Action ctx={{...ctx,refresh:()=>{select("");ctx.refresh();}}} order={{op:"choose",actor:p.id,pick:{source:selected.source}}} disabled={selected.cost>(p.initiative??0)} label={"Confirm "+selected.label}/>
+        <div className="tb-line"><Action ctx={{...ctx,refresh:()=>{select("");ctx.refresh();}}} order={{op:"choose",actor:p.id,pick:{source:selected.source,target:selected.source==="Grapple"?target:undefined}}} disabled={selected.cost<0||selected.cost>(p.initiative??0)||selected.source==="Grapple"&&!target} label={"Confirm "+selected.label}/>
           <button className="st-button" onClick={()=>select("")}>Cancel</button></div></div>}
+    {b.setup&&p.detail?.pending?.moving&&<details><summary>Interrupt movement</summary>
+      <Task scope={ctx.scope} submit="Stop movement" after={ctx.refresh} action={f=>command(ctx.token,{op:"stop",actor:p.id,reason:value(f,"reason")})}>
+        <p>Charge the current step. Keep the last reached square.</p><Explanation/></Task></details>}
     {b.setup&&!b.paused&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p}/>}
   </div>;
 }
@@ -110,13 +144,19 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
   return <details><summary>Manage participant</summary>
     <label className="st-field">Change<select className="st-control" value={option} onChange={e=>choose(e.target.value)}>
       <option value="">Choose a change</option><option value="offer">Offer a ruled action</option>
+      <option value="grappling">Supply missing Grappling target</option>
+      <option value="hands">Review grappling hands</option>
+      {p.held&&<option value="release">Release hold</option>}
       <option value="balance">Correct Initiative</option><option value="freeze">Paralyze</option>
       <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
       <option value="return">Return to combat</option></select></label>
     {option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
-      ...option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
-        option==="balance"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
+      ...option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
+        option==="balance"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
       {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}
+      {option==="hands"&&<label className="st-field">Hands required<select name="hands" className="st-control" required defaultValue="">
+        <option value="">Choose</option><option value="one-handed">One</option><option value="two-handed">Two</option></select></label>}
+      {option==="grappling"&&<label className="st-field">Grappling roll target<input name="value" type="number" step="any" className="st-control" required/></label>}
       {option==="balance"&&<label className="st-field">New balance<input className="st-control" name="value" type="number" step="any" required/></label>}
       {option==="freeze"&&<label><input type="checkbox" name="aware"/> Conscious and aware</label>}
       {option==="recover"&&<><div className="tb-line">{["remaining","parts"].map(k=><label key={k} className="st-field">{k==="remaining"?"Round parts left":"Total parts"}<input className="st-control" type="number" min={0} name={k} required/></label>)}</div>
@@ -127,7 +167,7 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
   </details>;
 }
 
-export function BattlePanel({scope,data,refresh,preview}:{scope:AtTable;data:Table;refresh:()=>void;preview:boolean}){
+export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scope:AtTable;data:Table;refresh:()=>void;preview:boolean}){
   const [opened,open]=useState<boolean>();
   const [focus,inspect]=useState<number>();
   const b=data.battle;
@@ -144,10 +184,24 @@ export function BattlePanel({scope,data,refresh,preview}:{scope:AtTable;data:Tab
       {b.kind==="setup"?<Roster data={data} ctx={ctx} setup={b.setup}/>:<>
         <div className="tb-line"><strong>Round {b.round} · Initiative {b.point}</strong>{b.paused&&<b>Paused</b>}
           {b.setup&&<Action ctx={ctx} order={{op:"pause",paused:!b.paused}} label={b.paused?"Resume fight":"Pause fight"}/>}</div>
-        <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>inspect(a.id)} aria-pressed={p?.id===a.id}>
+        <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>{plan.cancel();inspect(a.id);}} aria-pressed={p?.id===a.id}>
           <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
-        {p&&<fieldset disabled={preview||b.paused} key={p.id}><Inspect ctx={ctx} p={p} b={b}/></fieldset>}
+        {p&&<fieldset disabled={preview||b.paused} key={p.id}><Inspect plan={plan} ctx={ctx} p={p} b={b}/></fieldset>}
         {b.setup&&!b.paused&&<>
+          {b.rulings?.map(r=><Task key={r.work} scope={scope} submit="Record outcome" after={refresh}
+            action={f=>command(ctx.token,{op:"grip",work:r.work,success:value(f,"outcome")==="yes",reason:value(f,"reason")})}>
+            <strong>{r.action} · {b.participants.find(p=>p.id===r.by)?.name} against {b.participants.find(p=>p.id===r.against)?.name}</strong>
+            <p>{r.reason}</p><label className="st-field">Outcome<select aria-label="Outcome" className="st-control" name="outcome" required defaultValue="">
+              <option value="">Choose the result</option><option value="yes">Succeeded</option><option value="no">Failed</option></select></label>
+            <Explanation/></Task>)}
+          {b.locked&&<details><summary>Reopen simultaneous choices</summary>
+            <Task scope={scope} submit="Reopen choices" after={refresh} action={f=>command(ctx.token,{op:"reset",reason:value(f,"reason")})}>
+              <p>Discard the sealed choices without revealing or spending them.</p><Explanation/></Task></details>}
+          {b.conflict&&<Task scope={scope} submit="Resolve tie" after={refresh} action={f=>command(ctx.token,{op:"award",actor:number(f,"actor"),reason:value(f,"reason")})}>
+            <label className="st-field">Tied claim · who takes the square?<select name="actor" className="st-control" required defaultValue="">
+              <option value="">Choose a participant</option>
+              {b.participants.filter(a=>b.conflict?.includes(a.id)).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            <Explanation/></Task>}
           {!b.ended&&<><div className="tb-line">
             <Action ctx={ctx} label="Advance Initiative" order={{op:"step"}} disabled={b.next!=="Advance"}/>
             <Action ctx={ctx} label="Next Round" order={{op:"round"}} disabled={b.next!=="Round"}/></div>
