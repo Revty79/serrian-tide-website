@@ -1,0 +1,115 @@
+import "server-only";
+import {randomUUID} from "node:crypto";
+import {sql} from "drizzle-orm";
+import {ensure,notify,one,roster,type Tx,type Context} from "@/features/tabletop-session/authority";
+import {recordTransition} from "@/features/tabletop-session/chronicle";
+import {guardPlay} from "@/features/tabletop-multiplayer/state";
+import {mapsReady,mapUpdate} from "@/features/tabletop-map/records";
+import {prepareTabletopLifecycleMutationInTransaction} from "@/features/lifecycle/tabletop-lifecycle-service";
+import * as clock from "@/features/tabletop-operations/initiative-runtime";
+import type {Command,Order} from "./model";
+import {actor,adjust,boundary,finish,type Battle,type Entry} from "./state";
+import {initiate,reinforce,placement,site} from "./admission";
+import {advance,seal} from "./flow";
+import {withBattleRules} from "./authority";
+import {pendingId,persistClock} from "./clock";
+import {current,persist} from "./records";
+
+async function close(tx:Tx,c:Context,b:Battle){
+  ensure(!c.player&&c.session&&b.ended&&!b.reconciled);
+  ensure(!b.actors.some(a=>a.disposition!==undefined||a.frozen?.action),"Wait for each outstanding action decision.");
+  ensure(!b.engine.pendingActions.some(p=>p.status==="active"),"Resolve the actions that continued after combat.");
+  await prepareTabletopLifecycleMutationInTransaction(tx,{entityKind:"encounter",entityId:b.encounter},
+    {userId:c.user,roles:["god"]});
+  b.engine=clock.closeInitiativeRuntime(b.engine);
+  b.reconciled=true;
+}
+
+async function conclude(tx:Tx,c:Context,b:Battle){
+  ensure(c.session);
+  await one(tx,sql`update campaign_session_encounter set status='completed',completed_at=now(),updated_at=now()
+    where id=${b.encounter} and campaign_id=${c.campaign} and session_id=${c.session}
+    and scene_id=${b.scene} and status='active' and encounter_type='combat' returning id`);
+  await recordTransition(tx,c.campaign,c.session,c.user,"Encounter",b.encounter,b.title,"complete");
+}
+
+async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promise<Entry[]>{
+  if(c.player){
+    ensure((o.op==="choose"||o.op==="disposition")&&o.actor===c.player);
+    ensure(b.actors.some(a=>a.id===c.player&&a.player===c.user));
+  }else if(o.op==="choose"||o.op==="disposition"){
+    ensure(!actor(b,o.actor).player,"That decision belongs to the Player.");
+  }
+  if(o.op==="pause"){
+    ensure(o.paused!==b.paused);
+    b.paused=o.paused;
+    return [{summary:o.paused?"Combat paused":"Combat resumed",actors:[]}];
+  }
+  ensure(!b.paused,"The G.O.D. paused combat. Pending decisions are saved.");
+  ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
+  ensure(!b.ended||["recover","disposition","step","reconcile"].includes(o.op),"Combat has ended.");
+  switch(o.op){
+    case "choose":{
+      const ids:number[]=[];
+      for(const pick of [...b.sealed.map(s=>s.pick),o.pick])if(!["pass","hold"].includes(pick.source))ids.push(await pendingId(tx));
+      return seal(b,{actor:o.actor,pick:o.pick},ids);
+    }
+    case "step":return advance(b);
+    case "round":
+      boundary(b);
+      return [{summary:"Began Round "+b.engine.runtime.roundNumber,actors:[],evidence:b.engine.participants}];
+    case "join":{
+      const a=await reinforce(tx,c,b,o);
+      return [{summary:a.name+(o.nextRound?" will join next Round.":" arrived."),actors:[a.id],evidence:o}];
+    }
+    case "offer":{
+      const a=actor(b,o.actor);
+      b.offers.push({id:randomUUID(),label:o.label,cost:o.cost,actor:a.id,reason:o.reason});
+      return [{summary:a.name+" may choose "+o.label,actors:[a.id],evidence:o,private:true}];
+    }
+    case "return":placement(await site(tx,c,b.field),b.actors,actor(b,o.actor));return [adjust(b,o)];
+    case "freeze":case "recover":case "balance":case "reveal":case "disposition":case "leave":
+      return [adjust(b,o)];
+    case "finish":
+      finish(b);
+      return [{summary:"Combat ended. Review the shared period.",actors:[],evidence:o}];
+    case "reconcile":
+      await close(tx,c,b);
+      return [{summary:"Exploration resumed.",actors:[],evidence:o}];
+  }
+}
+
+export async function runBattle(tx:Tx,c:Context,command:Command){
+  ensure(c.session&&c.scene&&c.sceneStatus==="active"&&c.status==="active","Choose an active Scene.");
+  await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
+  ensure(await mapsReady(tx),mapUpdate);
+  const saved=await current(tx,c,true);
+  const o=command.order;
+  ensure(saved?.data.token===command.token,"The encounter changed. Review the table before acting.");
+  const before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;
+  let b:Battle,events:Entry[];
+  if(o.op==="start"){
+    ensure(!c.player&&(!saved||saved.data.reconciled));
+    b=await initiate(tx,c,o);
+    events=[{summary:"Initiative calculated.",actors:[],evidence:{order:o,people:b.actors}}];
+  }else{
+    ensure(saved&&!saved.data.reconciled&&saved.data.scene===c.scene);
+    b=saved.data;
+    await one(tx,sql`select 1 from campaign_session_encounter where id=${b.encounter} and session_id=${c.session}
+      and scene_id=${c.scene} and campaign_id=${c.campaign} and encounter_type='combat' and status='active' and frozen_at is null for update`);
+    const present=await roster(tx,c,c.scene);
+    if(o.op==="choose"||o.op==="step"||o.op==="round"||o.op==="return"){
+      ensure(b.actors.every(a=>!a.player||a.absent||present.some(m=>m.id===a.id&&m.owner===a.player&&!m.npc)),
+        "The roster changed. Ask the G.O.D. to review control.");
+    }
+    events=await act(tx,c,b,o);
+    // Other tied clients can commit against the same opportunity. Every
+    // other state change invalidates outstanding forms in all windows.
+    if(o.op!=="choose"||!b.sealed.length)b.token=randomUUID();
+  }
+  await persist(tx,c,saved?.revision??0,b,events);
+  await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
+  if(b.reconciled)await conclude(tx,c,b);
+  if(events.length)await notify(tx,c,[],events.every(e=>e.private));
+  return {message:b.sealed.length?"Choice locked. Waiting for the others.":"Encounter updated."};
+}

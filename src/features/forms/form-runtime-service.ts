@@ -1,6 +1,7 @@
 import { readEffectiveFormViewInTransaction } from './effective-form-view-service';
 import { readActiveFormDefinitionInTransaction } from './effective-form-service';
 import 'server-only';
+import { assertMechanicalWrite } from '@/features/tabletop-battle/authority';
 import { assertNoActiveCombatCharacters } from '@/features/convergence/noncombat-service';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -323,7 +324,8 @@ async function applyTransition(tx:Tx,request:typeof formTransitionRequest.$infer
 }
 
 async function executeTransitionInTransaction(tx:Tx,input:FormRuntimeCommand,actor:Actor,requestHash:string,lifecycle?:FormLifecycleExecution):Promise<FormRuntimeReceipt> {
-    await assertNoActiveCombatCharacters(tx,[input.characterId]);
+    if(lifecycle)await assertMechanicalWrite(tx,[input.characterId]);
+    else await assertNoActiveCombatCharacters(tx,[input.characterId]);
     const review=await prepare(tx,input,actor,lifecycle);
     if(review.blockers.length) throw new Error(review.blockers.join(' '));
     if(review.reviewToken!==input.reviewToken) throw new Error('The saved Form, Access, resources or Encounter changed. Refresh the review.');
@@ -445,7 +447,7 @@ export async function reconcileFormLifecycleInTransaction(tx:Tx,signal:FormLifec
       const entries=await tx.select({event:formTransitionEvent}).from(characterActiveForm).innerJoin(formTransitionEvent,eq(formTransitionEvent.id,characterActiveForm.entryEventId));
       for(const {event} of entries){const c=entryLifecycleContext(event.evidence);if(signal.encounterId&&c.encounterId===signal.encounterId||signal.sceneId&&c.sceneId===signal.sceneId)ids.add(event.characterId);}
     }
-    await assertNoActiveCombatCharacters(tx,[...ids]);
+    await assertMechanicalWrite(tx,[...ids]);
     for(const id of [...ids].sort((a,b)=>a-b)) {
       const [owner]=await tx.select({userId:campaign.createdByUserId}).from(campaignCharacter).innerJoin(campaign,eq(campaign.id,campaignCharacter.campaignId))
         .innerJoin(userRole,and(eq(userRole.userId,campaign.createdByUserId),eq(userRole.role,'god')))

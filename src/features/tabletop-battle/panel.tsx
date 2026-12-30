@@ -1,0 +1,167 @@
+"use client";
+import {useState} from "react";
+import {CardPanel} from "@/components/cards";
+import {Prompt,Task} from "@/features/tabletop-session/controls";
+import type {AtTable} from "@/features/tabletop-session/commands";
+import type {TableView} from "@/features/tabletop-map/read";
+import type {BattleView} from "./read";
+import type {Entrant,Order} from "./model";
+import "./panel.css";
+
+type Active=Extract<BattleView,{kind:"battle"}>;
+type Setup=Extract<BattleView,{kind:"setup"}>["setup"];
+type Person=Active["participants"][number];
+type Table=Exclude<TableView,{kind:"waiting"}>;
+type Controls={scope:AtTable;refresh:()=>void;token?:string};
+const number=(data:FormData,key:string)=>Number(data.get(key));
+const value=(data:FormData,key:string)=>String(data.get(key)??"").trim();
+function command(token:string|undefined,order:Order){return {kind:"battle",token,order};}
+function Action({ctx,order,label,disabled}:{ctx:Controls;order:Order;label:string;disabled?:boolean}){
+  return <Task scope={ctx.scope} submit={label} disabled={disabled} action={command(ctx.token,order)} after={ctx.refresh}/>;
+}
+function Explanation(){return <Prompt label="Reason for the record" name="reason" limit={600} required/>;}
+type Row={id:number;kind:"player"|"npc"|"creature";name:string};
+function key(row:Row){return row.kind+row.id;}
+function admission(row:Row,data:FormData):Entrant{
+  const id=key(row);
+  return {character:row.kind==="creature"?undefined:row.id,creature:row.kind==="creature"?row.id:undefined,
+    side:value(data,id+"side") as Entrant["side"],hidden:data.has(id+"hidden"),
+    width:number(data,id+"width"),height:number(data,id+"height"),mode:value(data,id+"mode")||undefined,
+    at:data.has(id+"x")&&value(data,id+"x")&&value(data,id+"y")?{x:number(data,id+"x"),y:number(data,id+"y")}:undefined,
+    ruling:value(data,id+"why")?{dexterity:number(data,id+"dex"),movement:number(data,id+"move"),reason:value(data,id+"why")}:undefined};
+}
+function Choice({row,mapped,checked}:{row:Row;mapped:boolean;checked:boolean}){
+  const id=key(row);
+  const [chosen,choose]=useState(checked);
+  return <div className="tb-person">
+    <label><input type="checkbox" value={id} name="members" checked={chosen} onChange={e=>choose(e.target.checked)}/> {row.name}</label>
+    {chosen&&<>
+      <div className="tb-line">
+        <select aria-label={row.name+" side"} className="st-control" name={id+"side"} defaultValue={row.kind==="player"?"ally":row.kind==="creature"?"enemy":"neutral"}>
+          <option value="ally">Ally</option><option value="enemy">Enemy</option><option value="neutral">Neutral</option></select>
+        {row.kind!=="player"&&<label><input type="checkbox" name={id+"hidden"}/> Hidden</label>}
+      </div>
+      {mapped&&row.kind!=="player"&&<div className="tb-line">{["x","y"].map(k=>
+        <label className="st-field" key={k}>{k.toUpperCase()}<input className="st-control" type="number" name={id+k} min={0}/></label>)}</div>}
+      <details><summary>Size, movement or missing statistics</summary>
+        <div className="tb-line">{["width","height"].map(k=><label className="st-field" key={k}>{k}<input name={id+k} type="number" min={1} max={32} defaultValue={1} className="st-control"/></label>)}</div>
+        <label className="st-field">Movement mode<input name={id+"mode"} className="st-control" placeholder="First available"/></label>
+        <p>Only if the saved statistics are incomplete, rule on both values for this encounter.</p>
+        <div className="tb-line">{["dex","move"].map(k=><label className="st-field" key={k}>{k==="dex"?"Dexterity":"Movement"}<input name={id+k} type="number" step="any" min={0} className="st-control"/></label>)}</div>
+        <label className="st-field">Ruling<input name={id+"why"} className="st-control"/></label>
+      </details>
+    </>}
+  </div>;
+}
+
+function Roster({data,setup,ctx,b}:{data:Table;setup:Setup;ctx:Controls;b?:Active}){
+  const [draft,select]=useState(0);
+  const [search,filter]=useState("");
+  const prepared=setup.prepared.find(e=>e.id===draft);
+  const mapped=data.kind==="map";
+  const rows:Row[]=[...setup.people.map(p=>({...p,kind:"player" as const})),
+    ...(data.activity?.manager?.people.records??[]).map(p=>({...p,kind:"npc" as const})),
+    ...setup.creatures.map(p=>({...p,kind:"creature" as const}))].filter(p=>p.kind==="creature"||!b?.participants.some(a=>a.id===p.id));
+  return <div>
+    {!b&&setup.prepared.length>0&&<label className="st-field">Start from<select className="st-control" value={draft} onChange={e=>select(+e.target.value)}>
+      <option value={0}>Improvise</option>{setup.prepared.map(e=><option key={e.id} value={e.id}>{e.title}</option>)}</select></label>}
+    <Task key={draft} scope={ctx.scope} after={ctx.refresh} submit={b?"Bring in participant":"Start combat"} action={f=>{
+      const people=rows.filter(p=>f.getAll("members").includes(key(p))).map(p=>admission(p,f));
+      if(b)return {kind:"battle",token:ctx.token,order:{op:"join",person:people.length===1?people[0]:undefined,nextRound:f.has("next"),reason:value(f,"reason")}};
+      return command(ctx.token,{op:"start",title:value(f,"title"),people,prepared:prepared?.id,
+        ...mapped?data.selection:{},feet:number(f,"feet")||undefined,scaleReason:value(f,"why")||undefined});
+    }}>
+      {!b&&<Prompt label="Encounter name" initial={prepared?.title??"Unexpected encounter"} required limit={120}/>}
+      <p>{b?"Choose one arrival.":"Choose who’s involved. Everyone else keeps their place while exploration waits."}</p>
+      {mapped&&<p>Players keep their positions. Enter the starting cell for new opponents.</p>}
+      <label className="st-field">Find a participant<input type="search" className="st-control" value={search} onChange={e=>filter(e.target.value)}/></label>
+      <div className="tb-roster">{rows.map(row=><div key={key(row)} hidden={!row.name.toLowerCase().includes(search.trim().toLowerCase())}>
+        <Choice row={row} mapped={mapped} checked={!!prepared&&(row.kind==="creature"?prepared.creatures:prepared.characters).includes(row.id)}/>
+      </div>)}</div>
+      {mapped&&!b&&<details><summary>Set or correct map scale</summary>
+        <label className="st-field">Feet per square<input name="feet" type="number" step="any" min="0" className="st-control"/></label>
+        <Prompt label="Reason for correction" name="why"/></details>}
+      {b&&<><label><input type="checkbox" name="next"/> Arrive next Round</label><Explanation/></>}
+    </Task>
+  </div>;
+}
+
+function Inspect({ctx,p,b}:{ctx:Controls;p:Person;b:Active}){
+  const [pick,select]=useState("");
+  const selected=p.options.find(o=>o.source===pick);
+  return <div className="tb-inspect">
+    <h3>{p.name} · {p.state}</h3>
+    {p.detail&&<p>{p.detail.movement} · {p.detail.speed} ft per point · +{p.detail.allocation} per Round</p>}
+    {p.detail?.pending&&<p>{p.detail.pending.label} · {p.detail.pending.spent} spent · {p.detail.pending.left} left</p>}
+    {p.detail?.locked&&<p>Locked. Waiting for the other choices.</p>}
+    {p.decide&&<div className="tb-line">{[true,false].map(resume=><Action key={String(resume)} ctx={ctx} label={resume?"Continue":"Abandon"} order={{op:"disposition",actor:p.id,resume}}/>)}</div>}
+    {!selected?<div className="tb-line">{p.options.map(o=><button className="st-button" key={o.source} onClick={()=>select(o.source)}>{o.label}</button>)}</div>:
+      <div><strong>{selected.label}</strong><p>{selected.cost} Initiative · {(p.initiative??0)-selected.cost} left</p>
+        {selected.source==="hold"&&<p>Keep your balance and stay ready to intervene.</p>}
+        {selected.source==="pass"&&<p>Finish your choices for this Round. Keep unused Initiative.</p>}
+        <div className="tb-line"><Action ctx={{...ctx,refresh:()=>{select("");ctx.refresh();}}} order={{op:"choose",actor:p.id,pick:{source:selected.source}}} disabled={selected.cost>(p.initiative??0)} label={"Confirm "+selected.label}/>
+          <button className="st-button" onClick={()=>select("")}>Cancel</button></div></div>}
+    {b.setup&&!b.paused&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p}/>}
+  </div>;
+}
+
+function Ruling({ctx,p}:{ctx:Controls;p:Person}){
+  const [option,choose]=useState("");
+  return <details><summary>Manage participant</summary>
+    <label className="st-field">Change<select className="st-control" value={option} onChange={e=>choose(e.target.value)}>
+      <option value="">Choose a change</option><option value="offer">Offer a ruled action</option>
+      <option value="balance">Correct Initiative</option><option value="freeze">Paralyze</option>
+      <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
+      <option value="return">Return to combat</option></select></label>
+    {option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
+      ...option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
+        option==="balance"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
+      {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}
+      {option==="balance"&&<label className="st-field">New balance<input className="st-control" name="value" type="number" step="any" required/></label>}
+      {option==="freeze"&&<label><input type="checkbox" name="aware"/> Conscious and aware</label>}
+      {option==="recover"&&<><div className="tb-line">{["remaining","parts"].map(k=><label key={k} className="st-field">{k==="remaining"?"Round parts left":"Total parts"}<input className="st-control" type="number" min={0} name={k} required/></label>)}</div>
+        <label><input type="checkbox" name="stop"/> Physically able to stop</label></>}
+      <Explanation/>
+    </Task>}
+    {!p.player&&<Action ctx={ctx} label={p.hidden?"Reveal":"Conceal"} order={{op:"reveal",actor:p.id,visible:!p.hidden}}/>}
+  </details>;
+}
+
+export function BattlePanel({scope,data,refresh,preview}:{scope:AtTable;data:Table;refresh:()=>void;preview:boolean}){
+  const [opened,open]=useState<boolean>();
+  const [focus,inspect]=useState<number>();
+  const b=data.battle;
+  if(!b)return null;
+  if(b.kind==="waiting")return <small>Exploration is on hold. Your place is saved.</small>;
+  const ctx={scope,token:b.token,refresh};
+  const p=b.kind==="battle"?(b.participants.find(a=>a.id===focus)??b.participants.find(a=>a.own)??b.participants.find(a=>a.current)??b.participants[0]):undefined;
+  const expanded=opened??b.kind==="battle";
+  return <>
+    <button className="st-button" aria-expanded={expanded} onClick={()=>open(!expanded)}>{b.kind==="setup"?"Start a fight":"Combat · Round "+b.round}</button>
+    {expanded&&<CardPanel className="tb-panel" aria-label="Combat controls" onKeyDown={e=>{if(e.key==="Escape")open(false);}}>
+      <div className="tb-line"><strong>{b.kind==="setup"?"New encounter":b.title}</strong>
+        <button className="st-button" onClick={()=>open(false)}>Minimize</button></div>
+      {b.kind==="setup"?<Roster data={data} ctx={ctx} setup={b.setup}/>:<>
+        <div className="tb-line"><strong>Round {b.round} · Initiative {b.point}</strong>{b.paused&&<b>Paused</b>}
+          {b.setup&&<Action ctx={ctx} order={{op:"pause",paused:!b.paused}} label={b.paused?"Resume fight":"Pause fight"}/>}</div>
+        <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>inspect(a.id)} aria-pressed={p?.id===a.id}>
+          <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
+        {p&&<fieldset disabled={preview||b.paused} key={p.id}><Inspect ctx={ctx} p={p} b={b}/></fieldset>}
+        {b.setup&&!b.paused&&<>
+          {!b.ended&&<><div className="tb-line">
+            <Action ctx={ctx} label="Advance Initiative" order={{op:"step"}} disabled={b.next!=="Advance"}/>
+            <Action ctx={ctx} label="Next Round" order={{op:"round"}} disabled={b.next!=="Round"}/></div>
+            <details><summary>Quick Add participant</summary><Roster data={data} setup={b.setup} b={b} ctx={ctx}/></details></>}
+          {b.ended&&b.next==="Choose"&&<p>Resolve outstanding actions before returning to exploration.</p>}
+          {b.ended&&b.next==="Advance"&&<Action ctx={ctx} label="Advance continued actions" order={{op:"step"}}/>}
+          <details key={b.ended?"reconcile":"finish"}><summary>{b.ended?"Reconcile and return to exploration":"End encounter"}</summary>
+            <Task scope={scope} disabled={b.ended&&b.next!=="Reconcile"} after={()=>{if(b.ended)open(false);refresh();}} submit={b.ended?"Resume exploration":"End combat"}
+              action={f=>command(b.token,{op:b.ended?"reconcile":"finish",reason:value(f,"reason")})}><Explanation/></Task></details>
+        </>}
+        <details><summary>Play by play</summary>{b.events.slice().reverse().map((e,i)=>
+          <details key={b.events.length-i}><summary>{e.round} · {e.point} · {e.summary}</summary>
+            {e.by&&<p>{e.by}</p>}{e.detail!==undefined&&<pre>{JSON.stringify(e.detail,null,2)}</pre>}</details>)}</details>
+      </>}
+    </CardPanel>}
+  </>;
+}

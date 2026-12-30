@@ -1,0 +1,40 @@
+import {z} from "zod";
+import {point} from "@/features/tabletop-map/model";
+
+const positive=z.int().positive().max(2147483647);
+const id=z.int().min(-2147483647).max(2147483647).refine(x=>x!==0);
+const reason=z.string().trim().min(1).max(600);
+const label=z.string().trim().min(1).max(120);
+const size=z.int().min(1).max(32);
+const fact=z.number().positive().max(1e9);
+export const entrant=z.strictObject({
+  character:id.optional(),creature:positive.optional(),side:z.enum(["ally","enemy","neutral"]),hidden:z.boolean(),
+  mode:label.optional(),at:point.optional(),width:size,height:size,
+  ruling:z.strictObject({dexterity:fact,movement:fact,reason}).optional()
+}).refine(e=>!!e.character!==!!e.creature);
+export type Entrant=z.infer<typeof entrant>;
+export const pick=z.strictObject({source:label,target:id.optional(),path:z.array(point).min(1).max(128).optional()});
+export type PickAction=z.infer<typeof pick>;
+const change={actor:id,reason};
+export const order=z.discriminatedUnion("op",[
+  z.strictObject({op:z.literal("start"),title:label,prepared:positive.optional(),people:z.array(entrant).min(1).max(100),
+    map:z.uuid().optional(),pin:positive.optional(),feet:fact.optional(),scaleReason:reason.optional()}),
+  z.strictObject({op:z.literal("join"),person:entrant,nextRound:z.boolean(),reason}),
+  z.strictObject({op:z.literal("leave"),...change}),
+  z.strictObject({op:z.literal("return"),...change}),
+  z.strictObject({op:z.literal("balance"),...change,value:z.number()}),
+  z.strictObject({op:z.literal("freeze"),...change,aware:z.boolean()}),
+  z.strictObject({op:z.literal("recover"),...change,remaining:z.int().nonnegative(),parts:positive,mayStop:z.boolean()}),
+  z.strictObject({op:z.literal("disposition"),actor:id,resume:z.boolean()}),
+  z.strictObject({op:z.literal("choose"),actor:id,pick}),
+  z.strictObject({op:z.literal("offer"),...change,label,cost:fact}),
+  z.strictObject({op:z.literal("step")}),
+  z.strictObject({op:z.literal("round")}),
+  z.strictObject({op:z.literal("pause"),paused:z.boolean()}),
+  z.strictObject({op:z.literal("reveal"),actor:id,visible:z.boolean()}),
+  z.strictObject({op:z.literal("finish"),reason}),
+  z.strictObject({op:z.literal("reconcile"),reason}),
+]);
+export type Order=z.infer<typeof order>;
+export const battle=z.strictObject({kind:z.literal("battle"),token:z.uuid().optional(),order});
+export type Command=z.infer<typeof battle>;

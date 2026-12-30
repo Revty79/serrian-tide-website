@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { authorize, ensure, one, rows, type Tx } from "@/features/tabletop-session/authority";
+import { requireExploration } from "@/features/tabletop-battle/records";
 import { guardPlay, pauseState } from "./state";
 import type { LiveIntent,LiveStamp } from "./model";
 
@@ -43,6 +44,7 @@ export async function liveAction<T>(tx:Tx,intent:LiveIntent,user:string,role:"go
     return prior.result.value;
   }
   await guardPlay(tx,bound.session,intent);
+  if(!("session" in target))await requireExploration(tx,bound.session);
   const value=await work();
   await tx.execute(sql`insert into tabletop_receipt(campaign_id,actor,request,fingerprint,result)
     values(${c.campaign},${user},${intent.key}::uuid,${fingerprint},${JSON.stringify({value})}::jsonb)`);
@@ -55,6 +57,7 @@ export async function equipmentWindow(tx:Tx,character:number,stamp?:LiveStamp){
   const active=await rows<{session:number}>(tx,sql`select s.id as session from campaign_session s
     join campaign_session_roster r on r.session_id=s.id where s.status='active'
     and r.character_id=${character} for update of s`);
+  for(const row of active)await requireExploration(tx,row.session);
   if(stamp){
     ensure(active.length===1);
     await guardPlay(tx,active[0].session,stamp);

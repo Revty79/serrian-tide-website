@@ -1,5 +1,9 @@
 # Combat resumption handoff
 
+## Rebuilt Tabletop · December 29, 2026
+
+Resume at [STATUS](docs/architecture/tabletop-rebuild/STATUS.md) and [the live coverage matrix](docs/architecture/tabletop-rebuild/battle.md). The owner has authorized rebuilt combat through Tabletop Pass 8 and environment work in 9. Retired entry points stay closed. The older handoffs below preserve source rules and historical results. No shared deployment.
+
 ## Forms Runtime Pass 3: lifecycle completion (3 October 2026)
 
 - Continued from accepted `f36c7b7b1110468df5c8b72a2f0d0208f6816fcc` under explicit Pass 3 authorization. This supersedes the wait-for-Pass-3 instructions below; it does not authorize another runtime phase.

@@ -1,5 +1,6 @@
 // Pure, synthetic state. No application route, table writer or live authorization.
 import { continuation, processContinuation, frozen, target as effectiveTarget, progress, completions, type Continuation, type Fixtures } from "./continuation";
+import {beginRound} from "@/features/tabletop-operations/round-continuity";
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
 import { getDefenseInitiativeCommitment, resolveDefenseGroup } from "@/features/tabletop-operations/defense-intervention";
 import { allocateCreatureExperience } from "@/features/tabletop-operations/combat-xp";
@@ -173,12 +174,7 @@ function advance(s:Scenario,state:Simulation){
 function nextRound(state:Simulation,closeHolds?:true){
   requireFact(!state.disabled.length,"Present condition needs an accrual ruling.");
   requireFact(!state.engine.pendingActions.some(a=>a.status==="interrupted"&&!frozen(state,a.actorCharacterId)),"Resolve interrupted work first.");
-  const before=structuredClone(state.engine);
-  // Explicitly closing the Round banks a Hold. Simply holding never changes the Round.
-  if(closeHolds)for(const p of before.participants)if(p.participationStatus==="holding")p.participationStatus="passed";
-  requireFact(clock.canAdvanceInitiativeRound(before),"Round cannot advance yet.");
-  const reset=clock.advanceInitiativeRound(before);
-  reset.participants=reset.participants.map((p,i)=>available(state,p.characterId)?p:state.engine.participants[i]);
+  const reset=beginRound(state.engine,closeHolds);
   state.continuity.allocated=reset.participants.filter(p=>available(state,p.characterId)).map(p=>p.characterId);
   state.engine=reset;
   progress(state,{round:reset.runtime.roundNumber,remaining:1,parts:1});

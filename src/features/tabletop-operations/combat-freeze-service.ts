@@ -1,5 +1,5 @@
 import "server-only";
-import { assertNoActiveCombatCharacters } from "@/features/convergence/noncombat-service";
+import { assertMechanicalWrite } from "@/features/tabletop-battle/authority";
 
 import { and, asc, eq } from "drizzle-orm";
 import type { db } from "@/db";
@@ -34,7 +34,7 @@ export async function assertCharacterCombatWritableInTransaction(tx: Transaction
     .where(and(eq(campaignSessionEncounterParticipant.characterId, characterId), eq(campaignSessionEncounter.status, "active")))
     .orderBy(asc(campaignSessionEncounter.id)).for("update", { of: campaignSessionEncounter });
   if (encounters.some(({ frozenAt }) => frozenAt !== null)) throw new CombatPausedError();
-  await assertNoActiveCombatCharacters(tx, [characterId]);
+  await assertMechanicalWrite(tx, [characterId]);
 }
 
 export type CombatPauseState = {

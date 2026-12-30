@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import Image from "next/image";
 import {MapCanvas} from "@/features/map-rendering/map-surface";
 import type {MapCamera,MapRenderReader,MapSurface} from "@/features/map-rendering/model";
+import {BattlePanel} from "@/features/tabletop-battle/panel";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "./read";
@@ -225,20 +226,22 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
         {party.filter(p=>!p.npc).map(p=><optgroup key={p.id} label={p.name}><option value={"g"+p.id}>Focus on {p.name}</option>
           <option value={"p"+p.id}>View as {p.name}</option></optgroup>)}
       </select>}
+      {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel key={look} scope={scope} data={data} refresh={again} preview={preview}/>}
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
     {data?.kind==="map"?<Field key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
-      <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":"Map unavailable"}</h2>
+      <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":data?.kind==="mapless"&&data.battle?.kind==="battle"?"Mapless combat":"Map unavailable"}</h2>
       {data?.kind==="mapless"&&data.activity&&!preview&&<>
         <button className="st-button" onClick={()=>open("list")}>Scene interactions · {interactionLabel(data.activity)}</button>
         <InteractionPanel scope={scope} activity={data.activity} party={party} refresh={again} disabled={false} selected={panel} select={open}/>
       </>}
-      {maps&&data?.kind==="mapless"&&<Task scope={scope} submit="Open selected map" disabled={!selected} after={again}
+      {maps&&data?.kind==="mapless"&&data.battle?.kind!=="battle"&&data.battle?.kind!=="waiting"&&<Task scope={scope} submit="Open selected map" disabled={!selected} after={again}
         action={{kind:"atlas",operation:{op:"bind",map,pin:selected?.pin,expected:0}}}>
         <MapSelection maps={maps} value={map} onChange={choose}/>
       </Task>}
       {scope.player&&data?.kind==="waiting"&&<Task scope={scope} submit="Enter map" after={again} action={{kind:"atlas",operation:{op:"arrive",...data.selection}}}/>}
-      <p>Use an approved Campaign map or keep playing without a map. Check access with your G.O.D.</p>
+      {data?.kind==="mapless"&&data.battle?.kind==="battle"?<p>Use the Initiative tracker. The G.O.D. handles distance and position.</p>:
+      <p>Use an approved Campaign map or keep playing without a map. Check access with your G.O.D.</p>}
       <button className="st-button is-primary" onClick={back}>Return to Narrative</button></div>}
     {data?.kind==="map"&&<footer className="tt-bar"><small>{preview?"Player preview · ":null}{data.center.x}, {data.center.y} · {data.terrain.calibration?
       data.terrain.calibration.x+" × "+data.terrain.calibration.y+" "+data.terrain.calibration.unit+" per cell":"Uncalibrated map"}</small></footer>}

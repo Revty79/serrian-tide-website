@@ -1,4 +1,5 @@
 import "server-only";
+import {viewBattle,type BattleView} from "@/features/tabletop-battle/read";
 import {sql} from "drizzle-orm";
 import {interactions,access} from "@/features/tabletop-interaction/records";
 import {activity,type Activity} from "@/features/tabletop-interaction/projection";
@@ -25,7 +26,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   ensure(!scope.player||(!preview&&!focus));
   const c=await authorize(tx,{user,...scope},scope.player?"player":"owner");
   ensure(c.status==="active"&&c.sceneStatus==="active");
-  if(!await mapsReady(tx))return {kind:"mapless" as const,activity:undefined as Activity|undefined};
+  if(!await mapsReady(tx))return {kind:"mapless" as const,battle:undefined as BattleView,activity:undefined as Activity|undefined};
   const state=await room(tx,c);
   const {data:runtime}=await interactions(tx,c);
   const party=(await roster(tx,c,scope.scene)).filter(p=>!p.npc);
@@ -36,7 +37,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   // Preview is computed under the selected Character's actual authorization.
   if(preview&&member)await authorize(tx,{...scope,user:member.owner,player:preview},"player");
   const who=viewer&&member?{id:viewer,owner:member.owner}:undefined;
-  if(!state)return {kind:"mapless" as const,activity:await activity(tx,c,runtime,who)};
+  if(!state)return {kind:"mapless" as const,battle:await viewBattle(tx,c,viewer),activity:await activity(tx,c,runtime,who)};
   const positions=state.data.locations;
   const pos=id?positions[id]:undefined;
   ensure(!pos||member?.owner===pos.owner);
@@ -99,7 +100,12 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   }
   const pause=await pauseState(tx,scope.session);
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
-  return {kind:"map" as const,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
+  const battle=await viewBattle(tx,c,viewer,{map,width:area.width,visible:current});
+  if(battle?.kind==="battle")for(const person of battle.participants){
+    if(!person.at||person.player||person.state==="Away"||person.state==="Arriving"||!current.has(index(person.at,area.width)))continue;
+    tokens.push({id:person.id,name:person.name,...person.at,mine:false,sprite:undefined,facing:"south"});
+  }
+  return {kind:"map" as const,battle,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
     terrain:result.publicView,tokens,doors,activity:await activity(tx,c,runtime,who,{source,pin,area,current,pos})};
 }

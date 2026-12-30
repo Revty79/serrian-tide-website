@@ -38,3 +38,15 @@ export function completedDecimalUnits(progress: number, cost: number): number {
   const [a, b] = aligned(progress, cost);
   return Number(a / b);
 }
+
+// Round a nonnegative proportional grant once. Keep an exact half even when
+// the authored allocation has decimal places.
+export function roundedDecimalShare(value:number, numerator:number, denominator:number) {
+  if(value<0||!Number.isSafeInteger(numerator)||!Number.isSafeInteger(denominator)||
+    denominator<1||numerator<0||numerator>denominator)throw new Error("Invalid proportional share.");
+  const [v,one]=aligned(value,1);
+  const d=one*BigInt(denominator);
+  const result=Number((BigInt(2)*v*BigInt(numerator)+d)/(BigInt(2)*d));
+  if(!Number.isSafeInteger(result))throw new Error("The share cannot be represented exactly.");
+  return result;
+}

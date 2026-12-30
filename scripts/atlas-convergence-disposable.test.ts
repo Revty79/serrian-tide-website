@@ -19,17 +19,19 @@ import { integrationJourney } from "./atlas-convergence-integration-journey";
 const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
+const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
+const battle=pass8&&["BATTLE","BATTLEOPT"].includes(stage);
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
-const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
+const multi=pass4 && (battle||mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
+const production = stage==="BATTLEOPT" || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
 const rebuild = process.env.SERRIAN_TABLETOP_REBUILD_AUDIT === "1";
 const pass3 = process.env.SERRIAN_TABLETOP_PASS_THREE==="1";
-const evidence = path.resolve(living||process.env.SERRIAN_TABLETOP_PASS_SEVEN==="1"?"artifacts/phase0-convergence/tabletop-p7":pass6 ? "artifacts/phase0-convergence/tabletop-p6" : pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
+const evidence = path.resolve(pass8?"artifacts/phase0-convergence/tabletop-p8":living||process.env.SERRIAN_TABLETOP_PASS_SEVEN==="1"?"artifacts/phase0-convergence/tabletop-p7":pass6 ? "artifacts/phase0-convergence/tabletop-p6" : pass4 ? "artifacts/phase0-convergence/tabletop-p4" : pass3 ? "artifacts/phase0-convergence/tabletop-p3" : rebuild ? "artifacts/phase0-convergence/tabletop-p2" : "artifacts/atlas-convergence-restoration");
 const out = path.join(evidence, stage);
 const password = "Restoration-Owned-Fixture-Only!";
 async function freePort() {
@@ -200,7 +202,8 @@ async function main() {
     });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
-    if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
+    if(table&&battle)await (await import("./tabletop-battle-journey")).battleJourney(harness,table,replaceOwnedServer);
+    else if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
     else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table,replaceOwnedServer);
     else if(table && stage==="Q") {
       const running=server as ReturnType<typeof spawn>|undefined;

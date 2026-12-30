@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 8A implementation review on the qualified 196-entry baseline.
-- **One next action** Check source and identity boundaries, then share pure rules with the simulator. See [the checklist](battle.md).
+- **Current gate** 8A relational timing and mapless entry tested on owned PG18. See battle.md. The full Pass 8 browser gate is open.
+- **One next action** Integrate movement, collision and conflicting simultaneous claims with the shared clock and Atlas, then source-backed actions and responses.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -225,3 +225,11 @@ See [Pass 7 release attempts](living-world.md#pass-7--production-compiler-correc
 ### Pass 7 delivery and 8–9 entry
 
 All five exact-source runs and independent signature and updater verification passed for 694f31a7. [Evidence and operator limits](living-world.md#qualified-release--december-29-2026). The owner received the report. The new [assignment](pass-08-09.md) authorizes 8 then 9. Preserve earlier failures and all historical records. No deployment.
+
+### Queue after the combined assignment
+
+The owner requested the visual upgrade immediately after the current work and before returning to Tabletop. Finish 8 and 9, all release checks and reporting first. Then use the qualified baseline for Visual Upgrade Pass 1 only. Read the supplied Serrian-Tide-Visual-Upgrade.md again (SHA-256 2d2f4ca98add36dd01312dba56958d32cca3e3096e8eb46597fc177d13f40a6a). The owner explicitly superseded the branch instruction. Work directly on synchronized main, including the reversible development-only /access dashboard preview. Do not create a separate branch or wait for routine confirmation after the current work. Refresh both repositories. Preserve donor artwork exactly and keep it unchanged upstream. No default rollout, database change, shared operation or deployment. Stop for owner review before any further visual pass or Tabletop work. Pass 10 remains outside scope.
+
+### 8A · Timing and mapless authentication
+
+Five browser groups passed in battle-dev-e. The clock and retirement suite passed 42 checks. Preserve the earlier failures and the exact Pass 7 release. Continue directly on main. No migration or release at this intermediate checkpoint.

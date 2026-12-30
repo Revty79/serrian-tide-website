@@ -1,11 +1,9 @@
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
-import { getUniversalNaturalActionInitiativeCost } from "@/features/tabletop-operations/runtime-integration";
-import { weaponInjuryTiming,type TimingLimb } from "@/features/tabletop-operations/combat-injury-timing";
-import { compareAttackAndDefense } from "@/features/tabletop-operations/percentile-resolution";
+import type { TimingLimb } from "@/features/tabletop-operations/combat-injury-timing";
+import {later, validatePoint, suspend, recoverBalance, grappleCost, grappleResult, rivalClaim, type Point} from "@/features/tabletop-operations/round-continuity";
 import { measurePath,type Board,type Square } from "./board";
 import type { Simulation,Scenario,Check } from "./encounter";
 
-type Point={round:number;remaining:number;parts:number};
 type Awareness="aware"|"unaware";
 type Method="Strength"|"Grappling";
 type Contest={attempt:Check;resistance:Check};
@@ -59,13 +57,6 @@ function capable(state:Simulation,id:number){
   const p=row(state,id);
   ensure(p.participationStatus!=="suspended","Participant unavailable.");return p;
 }
-function validatePoint(p:Point){
-  ensure(Number.isSafeInteger(p.round)&&p.round>0&&Number.isSafeInteger(p.remaining)&&Number.isSafeInteger(p.parts)
-    &&p.parts>0&&p.remaining>=0&&p.remaining<=p.parts,"Shared Round proportion required.");
-}
-function later(a:Point,b:Point){
-  return a.round>b.round||(a.round===b.round&&BigInt(a.remaining)*BigInt(b.parts)<BigInt(b.remaining)*BigInt(a.parts));
-}
 export function progress(state:Simulation,p:Point){
   validatePoint(p);
   const c=state.continuity;
@@ -118,7 +109,7 @@ export function completions(state:Simulation,s:Scenario,ids:number[],roll:Roll){
     ensure(!c.outcomes.some(r=>r.item===item),"Custody already settled.");
     const indices=[roll(state,by,rolls.attempt),roll(state,against,rolls.resistance)];
     const [a,b]=indices.map(i=>state.rolls[i].resolution.resultTotal);
-    const winner=a===b?defender:a>b?by:against;
+    const winner=rivalClaim(by,against,a,b,defender);
     c.outcomes.push({item,contestants:[by,against],rolls:indices,winner,point:state.engine.runtime.timelineInitiative,round:c.point.round});
   }
 }
@@ -132,25 +123,16 @@ export function processContinuation(s:Scenario,state:Simulation,cmd:Continuation
       capable(state,id);
       const awareness=s.conditions?.find(x=>x.name===cmd.effect)?.awareness??cmd.awareness;
       ensure(cmd.effect.trim()&&(awareness==="aware"||awareness==="unaware"),"Effect needs an awareness ruling.");
-      const active=state.engine.pendingActions.find(p=>p.actorCharacterId===id&&p.status==="active");
-      // Deliberately leave the deferred-cost ledger untouched during suspension.
-      if(active)active.status="interrupted";
-      state.engine=clock.setInitiativeParticipationStatus(state.engine,id,"suspended");
-      c.frozen.push({actor:id,action:active?.id,effect:cmd.effect,awareness});break;
+      const frozenWork=suspend(state.engine,id);
+      state.engine=frozenWork.engine;
+      c.frozen.push({actor:id,action:frozenWork.action,effect:cmd.effect,awareness});break;
     }
     case "recover":{
       const f=c.frozen.find(x=>x.actor===id);
       ensure(f,"No active paralysis.");progress(state,cmd.point);
-      const {round,parts,remaining}=cmd.point;
-      const capacity=row(state,id).normalTotalInitiative;
-      ensure(Number.isSafeInteger(capacity)&&capacity>=0,"Missing normal allocation.");
-      // Round the positive share with integer arithmetic, independently of signed debt.
-      const amount=Number((BigInt(2)*BigInt(capacity)*BigInt(remaining)+BigInt(parts))/(BigInt(2)*BigInt(parts)));
-      state.engine=clock.setInitiativeParticipationStatus(state.engine,id,"active");
-      if(!(remaining===parts&&c.allocated.includes(id))&&!c.granted.some(g=>g.actor===id&&g.round===round)){
-        state.engine=clock.applyDirectInitiativeDelta(state.engine,id,amount);
-        c.granted.push({actor:id,round,amount});
-      }
+      const recovered=recoverBalance(state.engine,id,cmd.point,c.allocated,c.granted);
+      state.engine=recovered.engine;
+      if(recovered.grant)c.granted.push(recovered.grant);
       c.frozen=c.frozen.filter(x=>x!==f);
       if(f.action){
         if(c.ended||(f.awareness==="aware"&&cmd.mayStop))c.choices.push({actor:id,action:f.action});
@@ -200,16 +182,15 @@ export function processContinuation(s:Scenario,state:Simulation,cmd:Continuation
       const event=clock.getNextInitiativeTimelineEvent(state.engine);
       ensure(event.kind==="normal-opportunity"&&event.characterIds.includes(id)&&event.initiative===state.engine.runtime.timelineInitiative,"Wait for your opportunity.");
       const opposed=g.checks[cmd.method];
-      const base=getUniversalNaturalActionInitiativeCost("Grapple");
-      ensure(opposed&&base!==null,"Grapple source required.");
-      const cost=weaponInjuryTiming(base,g.hands??"",g.limbs).initiativeCost;
+      ensure(opposed,"Grapple source required.");
+      const cost=grappleCost(g.hands??"",g.limbs);
       ensure(cost<=p.currentInitiative,"Cannot afford escape.");
       state.engine=clock.applyDirectInitiativeDelta(state.engine,id,-cost);
       const rolls=[roll(state,id,opposed.attempt),roll(state,g.grappler,opposed.resistance)];
       const [a,b]=rolls.map(i=>state.rolls[i].resolution);
-      const result=compareAttackAndDefense(a,b);
-      if(result.outcome==="god-ruling-required")state.ruling="Grapple critical collision";
-      const escaped=!state.ruling&&a.resultTotal!==b.resultTotal&&result.outcome==="attack-wins";
+      const result=grappleResult(a,b);
+      if(result==="ruling")state.ruling="Grapple critical collision";
+      const escaped=!state.ruling&&result==="won";
       c.attempts.push({actor:id,method:cmd.method,cost,rolls,escaped});
       if(escaped)delete stop.grapple;
       break;

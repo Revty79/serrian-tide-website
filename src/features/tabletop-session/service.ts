@@ -1,6 +1,8 @@
 import "server-only";
 import {interact} from "@/features/tabletop-interaction/commands";
 import {changeBoard} from "@/features/tabletop-map/binding";
+import { runBattle } from "@/features/tabletop-battle/commands";
+import { requireExploration } from "@/features/tabletop-battle/records";
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -17,6 +19,7 @@ import { bookmark } from "./chronicle";
 
 async function perform(tx:Tx,c:Context,a:Operation,art?:string):Promise<Result>{
   switch(a.kind){
+    case "battle":return runBattle(tx,c,a);
     case "interact":return interact(tx,c,a.operation);
     case "atlas":return changeBoard(tx,c,a.operation);
     case "pause":case "physical":case "review":case "result":case "transfer":
@@ -47,7 +50,7 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
   ensure(parsed.success,"Check the selected records, required fields and amounts.");
   const {action,request,...scope}=parsed.data;
   const recipient=action.kind==="invitation" && ["accept","decline"].includes(action.answer);
-  ensure(!scope.player || (action.kind==="interact"&&["act","drop"].includes(action.operation.op)) || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
+  ensure(!scope.player || action.kind==="battle" || (action.kind==="interact"&&["act","drop"].includes(action.operation.op)) || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
   ensure(!file || action.kind==="material" && action.type==="handout");
   const mode=recipient?"recipient":scope.player?"player":"owner";
   if(file)await db.transaction(tx=>authorize(tx,{user,...scope},mode));
@@ -63,6 +66,7 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
     if(context.session && context.status==="active" && ["admit","review","transfer"].includes(action.kind)){
       await guardPlay(tx,context.session,{session:context.session,revision:scope.playRevision??0});
     }
+    if(context.session&&context.status==="active"&&action.kind==="transfer")await requireExploration(tx,context.session);
     const result=await perform(tx,context,action,art);
     await tx.execute(sql`insert into tabletop_receipt(campaign_id,actor,request,fingerprint,result)
       values(${scope.campaign},${user},${request},${fingerprint},${JSON.stringify(result)}::jsonb)`);

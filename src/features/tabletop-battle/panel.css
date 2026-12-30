@@ -1,0 +1,19 @@
+.tt-map{position:relative}
+.tt-map .tb-panel{position:absolute;z-index:6;inset:3.6rem .55rem auto auto;width:min(21rem,calc(100% - 1.1rem));max-height:calc(100% - 4.3rem);overflow:auto;overscroll-behavior:contain;padding:.85rem;display:grid;gap:.68rem;background:var(--st-surface);color:var(--st-text)}
+.tb-panel :is(fieldset,details,.stt-form,.st-field,.st-control){min-width:0;max-width:100%}
+.tb-panel :is(summary,label){cursor:pointer;line-height:1.55}
+.tb-panel summary{padding-block:.32rem}
+.tb-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
+.tb-panel .tb-line{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.tb-panel .tb-line>.st-field{flex:1 0 5rem}
+.tb-panel .tb-line>.st-control{width:auto}
+.tb-panel .tb-line>strong{margin-right:auto}
+.tb-panel .stt-form,.tb-panel .stt-form fieldset,.tb-panel .tb-inspect{display:grid;gap:.55rem}
+.tb-panel .stt-form{margin:0}
+.tb-panel .tb-roster,.tb-panel .tb-list{display:grid;max-height:15rem;overflow:auto;padding:.25rem;gap:.25rem}
+.tb-panel .tb-list button{display:flex;gap:.35rem;justify-content:space-between}
+.tb-panel button[aria-pressed=true]{outline:2px solid var(--st-primary)}
+.tb-panel .tb-person{border-bottom:1px solid var(--st-border);padding:.3rem 0}
+.tb-panel .tb-person label{display:block}
+.tb-panel .tb-person input[type=checkbox]{width:1rem;height:1rem;vertical-align:middle}
+@media(max-width:650px){.tt-map .tb-panel{top:3rem;max-height:calc(100% - 3.5rem)}}
