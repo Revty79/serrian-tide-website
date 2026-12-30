@@ -8,16 +8,17 @@ import {current} from "./records";
 import {windows,prepareResponses} from "./response";
 import {inventory,checkHandling} from "./inventory";
 import {withBattleRules} from "./authority";
+import {groups} from "./magic";
 import {candidate,matching,list,inspectSource} from "./source";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
-  token:z.uuid(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
+  token:z.uuid(),spellKey:selection.shape.key.optional(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
 }).strict();
 export async function reviewAction(input:unknown){
   const {user}=await requireSession();
   try{
-    const {token,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
+    const {token,spellKey,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
     return await db.transaction(async tx=>{
       const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner",true);
       const b=(await current(tx,c,true))?.data;
@@ -44,18 +45,24 @@ export async function reviewAction(input:unknown){
           options:options.map(({key,name,details,max,instanceId})=>({key,name,max,instanceId,
             unavailable:details.kind!=="handle"&&details.cost===null,stow:details.kind==="handle"&&details.operation==="stow",fill:details.kind==="fill"}))};
       }
+      if(spellKey){
+        const {options,who}=await list(tx,c,b,id);
+        const source=options.find(s=>s.key===spellKey&&(s.kind==="spell"||s.ref.startsWith("item-power:"))&&!s.unavailable);
+        ensure(source);
+        return {kind:"spell" as const,groups:await withBattleRules(tx,c,b,()=>groups(tx,id,who.userId,source.ref))};
+      }
       if(choice){
-        if(a.player){
+        if(a.player&&!choice.spell){
           const {measure}=await candidate(tx,c,b,id,choice);
           const record=measure&&matching(b,measure);
           if(measure&&!record?.accepted)return {kind:"measure" as const,measure,waiting:!!record&&record.accepted===undefined,rejection:record?.reason};
         }
-        const {review}=await inspectSource(tx,c,b,id,choice);
+        const {review}=await withBattleRules(tx,c,b,()=>inspectSource(tx,c,b,id,choice));
         return {kind:"review" as const,review};
       }
       const {options}=await list(tx,c,b,id);
-      return {kind:"options" as const,options:options.map(({key,kind,name,instanceId,rangeMode,modes,distanceUnit,handedness,unavailable,preparation})=>
-        ({key,kind,name,instanceId,rangeMode,handedness,unavailable,modes,distanceUnit,preparation:preparation?{stock:preparation.stock,max:preparation.single}:undefined}))};
+      return {kind:"options" as const,options:options.map(({key,kind,ref,name,instanceId,rangeMode,modes,distanceUnit,handedness,unavailable,preparation})=>
+        ({key,kind,grouped:kind==="spell"||ref.startsWith("item-power:"),name,instanceId,rangeMode,handedness,unavailable,modes,distanceUnit,preparation:preparation?{stock:preparation.stock,max:preparation.single}:undefined}))};
     });
   }catch(error){
     return {kind:"error" as const,message:error instanceof Refusal?error.message:"Unable to prepare this action. Review the active equipment, timing and check with the G.O.D."};

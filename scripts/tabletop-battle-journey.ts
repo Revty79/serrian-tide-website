@@ -33,6 +33,12 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
+  const circle=h.stage.startsWith("CIRCLE");
+  const magic=circle||h.stage.startsWith("SPELL");
+  if(magic){
+    const {addScreenSpell}=await import("./fixtures/combat-screens-browser-fixture");
+    await db.transaction(tx=>addScreenSpell(tx,f,circle));
+  }
   const loading=h.stage.startsWith("LOAD");
   const fire=loading||h.stage.startsWith("FIRE")?await db.transaction(async tx=>{
     const {addScreenFirearm}=await import("./fixtures/combat-screens-browser-fixture");
@@ -105,6 +111,60 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(magic){
+      const {readActiveManaInTransaction}=await import("../src/features/active-state/active-mana-service");
+      const mana=()=>db.transaction(async tx=>(await readActiveManaInTransaction(tx,f.heroId)).pools[0].currentMana);
+      const pa=panel(a),pg=panel(god),amount=await mana(),cost=circle?7:3;
+      const preview=async()=>{
+        await click(pa,"Weapons, items & powers");
+        await pa.getByRole("combobox",{name:"Action source"}).selectOption({label:"Screen Arc Bolt"});
+        if(circle)await pa.getByText(/confirms who is in this area/).waitFor();
+        else await pa.getByRole("radio",{name:"Second Voyager"}).check();
+        await click(pa,"Review action");
+        await pa.getByText("Spellcraft mana · "+cost,{exact:true}).waitFor();
+      };
+      await preview();
+      await shot(a,"02-spell");
+      await click(pa,"Cancel");assert.deepEqual(await state(),saved);
+      await preview();
+      await click(pa,"Commit action");
+      await pa.getByText(/Locked\. Waiting/).waitFor();
+      assert.equal(await mana(),amount);
+      assert.doesNotMatch(JSON.stringify((await (await god.request.get(api)).json()).battle),/Screen Arc Bolt|bolt-target/);
+      await choose(b,"Hold");
+      await until(s=>!!s.work[0]?.declaration);
+      assert.equal(await mana(),amount-cost);
+      const ready=await (await god.request.get(api)).json();
+      for(const r of ready.battle.responses){
+        if(r.review){
+          const req=pg.locator("form").filter({hasText:"Record eligibility"}).first();
+          await req.locator("select").selectOption("no");
+          await req.getByLabel("Reason for the record").fill("Out of reach across the river");
+          await click(req,"Record eligibility");
+        }else{
+          await click(panel(b),"Review responses");
+          await click(panel(b),"No defense · 0 Initiative");
+          await click(panel(b),"Confirm No defense");
+        }
+      }
+      await click(pg,"Advance Initiative");
+      await pg.getByRole("button",{name:"Resolve actions"}).waitFor();
+      if(circle){
+        const area=pg.locator("fieldset").filter({hasText:"I confirm the selection"});
+        await area.getByRole("checkbox",{name:"Second Voyager"}).check();
+        await area.getByRole("checkbox",{name:/I confirm/}).check();
+        await shot(god,"03-area");
+      }
+      await click(pg,"Resolve actions");
+      const final=await until(s=>!!s.work[0].plan);
+      assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,1);
+      assert.equal((await pool.query("select id from campaign_session_encounter_effect where plan_id=$1 and target_participant_id<>$2",[final.work[0].plan,peer])).rowCount,0);
+      await enter(a,play(f.heroId));
+      assert.equal(await mana(),amount-cost);
+      assert.deepEqual(await state(),final);
+      complete("Private "+(circle?"area":"targeted")+" spell preview and cancel, sealed choice, one Mana charge, one Roll, exact recipients and reload");
+      return;
+    }
     if(fire){
       const pa=panel(a),pg=panel(god);
       const load=async()=>Number((await pool.query("select loaded_rounds from campaign_character_firearm_state where item_instance_id=$1",[fire.instance.id])).rows[0].loaded_rounds);

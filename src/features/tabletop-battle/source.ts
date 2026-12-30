@@ -12,6 +12,7 @@ import {runtime} from "./clock";
 import {site} from "./admission";
 import {checkHandling} from "./inventory";
 import {handling,prepare} from "./equipment";
+import {groups,selectSpell} from "./magic";
 import {sources} from "./catalog";
 import {actor,initiative,ordinary,type Actor,type Review,type Measure,type Battle,type Locked} from "./state";
 import type {Selection} from "./model";
@@ -49,6 +50,19 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   ensure(!attack||target.id!==a.id,"Choose another target.");
   const choice:CombatChoice={participantId:id,targetIds:[target.id],source,weaponHands:selection.hands};
   const s=b.field&&await site(tx,c,b.field);
+  const targeted=source.kind==="spell"||source.kind==="item"&&source.ref.startsWith("item-power:");
+  ensure(targeted||!selection.spell);
+  if(targeted){
+    const spec=await groups(tx,id,who.userId,source.ref);
+    const spell=selectSpell(id,spec,selection.spell??[]);
+    ensure((spell.targetIds[0]??id)===target.id);
+    const visible=s&&a.at&&s.area.visible(a.at);
+    for(const other of spell.targetIds){
+      const p=b.actors.find(v=>v.id===other&&!v.waiting&&!v.absent);
+      ensure(p&&(!a.player||!p.hidden&&(!s||p.at&&visible?.has(index(p.at,s.area.width)))),"Choose visible spell targets.");
+    }
+    Object.assign(choice,spell);
+  }
   let distance:number|undefined;
   if(s){
     ensure(a.at&&target.at&&(!a.player||s.area.visible(a.at).has(index(target.at,s.area.width))),"Choose a visible target.");
@@ -119,14 +133,17 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
   ensure(frozen&&snap.governing?.status!=="needs-god-ruling","Ask the G.O.D. to resolve the governing check first.");
   const modifiers=[...snap.explicitModifiers];
   const targetNumber=snap.governing?.rollOverTarget;
+  const areas=Array.isArray(frozen.authoredData.targetGroups)?frozen.authoredData.targetGroups.flatMap(g=>
+    g?.kind==="aoe"&&typeof g.id==="string"?[{id:g.id,label:String(g.label??"Area"),range:[g.rangeLabel,g.shapeLabel].filter(Boolean).join(" · ")||null,area:true,self:false,capacity:null}]:[]):[];
   const data={
+    ...(areas.length?{areas}:{}),...(choice.spellSelections?{targets:choice.targetIds}:{}),
     approval:approval?.id,range,key:source.key,name:source.name,target:target.id,melee:choice.range?.attackMode==="melee",distance,cost:snap.initiativeCost,modifiers,
-    resources:frozen.resourceCosts.map(r=>({name:r.resourceKey??r.kind,amount:r.amount})),
+    resources:frozen.resourceCosts.map(r=>({name:r.kind==="mana"?(r.resourceKey?r.resourceKey+" mana":"Mana"):r.resourceKey??r.kind,amount:r.amount})),
     effects:attack?["Check for a hit, location, armor and damage"]:frozen.effects.map(e=>e.effect?.kind??"G.O.D. review"),
     targetNumber:targetNumber==null?null:calculateFinalPercentileTarget(targetNumber,modifiers.map(m=>({
       label:m.label,magnitude:Math.abs(m.value),kind:m.value>=0?"bonus":"penalty"}))),
   };
-  const review:Review={...data,review:createHash("sha256").update(JSON.stringify([b.token,a.id,data,frozen.identity,frozen.liveRevision])).digest("hex")};
+  const review:Review={...data,review:createHash("sha256").update(JSON.stringify([b.token,a.id,data,frozen.identity,frozen.liveRevision,choice.spellSelections,choice.itemTargetIds])).digest("hex")};
   return {context,who,draft,review};
 }
 

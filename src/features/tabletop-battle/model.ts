@@ -14,6 +14,7 @@ export const entrant=z.strictObject({
 }).refine(e=>!!e.character!==!!e.creature);
 export type Entrant=z.infer<typeof entrant>;
 export const selection=z.strictObject({key:z.string().regex(/^[a-f0-9]{64}$/),target:id,mode:z.enum(["melee","ranged"]).optional(),
+  spell:z.array(z.array(id).max(100)).max(100).optional(),
   gear:z.strictObject({quantity:positive,destination:positive.optional(),ruling:z.strictObject({cost:z.number().nonnegative(),reason}).optional()}).optional(),
   distance:z.number().nonnegative().optional(),rounds:positive.optional(),firingMode:positive.optional(),duration:positive.optional(),aim:z.int().nonnegative().optional(),
   hands:z.union([z.literal(1),z.literal(2)]).optional()});
@@ -44,7 +45,7 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("stop"),...change}),
   z.strictObject({op:z.literal("award"),...change}),
   z.strictObject({op:z.literal("reset"),reason}),
-  z.strictObject({op:z.literal("resolve")}),
+  z.strictObject({op:z.literal("resolve"),areas:z.array(z.strictObject({work:positive,groups:z.array(z.array(id).max(100)).max(100)})).max(100).optional()}),
   z.strictObject({op:z.literal("ruleDefense"),work:positive,reaction:positive,success:z.boolean(),reason}),
   z.strictObject({op:z.literal("ruleHit"),work:positive,effect:positive,location:z.int().min(0).max(9),damage:z.number().nonnegative().optional(),
     injury:label.optional(),defeated:z.boolean(),xp:z.number().nonnegative().optional(),reason}).refine(s=>s.defeated||s.xp===undefined),

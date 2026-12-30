@@ -10,6 +10,7 @@ import {commitFirearmAttackTriggerInTransaction,fireFirearmAttackInTransaction,f
 import {reconcileFirearmPreparationAfterResponderInTransaction} from "@/features/tabletop-operations/firearm-readiness-service";
 import {controller} from "./source";
 import {runtime} from "./clock";
+import {areas} from "./magic";
 import {actor,unresolved,type Battle,type Entry,type Work} from "./state";
 import type {Order} from "./model";
 
@@ -26,7 +27,7 @@ export async function decisions(tx:Tx,b:Battle){
   const results=[];
   for(const w of unresolved(b)){
     const plan=w.plan;
-    results.push({work:w.id,label:actor(b,w.actor).name+" · "+w.label,defense:w.defense,plan,effects:plan?await effects(tx,b,plan):[]});
+    results.push({work:w.id,label:actor(b,w.actor).name+" · "+w.label,defense:w.defense,areas:w.review?.areas,plan,effects:plan?await effects(tx,b,plan):[]});
   }
   return results;
 }
@@ -78,6 +79,8 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
       logs.push(await report(tx,b,w,await confirmActionEffectRulingInTransaction(tx,ctx,god,w.plan,order.reason),order.reason));
     }
   }else{
+    const selected=new Map(order.areas?.map(s=>[s.work,s.groups]));
+    ensure(selected.size===(order.areas?.length??0)&&[...selected.keys()].every(id=>due.some(w=>w.id===id&&!w.plan&&w.review?.areas?.length)));
     ensure(due.some(w=>!w.plan&&!w.defense?.length),"Resolve the outstanding rulings first.");
     for(const w of due){
       if(w.plan||w.defense?.length||w.aim)continue;
@@ -114,7 +117,8 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
           else if(result.reused&&result.status==="fired-awaiting-timing")
             w.plan=await finalizeFirearmAttackConsequencesInTransaction(tx,ctx,c.user,w.shot);
           logs.push({summary:w.label+" · "+result.roundsConsumed+" fired",actors:[w.actor],evidence:result});
-        }else w.plan=await generateActionEffectPlanInTransaction(tx,ctx,god,w.declaration!);
+        }else w.plan=await generateActionEffectPlanInTransaction(tx,ctx,god,w.declaration!,undefined,
+          areas(b,w.review?.areas??[],selected.get(w.id)??[]));
       }
       for(const w of pending){
         if(!w.plan)continue;
