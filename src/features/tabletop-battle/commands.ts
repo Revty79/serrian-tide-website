@@ -2,7 +2,7 @@ import "server-only";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
 import {ensure,notify,one,roster,type Tx,type Context} from "@/features/tabletop-session/authority";
-import {recordTransition} from "@/features/tabletop-session/chronicle";
+import {grant,conclude} from "./rewards";
 import {guardPlay} from "@/features/tabletop-multiplayer/state";
 import {mapsReady,mapUpdate} from "@/features/tabletop-map/records";
 import {prepareTabletopLifecycleMutationInTransaction} from "@/features/lifecycle/tabletop-lifecycle-service";
@@ -37,14 +37,6 @@ async function close(tx:Tx,c:Context,b:Battle){
     {userId:c.user,roles:["god"]});
   b.engine=clock.closeInitiativeRuntime(b.engine);
   b.reconciled=true;
-}
-
-async function conclude(tx:Tx,c:Context,b:Battle){
-  ensure(c.session);
-  await one(tx,sql`update campaign_session_encounter set status='completed',completed_at=now(),updated_at=now()
-    where id=${b.encounter} and campaign_id=${c.campaign} and session_id=${c.session}
-    and scene_id=${b.scene} and status='active' and encounter_type='combat' returning id`);
-  await recordTransition(tx,c.campaign,c.session,c.user,"Encounter",b.encounter,b.title,"complete");
 }
 
 async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"}>):Promise<Entry[]>{
@@ -82,7 +74,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"
     return [{summary:"G.O.D. reopened the simultaneous choices. Nothing was spent.",actors:[],evidence:o}];
   }
   ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
-  ensure(!b.ended||["recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
+  ensure(!b.ended||["grant","recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
   switch(o.op){
     case "correct":return correct(tx,c,b,o);
     case "condition":return ruleCondition(tx,c,b,o);
@@ -130,6 +122,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"
       return [entry];
     }
     case "freeze":case "recover":case "balance":case "reveal":return [adjust(b,o)];
+    case "grant":return grant(tx,c,b,o);
     case "finish":
       finish(b);
       return [{summary:"Combat ended. Review the shared period.",actors:[],evidence:o}];

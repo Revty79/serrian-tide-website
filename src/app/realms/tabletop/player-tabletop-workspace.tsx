@@ -268,7 +268,7 @@ export function PlayerTabletopWorkspace({
       <button className="st-button" onClick={()=>select("status")}><b>{characterName}</b>
         <span className="ct-hp">HP {view.health.total.remainingHp ?? "—"} / {view.health.total.maximumHp ?? "—"}</span>
         <span className="ct-mp">Mana {view.mana.pools.length ? view.mana.pools.reduce((sum,pool)=>sum+pool.currentMana,0) : "—"}</span>
-        {activeConditions.length} conditions
+        {activeConditions.length} {activeConditions.length===1?"condition":"conditions"}
       </button>
       <button className="st-button is-secondary" onClick={()=>select("alerts")}>{waiting} checks · {openUses.length} requests</button>
     </section>}

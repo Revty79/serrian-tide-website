@@ -20,6 +20,7 @@ async function enter(p:Page,url:string){
 export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
+  const reward=h.stage.startsWith("AWARD");
   const automation=h.stage.startsWith("AUTO");
   const swing=h.stage.startsWith("SWING");
   const mapped=swing||h.stage.startsWith("TACTIC");
@@ -91,7 +92,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await click(god,"Start a fight");
     await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).check();
     await panel(god).getByRole("checkbox",{name:"Second Voyager",exact:true}).check();
-    if(automation)await panel(god).locator('input[value="creature'+f.templateId+'"]').check();
+    if(automation||reward)await panel(god).locator('input[value="creature'+f.templateId+'"]').check();
     if(swing){
       const key="creature"+f.templateId;
       await panel(god).locator('input[value="'+key+'"]').check();
@@ -100,7 +101,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     }
     await shot(god,"01-start");
     await click(panel(god),"Start combat");
-    const saved=await until(s=>s.actors.length===(swing||automation?3:2));
+    const saved=await until(s=>s.actors.length===(swing||automation||reward?3:2));
     const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
@@ -130,6 +131,57 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(reward){
+      const pg=panel(god);
+      const npc=saved.actors.find(a=>a.id<0)!;
+      await pg.locator(".tb-list button").filter({hasText:npc.name}).click();
+      const detail=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
+      await detail.locator("summary").first().click();
+      await detail.getByRole("combobox",{name:"Change",exact:true}).selectOption("condition");
+      await detail.locator("select[name=condition]").selectOption("incapacitated");
+      await detail.locator("select[name=treatment]").selectOption("preserve");
+      await detail.getByLabel("Reason for the record").fill("Taken alive at the gate.");
+      await click(detail,"Record change");
+      await pg.getByText(npc.name+" · incapacitated",{exact:true}).first().waitFor();
+      const close=async(title:string,submit:string)=>{
+        const wrap=pg.locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
+        await wrap.locator("summary").first().click();
+        await wrap.locator("[name=reason]").fill("All clear in the market.");
+        await click(wrap,submit);
+      };
+      await close("End encounter","End combat");
+      await click(pg,"Review rewards and loot");
+      await pg.getByLabel("Reward source").selectOption("creature:"+npc.id);
+      await pg.getByRole("spinbutton",{name:"Creature XP"}).fill("5");
+      await pg.getByRole("combobox",{name:"Credited Character",exact:true}).selectOption(String(f.heroId));
+      for(const name of ["Rowan","Second Voyager"])await pg.getByRole("checkbox",{name,exact:true}).check();
+      await pg.getByText("Rowan · 3 XP · 0 Fame",{exact:true}).first().waitFor();
+      await pg.getByLabel("Reason for award").fill("Took the guard alive and protected the market.");
+      await shot(god,"02-split");
+      await click(pg,"Confirm award");
+      await pg.getByRole("button",{name:"Review rewards and loot"}).waitFor();
+      await enter(god,run);
+      await click(pg,"Review rewards and loot");
+      await pg.getByText("Rowan received 3 XP.",{exact:true}).waitFor();
+      await pg.getByText("Second Voyager received 2 XP.",{exact:true}).waitFor();
+      const paid=pg.locator('option[value="creature:'+npc.id+'"]');
+      assert.ok(await paid.evaluate(option=>option instanceof HTMLOptionElement&&option.disabled&&option.matches(":disabled")));
+      assert.match(await paid.innerText(),/Awarded/);
+      await shot(god,"03-receipt");
+      await enter(a,play(f.heroId));
+      const response=await (await a.request.get(api+"&player="+f.heroId)).json();
+      assert.ok(response.battle.events.some((e:{summary:string})=>e.summary==="Rowan · 3 XP · 0 Fame"));
+      assert.ok(!JSON.stringify(response).includes("Took the guard alive"));
+      assert.equal(await panel(a).getByRole("button",{name:"Review rewards and loot"}).count(),0);
+      await close("Reconcile and return to exploration","Resume exploration");
+      await until(s=>s.reconciled);
+      const {readEncounterCloseoutInTransaction,lockEncounterCloseoutContextInTransaction}=await import("../src/features/tabletop-operations/encounter-closeout-service");
+      const result=await db.transaction(async tx=>readEncounterCloseoutInTransaction(tx,await lockEncounterCloseoutContextInTransaction(tx,saved.encounter,f.godId)));
+      assert.equal(result.encounter.status,"completed");
+      assert.equal(result.rewards.length,2);
+      complete("Explicit split, exact credit, immutable XP and private recipient receipt through reload and closeout");
+      return;
+    }
     if(adjustments){
       const pg=panel(god);
       const detail=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();

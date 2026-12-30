@@ -4,6 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
+import {Rewards} from "./reward-panel";
 import {Automation} from "./automation-panel";
 import {Gear,CostDecisions} from "./gear";
 import {Corrections} from "./correct-panel";
@@ -145,7 +146,7 @@ function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
     {b.setup&&p.detail?.pending?.moving&&<details><summary>Interrupt movement</summary>
       <Task scope={ctx.scope} submit="Stop movement" after={ctx.refresh} action={f=>command(ctx.token,{op:"stop",actor:p.id,reason:value(f,"reason")})}>
         <p>Charge the current step. Keep the last reached square.</p><Explanation/></Task></details>}
-    {b.setup&&!b.paused&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p}/>}
+    {b.setup&&!b.paused&&(!b.ended||p.state==="Paralyzed"||p.held)&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p}/>}
   </div>;
 }
 
@@ -240,9 +241,12 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
             <details><summary>Quick Add participant</summary><Roster data={data} setup={b.setup} b={b} ctx={ctx}/></details></>}
           {b.ended&&b.next==="Choose"&&<p>Resolve outstanding actions before returning to exploration.</p>}
           {b.ended&&b.next==="Advance"&&<Action ctx={ctx} label="Advance continued actions" order={{op:"step"}}/>}
+          {b.ended&&b.next==="Reconcile"&&<Rewards scope={scope} token={b.token} key={b.token} refresh={refresh}/>}
           <details key={b.ended?"reconcile":"finish"}><summary>{b.ended?"Reconcile and return to exploration":"End encounter"}</summary>
             <Task scope={scope} disabled={b.ended&&b.next!=="Reconcile"} after={()=>{if(b.ended)open(false);refresh();}} submit={b.ended?"Resume exploration":"End combat"}
-              action={f=>command(b.token,{op:b.ended?"reconcile":"finish",reason:value(f,"reason")})}><Explanation/></Task></details>
+              action={f=>command(b.token,{op:b.ended?"reconcile":"finish",reason:value(f,"reason")})}>
+              <p>{b.ended?"Finish any awards first. Resume everyone together, keeping positions, items and injuries.":"Stop new actions. Review unfinished actions, rewards and loot before returning to exploration."}</p>
+              <Explanation/></Task></details>
         </>}
         <details><summary>Play by play</summary>{b.events.slice().reverse().map((e,i)=>
           <details key={b.events.length-i}><summary>{e.round} · {e.point} · {e.summary}</summary>

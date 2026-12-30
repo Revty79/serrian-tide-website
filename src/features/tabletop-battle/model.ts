@@ -30,6 +30,16 @@ const correction=z.discriminatedUnion("kind",[
   z.strictObject({kind:z.literal("condition"),name:label,description:reason}),
   z.strictObject({kind:z.literal("remove"),id:positive})
 ]);
+const recipients=z.array(positive).min(1).max(100);
+const whole=z.int().nonnegative().max(2147483647);
+const reward=z.discriminatedUnion("kind",[
+  z.strictObject({kind:z.literal("encounter"),amountPerCharacter:positive,recipientCharacterIds:recipients}),
+  z.strictObject({kind:z.literal("npc"),defeatedParticipantId:positive,recipientCharacterIds:recipients,
+    amountPerCharacter:whole,famePerCharacter:amount}),
+  z.strictObject({kind:z.literal("creature"),defeatedParticipantId:id,recipientCharacterIds:recipients,
+    mode:z.enum(["killer-only","full-to-each","shared-split"]),credit:positive.optional(),value:whole.optional()}),
+  z.strictObject({kind:z.literal("creature-kill-fame"),defeatedParticipantId:id,killerCharacterId:positive})
+]);
 export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("start"),title:label,prepared:positive.optional(),people:z.array(entrant).min(1).max(100),
     map:z.uuid().optional(),pin:positive.optional(),feet:fact.optional(),scaleReason:reason.optional()}),
@@ -79,6 +89,7 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("round")}),
   z.strictObject({op:z.literal("pause"),paused:z.boolean()}),
   z.strictObject({op:z.literal("reveal"),actor:id,visible:z.boolean()}),
+  z.strictObject({op:z.literal("grant"),reward,reason}),
   z.strictObject({op:z.literal("finish"),reason}),
   z.strictObject({op:z.literal("reconcile"),reason}),
 ]);

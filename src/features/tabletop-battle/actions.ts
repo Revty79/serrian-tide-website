@@ -4,6 +4,7 @@ import {db} from "@/db";
 import {requireSession} from "@/lib/server-access";
 import {envelope} from "@/features/tabletop-session/commands";
 import {authorize,ensure,Refusal} from "@/features/tabletop-session/authority";
+import {endReview} from "./rewards";
 import {inspectRecords} from "./corrections";
 import {current} from "./records";
 import {windows,prepareResponses} from "./response";
@@ -102,5 +103,20 @@ export async function reviewNext(input:unknown){
     });
   }catch(error){
     return {kind:"wait" as const,reason:error instanceof Refusal?error.message:"Review the current action, conditions and source manually."};
+  }
+}
+
+export async function reviewEnd(input:unknown){
+  const {user}=await requireSession();
+  try{
+    const {token,...scope}=envelope.pick({campaign:true,session:true,scene:true}).extend({token:z.uuid()}).strict().parse(input);
+    return await db.transaction(async tx=>{
+      const c=await authorize(tx,{user:user.id,...scope},"owner",true);
+      const b=(await current(tx,c,true))?.data;
+      ensure(b&&b.token===token&&!b.reconciled&&c.scene===b.scene&&b.ended&&c.sceneStatus==="active"&&c.status==="active");
+      return {kind:"review" as const,...await endReview(tx,c,b)};
+    });
+  }catch(error){
+    return {kind:"error" as const,message:error instanceof Refusal?error.message:"Check the encounter before reviewing rewards."};
   }
 }

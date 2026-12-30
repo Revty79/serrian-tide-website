@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 8C correction controls verified in development. Begin 8D with all unresolved cases retained.
-- **One next action** Qualify end and reward review, protected history, outstanding actions and durable return to play. Then finish remaining 8A–C branches and the authenticated gate.
+- **Current gate** 8D explicit awards and closeout in development. No release yet.
+- **One next action** Finish durable audience-filtered history, approved combat views and interruptions. Then complete the remaining §8 cases before 9.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -263,3 +263,5 @@ See [conditions](battle.md#8b--conditions-and-independent-applications). The nex
 8C · See [delegation and bounded progress](battle.md#8c--delegation-and-bounded-progress). No shared service, migration or release change. The visual update remains queued on main.
 
 8C · [Saved Character corrections](battle.md#8c--corrections-for-saved-characters). adjust-ui-c passed. Next 8D. Visual preview after the current assignment on main.
+
+8D · [End and rewards](battle.md#8d--end-and-rewards). award-ui-d passed. Keep the visual preview queued on main.
