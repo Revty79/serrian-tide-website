@@ -1,6 +1,6 @@
 # Dependencies and owner decisions
 
-**Current direction** · [Pass 7](pass-07.md) · [Living World checklist](living-world.md) · [Rulings](../../rules/tabletop-continuation.md) · [Status](STATUS.md). The 5/6 continuation and both supplements qualified. 7A environmental interactions, 7B NPCs, 7C merchants and 7D integrated exploration passed local qualification. Check the exact signed-release report for eligibility and stop before Pass 8. Live combat stays closed.
+**Current direction** · [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
 
 [Pass 1](README.md) · [Rulings](rulings.md) · [Network](multiplayer.md)
 

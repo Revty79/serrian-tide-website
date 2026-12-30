@@ -4,10 +4,9 @@
 
 ## Current work
 
-- [Pass 7](pass-07.md) is authorized after delivered Pass 5, Pass 6 and supplements. Follow the [Living World checklist](living-world.md). Preserve the [rulings](../../rules/tabletop-continuation.md) and all combat fences. Passes 8 and 9 are queued behind full Pass 7 qualification and reporting. No deployment or shared service operation.
-- **Current gate** Pass 7 build correction after two reproducible TypeScript heap refusals. No new migration.
-- **One next action** Qualify corrected main with the unchanged release gates and report before the queued Pass 8 and 9 assignment.
-- Last qualified source before Pass 7 is 59408b2a927f1b127276d608401c80dc9bbc872e, ledger 196. The living-world register tracks current work. Read it with the latest entries below and compare actual Git and workflow results on resumption.
+- [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
+- **Current gate** 8A implementation review on the qualified 196-entry baseline.
+- **One next action** Check source and identity boundaries, then share pure rules with the simulator. See [the checklist](battle.md).
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -222,3 +221,7 @@ Eight optimized runs, 113 groups, 123 private screenshots, 3,374 unit cases and 
 ### Release correction · full production type coverage
 
 See [Pass 7 release attempts](living-world.md#pass-7--production-compiler-correction). The current owner queue covers rebuilt combat and environment only after Pass 7 qualifies and is reported. The retired mutation surfaces remain closed. No shared operation, deployment or Pass 10.
+
+### Pass 7 delivery and 8–9 entry
+
+All five exact-source runs and independent signature and updater verification passed for 694f31a7. [Evidence and operator limits](living-world.md#qualified-release--december-29-2026). The owner received the report. The new [assignment](pass-08-09.md) authorizes 8 then 9. Preserve earlier failures and all historical records. No deployment.

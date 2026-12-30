@@ -40,8 +40,8 @@
 - [x] Steps 19–22 restart isolated application, compare positions, inventory, stock, discovery, access and history, close Session and inspect Chronicle and receipts.
 - [x] Also run unprepared play, ignored route, explicit mapless talk and trade, 2, 5 and 12 participants, revocation, G.O.D. intervention pending purchase, movement invalidation, inventory contention, private artwork and objects. Review captures, small viewports, both published themes and scoped preview.
 - [x] Local lint, types, unit, database, optimized browser, Atlas and retirement regressions.
-- [ ] Exact hosted backup and recovery. If schema changes, verify populated 196 upgrade, interruption, rollback and repeat through guided updater with original authentication, inventory, artwork and Campaigns.
-- [ ] Publish synchronized final main, check exact validation, recovery, both Ubuntu jobs, publisher, independent OCI, updater selection and installed signed upgrade. Record commits, real timings, failed and incomplete checks, gallery and walkthrough, remaining decisions and readiness. Stop before 8.
+- [x] Exact hosted backup and recovery. If schema changes, verify populated 196 upgrade, interruption, rollback and repeat through guided updater with original authentication, inventory, artwork and Campaigns.
+- [x] Publish synchronized final main, check exact validation, recovery, both Ubuntu jobs, publisher, independent OCI, updater selection and installed signed upgrade. Record commits, real timings, failed and incomplete checks, gallery and walkthrough, remaining decisions and readiness. Stop before 8.
 - Depends on all three systems. Extend scripts/atlas-convergence-disposable.test.ts and the real journey scripts. Keep evidence in ignored artifacts/phase0-convergence/tabletop-p7. Untested at entry.
 
 ### 7A development checkpoint · first focused tests
@@ -149,3 +149,13 @@ Local exact-application test under 3,328 MiB covered 843 + 2,727 = 3,570 files, 
 ### 7D · corrected build replay
 
 The fresh optimized build verified all 3,570 files, with observed worker peak RSS 2,692,984 and 3,233,092 KiB. The first browser replay verified independent positions on the server, then a screenshot helper waited for Rowan's previous sprite after the smithy client had already entered the building with a letter marker. Retain buildfix-town. Wait for the correct title, coordinates and rendered canvas on all four clients before checking their captures. Focused types and lint passed. On the same optimized application, buildfix-town-b passed all 17 groups, including 22 steps, stable restart and comparison in 11,390 ms, closeout, mapless play and active revocation. The complete harness digest including the updated observer is 3a3708aade6db4b17d09e20099a412650083bd56f419d828d831d4fbdb0cd959. No application, Atlas, resource, updater or schema change. Repeat the full hosted gates for this build correction.
+
+## Qualified release · December 29, 2026
+
+Pass 7A–7D qualified on main at **694f31a75492fe9c042d954e3ae5304915d30d3c**. [Validation](https://github.com/Revty79/serrian-tide-website/actions/runs/52670185574), [recovery](https://github.com/Revty79/serrian-tide-website/actions/runs/52670185688), [Ubuntu, artwork and sprites](https://github.com/Revty79/serrian-tide-website/actions/runs/52670185834), [publisher](https://github.com/Revty79/serrian-tide-website/actions/runs/52670185556) and [installed command](https://github.com/Revty79/serrian-tide-website/actions/runs/52684699517) all passed on the first attempt for the corrected source. Independent registry and updater evidence in local `artifacts/atlas-v2/unified/qualified-release-694f31a7.json` verified the signature, digest and official source and selected this exact SHA first.
+
+Immutable image `ghcr.io/revty79/serrian-tide-website@sha256:f164cfd702616185a8472852baa3979860fc057c492e35b7b6b260d8fe68c826`.
+
+The real installed command in the owned runner verified the old signed 173 writer, upgrade to 196, separate approvals, paired restoration, refusal of active clients, failed startup, forward recovery, preserved account session, World, Campaign and Creature identities, exact artwork and unchanged repeat. The cold candidate operation measured 81.39 seconds on that runner. This cannot predict the owner's hardware, database or private storage timings. The comparison build stayed within its one CPU, 3,328 MiB heap and 4 GiB container limit with no OOM kills, although peak container usage reached the limit. Keep checking resource margin. DEV was still at 195 on the latest read-only check. Production state is unverified. No deployment was performed.
+
+This completes the technical entry gate for the owner's separately authorized Pass 8 and 9 queue. Owner playtesting and independent artistic and physical-device review remain open. The separate overall Campaign World setup simplification remains pending. No live combat is present in the qualified Pass 7 release.
