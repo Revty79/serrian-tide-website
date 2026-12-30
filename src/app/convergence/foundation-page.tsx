@@ -1,3 +1,4 @@
+import { Entrance } from "@/features/navigation/directory/entrance";
 import { Inbox } from "@/features/tabletop-session/welcome";
 import { invitations } from "@/features/tabletop-session/membership";
 import { db } from "@/db";
@@ -15,7 +16,13 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
   const action = mode === "player" ? "/convergence/play" : workspace ? `/convergence/god/${workspace}` : "/convergence/god";
   const inbox=data.roles.includes("player")?await db.transaction(tx=>invitations(tx,data.session.user.id)):[];
   return <main className={styles.page}>
-    <header className={styles.header}><p className={styles.eyebrow}>Convergence · {mode === "god" ? "G.O.D." : "Player"}</p><h1>{title}</h1></header>
+    <Entrance scene={mode === "god" ? "office-campaigns" : "realms"} title={title}
+      eyebrow={mode === "god" ? "Convergence · G.O.D." : "Convergence · Player"} steps={[
+        { target: "section-heading", title, content: !data.eligible ? "Check the access message below. Use Back to Convergence to choose another path." : mode === "god" ? "Choose a Campaign you own. Prepare keeps your drafts, and Run Active takes you to the live table." : "Choose your Campaign first, then your assigned Character." },
+        { target: "convergence-campaign", title: "Your Campaign", content: "Only active Campaigns available to this account appear here." },
+        { target: "choose-hero", title: "Choose a Character", content: "Open your Character sheet or continue to play with this Character." },
+        { target: "god-paths", title: "Session tools", content: "Use Prepare to plan a Session or Quick Start to improvise. Return to the Campaign Chronicle for earlier events." },
+      ]}/>
     {!data.eligible ? <CardPanel className={styles.section}><h2>{mode === "god" ? "G.O.D. access is not assigned" : "Player access is not assigned"}</h2><p>This account does not currently have the {mode === "god" ? "G.O.D." : "Player"} role. Choosing this entry does not grant it. Your existing account and Campaign permissions remain in effect.</p>{mode === "god" && data.roles.includes("admin") ? <p>Administrator tools remain available in Heavens. Administrator access alone does not make this account a Campaign-owning G.O.D.</p> : null}</CardPanel> : <>
       <CardPanel className={styles.section} aria-labelledby="convergence-campaign"><h2 id="convergence-campaign">Choose a Campaign</h2>
         <p>{mode === "god" ? "Only active Campaigns you own appear here." : "Only active Campaigns whose membership includes this account appear here."}</p>
@@ -24,14 +31,14 @@ export async function FoundationPage({ mode, workspace, query }: { mode: "player
         </ContextSelectForm> : <p>No eligible Campaigns are currently available.</p>}
         {data.selectedCampaign && <p>Selected Campaign · <strong>{data.selectedCampaign.name}</strong></p>}
       </CardPanel>
-      {mode === "player" && data.selectedCampaign ? <CardPanel className={styles.section}><h2>Choose your Character</h2>
+      {mode === "player" && data.selectedCampaign ? <CardPanel className={styles.section}><h2 id="choose-hero">Choose your Character</h2>
         {data.characters.length ? <ContextSelectForm className={styles.form} action={action} fallbackLabel="Choose Character">
           <input type="hidden" name="campaign" value={data.selectedCampaign.id} />
           <label className="st-field">Character<select className="st-control" key={`${data.selectedCampaign.id}:${data.selectedCharacter?.id ?? "none"}`} name="character" defaultValue={data.selectedCharacter?.id ?? ""}><option value="">Choose a Character</option>{data.characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
         </ContextSelectForm> : <p>No active Player Character is assigned to this account in the selected Campaign. Existing Character management remains in Realms.</p>}
         {data.selectedCharacter ? <p>Selected Character: <strong>{data.selectedCharacter.name}</strong>. <Link href={`/realms/characters/${data.selectedCharacter.id}`}>Open existing Character sheet</Link></p> : null}
       </CardPanel> : null}
-      {mode === "god" ? <div className={styles.choices}>
+      {mode === "god" ? <div id="god-paths" className={styles.choices}>
         <NavigationCard href={convergenceGodHref("prepare", data.selectedCampaign?.id ?? null)} title="Prepare" subtitle="Campaign Preparation" description="Prepare existing Campaign Sessions, Scenes, Encounters and participants." />
         {data.selectedCampaign && <>
           <NavigationCard href={convergenceGodHref("prepare",data.selectedCampaign.id)+"&quick=1"} title="Quick Start" subtitle="Improvise" description="Review a new mapless Session with a few friends or start alone."/>

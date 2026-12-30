@@ -4,6 +4,7 @@ import {MapLibrary,WorldMapPanel,type MapLaunch} from "@/features/tabletop-map/p
 import { LiveControls } from "@/features/tabletop-multiplayer/panel";
 
 import Link from "next/link";
+import { getCampaignSettingsHref } from "@/features/campaigns/campaign-workflow";
 import { Launch, Players } from "@/features/tabletop-session/welcome";
 import { Opening, Notebook, CopyEncounter, Staging } from "@/features/tabletop-session/planning";
 import { Conversation, Handouts, Hand } from "@/features/tabletop-session/story";
@@ -542,7 +543,20 @@ export function TabletopWorkspace({
     {scene && initialLocationData ? <SceneLocationWorkspace data={initialLocationData} visits={initialShopVisitData} canOperate={initialData.canOperate}/> : <p>Choose a Scene for shop placements.</p>}
   </div>;
   const encounters = encounterLibrary ?? <p>Plan a Scene first. Each Encounter belongs to a Scene.</p>;
-  const npcs = <div className="ct-glass ct-pad"><h3>Campaign NPCs &amp; Creatures</h3><Staging {...host}/>
+  const npcs = <div className="ct-glass ct-pad"><h3>Campaign NPCs &amp; Creatures</h3>
+    {session && session.status !== "completed" && initialData.canOperate && <section className="ct-arrival">
+      <h4>Add a Creature to this Session</h4>
+      <p>Choose which Creatures are available in Campaign settings. Save your selection there and return here.</p>
+      <Link className="st-button is-secondary" href={getCampaignSettingsHref(scope.campaign)+"&section=creatures"}
+        target="_blank" rel="noopener">Choose Campaign Creatures (opens a new tab)</Link>
+      <p>{scene
+        ? "In Encounters, open an editable Encounter or prepare a new one. Expand Add Creatures, choose a Creature and quantity, then select Add Creatures to Encounter."
+        : "First create or choose a Scene. Then open Encounters and prepare an Encounter for that Scene."}</p>
+      <button type="button" className="st-button is-primary" onClick={() => select(scene ? "encounters" : "scenes")}>
+        {scene ? "Open Encounters" : "Choose Scene"}
+      </button>
+    </section>}
+    <Staging {...host}/>
     {[...(initialPrepData?.roster ?? []),...(initialPrepData?.available ?? [])].filter(entry => entry.kind !== "pc").map(entry =>
       <details key={entry.characterId}><summary>{entry.name} · {entry.kindLabel}</summary>
         <p>{entry.creatureTemplateName}</p>

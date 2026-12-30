@@ -135,7 +135,7 @@ export function HeavensCampaignControl({
   return (
     <div className="mt-3">
       <ControlRow label="Campaign">
-        <select
+        <select id="campaign-choice" aria-label="Campaign"
           value={campaignId}
           onChange={(event) => changeCampaign(event.target.value)}
           className="h-11 w-full rounded-xl border border-white/15 bg-black/50 px-4 text-sm text-slate-300 outline-none backdrop-blur-sm"
@@ -176,7 +176,7 @@ export function HeavensCampaignControl({
       ) : null}
 
       <ControlRow label="Player">
-        <select
+        <select id="player-choice" aria-label="Player"
           value={playerId}
           disabled={!campaignId || loading}
           onChange={(event) => { setPlayerId(event.target.value); setCharacterId(""); }}
@@ -185,24 +185,25 @@ export function HeavensCampaignControl({
           <option value="">{!campaignId ? "Select a Campaign First" : loading ? "Reading Players…" : "No Player Selected"}</option>
           {members.players.map((player) => <option key={player.userId} value={player.userId}>{player.username}</option>)}
         </select>
-        <span className="text-xs text-slate-300 lg:text-right">{members.players.length} Campaign Players</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-slate-300 lg:text-right">{members.players.length} Campaign Players</span>
+          <CampaignPlayerPanel
+            key={campaignId || "no-campaign"}
+            campaignId={campaignId ? Number(campaignId) : null}
+            members={members}
+            loading={loading}
+            loadError={membersError}
+            onMembersChange={setMembers}
+            onPlayerAdded={(userId) => {
+              setPlayerId(userId);
+              setCharacterId("");
+            }}
+          />
+        </div>
       </ControlRow>
 
-      <CampaignPlayerPanel
-        key={campaignId || "no-campaign"}
-        campaignId={campaignId ? Number(campaignId) : null}
-        members={members}
-        loading={loading}
-        loadError={membersError}
-        onMembersChange={setMembers}
-        onPlayerAdded={(userId) => {
-          setPlayerId(userId);
-          setCharacterId("");
-        }}
-      />
-
       <ControlRow label="Character" last>
-        <select
+        <select id="character-choice" aria-label="Character"
           value={characterId}
           disabled={!playerId}
           onChange={(event) => { setCharacterId(event.target.value); setFeedback(""); }}

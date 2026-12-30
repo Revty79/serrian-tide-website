@@ -22,13 +22,13 @@ const help: Record<string, string> = {
   convergence: "Join an adventure as a Player or prepare and run a session as the G.O.D. Choose the Campaign you want to play.",
 };
 
-export function cardGuide(card: AccessDestinationCard): GuideStep {
+export function cardGuide(card: AccessDestinationCard & { tip?: string }): GuideStep {
   return {
     target: "card-" + card.key,
     title: card.title,
     content: <>
       <p><strong>{card.subtitle}</strong></p>
-      <p>{help[card.key] ?? card.description}</p>
+      <p>{card.tip ?? help[card.key] ?? card.description}</p>
     </>,
   };
 }

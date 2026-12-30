@@ -45,6 +45,7 @@ import {
 } from "@/features/chat/chat-interface";
 import { ChatLiveConnection } from "@/features/chat/chat-live-connection";
 
+import { TourButton } from "@/features/navigation/directory/entrance";
 import styles from "./chat.module.css";
 import { globalChatRoomLabel } from "@/features/chat/chat-routes";
 
@@ -722,8 +723,18 @@ export function ChatWorkspace({ initialBootstrap, home }: { initialBootstrap: Ch
             <span className={styles.eyebrow}>Communication Center</span>
           </div>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>Where paths converge</p>
-            <h1>{heading}</h1>
+
+            <div className={styles.roomTitle}>
+              <h1>{heading}</h1>
+              <TourButton steps={[
+                { target: "chat-global-rooms", title: "The Commons", content: "Choose a shared room here. Everyone who has access to that room can see its messages." },
+                { target: "chat-room-select", title: "Conversations", content: "Switch rooms here. Check the conversation name before sending." },
+                { target: "chat-direct-rooms", title: "Direct messages", content: "Select New Message to start a conversation. Your existing conversations appear here." },
+                { target: "active-room-title", title: "Your conversation", content: "Check this name to see which conversation is open." },
+                { target: "chat-message", title: "Write a message", content: "Write here and select Send to post to the open conversation." },
+                { target: "start-tour", title: "Conversation help", content: "You can replay this tour whenever you need it." },
+              ]} />
+            </div>
             <p>{campaignHome ? "Talk with your Campaign. An active gameplay Session is not required." : "Connect with the Serrian Tide community."}</p>
           </div>
           <div className={styles.accountBlock}>
@@ -774,7 +785,7 @@ export function ChatWorkspace({ initialBootstrap, home }: { initialBootstrap: Ch
                       <span>{roomMetadata.scopeLabel}</span>
                       {activeRoom.archived ? <span className={styles.archivedBadge}>Archived · Read only</span> : null}
                     </div>
-                    <h2 ref={conversationHeadingRef} tabIndex={-1}>{roomMetadata.title}</h2>
+                    <h2 id="active-room-title" ref={conversationHeadingRef} tabIndex={-1}>{roomMetadata.title}</h2>
                     <p>{roomMetadata.contextLabel}</p>
                   </div>
                   <div className={styles.conversationControls}>

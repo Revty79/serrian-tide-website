@@ -1,4 +1,5 @@
 "use client";
+import { TourButton } from "@/features/navigation/directory/entrance";
 import {PublishTable} from "@/features/tabletop-map/publish";
 import {MapInformationTools,type InformationState} from "./map-information-tools";
 import {informationCells,informationPresets,informationStroke,writeInformation} from "@/features/map-rendering/map-information";
@@ -769,6 +770,14 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   <CardPanel className={`${styles.introduction} ${styles.library}`}>
     <div className={styles.sectionHeading}>
       <div><h2>Atlas · {worldName}</h2><p className={styles.secondaryText}>{contextLabel}</p></div>
+      <TourButton id="atlas-tour" steps={[
+        { target: "atlas-find", title: "Open a map", content: "Search by name. Choose a saved map to open it, or check Archived to find one you put away." },
+        { target: "atlas-create", title: "Make a map", content: "Start with the kind of place you want to draw. You can use the suggested size or set your own dimensions." },
+        { target: "atlas-map-tools-" + saved?.id, title: "Work on the map", content: "Choose a drawing tool here. Use Artwork and layers to pick what to draw. Pan to move around without painting." },
+        { target: "atlas-view", title: "Change the view", content: "Zoom changes how much you see. The size of the saved map stays the same." },
+        { target: "atlas-save", title: "Save changes", content: "Check map visibility, then choose Save map. Wait for the saved revision before leaving." },
+        { target: "atlas-tour", title: "More help", content: "Use the question marks beside each set of controls for more detail. Replay this tour with a map open to see its tools." },
+      ]} />
       <PixelMapHelp topic="finding and making maps">
         <p>Open a saved map by name, or choose Create a map to start. Give it a name, choose the kind of place you’re drawing, and use the suggested settings to get started.</p>
         <p>After it opens, pick artwork in <strong>Artwork and layers</strong>, draw on the map, and choose <strong>Save map</strong>. Open it here again any time.</p>
@@ -776,7 +785,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     </div>
     <div className={styles.libraryActions}>
       {!workspaceExpanded && openMapSelector}
-      <label>Find map<input aria-label="Find map" className="st-control" type="search" placeholder="Search saved maps" value={mapSearch} onChange={event => { setMapSearch(event.target.value); setOffset(0); }}/></label>
+      <label>Find map<input id="atlas-find" aria-label="Find map" className="st-control" type="search" placeholder="Search saved maps" value={mapSearch} onChange={event => { setMapSearch(event.target.value); setOffset(0); }}/></label>
       <label className={styles.checkbox}><input type="checkbox" checked={archived} onChange={event => { setArchived(event.target.checked); setOffset(0); }}/> Archived maps</label>
       {offset > 0 && <button className="st-button" onClick={() => setOffset(value => Math.max(0, value - 50))}>Previous maps</button>}
       {index?.hasMore && <button className="st-button" onClick={() => setOffset(value => value + 50)}>Next maps</button>}
@@ -784,7 +793,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     {!canEdit && <p className={styles.secondaryText}>You can view saved maps.</p>}
     {index && !index.ready && <p className={styles.availability} role="status">Ask the server owner to update Atlas before opening or creating maps here.</p>}
     {index?.ready && mayCreate && !index.records.length && !mapSearch && <p className={styles.secondaryText}>Create your first map or import an editable map file.</p>}
-    {mayCreate && index?.ready && <div className={styles.mapActions}>
+    {mayCreate && index?.ready && <div className={styles.mapActions} id="atlas-create">
       <MapCreation actorId={actorId} index={index} disabled={!canEdit || busy || retainedRequest} setError={setError}
         availableMapFamilies={availableMapFamilies} blockedMapFamilies={blockedMapFamilies}
         create={(name,next,description="")=>{
@@ -796,7 +805,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
   </CardPanel>
  {!saved&&recovery.worldPanel}
  {!saved&&pendingCommand?.action==="create"&&<CardPanel><h3>Retained map creation: {pendingCommand.name}</h3>{workspaceExpanded&&<button className={button} onClick={()=>{void exitWorkspace();}}>Exit Full Screen</button>}<p>The exact original request remains on this device. Retry checks its existing database outcome without creating another revision.</p><button className="st-button" disabled={!canEdit||busy} onClick={()=>{void send(originalRequest.current!,true);}}>Retry original creation</button><button className={button} disabled={busy} onClick={recovery.exportDraft}>Export creation draft</button></CardPanel>}
- {saved && draft && reader && <><CardPanel className={styles.saveHeader}>{workspaceExpanded&&<div className={styles.fullScreenMapPicker}>{openMapSelector}</div>}<div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto text-xl">{name}{saved.archived ? " · archived" : ""}</h3><strong>{busy ? "Working…" : retainedRequest ? "Original save retained · retry required" : dirty ? "Unsaved changes" : `Saved · revision ${saved.revision}`}</strong><button className="st-button is-primary" disabled={!editable || busy || !dirty || retainedRequest} onClick={() => { void save().catch(e => setError(e.message)); }}>Save map</button>
+ {saved && draft && reader && <><CardPanel className={styles.saveHeader}>{workspaceExpanded&&<div className={styles.fullScreenMapPicker}>{openMapSelector}</div>}<div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto text-xl">{name}{saved.archived ? " · archived" : ""}</h3><strong>{busy ? "Working…" : retainedRequest ? "Original save retained · retry required" : dirty ? "Unsaved changes" : `Saved · revision ${saved.revision}`}</strong><button id="atlas-save" className="st-button is-primary" disabled={!editable || busy || !dirty || retainedRequest} onClick={() => { void save().catch(e => setError(e.message)); }}>Save map</button>
     {editable&&!saved.archived&&!protectedMap&&!review&&<PublishTable key={saved.id+saved.revision} world={worldId} map={saved.id} revision={saved.revision} disabled={busy||dirty||!!retainedRequest}/>}
     <div className={styles.mapVisibility}>
       <label>Map visibility<select aria-label="Map visibility" className="st-control" value={protectedMap ? "private" : "world"} disabled={!editable || busy || retainedRequest} onChange={event => {
@@ -835,7 +844,7 @@ export function PixelMapWorkspace({ worldId, worldName, contextLabel, actorId, c
     </div>
     {featureTools}
   </div> </div>
-<div className={styles.viewControls}><div className={styles.commands} role="toolbar" aria-label="Map view and history"><strong className={styles.saveStatus} role="status" aria-live="polite">{busy?"Working…":retainedRequest?"Original save retained · retry required":dirty?"Unsaved changes":`Saved · revision ${saved.revision}`}</strong><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.past.length} onClick={()=>{void advanced("undo");}}>Undo ({undoHistory.past.length})</button><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.future.length} onClick={()=>{void advanced("redo");}}>Redo ({undoHistory.future.length})</button><button className="st-button is-primary" disabled={!editable||busy||retainedRequest||!dirty} onClick={()=>{void save().catch(e=>setError(e.message));}}>Save changes</button><button className={button} onClick={()=>surface.current?.zoom(.8)}>Zoom out</button><button className={button} onClick={()=>surface.current?.zoom(1.25)}>Zoom in</button><button className={button} title="Fit entire map with a margin (Home)" onClick={()=>surface.current?.fit()}>Fit map</button>{reader.floorPlanBounds&&<button className={button} title="Zoom to the drawn floor plan." onClick={()=>surface.current?.fit(reader.floorPlanBounds)}>Fit floor plan</button>}<button className={button} title="Move the view to the center at the current zoom." onClick={()=>surface.current?.center()}>Center map</button><button className={button} title="Fit the whole map and reset the camera" onClick={()=>surface.current?.fit()}>Reset view</button><label title="Diameter or side length in logical cells. Even brushes extend one extra cell to the right and down.">Brush size<input aria-label="Brush size" className="st-control" type="number" min={1} max={256} value={size||""} onChange={e=>setSize(Number(e.target.value))} onBlur={()=>{if(!brushWidth(size))setSize(Math.min(256,Math.max(1,Math.round(size)||1)));}}/></label>
+<div id="atlas-view" className={styles.viewControls}><div className={styles.commands} role="toolbar" aria-label="Map view and history"><strong className={styles.saveStatus} role="status" aria-live="polite">{busy?"Working…":retainedRequest?"Original save retained · retry required":dirty?"Unsaved changes":`Saved · revision ${saved.revision}`}</strong><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.past.length} onClick={()=>{void advanced("undo");}}>Undo ({undoHistory.past.length})</button><button className={button} disabled={!editable||busy||retainedRequest||!undoHistory.future.length} onClick={()=>{void advanced("redo");}}>Redo ({undoHistory.future.length})</button><button className="st-button is-primary" disabled={!editable||busy||retainedRequest||!dirty} onClick={()=>{void save().catch(e=>setError(e.message));}}>Save changes</button><button className={button} onClick={()=>surface.current?.zoom(.8)}>Zoom out</button><button className={button} onClick={()=>surface.current?.zoom(1.25)}>Zoom in</button><button className={button} title="Fit entire map with a margin (Home)" onClick={()=>surface.current?.fit()}>Fit map</button>{reader.floorPlanBounds&&<button className={button} title="Zoom to the drawn floor plan." onClick={()=>surface.current?.fit(reader.floorPlanBounds)}>Fit floor plan</button>}<button className={button} title="Move the view to the center at the current zoom." onClick={()=>surface.current?.center()}>Center map</button><button className={button} title="Fit the whole map and reset the camera" onClick={()=>surface.current?.fit()}>Reset view</button><label title="Diameter or side length in logical cells. Even brushes extend one extra cell to the right and down.">Brush size<input aria-label="Brush size" className="st-control" type="number" min={1} max={256} value={size||""} onChange={e=>setSize(Number(e.target.value))} onBlur={()=>{if(!brushWidth(size))setSize(Math.min(256,Math.max(1,Math.round(size)||1)));}}/></label>
  <select className="st-control" aria-label="Brush presets" title="Quick brush sizes in cells" value={brushSizes.some(n=>n===size)?size:""} onChange={e=>setSize(Number(e.target.value))}>
  <option disabled value="">Custom</option>{brushSizes.map(n=><option key={n} value={n}>{n} {n===1?"cell":"cells"}</option>)}
  </select>

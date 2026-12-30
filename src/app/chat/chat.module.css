@@ -490,3 +490,14 @@
   .directPanel button,
   .mobileRoomControls button { transition: none; }
 }
+
+.roomTitle { display: flex; align-items: center; gap: .45rem 1rem; flex-wrap: wrap; }
+.hero, .conversationHeader {
+  border-color: var(--st-primary-border);
+  background: linear-gradient(112deg, var(--st-surface-raised), color-mix(in srgb, var(--st-surface) 91%, transparent));
+}
+.hero a:focus-visible, .page button:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+@media (max-width: 32rem) {
+  .roomTitle { justify-content: space-between; }
+  .roomTitle button[aria-haspopup="dialog"] { font-size: .82rem; padding-inline: .7rem; }
+}

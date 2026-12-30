@@ -1,0 +1,97 @@
+.control {
+  color: var(--st-text);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--st-surface-raised) 90%, transparent), color-mix(in srgb, var(--st-surface) 94%, transparent));
+  border: 1px solid var(--st-primary-border);
+  border-radius: 1.45rem;
+  box-shadow: 0 8px 28px var(--st-shadow);
+  padding: clamp(1rem, 1.7vw, 1.55rem);
+  min-width: 0;
+}
+.control h2, .group {
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  color: var(--st-text-strong);
+  font-weight: 500;
+}
+.control select {
+  background-color: var(--st-surface-deep);
+  border-color: var(--st-border-strong);
+  color: var(--st-text);
+}
+.control :is(select, a, button):focus-visible {
+  outline: 3px solid var(--st-focus);
+  outline-offset: 2px;
+}
+.control select:disabled { color: var(--st-text-soft); }
+.group { margin: 1.5rem auto 1rem; }
+.intro { color: var(--st-text-soft); margin: 0 0 1.5rem; }
+
+.heading, .tips {
+  --gold-text: color-mix(in srgb, var(--st-secondary) 78%, var(--st-text));
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.1vw, 2rem);
+  padding-right: 1.3rem;
+  margin-bottom: 1.25rem;
+  color: var(--st-text);
+  background: linear-gradient(115deg, var(--st-surface-raised), color-mix(in srgb, var(--st-surface) 88%, transparent));
+  border: 1px solid var(--st-primary-border);
+  border-radius: 1.45rem;
+  box-shadow: 0 8px 28px var(--st-shadow);
+}
+.art { flex: none; }
+.art article { position: relative; }
+.art canvas {
+  width: clamp(11rem, 19vw, 17rem);
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 1.4rem;
+}
+.art:has(canvas[hidden]) { display: none; }
+.art:has(canvas[hidden]) + .caption { padding-left: 1.2rem; }
+.heading .caption { padding: .85rem 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.heading .caption h1 {
+  color: var(--st-text-strong);
+  font: 500 clamp(1.75rem, 3vw, 2.65rem)/1.15 var(--font-geist-sans), sans-serif;
+  letter-spacing: -.025em;
+  margin: .2rem 0;
+}
+.heading .caption p { font-size: .95rem; line-height: 1.45; color: var(--st-text-soft); }
+.heading .caption .eyebrow { font-weight: 600; font-size: .84rem; letter-spacing: .055em; color: var(--gold-text); }
+.art .pause, .tips .tour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border-radius: 4rem;
+  border: 1px solid var(--st-secondary-border);
+  color: var(--gold-text);
+  font-weight: 600;
+  font-size: .92rem;
+  line-height: 1.15;
+  cursor: pointer;
+  min-height: 44px;
+}
+.tips .tour { background: var(--st-secondary-soft); padding: .5rem .95rem; }
+.art .pause {
+  position: absolute;
+  bottom: .35rem;
+  right: .35rem;
+  min-width: 44px;
+  background: color-mix(in srgb, var(--st-page) 87%, transparent);
+}
+.art .pause:hover, .tips .tour:hover { background: var(--st-surface-raised); color: var(--st-text-strong); }
+.art .pause:focus-visible, .tips .tour:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+@media (max-width: 46rem) {
+  .heading { flex-wrap: wrap; gap: .65rem; padding: .8rem; }
+  .art canvas { width: 7.25rem; border-radius: .85rem; }
+  .heading .caption { padding: 0; min-width: min(12rem,100%); }
+  .heading .caption h1 { font-size: 1.6rem; }
+  .heading .caption p { font-size: .87rem; }
+}
+
+/* Let the expanded player picker use a whole row. */
+.control :has(> select[id="player-choice"]) > div:has(section) { grid-column: 1 / -1; }
+.control [aria-label="Add Campaign Player"] { width: 100%; }
+.control div:has(> [aria-label="Add Campaign Player"]) { flex: 1 1 100%; }

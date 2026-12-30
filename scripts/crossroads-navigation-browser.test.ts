@@ -116,7 +116,7 @@ async function login(context: BrowserContext, email: string): Promise<Page> {
 }
 
 async function accessCardHrefs(page: Page): Promise<string[]> {
-  const destinationHrefs = ["/admin", "/heavens", "/realms", "/worlds", "/chat"];
+  const destinationHrefs = ["/heavens", "/realms", "/worlds", "/admin", "/commons", "/convergence"];
   return page.locator("main a").evaluateAll((links, expected) => links
     .map((link) => link.getAttribute("href"))
     .filter((href): href is string => Boolean(href && expected.includes(href))), destinationHrefs);
@@ -128,7 +128,7 @@ async function verifyPathsLayout(
   prefix: string,
 ): Promise<void> {
   const viewports = [
-    { width: 1440, height: 900, expectedRows: expectedCardCount === 5 ? 2 : 1 },
+    { width: 1440, height: 900, expectedRows: expectedCardCount === 6 ? 2 : 1 },
     { width: 390, height: 844, expectedRows: expectedCardCount },
   ];
   if (SCREENSHOT_DIRECTORY) await mkdir(SCREENSHOT_DIRECTORY, { recursive: true });
@@ -138,7 +138,7 @@ async function verifyPathsLayout(
     const layout = await page.evaluate((expectedHrefs) => {
       const cards = [...document.querySelectorAll<HTMLAnchorElement>("main a")]
         .filter((link) => expectedHrefs.includes(link.getAttribute("href") ?? ""));
-      const tops = new Set(cards.map((card) => card.offsetTop));
+      const tops = new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top)));
       return {
         cardCount: cards.length,
         rowCount: tops.size,
@@ -158,7 +158,7 @@ async function verifyPathsLayout(
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
           || document.body.scrollWidth > document.documentElement.clientWidth,
       };
-    }, ["/admin", "/heavens", "/realms", "/worlds", "/chat"]);
+    }, ["/heavens", "/realms", "/worlds", "/admin", "/commons", "/convergence"]);
     assert.equal(layout.cardCount, expectedCardCount);
     assert.equal(
       layout.rowCount,
@@ -180,7 +180,7 @@ async function verifySharedNavigation(page: Page, path: "/admin" | "/heavens" | 
   await page.goto(`${BASE_URL}${path}`);
   const navigation = page.locator(".authenticated-navigation");
   await navigation.waitFor();
-  const chatLinks = navigation.locator('a[href="/chat"]');
+  const chatLinks = navigation.locator('a[href="/commons"]');
   assert.equal(await chatLinks.count(), 2, `${path} must render one desktop and one mobile Crossroads link.`);
   assert.equal(await chatLinks.evaluateAll((links) => links.filter((link) => {
     const style = getComputedStyle(link);
@@ -226,12 +226,12 @@ async function main(): Promise<void> {
     const allRolePage = await login(allRoleContext, fixture.allRoleEmail);
     const playerPage = await login(playerContext, fixture.playerEmail);
 
-    assert.deepEqual(await accessCardHrefs(allRolePage), ["/admin", "/heavens", "/realms", "/worlds", "/chat"]);
-    assert.deepEqual(await accessCardHrefs(playerPage), ["/realms", "/chat"]);
+    assert.deepEqual(await accessCardHrefs(allRolePage), ["/heavens", "/realms", "/worlds", "/admin", "/commons", "/convergence"]);
+    assert.deepEqual(await accessCardHrefs(playerPage), ["/realms", "/commons", "/convergence"]);
     assert.equal(allRolePage.url(), `${BASE_URL}/access`);
     assert.equal(playerPage.url(), `${BASE_URL}/access`);
-    await verifyPathsLayout(allRolePage, 5, "paths-all-roles");
-    await verifyPathsLayout(playerPage, 2, "paths-player-role");
+    await verifyPathsLayout(allRolePage, 6, "paths-all-roles");
+    await verifyPathsLayout(playerPage, 3, "paths-player-role");
 
     for (const path of ["/admin", "/heavens", "/realms", "/worlds"] as const) {
       await verifySharedNavigation(allRolePage, path);
@@ -240,12 +240,12 @@ async function main(): Promise<void> {
     await allRolePage.goto(`${BASE_URL}/access`);
     await allRolePage.locator('main a[href="/worlds"]').click();
     await allRolePage.getByRole("heading", { name: "Worlds", exact: true }).waitFor();
-    await allRolePage.getByRole("heading", { name: "World-building tools", exact: true }).waitFor();
+    await allRolePage.getByRole("heading", { name: "Your original Worlds", exact: true }).waitFor();
     for (const width of [1440, 768, 390]) {
       await allRolePage.setViewportSize({ width, height: 900 });
       assert.equal(await allRolePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await allRolePage.getByRole("button", { name: "Help with this page" }).click();
-      await allRolePage.getByRole("dialog", { name: "Worlds and world building" }).waitFor();
+      await allRolePage.getByRole("dialog", { name: "Worlds and historical writing" }).waitFor();
       assert.equal(await allRolePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await allRolePage.keyboard.press("Escape");
       if (SCREENSHOT_DIRECTORY) await allRolePage.screenshot({ path: join(SCREENSHOT_DIRECTORY, `worlds-${width}.png`), fullPage: true });
@@ -279,10 +279,10 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({
       passed: true,
       verified: [
-        "five-card all-role Paths",
-        "two-card Player-only Paths",
-        "desktop Crossroads navigation",
-        "mobile Crossroads navigation",
+        "six-card all-role Paths",
+        "three-card Player-only Paths",
+        "desktop Commons navigation",
+        "mobile Commons navigation",
         "Worlds card, landing page, responsive layout, help, and return path",
         "Worlds allows G.O.D.-only and Admin-only accounts; blocks Player-only, roleless, and signed-out visitors",
       ],

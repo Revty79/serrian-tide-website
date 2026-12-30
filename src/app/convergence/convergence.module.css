@@ -19,3 +19,20 @@
 .entries { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1.2rem; margin:2rem 0; }
 .form, .form select { max-width:100%; }
 @media(max-width:36rem){ .page .section {padding:1rem} }
+
+.page .entries > div > a, .page .choices > a, .page .section {
+  border-color: var(--st-primary-border);
+  border-radius: 1.45rem;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--st-surface-raised) 91%, transparent), color-mix(in srgb, var(--st-surface) 94%, transparent));
+  box-shadow: 0 8px 28px var(--st-shadow);
+}
+.entries > div > a, .choices > a { height: 100%; min-height: 14rem; }
+.entries > div > a:is(:hover,:focus-visible), .choices > a:is(:hover,:focus-visible) {
+  border-color: var(--st-secondary);
+  box-shadow: inset 0 0 24px var(--st-secondary-soft), 0 8px 30px var(--st-shadow);
+}
+.page :is(a, button, select):focus-visible { outline: 3px solid var(--st-focus); outline-offset: 3px; }
+@media (max-width: 43rem) {
+  .choices { grid-template-columns: 1fr; }
+  .entries > div > a, .choices > a { min-height: auto; padding: 1.15rem; }
+}

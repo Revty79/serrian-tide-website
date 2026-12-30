@@ -135,3 +135,23 @@
 .placementStatus { position: absolute; top: .5rem; left: .5rem; max-width: calc(100% - 1rem); z-index: 5; pointer-events: none; margin: 0; border-radius: .4rem; padding: .35rem .5rem; background: var(--st-surface); color: var(--st-text); font-size: .85rem; }
 
 .commands select { width:auto; max-width:7rem; min-height:2.5rem; padding-inline:.45rem; }
+
+/* Keep the canvas, sticky offsets and expanded workspace dimensions unchanged. */
+.workspace:not([data-expanded]) :is(.introduction, .saveHeader, .toolbar) {
+  border-color: var(--st-primary-border);
+  background: linear-gradient(112deg, var(--st-surface-raised), var(--st-surface));
+  box-shadow: 0 6px 20px var(--st-shadow);
+}
+.workspace .sectionHeading { flex-wrap: wrap; }
+.workspace .sectionHeading > div:first-child { margin-right: auto; }
+.workspace .sectionHeading h2 { color: var(--st-text-strong); }
+.workspace :is(.libraryActions, .workspaceActions, .viewControls, .toolstrip) :is(button,select,input):focus-visible {
+  outline: 3px solid var(--st-focus);
+  outline-offset: -3px;
+}
+.workspace .toolbar button[aria-pressed="true"] {
+  color: var(--st-secondary-soft-text);
+  background: var(--st-secondary-soft);
+  border-color: var(--st-secondary);
+  box-shadow: inset 0 -2px var(--st-secondary);
+}

@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { verifyAccessPreview } from "./access-preview-browser";
+import { verifyDashboard } from "./dashboard-browser";
 import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -237,8 +237,8 @@ async function main(): Promise<void> {
     const adminPage = await login(adminContext, baseUrl, fixture.adminEmail);
     const playerPage = await login(playerContext, baseUrl, fixture.playerEmail);
 
-    if (process.argv.includes("--access-preview")) {
-      await verifyAccessPreview(baseUrl, adminPage, playerPage, anonymousContext, pool, fixture);
+    if (process.argv.includes("--dashboard")) {
+      await verifyDashboard(baseUrl, adminPage, playerPage, anonymousContext, pool, fixture);
       return;
     }
 
@@ -366,23 +366,24 @@ async function main(): Promise<void> {
     await adminPage.goto(`${baseUrl}/heavens/skills`);
     await adminPage.getByRole("heading", { name: "Skills", exact: true }).waitFor();
     await assertComputedTheme(adminPage, ".skills-page", { color: "var(--st-text)" });
-    await assertComputedTheme(adminPage, ".skill-library input", {
+    await assertComputedTheme(adminPage, '.skill-library input[type="search"]', {
       color: "var(--st-text)",
       "background-color": "var(--st-input)",
       "border-top-color": "color-mix(in srgb, var(--st-text-strong) 12%, transparent)",
     });
     assert.notEqual((await computedThemeStyle(adminPage.locator(".skill-library"))).backgroundImage, "none", "Skills retained no themed panel treatment.");
 
-    await adminPage.goto(`${baseUrl}/heavens/tabletop?campaign=${fixture.campaignId}`);
-    await adminPage.getByRole("heading", { name: "Tabletop Operations" }).waitFor();
-    await assertComputedTheme(adminPage, ".tabletop-page", { color: "var(--st-text)" });
-    await assertComputedTheme(adminPage, ".tabletop-campaigns select", {
+    await adminPage.goto(`${baseUrl}/convergence/god?campaign=${fixture.campaignId}`);
+    await adminPage.getByRole("heading", { name: "Choose a Campaign" }).waitFor();
+    await assertComputedTheme(adminPage, "main", { color: "var(--st-text)" });
+    assert.equal(await adminPage.getByRole("combobox", { name: "Campaign", exact: true }).inputValue(), String(fixture.campaignId));
+    await assertComputedTheme(adminPage, 'main select[name="campaign"]', {
       color: "var(--st-text)",
-      "background-color": "var(--st-surface)",
-      "border-top-color": "color-mix(in srgb, var(--st-text-strong) 14%, transparent)",
+      "background-color": "var(--st-input)",
+      "border-top-color": "var(--st-border)",
     });
 
-    await adminPage.goto(`${baseUrl}/chat`);
+    await adminPage.goto(`${baseUrl}/commons`);
     await adminPage.locator("[data-chat-workspace]").waitFor();
     await assertComputedTheme(adminPage, "[data-chat-workspace]", { color: "var(--st-text)" });
     await assertComputedTheme(adminPage, "[data-chat-workspace] h1", { color: "var(--st-text)" });
@@ -393,43 +394,46 @@ async function main(): Promise<void> {
     await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "crossroads-themed-narrow.png"), fullPage: true });
     await adminPage.setViewportSize({ width: 1440, height: 960 });
 
-    await adminPage.goto(`${baseUrl}/heavens/shops?campaign=${fixture.campaignId}&shop=${fixture.shopId}`);
-    await adminPage.getByRole("heading", { name: "Chromatic Lantern", exact: true }).waitFor();
-    await assertComputedTheme(adminPage, ".shops-panel", {
-      "background-color": "var(--st-surface-raised)",
-      "border-top-color": "var(--st-border)",
-    });
-    await adminPage.addStyleTag({ content: ".authenticated-navigation { position: static !important; }" });
-    await adminPage.locator(".shops-editor").screenshot({ path: join(SCREENSHOT_DIRECTORY, "shop-themed-desktop.png") });
-    await adminPage.getByRole("button", { name: "Delete Shop", exact: true }).click();
-    const shopDialog = adminPage.locator("dialog.shops-dialog[open]");
-    await shopDialog.waitFor();
-    await assertComputedTheme(adminPage, "dialog.shops-dialog[open]", {
-      color: "var(--st-text)",
-      "background-color": "var(--st-page)",
-      "border-top-color": "color-mix(in srgb, var(--st-secondary) 25%, transparent)",
-    });
-    const backdropColor = await shopDialog.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor);
-    assert.equal(backdropColor, await resolveCssValue(adminPage, "background-color", "color-mix(in srgb, var(--st-page) 72%, transparent)"), "The Shop overlay backdrop did not inherit the published page color.");
-    await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "shop-delete-overlay-themed-desktop.png"), fullPage: true });
-    await shopDialog.getByRole("button", { name: "Cancel" }).click();
-
-    await adminPage.goto(`${baseUrl}/heavens/towns?campaign=${fixture.campaignId}&town=${fixture.townId}`);
-    await adminPage.getByRole("heading", { name: "Prism Harbor", exact: true }).waitFor();
-    await assertComputedTheme(adminPage, ".towns-panel", {
-      "background-color": "var(--st-surface-raised)",
-      "border-top-color": "var(--st-border)",
-    });
-    await adminPage.setViewportSize({ width: 390, height: 844 });
-    await adminPage.addStyleTag({ content: ".authenticated-navigation { position: static !important; }" });
-    assert.equal(await adminPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "Town Builder overflowed the narrow viewport.");
-    await adminPage.locator(".towns-editor").screenshot({ path: join(SCREENSHOT_DIRECTORY, "town-themed-narrow.png") });
+    // The Campaign URLs now lead to the World's Town and Shop workshop.
+    // Exercise the current modal, backdrop, tab and mobile layout on a real World.
+    await adminPage.goto(baseUrl + "/worlds");
+    await adminPage.getByRole("button", { name: "Create world", exact: true }).click();
+    const createWorld = adminPage.getByRole("dialog", { name: "Create a world" });
+    await createWorld.getByLabel("World name", { exact: true }).fill("Prism Harbor");
+    await createWorld.getByRole("button", { name: "Create world", exact: true }).click();
+    await createWorld.waitFor({ state: "hidden" });
+    for (const [section, editor] of [["shops", "Shop"], ["towns", "Town"]]) {
+      const shop = section === "shops";
+      const record = shop ? "shop=" + fixture.shopId : "town=" + fixture.townId;
+      await adminPage.goto(baseUrl + "/heavens/" + section + "?campaign=" + fixture.campaignId + "&" + record);
+      await adminPage.waitForURL(baseUrl + "/worlds/towns?section=" + section);
+      await adminPage.getByRole("heading", { name: "Prism Harbor", exact: true }).waitFor();
+      await adminPage.getByRole("link", { name: "Open towns and shops" }).click();
+      await adminPage.getByRole("navigation", { name: "Town building sections" }).waitFor();
+      await adminPage.getByRole("button", { name: "Create " + editor, exact: true }).click();
+      const dialog = adminPage.locator("dialog[open]");
+      await dialog.waitFor();
+      await assertComputedTheme(adminPage, "dialog[open]", {
+        color: "var(--st-text)",
+        "background-color": "var(--st-surface)",
+        "border-top-color": "var(--st-border-strong)",
+      });
+      const backdropColor = await dialog.evaluate(element => getComputedStyle(element, "::backdrop").backgroundColor);
+      assert.equal(backdropColor, await resolveCssValue(adminPage, "background-color", "color-mix(in srgb, var(--st-text) 45%, transparent)"));
+      if (!shop) await adminPage.setViewportSize({ width: 390, height: 844 });
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+      await dialog.screenshot({ path: join(SCREENSHOT_DIRECTORY, section + "-themed-editor.png") });
+      await dialog.getByRole("button", { name: "Close editor" }).click();
+      await dialog.waitFor({ state: "hidden" });
+    }
 
     await playerPage.goto(`${baseUrl}/realms`);
     const realmSelectors = playerPage.locator(".realms-control-grid select");
     await realmSelectors.nth(0).selectOption(String(fixture.campaignId));
     await realmSelectors.nth(1).locator(`option[value="${fixture.characterId}"]`).waitFor({ state: "attached" });
     await realmSelectors.nth(1).selectOption(String(fixture.characterId));
+    assert.equal(await realmSelectors.nth(0).inputValue(), String(fixture.campaignId));
+    assert.equal(await realmSelectors.nth(1).inputValue(), String(fixture.characterId));
     await assertComputedTheme(playerPage, "main", { color: "var(--st-text)" });
     await playerPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "realms-themed-narrow.png"), fullPage: true });
     await playerPage.goto(`${baseUrl}/realms/characters/${fixture.characterId}`);
@@ -445,7 +449,7 @@ async function main(): Promise<void> {
       "admin-only Appearance navigation",
       "preset selection, isolated preview, cancel, publish, cache invalidation, and SSR hydration",
       "custom color persistence and invalid-contrast rejection",
-      "computed theme styles across Equipment, Skills, Tabletop, Crossroads, Shops, Towns, Realms, and Character routes",
+      "computed theme styles across Equipment, Skills, Convergence, The Commons, Shops, Towns, Realms, and Character routes",
       "desktop, narrow, and overlay screenshots",
     ], screenshotDirectory: SCREENSHOT_DIRECTORY }, null, 2));
     await Promise.all([adminContext.close(), playerContext.close(), anonymousContext.close()]);

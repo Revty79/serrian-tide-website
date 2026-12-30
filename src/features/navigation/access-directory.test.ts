@@ -47,22 +47,21 @@ test("Crossroads has a stable non-role identity and roleless Users receive no us
   assert.deepEqual(getAccessDestinationCards([]).map(({ href }) => href), ["/convergence"]);
 });
 
-test("two through five-card Paths grids use explicit responsive layouts", () => {
-  const stylesheet = readFileSync(join(process.cwd(), "src/app/access/access.module.css"), "utf8");
-  assert.match(stylesheet, /data-card-count="2"/);
-  assert.match(stylesheet, /data-card-count="3"/);
-  assert.match(stylesheet, /data-card-count="4"/);
-  assert.match(stylesheet, /data-card-count="5"/);
-  assert.match(stylesheet, /repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(stylesheet, /repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(stylesheet, /repeat\(4, minmax\(0, 1fr\)\)/);
+test("Paths centers partial rows and scales from four columns down to one", () => {
+  const css = readFileSync("src/features/navigation/directory/dashboard.module.css", "utf8");
+  assert.deepEqual(Array.from(css.matchAll(/--columns: (\d)/g), m => Number(m[1])), [4, 3, 2, 1]);
+  assert.match(css, /\.grid\s*\{[^}]*flex-wrap: wrap;[^}]*justify-content: center;/);
+  assert.match(css, /flex: 0 0 var\(--card-width\)/);
 });
 
 test("Paths renders stable card keys and no longer redirects a single-role User", () => {
   const page = readFileSync(join(process.cwd(), "src/app/access/page.tsx"), "utf8");
   assert.match(page, /getAccessDestinationCards/);
-  assert.match(page, /data-card-count=\{availableOptions\.length\}/);
-  assert.match(page, /key=\{option\.key\}/);
+  const directory = readFileSync("src/features/navigation/directory/dashboard.tsx", "utf8");
+  assert.ok(page.includes("cards={availableOptions}"));
+  assert.ok(directory.includes("data-card-count={cards.length}"));
+  assert.ok(directory.includes("key={card.key}"));
+  assert.doesNotMatch(page, /searchParams|NODE_ENV/);
   assert.doesNotMatch(page, /availableOptions\.length === 1/);
   assert.doesNotMatch(page, /redirect\(availableOptions\[0\]\.href\)/);
 });

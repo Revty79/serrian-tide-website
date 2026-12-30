@@ -70,7 +70,7 @@ export function CampaignPlayerPanel({
   });
 
   return (
-    <div className="mt-3">
+    <div>
       <button
         type="button"
         disabled={!campaignId}

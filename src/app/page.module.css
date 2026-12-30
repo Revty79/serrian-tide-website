@@ -1,0 +1,79 @@
+.landing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5rem;
+  /* Retain the original visual center without adding a viewport below the bar. */
+  padding: calc(2rem + var(--st-guidance-height, 3.5rem)) min(1.5rem, 6.66vw) 2rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.landing h1 {
+  margin: 0;
+  font-size: min(3.75rem, 30vw);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 40rem) {
+  .landing h1 { font-size: 4.5rem; }
+}
+
+@media (min-width: 48rem) {
+  .landing h1 { font-size: 6rem; }
+}
+
+@media (min-width: 64rem) {
+  .landing h1 { font-size: 8rem; }
+}
+
+.enter {
+  color: color-mix(in srgb, var(--st-secondary) 78%, var(--st-text));
+  display: inline-flex;
+  max-width: 100%;
+  justify-content: center;
+  padding: 1rem min(2rem, 8.9vw);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 100rem;
+  border: 1px solid color-mix(in oklab, var(--st-secondary) 50%, transparent);
+  background-color: color-mix(in oklab, var(--st-secondary) 10%, transparent);
+  /* Bright nebula highlights pass directly under the label at laptop widths. */
+  backdrop-filter: blur(8px) brightness(0.46);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .enter {
+    transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), border-color 150ms cubic-bezier(.4, 0, .2, 1);
+  }
+}
+
+.enter:hover {
+  border-color: color-mix(in oklab, var(--st-secondary) 80%, transparent);
+  background-color: color-mix(in oklab, var(--st-secondary) 16%, transparent);
+}
+
+.enter:focus-visible {
+  outline: 3px solid var(--st-text-strong);
+  outline-offset: 4px;
+}
+.hint {
+  position: absolute;
+  top: calc(100% + .8rem);
+  color: var(--st-text);
+  background: var(--st-surface);
+  border: 1px solid var(--st-border-strong);
+  padding: .6rem;
+  font-size: .9rem;
+  line-height: 1.4;
+  font-weight: 400;
+  border-radius: .9rem;
+  visibility: hidden;
+}
+.enter { position: relative; }
+.enter:is(:hover,:focus-visible) .hint { visibility: visible; }

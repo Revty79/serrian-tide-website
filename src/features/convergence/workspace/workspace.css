@@ -187,3 +187,30 @@ html:has(nextjs-portal) .ct-frame .ct-bar {padding-left:3.65rem}
   .ct-frame .ct-free form>div:first-child {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
   .ct-frame .ct-free form>div:first-child label {grid-column:auto}
 }
+
+/* Chrome only. Leave the stage and every map coordinate alone. */
+.ct-frame :is(.ct-top, .ct-nav, .ct-modes, .ct-tool, .ct-menu) {
+  border-color: var(--st-primary-border);
+  background: linear-gradient(110deg, var(--st-surface-raised), var(--st-surface));
+}
+.ct-frame .ct-card { border-color: var(--st-primary-border); }
+.ct-frame .ct-line .ct-mark { filter: drop-shadow(0 2px 5px var(--st-shadow)); }
+.ct-frame .ct-nav .st-button[aria-current="page"] {
+  background: var(--st-secondary-soft);
+  color: var(--st-secondary-soft-text);
+  border-color: var(--st-secondary-border);
+  box-shadow: inset 0 -2px var(--st-secondary);
+}
+.ct-frame #table-tour { min-height: 2.3rem; font-size: .84rem; padding: .42rem .75rem; }
+@media(max-width: 52rem) {
+  .ct-frame #table-tour { font-size: 0; gap: 0; min-width: 2.3rem; padding: .42rem; }
+}
+
+.ct-frame .ct-arrival {
+  margin: .7rem 0 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--st-secondary-border);
+  background: var(--st-secondary-soft);
+  border-radius: 1rem;
+}
+.ct-frame .ct-arrival h4 { font-size: 1.05rem; font-weight: 600; color: var(--st-text-strong); }

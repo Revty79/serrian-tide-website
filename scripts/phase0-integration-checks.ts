@@ -6,7 +6,7 @@ export async function integrationChecks(f: PhaseZeroFixture) {
   const all = await f.contexts.get("all")!.newPage();
   await all.goto(f.base + "/access");
   const expected = ["/admin", "/heavens", "/realms", "/worlds", "/commons", "/convergence"];
-  assert.deepEqual((await all.locator("[data-card-count] > a").evaluateAll((links) => links.map((a) => a.getAttribute("href")))).sort(), expected.sort());
+  assert.deepEqual((await all.locator("[data-card-count] > article > a").evaluateAll((links) => links.map((a) => a.getAttribute("href")))).sort(), expected.sort());
   await all.screenshot({path:path.join(f.out,"pathways-all-desktop.png"),fullPage:true});
   await all.locator('[data-card-count] a[href="/convergence"]').click();
   await all.getByRole("link",{name:/I'm Here as G.O.D./}).click();
@@ -40,7 +40,7 @@ export async function integrationChecks(f: PhaseZeroFixture) {
   await all.getByRole("combobox",{name:"Campaign",exact:true}).waitFor();
   const noRole = await f.contexts.get("no-role")!.newPage();
   await noRole.goto(f.base+"/access");
-  assert.deepEqual(await noRole.locator("[data-card-count] > a").evaluateAll((links)=>links.map((a)=>a.getAttribute("href"))),["/convergence"]);
+  assert.deepEqual(await noRole.locator("[data-card-count] > article > a").evaluateAll((links)=>links.map((a)=>a.getAttribute("href"))),["/convergence"]);
   await noRole.locator('a[href="/convergence"]').click();
   await noRole.getByRole("heading",{name:"Convergence",level:1,exact:true}).waitFor();
   assert.equal(await noRole.getByRole("link",{name:/I'm Here/}).count(),2);

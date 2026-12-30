@@ -1,5 +1,6 @@
 "use client";
 
+import { TourButton } from "@/features/navigation/directory/entrance";
 import Link from "next/link";
 import { Maximize, Minimize, LogOut } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -107,13 +108,20 @@ export function TableFrame({ title, live, context, actions, children, notice, cl
         <Link href="/convergence" className="font-evanescent st-brand ct-mark" aria-label="Convergence">SERRIAN TIDE</Link>
         <h1>{title}</h1>{live}
         <div className="ct-end">
-          <button className="st-button" onClick={toggle} aria-label={full ? "Exit fullscreen" : "Fullscreen"}>
+          <button className="st-button" id="table-fullscreen" title={full ? "Exit fullscreen" : "Fullscreen"} onClick={toggle} aria-label={full ? "Exit fullscreen" : "Fullscreen"}>
             {full ? <Minimize size={17}/> : <Maximize size={17}/>}<span>{full ? "Exit fullscreen" : "Fullscreen"}</span>
           </button>
+          <TourButton id="table-tour" steps={[
+            { target: "table-context", title: "At your table", content: "Check the current Campaign and Session before you make changes." },
+            { target: "prep-workspaces", title: "Prepare a Session", content: "Use Scenes to choose a starting point. Open NPCs & Creatures for help adding a Creature to an Encounter." },
+            { target: "table-modes", title: "Change your view", content: "Use these controls to focus on the map, the shared table or the story. Switching views keeps the Session open." },
+            { target: "table-fullscreen", title: "Make more room", content: "Fullscreen gives the table more space. Select it again to return to the normal window." },
+            { target: "table-tour", title: "Return to the website", content: "Exit to website takes you back to the dashboard. Save any edits before leaving." },
+          ]} />
           <Link className="st-button" href="/access"><LogOut size={16}/>Exit to website</Link>
         </div>
       </div>
-      <div className="ct-line ct-context">{context}<div className="ct-actions">{actions}</div></div>
+      <div id="table-context" className="ct-line ct-context">{context}<div className="ct-actions">{actions}</div></div>
       {failure && <p role="status">Fullscreen is unavailable here. The table will stay in this browser window.</p>}
       {notice}
     </header>

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { getAccessDestinationCards } from "../src/features/navigation/access-directory";
 import type { Pool } from "pg";
 import type { BrowserContext, Page } from "playwright-core";
 
-// Run through the existing disposable Appearance harness with --access-preview.
+// Run through the existing disposable Appearance harness with --dashboard.
 // Only this private PG cluster gets a pending invitation. No account role changes.
-export async function verifyAccessPreview(
+export async function verifyDashboard(
   base: string,
   admin: Page,
   player: Page,
@@ -12,23 +13,21 @@ export async function verifyAccessPreview(
   pool: Pool,
   accounts: { adminEmail: string; playerEmail: string },
 ) {
-  const preview = base + "/access?dashboard=preview";
+  const dashboard = base + "/access";
   const anonymous = await visitor.newPage();
-  for (const path of [base + "/access", preview]) {
+  for (const path of [dashboard, dashboard + "?dashboard=original", dashboard + "?dashboard=preview"]) {
     await anonymous.goto(path);
     await anonymous.waitForURL(base + "/login");
   }
 
   async function compare(page: Page, expected: string[]) {
     const paths = () => page.locator("main a").evaluateAll(links =>
-      links.map(link => link.getAttribute("href")).filter(path => path !== "/access").sort());
-    await page.goto(base + "/access");
-    const original = await paths();
-    assert.deepEqual(original, ["/", "/profile", "/login", ...expected].sort());
-    const titles = await page.locator("main a h3").allTextContents();
-    await page.goto(preview);
+      links.map(link => link.getAttribute("href")).sort());
+    const cards = getAccessDestinationCards(page === admin ? ["admin", "god"] : ["player"], expected.includes("/worlds"));
+    const titles = cards.map(card => card.title);
+    await page.goto(dashboard);
     await page.locator("canvas[data-frame]").first().waitFor();
-    assert.deepEqual(await paths(), original);
+    assert.deepEqual(await paths(), ["/", "/profile", "/login", ...expected].sort());
     assert.deepEqual(await page.locator("article a").evaluateAll(nodes => nodes.map(n => n.getAttribute("href"))), expected);
     assert.deepEqual((await page.locator("article h2").allTextContents()).sort(), titles.sort());
     assert.equal(await page.getByRole("button", { name: "Help with this page" }).count(), 1);
@@ -50,12 +49,18 @@ export async function verifyAccessPreview(
       await page.getByRole("button", { name: /^(Next|Finish)$/ }).click();
     }
     assert.deepEqual(tour.slice(2, -2), await page.locator("article h2").allTextContents());
-    await page.getByRole("link", { name: "Exit preview" }).click();
-    await page.waitForURL(base + "/access");
-    assert.deepEqual(await paths(), original);
-    assert.equal(await page.locator("canvas[data-scene]").count(), 0);
+    for (const query of ["original", "preview"]) {
+      await page.goto(dashboard + "?dashboard=" + query);
+      await page.locator("canvas[data-frame]").first().waitFor();
+      assert.deepEqual(await paths(), ["/", "/profile", "/login", ...expected].sort());
+    }
   }
 
+  // These pages were reached through actual login, with no query parameter.
+  for (const page of [admin, player]) {
+    assert.equal(page.url(), dashboard);
+    await page.locator("canvas[data-frame]").first().waitFor();
+  }
   await compare(admin, ["/heavens", "/worlds", "/admin", "/commons", "/convergence"]);
   await compare(player, ["/realms", "/commons", "/convergence"]);
   for (const path of ["/admin", "/heavens", "/worlds"]) {
@@ -69,13 +74,13 @@ export async function verifyAccessPreview(
     select 'preview-invite', w.id, w.owner_id, u.id, w.name, 'Administrator', 'viewer', '["overview"]', now() + interval '1 day'
     from world w, "user" u where w.id = 'preview-world' and u.email = $1`, [accounts.playerEmail]);
   await compare(player, ["/realms", "/worlds", "/commons", "/convergence"]);
-  await player.goto(preview);
+  await player.goto(dashboard);
   await player.locator('article a[href="/worlds"]').click();
   await player.getByText(/Silver Cove/).first().waitFor();
-  await player.goto(preview);
+  await player.goto(dashboard);
   await player.getByRole("button", { name: "Log Out" }).click();
   await player.waitForURL(base + "/login");
-  await player.goto(preview);
+  await player.goto(dashboard);
   await player.waitForURL(base + "/login");
-  console.log("Access preview passed for signed-out, ordinary, invited and administrator sessions.");
+  console.log("Dashboard passed for signed-out, ordinary, invited and administrator sessions.");
 }

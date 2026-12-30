@@ -43,7 +43,7 @@
 }
 .identity strong { color: var(--gold-text); }
 .tools { gap: .45rem; flex: none; }
-.dashboard :where(button):not(:where(dialog *)) {
+.dashboard :where(.tools button, .card .info) {
   background: transparent;
   border: 1px solid transparent;
   font-weight: 600;
@@ -237,4 +237,43 @@
 @media (forced-colors: active) {
   .identity h1 a { color: LinkText; }
   .card, .tools button { border-color: ButtonText; }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .9rem;
+  padding: clamp(1rem, 2.4vw, 2rem) 0 1.15rem;
+}
+.sectionHead p {
+  color: var(--gold-text);
+  font-size: .85rem;
+  letter-spacing: .055em;
+  font-weight: 600;
+}
+.sectionHead h1 {
+  color: var(--st-text-strong);
+  font-size: clamp(1.9rem, 3vw, 2.65rem);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -.025em;
+  margin-top: .25rem;
+  text-shadow: 0 2px 12px var(--st-page);
+}
+
+/* Links without a matching sheet retain their label and the same hit area. */
+.card:not(:has(canvas:not([hidden]))) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card:not(:has(canvas:not([hidden]))) .copy { padding-block: 3rem; }
+.card:not(:has(canvas:not([hidden]))) .copy::after {
+  content: "→";
+  display: block;
+  color: var(--gold-text);
+  margin-top: .65rem;
+  font-size: 1.45rem;
 }

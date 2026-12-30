@@ -131,7 +131,7 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
   const quick = ["scenes","npcs","encounters","checks","notes","handouts","conversation","chronicle"];
   return <TableFrame {...{title,live,context,actions,notice}} className="ct-play">
     <div className="ct-flex">
-      <div className="ct-line ct-modes ct-glass">
+      <div id="table-modes" className="ct-line ct-modes ct-glass">
         {views.map(([view,Icon])=><button key={view} className="st-button" aria-pressed={layout.view===view} onClick={()=>update({view})}>
           <Icon size={16}/>{view}</button>)}
         <div className="ct-stat">{status}</div>

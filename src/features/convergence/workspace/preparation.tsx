@@ -36,7 +36,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
     : other ? "Another Session is active" : "Ready for start review";
   const action = (id: string, label: string) => <button className="st-button is-secondary" onClick={() => select(id)}>{label}</button>;
   return <div className="ct-preparation">
-    <nav className="ct-glass ct-nav" aria-label="Session workspace">
+    <nav id="prep-workspaces" className="ct-glass ct-nav" aria-label="Session workspace">
       <strong className="ct-kicker">Preparation</strong>
       {sections.map(([id,label,Icon]) => <button key={id} className="st-button" aria-current={current === id ? "page" : undefined}
         disabled={!session && id !== "record" && id !== "prep" && id !== "maps"} onClick={() => select(id)}>

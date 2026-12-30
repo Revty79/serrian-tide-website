@@ -1,5 +1,6 @@
 "use client";
 
+import { Entrance } from "@/features/navigation/directory/entrance";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -115,14 +116,11 @@ export function RealmsDashboard({
   return (
     <main className="realms-page">
       <div className="realms-shell">
-        <header className="realms-header">
-          <Link href="/access" className="font-evanescent realms-logo">SERRIAN<br />TIDE</Link>
-          <div>
-            <p>PLAYER PORTAL</p>
-            <h1 className="font-sans">The Realms</h1>
-            <span>Welcome, {username}</span>
-          </div>
-        </header>
+        <Entrance scene="realms" title="The Realms" eyebrow={"Player Portal · " + username} steps={[
+          { target: "realm-campaign", title: "Your Campaigns", content: "Choose the adventure you want to continue. Only Campaigns you belong to appear here." },
+          { target: "realm-character", title: "Your Characters", content: "Choose a Character assigned to you in this Campaign. Open Character Editor to work on a draft." },
+          { target: "realm-tools", title: "Character actions", content: "Open your sheet, prepare spells or use the magic calculator. Advancement opens when you finish Character creation." },
+        ]} />
 
         <section className="realms-control">
           <div className="realms-section-heading">
@@ -130,8 +128,8 @@ export function RealmsDashboard({
             <span>Select the Campaign and Character whose story you want to continue.</span>
           </div>
           <div className="realms-control-grid">
-            <label><span>Campaign</span><select value={campaignId} onChange={(event) => changeCampaign(event.target.value)}><option value="">{initialCampaigns.length ? "No Campaign Selected" : "No Campaign Memberships"}</option>{initialCampaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
-            <label><span>Character</span><select value={characterId} disabled={!campaignId || loadingCharacters} onChange={(event) => { setCharacterId(event.target.value); setRandomChoiceOpen(false); }}><option value="">{!campaignId ? "Select a Campaign First" : loadingCharacters ? "Reading Characters…" : "No Character Selected"}</option>{characters.map((character) => <option key={character.id} value={character.id}>{character.name}{character.creationCompletedAt ? "" : " · Creation Incomplete"}</option>)}</select></label>
+            <label><span>Campaign</span><select id="realm-campaign" value={campaignId} onChange={(event) => changeCampaign(event.target.value)}><option value="">{initialCampaigns.length ? "No Campaign Selected" : "No Campaign Memberships"}</option>{initialCampaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
+            <label><span>Character</span><select id="realm-character" value={characterId} disabled={!campaignId || loadingCharacters} onChange={(event) => { setCharacterId(event.target.value); setRandomChoiceOpen(false); }}><option value="">{!campaignId ? "Select a Campaign First" : loadingCharacters ? "Reading Characters…" : "No Character Selected"}</option>{characters.map((character) => <option key={character.id} value={character.id}>{character.name}{character.creationCompletedAt ? "" : " · Creation Incomplete"}</option>)}</select></label>
           </div>
           <div className="realms-character-create">
             {selectedCharacter && <SavedAppearance key={selectedCharacter.id} actorId={actorId} subject={{ kind: "character", id: selectedCharacter.id }} thumbnail />}
@@ -171,7 +169,7 @@ export function RealmsDashboard({
 
         <section className="realms-actions">
           <div className="realms-section-heading"><div><p>CHARACTER ACTIONS</p><h2 className="font-sans">Your Character</h2></div><span>{selectedCharacter ? selectedCharacter.name : "Choose a Character above."}</span></div>
-          <div className="realms-action-grid">
+          <div id="realm-tools" className="realms-action-grid">
             {actions.map((action) => action.enabled && action.href ? (
               <Link key={action.title} href={action.href} className="realms-action-card"><span>{action.subtitle}</span><h3 className="font-sans">{action.title}</h3><p>{action.description}</p><strong>Enter →</strong></Link>
             ) : (

@@ -66,7 +66,7 @@ export async function integrationJourney(h:RestorationHarness, resumeWorlds = fa
  try {
   if (!resumeWorlds) {
   await all.goto(base+"/access");
-  assert.deepEqual((await all.locator("[data-card-count] > a").evaluateAll(links=>links.map(a=>a.getAttribute("href")))).sort(),["/admin","/heavens","/realms","/worlds","/commons","/convergence"].sort());
+  assert.deepEqual((await all.locator("[data-card-count] > article > a").evaluateAll(links=>links.map(a=>a.getAttribute("href")))).sort(),["/admin","/heavens","/realms","/worlds","/commons","/convergence"].sort());
   for(const route of ["/heavens","/heavens/campaigns","/heavens/races","/heavens/skills","/heavens/equipment","/heavens/creatures","/realms","/worlds","/commons","/convergence"]) {
     const result=await all.goto(base+route);assert.equal(result?.status(),200,route);
     assert.ok(!(await all.locator("body").innerText()).includes("This page could not be found."),route);

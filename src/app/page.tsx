@@ -1,65 +1,14 @@
 import Link from "next/link";
+import styles from "./page.module.css";
 
 export default function Home() {
   return (
-    <main className="relative z-10 flex min-h-screen items-center justify-center px-6">
-      <section className="text-center">
-        <h1
-          className="
-            font-evanescent
-            text-6xl
-            tracking-tight
-            sm:text-7xl
-            md:text-8xl
-            lg:text-9xl
-          "
-        >
-          <span
-            className="
-              bg-gradient-to-r
-              from-purple-500
-              via-amber-300
-              to-purple-500
-              bg-clip-text
-              text-transparent
-              drop-shadow-lg
-            "
-          >
-            SERRIAN TIDE
-          </span>
-        </h1>
-
-        <p className="mt-5 text-lg tracking-wide text-slate-300">
-          
-        </p>
-
-        <div className="mt-10">
-          <Link
-            href="/login"
-            className="
-              inline-flex
-              items-center
-              justify-center
-              rounded-full
-              border
-              border-amber-300/50
-              bg-amber-300/10
-              px-8
-              py-4
-              font-semibold
-              text-amber-100
-              shadow-2xl
-              backdrop-blur-sm
-              transition
-              hover:border-amber-300/80
-              hover:bg-amber-300/20
-              hover:shadow-2xl
-            "
-          >
-            Enter Your Imagination
-          </Link>
-        </div>
-      </section>
+    <main className={styles.landing}>
+      <h1 className="font-evanescent"><span className="st-brand">SERRIAN TIDE</span></h1>
+      <Link href="/login" className={styles.enter} aria-label="Enter Your Imagination" aria-describedby="entrance-hint">
+        Enter Your Imagination
+        <span className={styles.hint} id="entrance-hint" role="tooltip">Sign in, create an account or use a recovery code.</span>
+      </Link>
     </main>
   );
 }
