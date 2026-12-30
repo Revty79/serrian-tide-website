@@ -6,6 +6,7 @@ import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
 import {Automation} from "./automation-panel";
 import {Gear,CostDecisions} from "./gear";
+import {Corrections} from "./correct-panel";
 import {SourceRules} from "./source-rules";
 import {ActionPicker,Response,Outcomes,Distances} from "./action-picker";
 import type {Planner} from "./planner";
@@ -150,18 +151,23 @@ function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
 
 function Ruling({ctx,p}:{ctx:Controls;p:Person}){
   const [option,choose]=useState("");
+  const [sent,mark]=useState<string>();
+  const waiting=!!sent&&sent===ctx.token;
+  function saved(){mark(ctx.token);choose("");ctx.refresh();}
   return <details><summary>Manage participant</summary>
-    <label className="st-field">Change<select className="st-control" value={option} onChange={e=>choose(e.target.value)}>
+    {waiting&&<small role="status">Saved. Updating the table…</small>}
+    <label className="st-field">Change<select className="st-control" disabled={waiting} value={option} onChange={e=>choose(e.target.value)}>
       <option value="">Choose a change</option><option value="offer">Offer a ruled action</option>
       <option value="sourceRule">Set missing costs or checks</option>
       <option value="grappling">Supply missing Grappling target</option>
       <option value="hands">Review grappling hands</option>
       {p.held&&<option value="release">Release hold</option>}
       {p.state!=="Away"&&<option value="condition">Record incapacity, death or recovery</option>}
+      {p.id>0&&p.state!=="Away"&&<option value="correct">Correct damage, Mana or conditions</option>}
       <option value="balance">Correct Initiative</option><option value="freeze">Paralyze</option>
       <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
       <option value="return">Return to combat</option></select></label>
-    {option==="sourceRule"?<SourceRules key={ctx.token} {...ctx} actor={p.id}/>:option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
+    {option==="correct"?<Corrections key={ctx.token} {...ctx} actor={p.id} refresh={saved}/>:option==="sourceRule"?<SourceRules key={ctx.token} {...ctx} actor={p.id}/>:option&&<Task key={option} scope={ctx.scope} after={saved} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
       ...option==="condition"?{status:value(f,"condition"),treatment:value(f,"condition")==="incapacitated"?value(f,"treatment"):undefined}:option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
         option==="balance"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
       {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}

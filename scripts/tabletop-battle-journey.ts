@@ -51,7 +51,8 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
         {kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
   }
   const circle=h.stage.startsWith("CIRCLE");
-  const magic=suspend||circle||h.stage.startsWith("SPELL");
+  const adjustments=h.stage.startsWith("ADJUST");
+  const magic=adjustments||suspend||circle||h.stage.startsWith("SPELL");
   if(magic){
     const {addScreenSpell}=await import("./fixtures/combat-screens-browser-fixture");
     await db.transaction(tx=>addScreenSpell(tx,f,circle));
@@ -129,6 +130,47 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(adjustments){
+      const pg=panel(god);
+      const detail=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
+      await detail.locator("summary").first().click();
+      const change=detail.getByRole("combobox",{name:"Change",exact:true});
+      const records=async(label:string,amount?:number)=>{
+        await change.selectOption("correct");
+        await click(detail,"Review saved records");
+        const pick=detail.getByLabel("What needs correcting?");
+        await pick.selectOption({label});
+        if(amount!==undefined){
+          await detail.getByRole("spinbutton").fill(String(amount));
+          if(label.startsWith("Torso"))await detail.getByRole("checkbox").check();
+        }else if(label==="Add condition"){
+          await detail.getByLabel("Condition",{exact:true}).fill("Distracted");
+          await detail.getByLabel("Description").fill("Watching the harbor.");
+        }
+        await detail.getByLabel("Why is this changing?").fill("G.O.D. review of notes.");
+        if(amount===4)await shot(god,"02-review");
+        await click(detail,"Save correction");
+        await detail.locator("select:has(> option[value=correct]):has(> option:first-child:checked)").waitFor();
+        assert.equal(await change.inputValue(),"");
+      };
+      await records("Torso damage · 0",4);
+      await records("Spellcraft Mana spent · 0",2);
+      await records("Add condition");
+      await enter(a,play(f.heroId));
+      const visible=await (await a.request.get(api+"&player="+f.heroId)).json();
+      assert.ok(!JSON.stringify(visible).includes("G.O.D. review of notes."));
+      await shot(a,"03-player");
+      await records("Remove Distracted · G.O.D. combat adjustment");
+      await records("Spellcraft Mana spent · 2",0);
+      await records("Torso damage · 4",0);
+      const after=(await state())!;
+      assert.deepEqual(after.engine,saved.engine);
+      const {history}=await import("../src/features/tabletop-battle/records");
+      const changes=await db.transaction(tx=>history(tx,parent,saved.encounter));
+      assert.equal(changes.flatMap(log=>log.events).filter(e=>e.private&&JSON.stringify(e.evidence).includes("G.O.D. review of notes.")).length,6);
+      complete("Six attributed health, Mana and effect corrections, private reasons and unchanged action window");
+      return;
+    }
     if(automation){
       const pg=panel(god);
       const fold=async(p:Locator,title:string|RegExp)=>{

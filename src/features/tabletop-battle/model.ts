@@ -23,9 +23,17 @@ export type Selection=z.infer<typeof selection>;
 export const pick=z.strictObject({source:label,target:id.optional(),use:selection.extend({review:z.string().regex(/^[a-f0-9]{64}$/)}).optional(),path:z.array(point).min(1).max(128).optional()});
 export type PickAction=z.infer<typeof pick>;
 const change={actor:id,reason};
+const amount=z.number().nonnegative().max(1e9);
+const correction=z.discriminatedUnion("kind",[
+  z.strictObject({kind:z.literal("mana"),system:label,spent:amount}),
+  z.strictObject({kind:z.literal("damage"),key:z.string().max(256),value:amount,includeTotal:z.boolean()}),
+  z.strictObject({kind:z.literal("condition"),name:label,description:reason}),
+  z.strictObject({kind:z.literal("remove"),id:positive})
+]);
 export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("start"),title:label,prepared:positive.optional(),people:z.array(entrant).min(1).max(100),
     map:z.uuid().optional(),pin:positive.optional(),feet:fact.optional(),scaleReason:reason.optional()}),
+  z.strictObject({op:z.literal("correct"),...change,review:selection.shape.key,correction}),
   z.strictObject({op:z.literal("policy"),settings,reason}),
   z.strictObject({op:z.literal("standing"),actor:id,ordinary:z.enum(["ask","hold","pass"]),reaction:z.enum(["ask","decline","dodge"])}),
   z.strictObject({op:z.literal("assign"),actors:z.array(id).min(1).max(100),reason,behavior:z.enum(["ask","hold","pass","strike","approach"]),

@@ -4,6 +4,7 @@ import {db} from "@/db";
 import {requireSession} from "@/lib/server-access";
 import {envelope} from "@/features/tabletop-session/commands";
 import {authorize,ensure,Refusal} from "@/features/tabletop-session/authority";
+import {inspectRecords} from "./corrections";
 import {current} from "./records";
 import {windows,prepareResponses} from "./response";
 import {inventory,checkHandling} from "./inventory";
@@ -16,16 +17,21 @@ import {proposal} from "./automation";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
-  token:z.uuid(),rulings:z.literal(true).optional(),spellKey:selection.shape.key.optional(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
+  token:z.uuid(),records:z.literal(true).optional(),rulings:z.literal(true).optional(),spellKey:selection.shape.key.optional(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
 }).strict();
 export async function reviewAction(input:unknown){
   const {user}=await requireSession();
   try{
-    const {token,rulings,spellKey,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
+    const {token,records,rulings,spellKey,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
     return await db.transaction(async tx=>{
       const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner",true);
       const b=(await current(tx,c,true))?.data;
       ensure(b&&b.token===token&&c.scene===b.scene&&c.status==="active"&&c.sceneStatus==="active"&&!b.reconciled);
+      if(records){
+        ensure(!c.player&&!b.ended);
+        const {data,review}=await inspectRecords(tx,c,b,id);
+        return {kind:"records" as const,review,...data};
+      }
       if(rulings){
         const {options,opponents,choices}=await optionsForRuling(tx,c,b,id);
         return {kind:"rulings" as const,opponents,options:options.map(({key,name,missing,target})=>({key,name,missing,target})),
