@@ -10,6 +10,7 @@ import {actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./stat
 import {decisions} from "./resolve";
 import {windows} from "./response";
 import {movement} from "./conditions";
+import {blank} from "./policy";
 import {choices} from "./flow";
 
 async function setup(tx:Tx,c:Context){
@@ -104,6 +105,11 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
   }));
   const costs=b.costs?.filter(r=>ordinary(b).includes(r.actor)&&(viewer?r.actor===viewer:r.approved===undefined));
   const distances=b.distances?.filter(r=>ordinary(b).includes(r.actor)&&(viewer?viewer===r.actor&&active.participants.some(a=>a.id===r.target):r.accepted===undefined));
-  return {kind:"battle" as const,token:b.token,costs,distances,injuries,responses,outcomes,setup:viewer?undefined:await setup(tx,c),events,...active};
+  const control=b.control??blank();
+  const mine=viewer?control.standing[viewer]:undefined;
+  const standing=mine?.owner===c.user?{ordinary:mine.ordinary,reaction:mine.reaction}:undefined;
+  const automation=viewer?undefined:{revision:saved!.revision,settings:control.settings,actors:control.actors,
+    permissions:Object.entries(control.standing).map(([id,s])=>({id:Number(id),ordinary:s.ordinary,reaction:s.reaction}))};
+  return {kind:"battle" as const,token:b.token,standing,automation,costs,distances,injuries,responses,outcomes,setup:viewer?undefined:await setup(tx,c),events,...active};
 }
 export type BattleView=Awaited<ReturnType<typeof viewBattle>>;

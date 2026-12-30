@@ -20,6 +20,7 @@ async function enter(p:Page,url:string){
 export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
+  const automation=h.stage.startsWith("AUTO");
   const swing=h.stage.startsWith("SWING");
   const mapped=swing||h.stage.startsWith("TACTIC");
   if(mapped)await (await import("./tabletop-battle-map")).tacticalField(f.godId,h.worldId,f.campaignId,session,first);
@@ -89,6 +90,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await click(god,"Start a fight");
     await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).check();
     await panel(god).getByRole("checkbox",{name:"Second Voyager",exact:true}).check();
+    if(automation)await panel(god).locator('input[value="creature'+f.templateId+'"]').check();
     if(swing){
       const key="creature"+f.templateId;
       await panel(god).locator('input[value="'+key+'"]').check();
@@ -97,7 +99,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     }
     await shot(god,"01-start");
     await click(panel(god),"Start combat");
-    const saved=await until(s=>s.actors.length===(swing?3:2));
+    const saved=await until(s=>s.actors.length===(swing||automation?3:2));
     const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
@@ -127,6 +129,101 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(automation){
+      const pg=panel(god);
+      const fold=async(p:Locator,title:string|RegExp)=>{
+        const summary=p.locator("summary").filter({hasText:title}).first();
+        const details=summary.locator("..");
+        if(await details.getAttribute("open")===null)await summary.click();
+        return details;
+      };
+      const save=async(parent:Locator,submit:string)=>{
+        const button=parent.getByRole("button",{name:submit,exact:true});
+        const form=button.locator("xpath=ancestor::form");
+        await form.locator("input[name=reason]").fill("Training round");
+        await button.click();
+      };
+      const add=await fold(pg,"Quick Add participant");
+      await add.locator('input[value="creature'+f.templateId+'"]').check();
+      await save(add,"Bring in participant");
+      const added=await until(s=>s.actors.length===4);
+      const enemies=added.actors.filter(a=>a.id<0);
+      assert.equal(enemies.length,2);
+      await pg.locator(".tb-list button").filter({hasText:enemies[1].name}).waitFor();
+      const settings=await fold(pg,/^Automation ·/);
+      const orders=await fold(settings,"NPC and Creature orders");
+      const group=await fold(orders,"Give new orders");
+      for(const npc of enemies)await group.locator('input[value="'+npc.id+'"]').check();
+      await group.getByLabel("At their turn").selectOption("hold");
+      await save(group,"Assign orders");
+      await until(s=>Object.keys(s.control?.actors??{}).length===2);
+      await orders.locator("summary").filter({hasText:enemies[0].name}).waitFor();
+      await click(settings,"Review next");
+      await settings.getByText(/needs to choose/).waitFor();
+      for(const [p,id] of [[a,f.heroId],[b,peer]] as const){
+        await enter(p,play(id));
+        const mine=await fold(panel(p),"My standing orders");
+        await mine.getByLabel("On my turn").selectOption("hold");
+        await click(mine,"Save my orders");
+        await until(s=>s.control?.standing[id]?.ordinary==="hold");
+        const body=await (await p.request.get(api+"&player="+id)).json();
+        assert.equal(body.battle.automation,undefined);
+        assert.deepEqual(body.battle.standing,{ordinary:"hold",reaction:"ask"});
+      }
+      await settings.getByText(/^Second Voyager · Hold/).waitFor();
+      await click(settings,"Review next");
+      await settings.getByText("Review before continuing.").waitFor();
+      assert.equal((await state())!.sealed.length,0);
+      await click(settings,"Approve one action");
+      await until(s=>s.sealed.length===1);
+      await settings.getByText(/^Applied · /).waitFor();
+      complete("Creature group, personal standing orders, assisted preview, sealed approval and private projection");
+      const modes=await fold(settings,"How much should run?");
+      await modes.locator("select[name=preset]").selectOption("automatic");
+      await save(modes,"Save settings");
+      await until(s=>s.control?.settings.preset==="automatic");
+      await pg.locator("summary").filter({hasText:"Automation · Automatic"}).waitFor();
+      const who=await fold(orders,enemies[0].name);
+      await save(who,"Take manual control");
+      await who.getByRole("button",{name:"Restore orders"}).waitFor();
+      await click(settings,"Run up to 8");
+      await until(s=>s.engine.runtime.timelineInitiative===14);
+      await settings.getByText(/Fixture Goblin .*needs to choose/).waitFor();
+      await save(who,"Restore orders");
+      await who.getByRole("button",{name:"Take manual control"}).waitFor();
+      await click(settings,"Run up to 8");
+      await until(s=>s.engine.participants.every(p=>p.participationStatus==="holding"));
+      await settings.getByText(/Manual action needed · Next Round/).waitFor();
+      await shot(god,"02-handoff");
+      await click(pg,"Next Round");
+      const second=await until(s=>s.engine.runtime.roundNumber===2);
+      assert.ok(second.engine.participants.every(p=>p.currentInitiative===2*p.normalTotalInitiative));
+      await pg.getByText(/^Round 2 · Initiative /).waitFor();
+      complete("Control handoff, automatic progression and manual Round boundary with signed carry");
+      await click(settings,"Run up to 8");
+      await until(s=>s.sealed.length===1);
+      await click(pg,"Pause fight");
+      const paused=await until(s=>s.paused);
+      await pg.getByRole("button",{name:"Resume fight"}).waitFor();
+      await shot(god,"03-paused");
+      await god.waitForTimeout(1800);
+      assert.deepEqual(await state(),paused);
+      await enter(a,play(f.heroId));
+      const revoke=await fold(panel(a),"My standing orders");
+      await revoke.getByLabel("On my turn").selectOption("ask");
+      await click(revoke,"Save my orders");
+      const revoked=await until(s=>!s.control?.standing[f.heroId]);
+      assert.deepEqual(paused.engine,revoked.engine);
+      await enter(god,run);
+      await click(pg,"Resume fight");
+      await until(s=>!s.paused);
+      await pg.getByRole("button",{name:"Pause fight"}).waitFor();
+      const restored=await fold(pg,/^Automation ·/);
+      await click(restored,"Run up to 8");
+      await restored.getByText(/Manual action needed · Next Round|Rowan needs to choose/).waitFor();
+      complete("Facilitator pause during automatic run, revoke while paused, resume without losing or repeating actions");
+      return;
+    }
     const condition=async(op:"freeze"|"recover"|"condition",status="incapacitated")=>{
       const pg=panel(god);
       await pg.locator(".tb-list button").filter({hasText:"Rowan"}).click();
@@ -251,6 +348,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
         }
       }
       if(suspend){
+        await pg.getByRole("button",{name:"Advance Initiative",disabled:false}).waitFor();
         await condition("freeze");
         const frozen=await until(s=>!!s.actors[0].frozen);
         assert.equal(frozen.actors[0].frozen?.action,frozen.work[0].id);

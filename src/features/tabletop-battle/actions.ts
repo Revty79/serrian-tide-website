@@ -11,6 +11,8 @@ import {withBattleRules} from "./authority";
 import {optionsForRuling} from "./source-ruling";
 import {groups} from "./magic";
 import {candidate,matching,list,inspectSource} from "./source";
+import {guardPlay} from "@/features/tabletop-multiplayer/state";
+import {proposal} from "./automation";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
@@ -72,5 +74,27 @@ export async function reviewAction(input:unknown){
     });
   }catch(error){
     return {kind:"error" as const,message:error instanceof Refusal?error.message:"Unable to prepare this action. Review the active equipment, timing and check with the G.O.D."};
+  }
+}
+
+const preview=envelope.pick({campaign:true,session:true,scene:true,playRevision:true}).extend({revision:z.int().positive()}).strict();
+export async function reviewNext(input:unknown){
+  const {user}=await requireSession();
+  try{
+    const {revision,...scope}=preview.parse(input);
+    return await db.transaction(async tx=>{
+      const c=await authorize(tx,{user:user.id,...scope},"owner",true);
+      ensure(c.session);
+      await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
+      const saved=await current(tx,c,true);
+      ensure(saved&&saved.revision===revision&&!saved.data.reconciled,"The table changed. Review the current decision.");
+      const b=saved.data;
+      const p=await withBattleRules(tx,c,b,()=>proposal(tx,c,b,revision));
+      if(p.kind==="wait")return p;
+      const {kind,level,summary,fingerprint}=p;
+      return {kind,level,summary,fingerprint,token:b.token};
+    });
+  }catch(error){
+    return {kind:"wait" as const,reason:error instanceof Refusal?error.message:"Review the current action, conditions and source manually."};
   }
 }

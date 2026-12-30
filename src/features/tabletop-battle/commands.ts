@@ -16,6 +16,7 @@ import {interrupt} from "./travel";
 import {resolve} from "./resolve";
 import {handleRequest} from "./inventory";
 import {distanceRequest} from "./range";
+import {approved,configure} from "./automation";
 import {answer,permit,windows} from "./response";
 import {ruleCondition} from "./conditions";
 import {ruleSource} from "./source-ruling";
@@ -45,7 +46,8 @@ async function conclude(tx:Tx,c:Context,b:Battle){
   await recordTransition(tx,c.campaign,c.session,c.user,"Encounter",b.encounter,b.title,"complete");
 }
 
-async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promise<Entry[]>{
+async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"}>):Promise<Entry[]>{
+  if(o.op==="policy"||o.op==="standing"||o.op==="assign"||o.op==="take")return configure(b,c,o);
   if(c.player){
     ensure((o.op==="choose"||o.op==="range"||o.op==="askCost"||o.op==="disposition"||o.op==="respond")&&o.actor===c.player);
     ensure(b.actors.some(a=>a.id===c.player&&a.player===c.user));
@@ -140,7 +142,7 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
   ensure(await mapsReady(tx),mapUpdate);
   const saved=await current(tx,c,true);
-  const o=command.order;
+  let o=command.order;
   ensure(saved?.data.token===command.token,"The encounter changed. Review the table before acting.");
   let before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;
   let b:Battle,events:Entry[];
@@ -154,15 +156,20 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
     await one(tx,sql`select 1 from campaign_session_encounter where id=${b.encounter} and session_id=${c.session}
       and scene_id=${c.scene} and campaign_id=${c.campaign} and encounter_type='combat' and status='active' and frozen_at is null for update`);
     const present=await roster(tx,c,c.scene);
-    if(o.op==="choose"||o.op==="respond"||o.op==="step"||o.op==="round"||o.op==="return"){
+    if(o.op==="assist"||o.op==="choose"||o.op==="respond"||o.op==="step"||o.op==="round"||o.op==="return"){
       ensure(b.actors.every(a=>!a.player||a.absent||present.some(m=>m.id===a.id&&m.owner===a.player&&!m.npc)),
         "The roster changed. Ask the G.O.D. to review control.");
     }
-    events=await withBattleRules(tx,c,b,async()=>{
-      const entries=await act(tx,c,b,o);
-      if(o.op==="step"||o.op==="award")entries.push(...await settleContact(tx,c,b,before!));
-      return entries;
+    const request=o;
+    const result=await withBattleRules(tx,c,b,async()=>{
+      const applied=request.op==="assist"?await approved(tx,c,b,saved.revision,request):{order:request,context:c};
+      const entries=await act(tx,applied.context,b,applied.order);
+      if(applied.order.op==="step"||applied.order.op==="award")entries.push(...await settleContact(tx,c,b,before!));
+      if("record" in applied)entries.push(applied.record);
+      return {entries,order:applied.order};
     });
+    events=result.entries;
+    o=result.order;
     if(o.op==="condition"||o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="incoming"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
@@ -171,6 +178,9 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   await persist(tx,c,saved?.revision??0,b,events);
   await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
   if(b.reconciled)await conclude(tx,c,b);
-  if(events.length)await notify(tx,c,[],o.op!=="permit"&&o.op!=="sourceRule"&&o.op!=="distance"&&o.op!=="ruleCost"&&o.op!=="awareness"&&events.every(e=>e.private));
+  // Private evidence stays private. A changed token still needs to
+  // invalidate every participant's stale controls.
+  if(events.length||b.token!==command.token)await notify(tx,c,[],b.token===command.token&&o.op!=="distance"&&o.op!=="ruleCost"&&events.every(e=>e.private));
+  if(["policy","take","assign","standing"].includes(o.op))return {message:"Orders updated."};
   return {message:b.sealed.length?"Choice locked. Waiting for the others.":"Encounter updated."};
 }

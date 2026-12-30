@@ -20,12 +20,12 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const battle=pass8&&["BATTLE","BATTLEOPT","TACTIC","TACTICOPT","STRIKE","STRIKEOPT","SWING","SWINGOPT","FIRE","FIREOPT","LOAD","LOADOPT","SPELL","SPELLOPT","CIRCLE","CIRCLEOPT","POWER","POWEROPT","DELAY","DELAYOPT","CAST","CASTOPT"].includes(stage);
+const battle=pass8&&["BATTLE","BATTLEOPT","TACTIC","TACTICOPT","STRIKE","STRIKEOPT","SWING","SWINGOPT","FIRE","FIREOPT","LOAD","LOADOPT","SPELL","SPELLOPT","CIRCLE","CIRCLEOPT","POWER","POWEROPT","DELAY","DELAYOPT","CAST","CASTOPT","AUTO","AUTOOPT"].includes(stage);
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (battle||mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage==="BATTLEOPT" || stage==="TACTICOPT" || stage==="STRIKEOPT" || stage==="SWINGOPT" || stage==="FIREOPT" || stage==="LOADOPT" || stage==="SPELLOPT" || stage==="CIRCLEOPT" || stage==="POWEROPT" || stage==="DELAYOPT" || stage==="CASTOPT" || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
+const production = stage==="BATTLEOPT" || stage==="TACTICOPT" || stage==="STRIKEOPT" || stage==="SWINGOPT" || stage==="FIREOPT" || stage==="LOADOPT" || stage==="SPELLOPT" || stage==="CIRCLEOPT" || stage==="POWEROPT" || stage==="DELAYOPT" || stage==="CASTOPT" || stage==="AUTOOPT" || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.

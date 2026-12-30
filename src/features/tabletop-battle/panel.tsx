@@ -4,6 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
+import {Automation} from "./automation-panel";
 import {Gear,CostDecisions} from "./gear";
 import {SourceRules} from "./source-rules";
 import {ActionPicker,Response,Outcomes,Distances} from "./action-picker";
@@ -206,6 +207,7 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
           {b.setup&&<Action ctx={ctx} order={{op:"pause",paused:!b.paused}} label={b.paused?"Resume fight":"Pause fight"}/>}</div>
         <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>{plan.cancel();inspect(a.id);}} aria-pressed={p?.id===a.id}>
           <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
+        {!preview&&!b.ended&&<Automation table={b} refresh={refresh} scope={scope}/>}
         {!preview&&!b.paused&&b.responses.map(r=><Response key={b.token+r.id} table={b} request={r} scope={scope} refresh={refresh}/>)}
         {b.setup&&!b.paused&&<CostDecisions scope={scope} table={b} refresh={refresh}/>}
         {b.setup&&!b.paused&&<Distances scope={scope} table={b} refresh={refresh}/>}

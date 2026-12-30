@@ -28,6 +28,7 @@ export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;r
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean};
 export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;gear?:boolean;equipment?:number;shot?:number;aim?:boolean;suspended?:boolean;contact?:number|null;defense?:number[];plan?:number};
 export type Battle={
+  control?:import("./policy").Control;
   encounter:number;scene:number;title:string;prepared?:number;token:string;
   engine:clock.InitiativeEngineState;actors:Actor[];field?:Field;sealed:Locked[];
   offers:{actor:number;label:string;cost:number;reason:string;id:string}[];work:Work[];

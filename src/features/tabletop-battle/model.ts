@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {settings} from "./policy";
 import {point} from "@/features/tabletop-map/model";
 
 const positive=z.int().positive().max(2147483647);
@@ -25,6 +26,12 @@ const change={actor:id,reason};
 export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("start"),title:label,prepared:positive.optional(),people:z.array(entrant).min(1).max(100),
     map:z.uuid().optional(),pin:positive.optional(),feet:fact.optional(),scaleReason:reason.optional()}),
+  z.strictObject({op:z.literal("policy"),settings,reason}),
+  z.strictObject({op:z.literal("standing"),actor:id,ordinary:z.enum(["ask","hold","pass"]),reaction:z.enum(["ask","decline","dodge"])}),
+  z.strictObject({op:z.literal("assign"),actors:z.array(id).min(1).max(100),reason,behavior:z.enum(["ask","hold","pass","strike","approach"]),
+    reaction:z.enum(["ask","decline","dodge"]),foes:z.array(id).max(100),overrides:settings.shape.overrides}),
+  z.strictObject({op:z.literal("take"),actors:z.array(id).min(1).max(100),manual:z.boolean(),reason}),
+  z.strictObject({op:z.literal("assist"),fingerprint:selection.shape.key,automatic:z.boolean()}),
   z.strictObject({op:z.literal("join"),person:entrant,nextRound:z.boolean(),reason}),
   z.strictObject({op:z.literal("leave"),...change}),
   z.strictObject({op:z.literal("return"),...change}),
