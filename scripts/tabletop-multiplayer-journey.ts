@@ -125,7 +125,7 @@ export async function multiJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     await open(a,play(f.heroId,"conversation"));await open(b,play(peer,"conversation"));
     const speak=async(p:Page,line:string)=>{
       const chat=tool(p,"conversation");
-      await chat.getByLabel("Message to Scene",{exact:true}).fill(line);
+      await chat.getByRole("textbox",{name:"Message to Scene",exact:true}).fill(line);
       await click(chat,"Send to Scene");
       await text(chat,line);
     };
@@ -374,15 +374,21 @@ async function exerciseRecovery(h:Harness,t:Table,{a,b,god,play,godUrl,restart,p
   await Promise.all(listeners.map(listener=>listener.detach()));
   h.complete("opaque events with positive control, no hidden-check event or response, delayed pre-pause command refused on resume and draft retained");
   await open(a,play(f.heroId,"conversation"));await open(b,play(peer,"conversation"));
-  const input=(p:Page)=>tool(p,"conversation").getByLabel("Message to Scene",{exact:true});
+  const transcript=(p:Page)=>tool(p,"conversation").getByRole("log",{name:"Session conversation",exact:true});
+  const input=(p:Page)=>tool(p,"conversation").getByRole("textbox",{name:"Message to Scene",exact:true});
   await input(b).fill("Private draft remains");
   await b.context().setOffline(true);
   await b.locator(".tabletop-live-status--reconnecting").first().waitFor();
+  assert.equal(await input(b).inputValue(),"Private draft remains","offline draft");
   const line="I see a light on the far shore.";
   await input(a).fill(line);await click(tool(a,"conversation"),"Send to Scene");
-  await text(tool(a,"conversation"),line);
+  await text(transcript(a),line);
+  // An invalidation can deliver the transcript before the send is acknowledged.
+  await a.waitForFunction(()=>document.querySelector<HTMLTextAreaElement>('[data-tool="conversation"] textarea[name="body"]:enabled')?.value==="");
+  assert.equal(await input(a).inputValue(),"","confirmed message clears only its sender’s draft");
+  assert.equal(await input(b).inputValue(),"Private draft remains","a peer’s message cannot clear an offline draft");
   await b.context().setOffline(false);
-  await text(tool(b,"conversation"),line);
+  await text(transcript(b),line);
   assert.equal(await input(b).inputValue(),"Private draft remains");
   await snap(b,"reconnect");
   // Hold a genuine older Server Component response as a new chat line commits.
@@ -405,12 +411,12 @@ async function exerciseRecovery(h:Harness,t:Table,{a,b,god,play,godUrl,restart,p
   try{
     await a.waitForTimeout(1450);
     await input(a).fill(newer);await click(tool(a,"conversation"),"Send to Scene");
-    await text(tool(a,"conversation"),newer);
+    await text(transcript(a),newer);
     await b.waitForTimeout(900);
   }finally{resume();}
-  await text(tool(b,"conversation"),newer);
+  await text(transcript(b),newer);
   await b.waitForTimeout(700);
-  assert.equal(await tool(b,"conversation").getByText(newer,{exact:true}).count(),1);
+  assert.equal(await transcript(b).getByText(newer,{exact:true}).count(),1);
   assert.equal(await input(b).inputValue(),"Private draft remains");
   await b.unroute("**/convergence/play**");
   h.complete("older refresh arriving after a newer commit does not replace the last message or unsent draft");

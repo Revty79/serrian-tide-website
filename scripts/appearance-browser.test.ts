@@ -345,7 +345,15 @@ async function main(): Promise<void> {
     await adminPage.goto(`${baseUrl}/heavens`);
     await adminPage.getByRole("heading", { name: "THE HEAVENS" }).waitFor();
     await assertComputedTheme(adminPage, "main", { color: "var(--st-text)" });
+    await adminPage.waitForFunction(() => document.querySelectorAll("main article canvas[data-frame]").length === 6);
     await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-themed-desktop.png"), fullPage: true });
+    const npc = adminPage.locator('main a[href="/heavens/npcs"]');
+    const race = adminPage.locator('main a[href="/heavens/races"]');
+    assert.ok((await npc.boundingBox())!.width > (await race.boundingBox())!.width);
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-themed-phone.png"), fullPage: true });
+    await adminPage.setViewportSize({ width: 1440, height: 960 });
 
     await adminPage.goto(`${baseUrl}/heavens/equipment`);
     await adminPage.getByRole("heading", { name: "Equipment", exact: true }).waitFor();
@@ -406,7 +414,7 @@ async function main(): Promise<void> {
       const shop = section === "shops";
       const record = shop ? "shop=" + fixture.shopId : "town=" + fixture.townId;
       await adminPage.goto(baseUrl + "/heavens/" + section + "?campaign=" + fixture.campaignId + "&" + record);
-      await adminPage.waitForURL(baseUrl + "/worlds/towns?section=" + section);
+      await adminPage.waitForURL(baseUrl + "/worlds/towns" + (shop ? "?section=shops" : ""));
       await adminPage.getByRole("heading", { name: "Prism Harbor", exact: true }).waitFor();
       await adminPage.getByRole("link", { name: "Open towns and shops" }).click();
       await adminPage.getByRole("navigation", { name: "Town building sections" }).waitFor();
@@ -425,6 +433,11 @@ async function main(): Promise<void> {
       await dialog.screenshot({ path: join(SCREENSHOT_DIRECTORY, section + "-themed-editor.png") });
       await dialog.getByRole("button", { name: "Close editor" }).click();
       await dialog.waitFor({ state: "hidden" });
+      if (!shop) {
+        // Finish the owned editing lease before stopping the disposable server.
+        await adminPage.getByRole("button", { name: "Release control", exact: true }).click();
+        await adminPage.getByRole("button", { name: "Start editing", exact: true }).waitFor();
+      }
     }
 
     await playerPage.goto(`${baseUrl}/realms`);
@@ -437,8 +450,8 @@ async function main(): Promise<void> {
     await assertComputedTheme(playerPage, "main", { color: "var(--st-text)" });
     await playerPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "realms-themed-narrow.png"), fullPage: true });
     await playerPage.goto(`${baseUrl}/realms/characters/${fixture.characterId}`);
-    await playerPage.getByRole("heading", { name: "Character Creation" }).waitFor();
-    await playerPage.getByText(/Character: Mira Tideglass/).waitFor();
+    await playerPage.getByRole("heading", { name: "Mira Tideglass", exact: true, level: 1 }).waitFor();
+    await playerPage.locator(".character-header__identity").getByText(/Campaign: Appearance Campaign/).waitFor();
     await assertComputedTheme(playerPage, "main", { color: "var(--st-text)" });
 
     await playerPage.goto(`${baseUrl}/admin/appearance`);

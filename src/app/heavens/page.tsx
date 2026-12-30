@@ -49,6 +49,7 @@ const coreTools = [
     subtitle: "Characters",
     description: "Create Race NPCs and independent Creature NPC individuals inside Campaigns.",
     href: "/heavens/npcs",
+    wide: true,
   },
 ];
 

@@ -44,7 +44,7 @@
   background-color: color-mix(in oklab, var(--st-secondary) 10%, transparent);
   /* Bright nebula highlights pass directly under the label at laptop widths. */
   backdrop-filter: blur(8px) brightness(0.46);
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+  box-shadow: 0 25px 50px -12px var(--st-shadow);
 }
 
 @media (prefers-reduced-motion: no-preference) {

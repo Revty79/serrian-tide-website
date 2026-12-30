@@ -277,3 +277,12 @@
   margin-top: .65rem;
   font-size: 1.45rem;
 }
+
+@media (min-width: 43.01rem) {
+  .grid .card[data-wide="true"] { flex-basis: 100%; }
+  .card[data-wide="true"] .copy { padding-block: 1.5rem; }
+  .card[data-wide="true"] .copy p { max-width: 64ch; min-height: 0; }
+}
+@media (min-width: 76.01rem) {
+  .grid .card[data-wide="true"] { flex-basis: calc(2 * var(--card-width) + var(--gap)); }
+}

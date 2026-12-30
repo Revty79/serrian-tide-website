@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import type { AtTable } from "./commands";
 import type { Handout, Material } from "./materials";
 import type { Line } from "./conversation";
@@ -89,17 +90,23 @@ export function Transcript({lines}:{lines:Line[]}){
 
 export function Conversation({scope,lines,host}: {scope:AtTable;lines:Line[];host?:HostProps["data"]}){
   const [speaker,set]=useState("god");
+  // This component is keyed by Scene. Keep unsent text in the mounted conversation
+  // during a live refresh. Never persist it to the browser or send it on reconnect.
+  const [message,write]=useState("");
+  const router=useRouter();
   if(!scope.scene || !scope.session || host && host.sceneStatus!=="active")return <p>Join an active Scene for Session Chat. Campaign Chat stays available between Sessions.</p>;
   const npcs=host?.present.filter(p=>p.npc)??[];
   return <section className="stt-flow">
     <h3>Session Chat</h3><p>Visible to the G.O.D. and the current Scene. Each message includes your account name.</p>
-    <Task scope={scope} action={d=>({kind:"say",speaker:scope.player?"player":speaker,npc:d.get("npc")||undefined,body:d.get("body")})} submit="Send to Scene" reset>
+    <Task scope={scope} action={d=>({kind:"say",speaker:scope.player?"player":speaker,npc:d.get("npc")||undefined,body:d.get("body")})} submit="Send to Scene" reset
+      after={()=>{ write(""); router.refresh(); }}>
       {host && <label className="st-field">Speak as<select className="st-control" value={speaker} onChange={e=>set(e.target.value)}>
         <option value="god">G.O.D.</option><option value="narration">Narrator</option>{npcs.length>0 && <option value="npc">Scene NPC</option>}
       </select></label>}
       {host && speaker==="npc" && <label className="st-field">NPC speaker<select className="st-control" name="npc" required>
         {npcs.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label>}
-      <Prompt label="Message to Scene" name="body" required multi limit={1000}/>
+      <label className="st-field">Message to Scene<textarea className="st-control" name="body" required rows={3} maxLength={1000}
+        value={message} onChange={event=>write(event.target.value)}/></label>
     </Task>
     <Transcript lines={lines}/>
   </section>;

@@ -1,6 +1,4 @@
 "use client";
-import Link from "next/link";
-import { getCampaignSettingsHref } from "@/features/campaigns/campaign-workflow";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HostProps } from "./welcome";
@@ -106,7 +104,7 @@ export function Staging({data,scope,rewards=false}:HostProps & {rewards?:boolean
         {rewards?<><Amounts credits/><label className="st-field">Campaign item<select className="st-control" name="item">
           <option value="">No item</option>{data.items.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label></>:<>
           <label className="st-field">Find NPCs or Creature definitions<input className="st-control" value={term} onChange={e=>search(e.target.value)}/></label>
-          <p>{!data.creatures.length&&"No Creatures available. "}<Link className="st-button" href={getCampaignSettingsHref(scope.campaign)+"&section=creatures"} target="_blank" rel="noopener">Choose Campaign Creatures (opens a new tab)</Link></p>
+          {!data.creatures.length && <p>Use Choose Campaign Creatures above to make Creatures available here.</p>}
           <label className="st-field">Creature definition<select className="st-control" name="creature">
             <option value="">No Creature</option>{data.creatures.filter(x=>match(x.name+" "+x.family)).map(x=><option key={x.id} value={x.id}>{x.name} · {x.family} · {x.size}</option>)}
           </select></label>

@@ -1,6 +1,6 @@
 # Account screen update · December 30, 2026
 
-The owner requested the other Serrian Tide login screen with the working site's account information. This updates the normal account routes on main. The home page, signed-in destinations, appearance settings and authentication backend are unchanged. The dashboard display is controlled separately in [the dashboard record](dashboard-preview.md).
+The owner requested the other Serrian Tide login screen with the working site's account information. This updates the normal account routes on main. This account change kept the appearance settings and authentication backend. See [the complete visual rollout](dashboard-preview.md) for the subsequent landing page and signed-in destinations.
 
 ## What to try
 

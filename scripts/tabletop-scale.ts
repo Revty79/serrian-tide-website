@@ -61,17 +61,17 @@ export async function measureTables(h:Harness,t:Awaited<ReturnType<typeof seedTa
     p.on("response",response=>{if(response.status()>=400)failures.push(response.status()+" "+new URL(response.url()).pathname);});
     await p.goto(url,{timeout:75000});
     await status(p);
-    await tab(p).getByLabel("Message to Scene",{exact:true}).waitFor();
+    await tab(p).getByRole("textbox",{name:"Message to Scene",exact:true}).waitFor();
     return p;
   };
   const accounts=[...t.characters];
   const overview=base+"/convergence/god/run-active?campaign="+f.campaignId+"&session="+t.session+"&scene="+t.first+"&workspace=conversation";
   const utter=async(god:Page,line:string)=>{
     const box=tab(god);
-    await box.getByLabel("Message to Scene",{exact:true}).fill(line);
+    await box.getByRole("textbox",{name:"Message to Scene",exact:true}).fill(line);
     const button=box.getByRole("button",{name:"Send to Scene",exact:true});
     await button.focus();
-    assert.equal(await box.getByLabel("Message to Scene",{exact:true}).inputValue(),line);
+    assert.equal(await box.getByRole("textbox",{name:"Message to Scene",exact:true}).inputValue(),line);
     // Next can cancel the remainder of a streamed response after the server
     // action has returned. Require HTTP success, a fresh visible confirmation,
     // exactly one committed row and display on every authorized client.
@@ -152,7 +152,7 @@ export async function measureTables(h:Harness,t:Awaited<ReturnType<typeof seedTa
       pages:await Promise.all(pages.map(async(p,i)=>{
         await p.screenshot({path:path.join(out,"p4-failure-"+i+".png")}).catch(()=>{});
         return {body:await tab(p).innerText({timeout:1000}).catch(()=>"closed"),
-          draft:await tab(p).getByLabel("Message to Scene",{exact:true}).inputValue({timeout:1000}).catch(()=>"closed")};
+          draft:await tab(p).getByRole("textbox",{name:"Message to Scene",exact:true}).inputValue({timeout:1000}).catch(()=>"closed")};
       }))
     },null,2));
     throw error;
