@@ -40,3 +40,14 @@ test("a Player action cannot supply a consequence or change a previous decision"
     assert.equal(hazard.safeParse({...request,order:{...request.order,...extra}}).success,false);
   }
 });
+
+test("the first hit location is zero and is distinct from an omitted full-body target",()=>{
+  const source=trap();
+  const order={op:"add",name:source.name,publicName:source.publicName,kind:source.kind,detail:source.detail,
+    reason:source.reason,trigger:"round",once:true,hidden:true,stop:false,blocked:false,reveal:true,automatic:[],damage:1};
+  const checked=hazard.parse({kind:"hazard",order:{...order,location:0}});
+  assert.ok(checked.order.op==="add");
+  assert.equal(checked.order.location,0);
+  assert.equal(hazard.safeParse({kind:"hazard",order:{...order,location:10}}).success,false);
+  assert.ok(hazard.safeParse({kind:"hazard",order}).success);
+});

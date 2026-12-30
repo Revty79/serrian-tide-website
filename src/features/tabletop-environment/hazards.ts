@@ -30,7 +30,7 @@ export async function manageHazards(tx:Tx,c:Context,o:Order){
   let message="Hazard updated.";
   if(o.op==="add"){
     ensure(!c.player&&list.length<64,"Check the number of hazards in this Scene.");
-    ensure(!o.location||o.damage,"Enter the final damage for this hit location.");
+    ensure(o.location===undefined||o.damage,"Enter the final damage for this hit location.");
     ensure(!o.once||!o.limit,"A single-use source stops at the first trigger.");
     if(o.tool)ensure((await catalog(tx,c)).some(i=>i.id===o.tool));
     ensure(!o.blocked||o.field&&!o.hidden&&o.trigger!=="entry","A blocking area must be visible and cannot also trigger on entry.");

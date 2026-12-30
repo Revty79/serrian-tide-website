@@ -12,7 +12,7 @@ export const verbs=["Examine","Detect","Avoid","Disarm","Bypass","Reset"] as con
 const add=z.strictObject({op:z.literal("add"),kind:z.enum(categories),name:short,publicName:short,detail:note,reason:note,
   field:selection.extend({from:point,to:point}).strict().optional(),
   trigger:z.enum(["manual","entry","round"]),once:z.boolean(),hidden:z.boolean(),stop:z.boolean(),
-  blocked:z.boolean(),reveal:z.boolean(),damage:id.max(1000000).optional(),location:id.max(100).optional(),
+  blocked:z.boolean(),reveal:z.boolean(),damage:id.max(1000000).optional(),location:z.int().min(0).max(9).optional(),
   check:method.optional(),tool:id.optional(),automatic:z.array(z.enum(verbs)).max(6),
   limit:id.max(10000).optional()});
 const attempt=z.strictObject({op:z.literal("attempt"),...ref,verb:z.enum(verbs),step:z.int().nonnegative(),pin:z.int().nonnegative()});

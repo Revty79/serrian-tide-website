@@ -35,7 +35,7 @@ function Configure({item:h,context:p}:{item:Hazard;context:Props}){
     <p>{h.kind} · {h.trigger} · Triggered {h.hits} times</p>
     {h.field&&<small>{map?.name} ({h.field.from.x}, {h.field.from.y}) to ({h.field.to.x}, {h.field.to.y})</small>}
     <small>{h.publicName} · {h.hidden?"Hidden until found":"Visible nearby"} · {h.damage?
-      h.damage+" damage to "+(h.location?"location "+h.location:"full body"):"Manual consequence"}</small>
+      h.damage+" damage to "+(h.location!==undefined?"location "+h.location:"full body"):"Manual consequence"}</small>
     <p>{h.reason}</p>
     {h.attempts.map(a=><small key={a.actor.id+":"+a.verb}>{names.find(m=>m.id===a.actor.id)?.name??"Character "+a.actor.id}
       {" · "}{a.verb} · {a.status}{a.roll?" · Roll "+a.roll:""}</small>)}
@@ -78,7 +78,7 @@ export function Hazards(p:Props){
           publicName:f.get("publicName"),detail:f.get("detail"),reason:f.get("reason"),trigger:f.get("trigger"),
           hidden:f.has("hidden"),stop:f.has("stop"),blocked:f.has("blocked"),once:f.has("once"),reveal:f.has("reveal"),
           automatic:f.getAll("automatic"),check:roll?skillSource(f):undefined,tool:Number(f.get("tool"))||undefined,
-          damage:damage?Number(f.get("damage")):undefined,location:damage&&Number(f.get("location"))||undefined,
+          damage:damage?Number(f.get("damage")):undefined,location:damage&&f.get("location")!==""?Number(f.get("location")):undefined,
           limit:Number(f.get("limit"))||undefined,field:field&&{...field,from:pos(f,"a"),to:pos(f,area?"b":"a")}})}>
         <>
         <label className="st-field">Type<select className="st-control" name="kind">{categories.map(k=><option key={k}>{k}</option>)}</select></label>
@@ -103,7 +103,7 @@ export function Hazards(p:Props){
           <label><input type="checkbox" name="blocked"/> Block entry while armed (visible areas only)</label></>}
         <label><input type="checkbox" checked={damage} onChange={e=>deal(e.target.checked)}/> Apply final damage</label>
         {damage&&<><label className="st-field">Damage after defenses<input className="st-control" name="damage" type="number" min="1" required/></label>
-          <label className="st-field">Hit location number (blank for full body)<input className="st-control" name="location" type="number" min="1" max="100"/></label>
+          <label className="st-field">Hit location number (blank for full body)<input className="st-control" name="location" type="number" min="0" max="9"/></label>
           <small>Full body damages all pools. Leave damage off if a check, defense or ruling is needed.</small></>}
         <details><summary>Repeated effects, tools and actions</summary>
           <label className="st-field">Stop after this many triggers (repeating only)<input name="limit" className="st-control" type="number" min="1" max="10000"/></label>

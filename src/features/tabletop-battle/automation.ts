@@ -112,6 +112,9 @@ export async function proposal(tx:Tx,c:Context,b:Battle,revision:number){
     return routine&&!routine.manual?{...routine,routine}:undefined;
   }
   function propose({order,summary,requires,routine}:Unit){
+    // Automation can trip a hazard by arriving or by starting a fresh Round.
+    // Do not infer approval from permission to advance Initiative alone.
+    if(order.op==="step"||order.op==="round")requires.push("environment");
     const level=effective(policy.settings,requires,routine);
     if(level==="manual")return wait("Manual action needed · "+requires.filter(k=>effective(policy.settings,[k],routine)==="manual").map(k=>functions[k]).join(", "));
     const fingerprint=createHash("sha256").update(JSON.stringify([b.encounter,b.token,revision,level,requires,order,summary])).digest("hex");

@@ -29,11 +29,11 @@ export async function fire(tx:Tx,c:Context,h:Hazard,people:Audience[],cause:stri
       // Keep anatomy validation and the same Character combat-writer guard.
       try{
         await tx.transaction(async t=>{
-          if(h.location)await applyLocalizedDamageInTransaction(t,{characterId:m.id,amount:h.damage!,hitLocationNumber:h.location,
+          if(h.location!==undefined)await applyLocalizedDamageInTransaction(t,{characterId:m.id,amount:h.damage!,hitLocationNumber:h.location,
             injuryName:h.publicName,injuryNotes:"Environmental injury"},record.kind);
           else await damageFullBodyInTransaction(t,m.id,record.kind,h.damage!);
         });
-        evidence=h.damage+" damage · "+(h.location?"hit location "+h.location:"full body");
+        evidence=h.damage+" damage · "+(h.location!==undefined?"hit location "+h.location:"full body");
         await publishCharacterStateInvalidationInTransaction(tx,m.id);
       }catch(error){
         if(!(error instanceof Error)||!/is not part of this anatomy|has no .*anatomy/i.test(error.message))throw error;
@@ -43,7 +43,7 @@ export async function fire(tx:Tx,c:Context,h:Hazard,people:Audience[],cause:stri
     if(h.damage&&m.id<0){
       ensure(c.scene&&c.session&&encounter);
       await applyDirectCreatureHealthInTransaction(tx,{encounterId:encounter,sceneId:c.scene,sessionId:c.session,campaignId:c.campaign,
-        participantId:m.id,effectKind:"health.damage",amount:h.damage,application:h.location?"area":"full-body",hitLocationNumber:h.location});
+        participantId:m.id,effectKind:"health.damage",amount:h.damage,application:h.location!==undefined?"area":"full-body",hitLocationNumber:h.location});
       evidence="Creature "+m.id+" · "+h.damage+" damage";
     }
     await logEvent(tx,c,h.kind+" · "+h.name,cause+" · "+evidence+" · "+h.reason,m.id>0?m.id:undefined);
