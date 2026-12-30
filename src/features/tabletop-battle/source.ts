@@ -46,6 +46,8 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   ensure(source&&!source.unavailable,"That source is unavailable. Review your equipment and current abilities.");
   const a=actor(b,id),target=b.actors.find(p=>p.id===selection.target&&!p.waiting&&!p.absent&&(!a.player||!p.hidden));
   ensure(target,"Choose an available target.");
+  if(source.position)ensure(!a.player&&selection.position,"Confirm melee reach for this older attack.");
+  else ensure(!selection.position);
   const attack=!source.preparation&&["weapon","creature-attack","race-natural-attack"].includes(source.kind);
   ensure(!attack||target.id!==a.id,"Choose another target.");
   const choice:CombatChoice={participantId:id,targetIds:[target.id],source,weaponHands:selection.hands};
@@ -127,7 +129,7 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
     const review:Review={...data,review:createHash("sha256").update(JSON.stringify([b.token,id,data,v.firearm,shot])).digest("hex")};
     return {context,who,shot,review};
   }
-  const draft=choiceDraft(choice);
+  const draft={...choiceDraft(choice),...(source.position?{godNotes:selection.position!}:{})};
   const snap=await previewCombatDeclarationInTransaction(tx,context,who,draft);
   const frozen=snap.authoredSource;
   ensure(frozen&&snap.governing?.status!=="needs-god-ruling","Ask the G.O.D. to resolve the governing check first.");
@@ -136,10 +138,18 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
   const areas=Array.isArray(frozen.authoredData.targetGroups)?frozen.authoredData.targetGroups.flatMap(g=>
     g?.kind==="aoe"&&typeof g.id==="string"?[{id:g.id,label:String(g.label??"Area"),range:[g.rangeLabel,g.shapeLabel].filter(Boolean).join(" · ")||null,area:true,self:false,capacity:null}]:[]):[];
   const data={
-    ...(areas.length?{areas}:{}),...(choice.spellSelections?{targets:choice.targetIds}:{}),
+    ...(source.position?{position:selection.position}:{}),...(areas.length?{areas}:{}),...(choice.spellSelections?{targets:choice.targetIds}:{}),
     approval:approval?.id,range,key:source.key,name:source.name,target:target.id,melee:choice.range?.attackMode==="melee",distance,cost:snap.initiativeCost,modifiers,
     resources:frozen.resourceCosts.map(r=>({name:r.kind==="mana"?(r.resourceKey?r.resourceKey+" mana":"Mana"):r.resourceKey??r.kind,amount:r.amount})),
-    effects:attack?["Check for a hit, location, armor and damage"]:frozen.effects.map(e=>e.effect?.kind??"G.O.D. review"),
+    effects:attack?["Check for a hit, location, armor and damage"]:frozen.effects.map(({effect})=>{
+      switch(effect?.kind){
+        case "condition.apply":return "Apply "+effect.name;
+        case "modifier.apply":return effect.label;
+        case "health.damage":return "Base damage "+effect.amount;
+        case "health.heal":return "Base healing "+effect.amount;
+        default:return effect?.kind.replace(/[.-]/g," ")??"G.O.D. review";
+      }
+    }),
     targetNumber:targetNumber==null?null:calculateFinalPercentileTarget(targetNumber,modifiers.map(m=>({
       label:m.label,magnitude:Math.abs(m.value),kind:m.value>=0?"bonus":"penalty"}))),
   };

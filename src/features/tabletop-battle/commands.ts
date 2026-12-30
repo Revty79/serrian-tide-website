@@ -17,6 +17,7 @@ import {resolve} from "./resolve";
 import {handleRequest} from "./inventory";
 import {distanceRequest} from "./range";
 import {answer,windows} from "./response";
+import {ruleSource} from "./source-ruling";
 import {choose} from "./declare";
 import {settlePaths} from "./path-service";
 import {advance} from "./flow";
@@ -78,6 +79,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
   ensure(!b.ended||["recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
   switch(o.op){
+    case "sourceRule":return ruleSource(tx,c,b,o);
     case "choose":return choose(tx,c,b,{actor:o.actor,pick:o.pick});
     case "step":return [...advance(b),...await settlePaths(tx,c,b),...await settleContests(tx,c,b)];
     case "grappling":{
@@ -166,6 +168,6 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   await persist(tx,c,saved?.revision??0,b,events);
   await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
   if(b.reconciled)await conclude(tx,c,b);
-  if(events.length)await notify(tx,c,[],o.op!=="distance"&&o.op!=="ruleCost"&&o.op!=="awareness"&&events.every(e=>e.private));
+  if(events.length)await notify(tx,c,[],o.op!=="sourceRule"&&o.op!=="distance"&&o.op!=="ruleCost"&&o.op!=="awareness"&&events.every(e=>e.private));
   return {message:b.sealed.length?"Choice locked. Waiting for the others.":"Encounter updated."};
 }

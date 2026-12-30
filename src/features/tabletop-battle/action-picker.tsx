@@ -61,7 +61,7 @@ export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Tabl
         e.preventDefault();if(!chosen)return;
         const data=new FormData(e.currentTarget);
         const groups=chosen.grouped?spell?.filter(g=>!g.area).map((g,i)=>g.self?[actor.id]:data.getAll("group"+i).map(Number)):undefined;
-        void inspect({key:chosen.key,spell:groups,target:groups?(groups.flat()[0]??actor.id):chosen.preparation?actor.id:Number(data.get("target")),
+        void inspect({key:chosen.key,spell:groups,position:data.has("position")?String(data.get("position")):undefined,target:groups?(groups.flat()[0]??actor.id):chosen.preparation?actor.id:Number(data.get("target")),
           rounds:data.has("rounds")?Number(data.get("rounds")):undefined,hands:data.has("hands")?Number(data.get("hands")) as 1|2:undefined,
           distance:data.has("distance")?Number(data.get("distance")):undefined,
           firingMode:data.has("firingMode")?Number(data.get("firingMode")):undefined,
@@ -74,6 +74,9 @@ export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Tabl
           {list.map(s=><option key={s.key} value={s.key}>{s.name}{s.instanceId?" · copy "+s.instanceId:""}</option>)}
         </select></label>
         {chosen?.unavailable?<p>{chosen.unavailable}</p>:chosen&&<>
+          {chosen.position&&<label className="st-field">How is the target within melee reach?
+            <input className="st-control" name="position" maxLength={600} required/>
+            <small>This older attack has no recorded reach. Confirm the positions before committing.</small></label>}
           {chosen.rangeMode==="hybrid"&&<label className="st-field">Attack mode<select name="mode" value={mode} onChange={e=>changeMode(e.target.value)} className="st-control" disabled={pending}>
             <option value="melee">Melee</option><option value="ranged">Ranged</option></select></label>}
           {ranged&&!table.feet&&<label className="st-field">Distance ({chosen.distanceUnit??"ft"})<input name="distance" className="st-control" type="number" min={0} step="any" required/></label>}
@@ -104,6 +107,7 @@ export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Tabl
         {facts.targetNumber!==null&&<span>Roll {facts.targetNumber} or higher</span>}
         {facts.modifiers.map((m,i)=><span key={i}>{m.label} · {m.value}</span>)}
         {facts.resources.map((r,i)=><span key={i}>{r.name} · {r.amount??"Review"}</span>)}
+        {facts.position&&<span>Melee reach · {facts.position}</span>}
         {facts.areas?.map(g=><span key={g.id}>{groupLabel(g)} · {g.range??"Confirm with the G.O.D."}</span>)}
         {facts.effects.length>0&&<span>Effects · {facts.effects.join(", ")}</span>}
         <Task scope={scope} submit="Commit action" disabled={facts.cost>(actor.initiative??0)} after={()=>{clear();refresh();}}

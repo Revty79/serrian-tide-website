@@ -8,21 +8,27 @@ import {current} from "./records";
 import {windows,prepareResponses} from "./response";
 import {inventory,checkHandling} from "./inventory";
 import {withBattleRules} from "./authority";
+import {optionsForRuling} from "./source-ruling";
 import {groups} from "./magic";
 import {candidate,matching,list,inspectSource} from "./source";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
-  token:z.uuid(),spellKey:selection.shape.key.optional(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
+  token:z.uuid(),rulings:z.literal(true).optional(),spellKey:selection.shape.key.optional(),gear:z.literal(true).optional(),actor:z.int(),opportunity:z.int().positive().optional(),choice:selection.optional()
 }).strict();
 export async function reviewAction(input:unknown){
   const {user}=await requireSession();
   try{
-    const {token,spellKey,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
+    const {token,rulings,spellKey,gear,actor:id,choice,opportunity,...scope}=query.parse(input);
     return await db.transaction(async tx=>{
       const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner",true);
       const b=(await current(tx,c,true))?.data;
       ensure(b&&b.token===token&&c.scene===b.scene&&c.status==="active"&&c.sceneStatus==="active"&&!b.reconciled);
+      if(rulings){
+        const {options,choices}=await optionsForRuling(tx,c,b,id);
+        return {kind:"rulings" as const,options:options.map(({key,name,missing,target})=>({key,name,missing,target})),
+          checks:choices.map(({key,name})=>({key,name}))};
+      }
       const a=b.actors.find(a=>a.id===id);
       ensure(a&&(c.player?c.player===id&&a.player===c.user:!a.player));
       const pending=await windows(tx,b,c);
@@ -61,8 +67,8 @@ export async function reviewAction(input:unknown){
         return {kind:"review" as const,review};
       }
       const {options}=await list(tx,c,b,id);
-      return {kind:"options" as const,options:options.map(({key,kind,ref,name,instanceId,rangeMode,modes,distanceUnit,handedness,unavailable,preparation})=>
-        ({key,kind,grouped:kind==="spell"||ref.startsWith("item-power:"),name,instanceId,rangeMode,handedness,unavailable,modes,distanceUnit,preparation:preparation?{stock:preparation.stock,max:preparation.single}:undefined}))};
+      return {kind:"options" as const,options:options.map(({key,kind,ref,position,name,instanceId,rangeMode,modes,distanceUnit,handedness,unavailable,preparation})=>
+        ({key,kind,position,grouped:kind==="spell"||ref.startsWith("item-power:"),name,instanceId,rangeMode,handedness,unavailable,modes,distanceUnit,preparation:preparation?{stock:preparation.stock,max:preparation.single}:undefined}))};
     });
   }catch(error){
     return {kind:"error" as const,message:error instanceof Refusal?error.message:"Unable to prepare this action. Review the active equipment, timing and check with the G.O.D."};

@@ -14,7 +14,7 @@ export const entrant=z.strictObject({
 }).refine(e=>!!e.character!==!!e.creature);
 export type Entrant=z.infer<typeof entrant>;
 export const selection=z.strictObject({key:z.string().regex(/^[a-f0-9]{64}$/),target:id,mode:z.enum(["melee","ranged"]).optional(),
-  spell:z.array(z.array(id).max(100)).max(100).optional(),
+  position:reason.optional(),spell:z.array(z.array(id).max(100)).max(100).optional(),
   gear:z.strictObject({quantity:positive,destination:positive.optional(),ruling:z.strictObject({cost:z.number().nonnegative(),reason}).optional()}).optional(),
   distance:z.number().nonnegative().optional(),rounds:positive.optional(),firingMode:positive.optional(),duration:positive.optional(),aim:z.int().nonnegative().optional(),
   hands:z.union([z.literal(1),z.literal(2)]).optional()});
@@ -37,6 +37,8 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("ruleCost"),request:positive,cost:z.number().nonnegative().nullable(),reason}),
   z.strictObject({op:z.literal("range"),actor:id,selection}),
   z.strictObject({op:z.literal("distance"),request:positive,accept:z.boolean(),reason,modifier:z.number().nonnegative().optional()}),
+  z.strictObject({op:z.literal("sourceRule"),...change,key:selection.shape.key,cost:fact.optional(),
+    method:z.string().min(1).max(64),target:z.number().min(-100000).max(100000).optional(),usable:z.boolean()}),
   z.strictObject({op:z.literal("offer"),...change,label,cost:fact}),
   z.strictObject({op:z.literal("grappling"),...change,value:z.number().min(-100000).max(100000)}),
   z.strictObject({op:z.literal("grip"),work:positive,success:z.boolean(),reason}),

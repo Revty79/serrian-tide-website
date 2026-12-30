@@ -22,7 +22,7 @@ export type Contest={kind:"Grapple"|"Strength"|"Grappling";target:number;cost:nu
 export type Measure={key:string;name:string;actor:number;target:number;distance:number;unit:string;firingMode?:number};
 export type Distance=Measure&{id:number;accepted?:boolean;reason?:string;modifier?:number};
 export type TargetGroup={id:string;label:string;range:string|null;area:boolean;self:boolean;capacity:number|null};
-export type Review={areas?:TargetGroup[];targets?:number[];approval?:number;range?:string;key:string;name:string;target:number;melee?:boolean;distance?:number;cost:number;modifiers:{label:string;value:number}[];
+export type Review={position?:string;areas?:TargetGroup[];targets?:number[];approval?:number;range?:string;key:string;name:string;target:number;melee?:boolean;distance?:number;cost:number;modifiers:{label:string;value:number}[];
   resources:{name:string;amount:number|null}[];targetNumber:number|null;effects:string[];review:string};
 export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;review?:Review};
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean};

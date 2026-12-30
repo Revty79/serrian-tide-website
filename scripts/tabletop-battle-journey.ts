@@ -33,6 +33,14 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
+  const power=h.stage.startsWith("POWER");
+  if(power){
+    const {itemPower,itemPowerEffect}=await import("../src/db/item-schema");
+    const [smoke]=await db.insert(itemPower).values({itemId:f.weaponId,name:"Smoke",description:"A veil of smoke",trigger:"activated",
+      activationLabel:"Release smoke",resourceCostKind:"none",resolutionMode:"automatic",initiativeCost:null,sortOrder:0}).returning();
+    await db.insert(itemPowerEffect).values({itemPowerId:smoke.id,sortOrder:0,schemaVersion:2,
+      effectJson:{kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
+  }
   const circle=h.stage.startsWith("CIRCLE");
   const magic=circle||h.stage.startsWith("SPELL");
   if(magic){
@@ -111,6 +119,43 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(power){
+      const pg=panel(god),pa=panel(a);
+      const detail=pg.locator("details").filter({has:god.locator("summary").filter({hasText:"Manage participant"})}).last();
+      await detail.locator("summary").first().click();
+      await detail.getByRole("combobox",{name:"Change",exact:true}).selectOption("sourceRule");
+      await click(detail,"Check equipment and abilities");
+      await detail.getByRole("combobox",{name:"What needs a ruling?",exact:true}).selectOption({label:"Fixture Shortsword · Smoke"});
+      await detail.getByLabel("Missing Initiative cost").fill("3");
+      await detail.getByLabel("Reason for the record").fill("Raise the blade to activate it.");
+      await shot(god,"02-timing");
+      await click(detail,"Record ruling");
+      const ruled=await until(s=>s.token!==saved.token);
+      assert.deepEqual(saved.engine,ruled.engine);
+      await enter(a,play(f.heroId));
+      await click(pa,"Weapons, items & powers");
+      await pa.getByRole("combobox",{name:"Action source"}).selectOption({label:"Fixture Shortsword · Smoke"});
+      await pa.getByRole("radio",{name:"Second Voyager"}).check();
+      await click(pa,"Review action");
+      await pa.getByText(/3 Initiative · 19 left/).waitFor();
+      await pa.getByText("Effects · Apply Marked").waitFor();
+      await shot(a,"03-preview");
+      await click(pa,"Commit action");
+      await pa.getByText(/Locked\. Waiting/).waitFor();
+      await choose(b,"Hold");
+      await until(s=>!!s.work[0]?.declaration);
+      await click(panel(b),"Review responses");
+      await click(panel(b),"No defense · 0 Initiative");
+      await click(panel(b),"Confirm No defense");
+      await click(pg,"Advance Initiative");
+      await click(pg,"Resolve actions");
+      const final=await until(s=>!!s.work[0]?.settled);
+      const applied=await pool.query("select status,target_participant_id from campaign_session_encounter_effect where plan_id=$1",[final.work[0].plan]);
+      assert.deepEqual(applied.rows,[{status:"applied",target_participant_id:peer}]);
+      assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,0);
+      complete("G.O.D. supplies missing timing without advancing the clock. Player uses the activated item and applies one condition with no Roll");
+      return;
+    }
     if(magic){
       const {readActiveManaInTransaction}=await import("../src/features/active-state/active-mana-service");
       const mana=()=>db.transaction(async tx=>(await readActiveManaInTransaction(tx,f.heroId)).pools[0].currentMana);

@@ -5,6 +5,7 @@ import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
 import {Gear,CostDecisions} from "./gear";
+import {SourceRules} from "./source-rules";
 import {ActionPicker,Response,Outcomes,Distances} from "./action-picker";
 import type {Planner} from "./planner";
 import type {BattleView} from "./read";
@@ -151,13 +152,14 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
   return <details><summary>Manage participant</summary>
     <label className="st-field">Change<select className="st-control" value={option} onChange={e=>choose(e.target.value)}>
       <option value="">Choose a change</option><option value="offer">Offer a ruled action</option>
+      <option value="sourceRule">Set missing costs or checks</option>
       <option value="grappling">Supply missing Grappling target</option>
       <option value="hands">Review grappling hands</option>
       {p.held&&<option value="release">Release hold</option>}
       <option value="balance">Correct Initiative</option><option value="freeze">Paralyze</option>
       <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
       <option value="return">Return to combat</option></select></label>
-    {option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
+    {option==="sourceRule"?<SourceRules key={ctx.token} {...ctx} actor={p.id}/>:option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
       ...option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
         option==="balance"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
       {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}

@@ -15,7 +15,8 @@ import type {CombatSourceChoice} from "@/features/tabletop-operations/authored-c
 import type {OwnedEncounterRuntimeContext} from "@/features/tabletop-operations/runtime-integration-service";
 import {ensure,type Tx} from "@/features/tabletop-session/authority";
 
-export type Option=CombatSourceChoice&{key:string;preparation?:import("./equipment").Preparation;reach?:number|null;modes?:{id:number;name:string;sustained:boolean}[]};
+export type Missing={cost:boolean;check:"choice"|"automatic"|"opposed"|"natural";anatomy?:boolean;existing?:string};
+export type Option=CombatSourceChoice&{key:string;position?:boolean;missing?:Missing;preparation?:import("./equipment").Preparation;reach?:number|null;modes?:{id:number;name:string;sustained:boolean}[]};
 const records=(value:unknown):Record<string,unknown>[]=>Array.isArray(value)?value.filter(r=>r&&typeof r==="object"):[];
 export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:number,user:string){
   const list:Option[]=[];
@@ -33,19 +34,30 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
   if(creature&&typeof creature==="object"){
     for(const attack of records("attacks" in creature&&creature.attacks)){
       const result=creatureAttackRuntime(attack);
-      add({name:String(attack.attackName),kind:"creature-attack",ref:String(attack.canonicalId),rangeMode:result.authoring?.mode,
+      add({name:String(attack.attackName),kind:"creature-attack",ref:String(attack.canonicalId),rangeMode:result.authoring?result.authoring.mode:"melee",position:!result.authoring,
+        attackTarget:result.target,missing:result.target===null||result.initiative.cost===null?
+          {cost:result.initiative.cost===null,check:"opposed"}:undefined,unavailable:result.authoring&&!result.authoring.mode?"Set the attack mode before using this source.":undefined,
         distanceUnit:result.authoring?.range.unit,reach:result.authoring?.range.reach,description:result.description});
     }
     for(const ability of records("abilities" in creature&&creature.abilities)){
       const rule=ability.authoring;
-      if(rule&&typeof rule==="object"&&"activationType" in rule&&rule.activationType==="passive")continue;
-      add({name:String(ability.abilityName),kind:"creature-ability",ref:String(ability.canonicalId)});
+      const data=rule&&typeof rule==="object"?rule as Record<string,unknown>:{};
+      if(data.activationType==="passive")continue;
+      const cost=typeof data.initiativeCost!=="number";
+      const fixed=data.resolutionMode==="fixed-roll"&&typeof data.fixedRollTarget==="number";
+      const auto=data.resolutionMode==="automatic";
+      add({name:String(ability.abilityName),kind:"creature-ability",ref:String(ability.canonicalId),
+        missing:!fixed&&(cost||!auto)?{cost,check:auto?"automatic":"choice"}:undefined});
     }
   }
   if(id<0)return list;
   for(const s of await readRaceAttackSourcesInTransaction(tx,context,id)){
     const rule=s.definition.authoring;
-    add({name:s.definition.attackName,kind:"race-natural-attack",ref:s.ref,rangeMode:rule.mode,distanceUnit:rule.range.unit,
+    const selected=s.governance.selected?.source;
+    const existing=selected?.kind==="attribute"?"att-"+selected.attributeKey:selected?.kind==="skill"?"skill-"+selected.allocationId:undefined;
+    const missing:Missing|undefined=!selected||s.anatomyRulingRequired||rule.initiativeCost===null?
+      {cost:rule.initiativeCost===null,check:"natural",anatomy:s.anatomyRulingRequired,existing}:undefined;
+    add({missing,name:s.definition.attackName,kind:"race-natural-attack",ref:s.ref,rangeMode:rule.mode,distanceUnit:rule.range.unit,
       reach:rule.range.reach,unavailable:s.unavailable??undefined});
   }
   const gear=await readCharacterEquipmentStateInTransaction(tx,id);
@@ -65,9 +77,10 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
   const derived=await loadCharacterDerivedAbilitiesInTransaction(tx,id,user,false);
   for(const a of derived.catalog){
     const status=derived.resolution.statuses.find(s=>s.abilityId===a.id);
-    if(status?.possessed)add({kind:"derived-ability",name:a.name,ref:"derived-ability:"+a.id,unavailable:status.available?undefined:"Unavailable to this Character."});
+    if(status?.possessed&&a.activationType!=="passive")add({kind:"derived-ability",name:a.name,
+      missing:{cost:!a.costs.some(c=>c.costType==="initiative"&&c.amount>0),check:"choice"},ref:"derived-ability:"+a.id,unavailable:status.available?undefined:"Unavailable to this Character."});
   }
-  const fields={itemId:item.id,name:item.name,mode:itemRuntimeProfile.useMode,power:itemPower.id,powerName:itemPower.name};
+  const fields={itemId:item.id,name:item.name,mode:itemRuntimeProfile.useMode,power:itemPower.id,powerName:itemPower.name,powerTime:itemPower.initiativeCost,method:itemPower.resolutionMode};
   const stacks=await tx.select({...fields,amount:campaignCharacterItem.quantity}).from(campaignCharacterItem)
     .innerJoin(item,eq(item.id,campaignCharacterItem.itemId)).leftJoin(itemRuntimeProfile,eq(itemRuntimeProfile.itemId,item.id))
     .leftJoin(itemPower,and(eq(itemPower.itemId,item.id),eq(itemPower.trigger,"activated"))).where(eq(campaignCharacterItem.characterId,id));
@@ -77,9 +90,10 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
     .where(and(eq(campaignCharacterItemInstance.characterId,id),isNull(campaignCharacterItemInstance.retiredAt)));
   for(const s of [...stacks.filter(s=>s.amount>0).map(s=>({...s,instanceId:null})),...copies]){
     const {itemId,instanceId}=s;
-    if(s.mode&&s.mode!=="none"&&s.mode!=="charges"&&!list.some(o=>o.kind==="item"&&o.ref==="item:"+itemId&&o.instanceId===instanceId))
-      add({kind:"item",name:s.name,instanceId,ref:"item:"+itemId});
-    if(s.power)add({kind:"item",name:s.name+" · "+s.powerName,itemId,instanceId,ref:"item-power:"+s.power});
+    if(!instanceId&&s.mode&&s.mode!=="none"&&s.mode!=="charges"&&!list.some(o=>o.kind==="item"&&o.ref==="item:"+itemId&&o.instanceId===instanceId))
+      add({kind:"item",name:s.name,instanceId,ref:"item:"+itemId,missing:{cost:true,check:"automatic"}});
+    if(s.power)add({kind:"item",name:s.name+" · "+s.powerName,itemId,instanceId,ref:"item-power:"+s.power,
+      missing:s.method!=="fixed-roll"&&(s.powerTime===null||s.method==="manual")?{cost:s.powerTime===null,check:s.method==="manual"?"choice":"automatic"}:undefined});
   }
   return list;
 }
