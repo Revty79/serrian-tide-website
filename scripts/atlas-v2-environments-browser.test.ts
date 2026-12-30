@@ -159,6 +159,14 @@ async function main(){
       page.on("pageerror",error=>errors.push(error.message));
       page.on("console",message=>{if(/two children with the same key/i.test(message.text()))errors.push(message.text());});
       const resourcePaths=new Set<string>();
+      const pending = new Set<Request>();
+      let npcRequests = 0;
+      page.on("request", request => {
+        pending.add(request);
+        if (new URL(request.url()).pathname === "/worlds/npcs") npcRequests++;
+      });
+      page.on("requestfinished", request => pending.delete(request));
+      page.on("requestfailed", request => pending.delete(request));
       page.on("request",request=>{const path=new URL(request.url()).pathname;if(path.includes("/environments/"))resourcePaths.add(path);});
       try{
         const login=await context.request.post(`${base}/api/auth/sign-in/username`,{headers:{Origin:base},data:{username,password}});
@@ -277,6 +285,7 @@ async function main(){
         }
 
         const galaxyId=await start("Windward galaxy","galaxy","blank","ly");
+        assert.equal(npcRequests, 0, "Opening Atlas must not fetch the Campaign NPC workspace");
         await marker(page,"Spiral galaxy",[24,22],"Windward spiral");
         await marker(page,"Nebula",[37,17],"Blue Lantern Nebula");
         await marker(page,"Celestial waypoint",[34,29],"Windward system");
@@ -771,6 +780,24 @@ async function main(){
         await writeFile(`${evidence}/built-in-environments-browser.json`,JSON.stringify(measurement,null,2));
         console.log(JSON.stringify({environments:saves.length,serverMemory:measurement.serverMemory,samples:saves.map(({name,family,bytes,canvasMs,performance,requests})=>({name,family,bytes,canvasMs,performance,transferBytes:requests.bytes}))},null,2));
       }catch(error){
+        // The hosted runner discards screenshots. Log only counts and renderer state,
+        // never URLs, credentials, error contents or records from the workspace.
+        const state = await page.evaluate(() => {
+          const region = document.querySelector('[aria-label^="Map canvas:"]');
+          const box = region?.getBoundingClientRect();
+          const canvas = region?.querySelector("canvas");
+          return {
+            visibility: document.visibilityState, focused: document.hasFocus(),
+            busy: region?.getAttribute("aria-busy"), alert: !!region?.querySelector('[role="alert"]'),
+            inView: !!box && box.top < innerHeight && box.bottom > 0 && box.left < innerWidth && box.right > 0,
+            frame: box && [box.width, box.height], canvas: canvas && [canvas.width, canvas.height],
+            sheets: performance.getEntriesByType("resource").filter(entry => entry.name.includes("/environments/")).length,
+          };
+        }).catch(() => null);
+        console.error("Atlas environment failure", JSON.stringify({
+          state, saved: saves.length, errors: errors.length, npcRequests,
+          pending: [...pending].map(request => request.resourceType()).sort(),
+        }));
         await page.screenshot({path:`${evidence}/built-in-environments-interrupted.png`}).catch(()=>{});
         await writeFile(`${evidence}/built-in-environments-interrupted.json`,JSON.stringify({passes:saves,errors},null,2));
         throw error;

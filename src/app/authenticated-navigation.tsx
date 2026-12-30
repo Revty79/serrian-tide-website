@@ -103,6 +103,7 @@ export function AuthenticatedNavigation({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={item.href === "/worlds/npcs" ? false : null}
             onClick={closeDisclosure}
             aria-current={active ? "page" : undefined}
             className={`rounded-full border px-3 py-2 text-xs transition ${
