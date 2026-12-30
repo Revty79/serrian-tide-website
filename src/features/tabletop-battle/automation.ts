@@ -71,8 +71,9 @@ async function pursue(tx:Tx,c:Context,b:Battle,a:Actor,routine:Routine):Promise<
     if(!t.at||t.hidden||t.waiting||t.absent||t.unable||t.side===a.side||!visible.has(index(t.at,width)))return [];
     const delta=stepVector(from,t.at,width,board.wrap);
     return [{t,delta,distance:Math.hypot(delta.x,delta.y)}];
-  }).sort((a,b)=>a.distance-b.distance||a.t.id-b.t.id);
+  }).sort((a,b)=>a.distance-b.distance);
   ensure(targets.length,"No known opponent is in sight. Choose manually.");
+  ensure(targets.length<2||targets[0].distance<targets[1].distance,"Two known opponents are equally close. Choose the target manually.");
   const {t,delta}=targets[0];
   const requires:FunctionKey[]=["actors","target"];
   const balance=initiative(b,a.id).currentInitiative;
@@ -87,9 +88,10 @@ async function pursue(tx:Tx,c:Context,b:Battle,a:Actor,routine:Routine):Promise<
       summary:a.name+" moves one step toward "+t.name+" · "+locked.route.cost+" Initiative"};
   }
   const {options}=await list(tx,c,b,a.id);
-  const attack=options.filter(o=>!o.unavailable&&!o.preparation&&!o.position&&!o.missing&&o.rangeMode==="melee"
-    &&o.reach!=null&&["weapon","creature-attack","race-natural-attack"].includes(o.kind))
-    .sort((x,y)=>x.key<y.key?-1:x.key>y.key?1:0)[0];
+  const attacks=options.filter(o=>!o.unavailable&&!o.preparation&&!o.position&&!o.missing&&o.rangeMode==="melee"
+    &&o.reach!=null&&["weapon","creature-attack","race-natural-attack"].includes(o.kind));
+  ensure(attacks.length<2,"More than one melee source is available. Choose the attack manually.");
+  const attack=attacks[0];
   ensure(attack,"Choose an attack manually. Automatic strikes need a melee attack with known reach and check.");
   const selection={target:t.id,key:attack.key};
   const {review}=await inspectSource(tx,c,b,a.id,selection);

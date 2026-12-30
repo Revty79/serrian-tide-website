@@ -1,12 +1,15 @@
 "use server";
 import {z} from "zod";
 import {db} from "@/db";
+import {sql} from "drizzle-orm";
+import {entries} from "./timeline";
+import type {Battle} from "./state";
 import {requireSession} from "@/lib/server-access";
 import {envelope} from "@/features/tabletop-session/commands";
-import {authorize,ensure,Refusal} from "@/features/tabletop-session/authority";
+import {authorize,ensure,one,rows,Refusal} from "@/features/tabletop-session/authority";
 import {endReview} from "./rewards";
 import {inspectRecords} from "./corrections";
-import {current} from "./records";
+import {current,history} from "./records";
 import {windows,prepareResponses} from "./response";
 import {inventory,checkHandling} from "./inventory";
 import {withBattleRules} from "./authority";
@@ -119,4 +122,30 @@ export async function reviewEnd(input:unknown){
   }catch(error){
     return {kind:"error" as const,message:error instanceof Refusal?error.message:"Check the encounter before reviewing rewards."};
   }
+}
+
+const previous=envelope.pick({campaign:true,session:true,scene:true,player:true}).extend({encounter:z.int().positive().optional()}).strict();
+export async function pastFights(input:unknown){
+  const {user}=await requireSession();
+  try{
+    const {encounter,...scope}=previous.parse(input);
+    return await db.transaction(async tx=>{
+      const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner");
+      ensure(c.session&&c.scene&&c.status==="active"&&c.sceneStatus==="active");
+      const fights=await rows<{id:number;title:string}>(tx,sql`select e.id,e.title
+        from campaign_session_encounter e join tabletop_map_state s on s.subject='scene:combat-end:'||e.id
+        and s.session_id=e.session_id and s.campaign_id=e.campaign_id
+        where e.status='completed' and e.encounter_type='combat' and e.session_id=${c.session} and e.scene_id=${c.scene}
+        and e.campaign_id=${c.campaign} and s.details->>'reconciled'='true'
+        ${c.player?sql`and s.details->'actors' @> ${JSON.stringify([{id:c.player,player:c.user}])}::jsonb`:sql``}
+        order by e.completed_at desc,e.id desc`);
+      if(!encounter)return {kind:"list" as const,fights};
+      const selected=fights.find(f=>f.id===encounter);
+      ensure(selected);
+      const {actors}=await one<{actors:Battle["actors"]}>(tx,sql`select details->'actors' as actors from tabletop_map_state
+        where campaign_id=${c.campaign} and session_id=${c.session} and subject=${"scene:combat-end:"+encounter}`);
+      const events=entries(await history(tx,c,encounter),actors,c.player);
+      return {kind:"history" as const,events,title:selected.title};
+    },{isolationLevel:"repeatable read",accessMode:"read only"});
+  }catch{return {kind:"error" as const,message:"Unable to open this record. Review the selected Scene and Character."};}
 }

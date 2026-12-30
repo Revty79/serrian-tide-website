@@ -35,27 +35,33 @@ export async function history(tx:Tx,c:Context,encounter:number){
     order by m.id`);
 }
 
-export async function persist(tx:Tx,c:Context,revision:number,b:Battle,events:Entry[]){
+export async function persist(tx:Tx,c:Context,revision:number,b:Battle){
   ensure(c.session&&c.scene===b.scene);
   const key=head(c.session);
-  const {engine,...record}=b;
-  const body=JSON.stringify(record);
+  const body=JSON.stringify({...b,engine:undefined});
   const saved=await rows(tx,revision?
     sql`update tabletop_map_state set revision=revision+1,details=${body}::jsonb,actor=${c.user}
       where campaign_id=${c.campaign} and session_id=${c.session} and subject=${key} and revision=${revision} returning id`:
     sql`insert into tabletop_map_state(campaign_id,session_id,subject,actor,revision,details)
       values(${c.campaign},${c.session},${key},${c.user},1,${body}::jsonb) on conflict do nothing returning id`);
   ensure(saved.length===1,"The encounter changed. Review the current decision.");
-  const {roundNumber:round,timelineInitiative:point}=engine.runtime;
+}
+
+export async function recordEvents(tx:Tx,c:Context,revision:number,b:Battle,events:Entry[]){
+  ensure(c.session&&c.scene===b.scene);
+  const {roundNumber:round,timelineInitiative:point}=b.engine.runtime;
   if(events.length){
     const details=JSON.stringify({round,point,events});
     await tx.execute(sql`insert into tabletop_map_state(campaign_id,session_id,subject,actor,revision,details)
       values(${c.campaign},${c.session},${log(b.encounter)+(revision+1)},${c.user},1,${details}::jsonb)`);
-    for(const e of events)if(!e.private)await tx.execute(sql`insert into tabletop_moment
+    for(const e of events)if(!e.private&&!e.personal)await tx.execute(sql`insert into tabletop_moment
       (campaign_id,session_id,actor,category,caption,body,anchor,created_at)
       values(${c.campaign},${c.session},${c.user},'Combat',${"Round "+round+" · "+point},
       ${e.summary},${"encounter:"+b.encounter},clock_timestamp())`);
   }
-  if(b.reconciled)await tx.execute(sql`insert into tabletop_map_state(campaign_id,session_id,subject,actor,revision,details)
+  if(!b.reconciled)return;
+  const {engine,...record}=b;
+  const body=JSON.stringify({...record,finalInitiative:engine.participants});
+  await tx.execute(sql`insert into tabletop_map_state(campaign_id,session_id,subject,actor,revision,details)
     values(${c.campaign},${c.session},${"scene:combat-end:"+b.encounter},${c.user},1,${body}::jsonb)`);
 }

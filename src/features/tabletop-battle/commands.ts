@@ -16,6 +16,7 @@ import {interrupt} from "./travel";
 import {resolve} from "./resolve";
 import {handleRequest} from "./inventory";
 import {distanceRequest} from "./range";
+import {balances} from "./timeline";
 import {correct} from "./corrections";
 import {approved,configure} from "./automation";
 import {answer,permit,windows} from "./response";
@@ -27,7 +28,7 @@ import {advance} from "./flow";
 import {withBattleRules} from "./authority";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
 import {persistClock} from "./clock";
-import {current,persist} from "./records";
+import {current,persist,recordEvents} from "./records";
 
 async function close(tx:Tx,c:Context,b:Battle){
   ensure(!c.player&&c.session&&b.ended&&!b.reconciled);
@@ -140,6 +141,7 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   let o=command.order;
   ensure(saved?.data.token===command.token,"The encounter changed. Review the table before acting.");
   let before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;
+  const previous=before;
   let b:Battle,events:Entry[];
   if(o.op==="start"){
     ensure(!c.player&&(!saved||saved.data.reconciled));
@@ -170,8 +172,10 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
     // other state change invalidates outstanding forms in all windows.
     if(o.op!=="askCost"&&o.op!=="ruleCost"&&o.op!=="range"&&o.op!=="distance"&&(o.op!=="choose"||!b.sealed.length))b.token=randomUUID();
   }
-  await persist(tx,c,saved?.revision??0,b,events);
+  await persist(tx,c,saved?.revision??0,b);
   await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
+  balances(b,previous,events);
+  await recordEvents(tx,c,saved?.revision??0,b,events);
   if(b.reconciled)await conclude(tx,c,b);
   // Private evidence stays private. A changed token still needs to
   // invalidate every participant's stale controls.

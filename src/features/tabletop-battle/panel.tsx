@@ -4,6 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
+import {History,Archive} from "./history-panel";
 import {Rewards} from "./reward-panel";
 import {Automation} from "./automation-panel";
 import {Gear,CostDecisions} from "./gear";
@@ -199,12 +200,13 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
   const [opened,open]=useState<boolean>();
   const [focus,inspect]=useState<number>();
   const b=data.battle;
-  if(!b)return null;
+  if(!b)return !preview&&scope.player?<Archive scope={scope}/>:null;
   if(b.kind==="waiting")return <small>Exploration is on hold. Your place is saved.</small>;
   const ctx={scope,token:b.token,refresh};
   const p=b.kind==="battle"?(b.participants.find(a=>a.id===focus)??b.participants.find(a=>a.own)??b.participants.find(a=>a.current)??b.participants[0]):undefined;
   const expanded=opened??b.kind==="battle";
   return <>
+    {b.kind==="setup"&&!expanded&&!preview&&<Archive scope={scope}/>}
     <button className="st-button" aria-expanded={expanded} onClick={()=>open(!expanded)}>{b.kind==="setup"?"Start a fight":"Combat · Round "+b.round}</button>
     {expanded&&<CardPanel className="tb-panel" aria-label="Combat controls" onKeyDown={e=>{if(e.key==="Escape")open(false);}}>
       <div className="tb-line"><strong>{b.kind==="setup"?"New encounter":b.title}</strong>
@@ -248,9 +250,7 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
               <p>{b.ended?"Finish any awards first. Resume everyone together, keeping positions, items and injuries.":"Stop new actions. Review unfinished actions, rewards and loot before returning to exploration."}</p>
               <Explanation/></Task></details>
         </>}
-        <details><summary>Play by play</summary>{b.events.slice().reverse().map((e,i)=>
-          <details key={b.events.length-i}><summary>{e.round} · {e.point} · {e.summary}</summary>
-            {e.by&&<p>{e.by}</p>}{e.detail!==undefined&&<pre>{JSON.stringify(e.detail,null,2)}</pre>}</details>)}</details>
+        <details><summary>Play by play</summary><History events={b.events}/></details>
       </>}
     </CardPanel>}
   </>;

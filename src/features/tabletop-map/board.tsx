@@ -242,7 +242,7 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
     {data?.kind==="map"?<Field plan={plan} key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
-      <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":data?.kind==="mapless"&&data.battle?.kind==="battle"?"Mapless combat":"Map unavailable"}</h2>
+      <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":data?.kind==="mapless"&&data.battle?.kind==="battle"?"Mapless combat":data?.kind==="mapless"&&data.activity?"Playing without a map":"Map unavailable"}</h2>
       {data?.kind==="mapless"&&data.activity&&!preview&&<>
         <button className="st-button" onClick={()=>open("list")}>Scene interactions · {interactionLabel(data.activity)}</button>
         <InteractionPanel scope={scope} activity={data.activity} party={party} refresh={again} disabled={false} selected={panel} select={open}/>
@@ -253,7 +253,8 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
       </Task>}
       {scope.player&&data?.kind==="waiting"&&<Task scope={scope} submit="Enter map" after={again} action={{kind:"atlas",operation:{op:"arrive",...data.selection}}}/>}
       {data?.kind==="mapless"&&data.battle?.kind==="battle"?<p>Use the Initiative tracker. The G.O.D. handles distance and position.</p>:
-      <p>Use an approved Campaign map or keep playing without a map. Check access with your G.O.D.</p>}
+      data?.kind==="mapless"&&data.activity?<p>{scope.player||preview?"Explore through Scene interactions or follow the story in Narrative.":"Use Scene interactions here or choose an approved Campaign map."}</p>:
+      <p>Check map access or return to Narrative to keep playing.</p>}
       <button className="st-button is-primary" onClick={back}>Return to Narrative</button></div>}
     {data?.kind==="map"&&<footer className="tt-bar"><small>{preview?"Player preview · ":null}{data.center.x}, {data.center.y} · {data.terrain.calibration?
       data.terrain.calibration.x+" × "+data.terrain.calibration.y+" "+data.terrain.calibration.unit+" per cell":"Uncalibrated map"}</small></footer>}

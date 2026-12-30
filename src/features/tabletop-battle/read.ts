@@ -4,6 +4,7 @@ import {rows,roster,type Context,type Tx} from "@/features/tabletop-session/auth
 import {listCreatureCatalogInTransaction} from "@/features/tabletop-operations/creature-spawn-service";
 import {readTimingLimbsInTransaction} from "@/features/tabletop-operations/combat-injury-timing-service";
 import {index} from "@/features/tabletop-map/model";
+import {entries} from "./timeline";
 import {current,history} from "./records";
 import {grappleCost} from "@/features/tabletop-operations/round-continuity";
 import {actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./state";
@@ -97,12 +98,7 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
     }
   }
   const records=await history(tx,c,b.encounter);
-  const events=records.flatMap(r=>r.events.flatMap(e=>{
-    // Narrative summaries are visible only to their audience at resolution.
-    // Never reconstruct old sight from a newly revealed participant.
-    if(viewer&&(e.private||!e.actors.includes(viewer)||e.actors.some(id=>id!==viewer)))return [];
-    return [{round:r.round,point:r.point,summary:e.summary,by:viewer?undefined:r.by,detail:viewer?undefined:e.evidence}];
-  }));
+  const events=entries(records,b.actors,viewer);
   const costs=b.costs?.filter(r=>ordinary(b).includes(r.actor)&&(viewer?r.actor===viewer:r.approved===undefined));
   const distances=b.distances?.filter(r=>ordinary(b).includes(r.actor)&&(viewer?viewer===r.actor&&active.participants.some(a=>a.id===r.target):r.accepted===undefined));
   const control=b.control??blank();

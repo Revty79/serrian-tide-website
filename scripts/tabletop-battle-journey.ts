@@ -180,6 +180,26 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       assert.equal(result.encounter.status,"completed");
       assert.equal(result.rewards.length,2);
       complete("Explicit split, exact credit, immutable XP and private recipient receipt through reload and closeout");
+      for(const [page,url] of [[god,run],[a,play(f.heroId)]] as const){
+        await enter(page,url);
+        await page.getByRole("heading",{name:"Playing without a map"}).waitFor();
+        await click(page,"Past fights");
+        const past=page.getByLabel("Past fights",{exact:true});
+        await click(past,saved.title);
+        const find=past.getByRole("searchbox");
+        await find.fill("Rowan");
+        await past.locator("summary").filter({hasText:"Rowan · 3 XP"}).first().click();
+        await shot(page,page===god?"04-owner-history":"05-private-history");
+        await find.fill("");
+        if(page===a){
+          assert.equal(await past.getByText("Full record",{exact:true}).count(),0);
+          assert.ok(!(await past.textContent())?.includes("Second Voyager"));
+          assert.ok(!(await past.textContent())?.includes("protected the market"));
+        }else assert.ok((await past.textContent())?.includes("protected the market"));
+      }
+      const again=await db.transaction(async tx=>readEncounterCloseoutInTransaction(tx,await lockEncounterCloseoutContextInTransaction(tx,saved.encounter,f.godId)));
+      assert.deepEqual(again.rewards,result.rewards);
+      complete("Post-combat recall for both audiences without private evidence or new awards");
       return;
     }
     if(adjustments){
