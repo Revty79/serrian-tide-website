@@ -64,7 +64,7 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
     const spec=await groups(tx,id,who.userId,source.ref);
     const spell=selectSpell(id,spec,selection.spell??[]);
     ensure((spell.targetIds[0]??id)===target.id);
-    const visible=s&&a.at&&s.area.visible(a.at);
+    const visible=s&&a.at&&s.vision(a.at,{id:a.id,owner:a.player??""});
     for(const other of spell.targetIds){
       const p=b.actors.find(v=>v.id===other&&!v.waiting&&!v.absent);
       ensure(p&&(!a.player||!p.hidden&&(!s||p.at&&visible?.has(index(p.at,s.area.width)))),"Choose visible spell targets.");
@@ -73,7 +73,7 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   }
   let distance:number|undefined;
   if(s){
-    ensure(a.at&&target.at&&(!a.player||s.area.visible(a.at).has(index(target.at,s.area.width))),"Choose a visible target.");
+    ensure(a.at&&target.at&&(!a.player||s.vision(a.at,{id:a.id,owner:a.player}).has(index(target.at,s.area.width))),"Choose a visible target.");
     const offset=stepVector(a.at,target.at,s.area.width,s.wrap);
     distance=Math.hypot(offset.x,offset.y)*s.field.feet;
   }

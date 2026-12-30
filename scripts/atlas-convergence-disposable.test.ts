@@ -20,7 +20,8 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const fights=["BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
+const scenes=["FOG"];
+const fights=[...scenes,"BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
@@ -203,7 +204,8 @@ async function main() {
     });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
-    if(table&&battle)await (await import("./tabletop-battle-journey")).battleJourney(harness,table,replaceOwnedServer);
+    if(table&&battle&&scenes.some(stageName=>stage.startsWith(stageName)))await (await import("./tabletop-environment-journey")).environmentJourney(harness,table);
+    else if(table&&battle)await (await import("./tabletop-battle-journey")).battleJourney(harness,table,replaceOwnedServer);
     else if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
     else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table,replaceOwnedServer);
     else if(table && stage==="Q") {

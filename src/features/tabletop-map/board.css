@@ -31,3 +31,12 @@
   .tt-token .tt-sprite img{animation:tt-stride .32s steps(1,end)}
   @keyframes tt-stride{0%{transform:translateX(-33.333333%)}50%{transform:translateX(-66.666667%)}100%{transform:none}}
 }
+
+.tt-placement.tt-sight{left:.5rem;right:auto;width:min(20rem,95%);overscroll-behavior:contain}
+.tt-sight header{position:sticky;top:-.8rem;z-index:1;background:var(--st-surface);padding-block:.35rem;display:flex;align-items:center;justify-content:space-between}
+.tt-sight details,.tt-sight .stt-form{margin-block:.6rem}
+.tt-sight summary{cursor:pointer;color:var(--st-primary)}
+.tt-sight .stt-form fieldset{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:.5rem}
+.tt-sight .tt-coords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.tt-last{position:absolute;transform:translate(-50%,-50%);pointer-events:none;max-width:10rem;font-size:.75rem;
+  border:1px dashed var(--st-border-strong);background:var(--st-surface);color:var(--st-text);border-radius:.4rem;padding:.25rem}

@@ -62,7 +62,7 @@ async function pursue(tx:Tx,c:Context,b:Battle,a:Actor,routine:Routine):Promise<
   const board=await site(tx,c,b.field);
   ensure(board&&a.at&&ready(a)&&!a.heldBy,"Review the map, movement and conditions first.");
   const {width}=board.area;
-  const visible=board.area.visible(a.at);
+  const visible=board.vision(a.at,{id:a.id,owner:a.player??""});
   const from=a.at;
   // The actor knows only explicitly named, currently visible opponents.
   // No navigation, path search or probing beyond a visible adjacent step.

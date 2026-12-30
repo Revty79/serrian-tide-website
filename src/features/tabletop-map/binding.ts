@@ -1,4 +1,6 @@
 import "server-only";
+import {observe} from "@/features/tabletop-environment/memory";
+import {conditions,sight} from "@/features/tabletop-environment/sight";
 import {sql} from "drizzle-orm";
 import {notify,ensure,roster,rows,type Tx,type Context,type Member} from "@/features/tabletop-session/authority";
 import {guardPlay} from "@/features/tabletop-multiplayer/state";
@@ -29,11 +31,6 @@ export function unoccupied(data:Room,map:string,p:Point,except?:number){
   return !Object.entries(data.locations).some(([key,s])=>Number(key)!==except&&s.map===map&&same(p,s));
 }
 
-export function remember(spot:Spot,area:Terrain){
-  const known=new Set(spot.seen[spot.map]??[]);
-  for(const k of area.visible(spot))known.add(k);
-  spot.seen[spot.map]=[...known];
-}
 function add(area:Terrain,data:Room,pin:Pin,m:Member,at?:Point){
   // A second arrival uses the nearest reachable free square, never a
   // collision, shortcut across a wall or implicit teleport of an old token.
@@ -47,7 +44,7 @@ function add(area:Terrain,data:Room,pin:Pin,m:Member,at?:Point){
       const old=data.locations[m.id];
       const spot:Spot={x:p.x,y:p.y,owner:m.owner,step:(old?.step??0)+1,map:pin.data.map,facing:"south",
         seen:old?.owner===m.owner?old.seen:{}};
-      remember(spot,area);data.locations[m.id]=spot;return;
+      spot.seen[spot.map]??=[];data.locations[m.id]=spot;return;
     }
     if(!at)for(const [x,y] of [[1,0],[0,1],[-1,0],[0,-1]])queue.push({x:area.wrap(p.x+x),y:p.y+y});
   }
@@ -57,14 +54,23 @@ export async function selected(tx:Tx,c:Context,choice:Selection,runtime?:Scene){
   const pin=await loadPin(tx,c.campaign,choice.map);
   ensure(pin?.data.active&&pin.revision===choice.pin,"The approved map changed. Review the current publication.");
   const source=await readPublished(tx,c.campaign,pin.data);
-  return {pin,source,area:terrain(source,pin.data,runtime&&doors(runtime,choice.map,source.document.width))};
+  const area=terrain(source,pin.data,runtime&&doors(runtime,choice.map,source.document.width));
+  const state=runtime&&conditions(runtime,choice.map);
+  function vision(origin:Point,who:{id:number;owner:string}){
+    return state?sight(area,origin,who,state).direct:area.visible(origin);
+  }
+  return {pin,source,area,vision};
 }
 export async function bind(tx:Tx,c:Context,choice:Selection){
   ensure(await mapsReady(tx),mapUpdate);
   ensure(c.session&&c.scene&&!c.player&&!(await room(tx,c)),"An existing map retains its occupants. Use placement to move them.");
-  const {pin,area}=await selected(tx,c,choice);
+  const {data:scene}=await interactions(tx,c);
+  const field=await selected(tx,c,choice,scene);
+  const {pin,area}=field;
   const data:Room={entry:choice.map,locations:{}};
-  for(const m of await roster(tx,c,c.scene))if(!m.npc)add(area,data,pin,m);
+  const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
+  for(const m of players)add(area,data,pin,m);
+  await observe(tx,c,data,scene,field,players);
   await store(tx,c,"scene",0,data);await notify(tx,c);
 }
 export function aligned(doc:{grid?:{shape:string;spacing:number;x:number;y:number}}){
@@ -95,8 +101,10 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
   const saved=await room(tx,c);ensure(saved);
   const {revision,data}=saved;
   const {data:runtime}=await interactions(tx,c);
-  const {pin,area,source}=await selected(tx,c,op,runtime);
-  const member=(await roster(tx,c,c.scene)).find(m=>!m.npc&&m.id===(op.op==="place"?op.character:c.player));
+  let destination=await selected(tx,c,op,runtime);
+  const {pin,area,source,vision}=destination;
+  const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
+  const member=players.find(m=>m.id===(op.op==="place"?op.character:c.player));
   ensure(member);
   await freeToGo(tx,c,member.id);
   if(op.op==="place"){
@@ -116,17 +124,17 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
         "That entrance changed. Ask your G.O.D. to review it.");
       const target=await selected(tx,c,{map:edge.destination,pin:targetPin},runtime);
       ensure(target.pin.data.world===pin.data.world);
+      destination=target;
       add(target.area,data,target.pin,member,edge.to);
       await logEvent(tx,c,"Changed location",pin.data.label+" → "+target.pin.data.label);
     };
     if(op.op==="move"){
       ensure(aligned(source.document),"Ask your G.O.D. for placement on this grid.");
       const free=(p:Point)=>area.cell(p).clear&&unoccupied(data,op.map,p,member.id);
-      ensure(clearStep(here,op.to,area.width,wrap,free)&&area.visible(here).has(index(op.to,area.width)),
+      ensure(clearStep(here,op.to,area.width,wrap,free)&&vision(here,member).has(index(op.to,area.width)),
         "Movement stopped. Choose another route or ask your G.O.D.");
       here.facing=facing(stepVector(here,op.to,area.width,wrap));
       here.x=op.to.x;here.y=op.to.y;here.step++;
-      remember(here,area);
       const automatic=runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&
         !t.locked&&canSee(t,member)&&same(t.where,here));
       if(automatic&&!needsReview(automatic,(await access(tx,c)).mode)){
@@ -142,6 +150,7 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
       await cross(edge,op.targetPin);
     }
   }
+  await observe(tx,c,data,runtime,destination,players);
   await store(tx,c,"scene",revision,data);
   // Peers recheck on a fixed cadence. A move outside sight must not cause
   // a private event to be broadcast to the rest of the Campaign.

@@ -5,6 +5,7 @@ import {MapCanvas} from "@/features/map-rendering/map-surface";
 import type {MapCamera,MapRenderReader,MapSurface} from "@/features/map-rendering/model";
 import {usePlanner,type Planner} from "@/features/tabletop-battle/planner";
 import {BattlePanel} from "@/features/tabletop-battle/panel";
+import {Visibility} from "@/features/tabletop-environment/controls";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "./read";
@@ -54,7 +55,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
   const [loaded,ready]=useState(false);
   const travel=useTravel(data,scope,refresh,loaded&&!failed);
   const box=useRef<HTMLDivElement>(null);
-  const [mode,tool]=useState<"walk"|"measure"|"place"|"add">("walk");
+  const [mode,tool]=useState<"walk"|"measure"|"place"|"add"|"fog">("walk");
   const [points,mark]=useState<Point[]>([]);
   const [target,hover]=useState<Point>(center);
   const [lines,grid]=useState<boolean>();
@@ -114,6 +115,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
         if(step[e.key]){e.preventDefault();plan.nudge(...step[e.key]);}
         return;
       }
+      if(e.key==="Escape"&&mode!=="walk"){tool("walk");mark([]);return;}
       if(e.key==="Escape"&&opened){open("");return;}
       if(mode==="walk"&&e.key.toLowerCase()==="e"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
         e.preventDefault();open(nearby.length===1?nearby[0].id:"list");return;
@@ -138,6 +140,9 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i+1}</div>)}
     {points.map((p,i)=><div key={i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
       top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i?"B":"A"}</div>)}
+    {data.lastSeen.map((m,i)=><div key={"old"+i} className="tt-last"
+      style={{left:`calc(50% + ${(m.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(m.y+.5-camera.y)*cell}px)`}}>
+      {m.label} · last seen <time dateTime={m.observed}>{new Date(m.observed).toLocaleString()}</time></div>)}
     {data.tokens.map(t=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
       style={{left:`calc(50% + ${(t.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.5-camera.y)*cell}px)`,
       width:Math.min(108,cell*.95),height:Math.min(108,cell*.95)}}>
@@ -152,6 +157,8 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       selected={opened} select={open} refresh={refresh}/>
     {mode==="place"&&party&&points[0]&&<Placement data={data} party={party} point={points[0]} scope={scope} refresh={refresh}
       done={()=>{mark([]);tool("walk");}}/>}
+    {mode==="fog"&&party&&!plan.actor&&<Visibility data={data} scope={scope} points={points} refresh={refresh}
+      close={()=>{tool("walk");mark([]);}}/>}
     <div className="tt-zoom">
       <button className="st-button" aria-label="Zoom in" onClick={()=>surface.current?.zoom(1.3)}>+</button>
       <button className="st-button" aria-label="Zoom out" onClick={()=>surface.current?.zoom(1/1.3)}>−</button>
@@ -161,6 +168,9 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
   <div className="tt-bar tt-roam">
     <button className="st-button" aria-pressed={showGrid} onClick={()=>{grid(!showGrid);surface.current?.grid(!showGrid);}}>Grid</button>
     <button className="st-button" aria-pressed={mode==="measure"} onClick={()=>{mark([]);tool(mode==="measure"?"walk":"measure");}}>Measure</button>
+    {party&&data.environment&&<button className="st-button" aria-pressed={mode==="fog"} disabled={!!plan.actor}
+      onClick={()=>{open("");mark([]);tool(mode==="fog"?"walk":"fog");}}>Visibility</button>}
+    {data.sharing&&<small>Party terrain · personal sight for actions</small>}
     {party&&<button className="st-button" aria-pressed={mode==="place"} disabled={data.play.paused}
       onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}
     {party&&<button className="st-button" aria-pressed={mode==="add"} disabled={data.play.paused}
@@ -170,7 +180,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       disabled={travel.busy||!travel.available} onClick={()=>void travel.go(center,d)}>Enter · {d.label}</button>)}
     {travel.busy&&<button className="st-button" onClick={travel.cancel}>Stop</button>}
     <small role="status">{mode==="measure"?(points.length?ruler(points,target,data):"Choose two known cell centers for distance, area and range."):
-      mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":plan.actor?"Choose a route on the map.":data.battle?.kind==="battle"?"Combat · use the Initiative tracker.":data.play.paused?"Paused · chat and tools remain available.":
+      mode==="fog"&&!plan.actor?"Select a square or opposite corners. Escape closes visibility.":mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":plan.actor?"Choose a route on the map.":data.battle?.kind==="battle"?"Combat · use the Initiative tracker.":data.play.paused?"Paused · chat and tools remain available.":
       travel.busy?"Moving…":travel.message||(scope.player?data.aligned?"Click a visible cell or focus the map and use WASD / arrows.":"Ask your G.O.D. for placement on this grid.":"Inspect with the pointer or focus on a Character.")}</small>
   </div></>;
 }

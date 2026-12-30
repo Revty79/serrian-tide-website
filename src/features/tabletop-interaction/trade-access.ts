@@ -26,7 +26,7 @@ export async function merchantGate(tx:Tx,placement:Placement,character:number,vi
   if(visit)ensure(gate.visitors.some(v=>v.id===character&&v.owner===owner&&v.visit===visit));
   const board=await room(tx,c),pos=board?.data.locations[character];
   const field=t.where?await selected(tx,c,t.where,data):undefined;
-  ensure(!!board===!!t.where&&reaches(t,{id:character,owner},pos,field?.area),"Move closer to the merchant.");
+  ensure(!!board===!!t.where&&reaches(t,{id:character,owner},pos,field?.area,pos&&field?.vision(pos,{id:character,owner})),"Move closer to the merchant.");
   await one(tx,sql`select 1 from campaign_session_scene_shop p join shop s on s.id=p.shop_id and s.campaign_id=p.campaign_id
     where p.session_id=${session} and p.scene_id=${scene} and p.campaign_id=${campaign} and p.shop_id=${shopId}
     and s.archived_at is null and s.storefront_state='open'`);

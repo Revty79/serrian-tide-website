@@ -44,7 +44,7 @@ export async function prepareContests(tx:Tx,c:Context,b:Battle,group:Locked[]){
       ensure(!a.heldBy&&(!a.player||!other.hidden));
       if(b.field){
         const s=await site(tx,c,b.field);
-        ensure(s&&a.at&&other.at&&(!a.player||s.area.visible(a.at).has(index(other.at,s.area.width))),"Choose a visible target.");
+        ensure(s&&a.at&&other.at&&(!a.player||s.vision(a.at,{id:a.id,owner:a.player}).has(index(other.at,s.area.width))),"Choose a visible target.");
       }
     }else ensure(ready(other),"Ask the G.O.D. to review the hold.");
     const cost=grappleCost(a.hands??"",await readTimingLimbsInTransaction(tx,b.encounter,a.id));

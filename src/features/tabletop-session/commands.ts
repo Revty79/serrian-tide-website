@@ -1,3 +1,4 @@
+import {environment} from "@/features/tabletop-environment/model";
 import {battle} from "@/features/tabletop-battle/model";
 import {interaction} from "@/features/tabletop-interaction/model";
 import {mapOperation,selection} from "@/features/tabletop-map/model";
@@ -14,7 +15,7 @@ const confirmed = z.literal("yes");
 const amount = integer(0).default(0);
 export const categories = ["Important story development","Experience award pending","Outstanding consequence","Player achievement","Future adventure hook","Campaign canon","Custom","Private note"] as const;
 export const command = z.discriminatedUnion("kind",[
-  battle,
+  battle,environment,
   z.object({kind:z.literal("interact"),operation:interaction}),
   z.object({kind:z.literal("atlas"),operation:mapOperation}),
   z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount}),

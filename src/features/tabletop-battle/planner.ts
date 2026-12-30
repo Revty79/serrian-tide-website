@@ -33,7 +33,7 @@ export function usePlanner(scope:string,data?:TableView|null){
   function undo(){if(active)set({...active,path:path.slice(0,-1)});}
   function preview(){
     if(!v||!map||!who?.detail||!b?.feet||!origin||!path.length)return;
-    const visible=new Set(v.current);
+    const visible=new Set(v.personal);
     const blocked=new Set<number>();
     for(const t of map.tokens)if(t.id!==who.id)blocked.add(index(t,v.width));
     for(const p of b.participants)if(p.id!==who.id&&p.at&&p.state!=="Away"&&p.state!=="Arriving"){

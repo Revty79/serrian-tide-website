@@ -35,7 +35,7 @@ export async function windows(tx:Tx,b:Battle,c:Context){
       !["active","holding"].includes(p.participationStatus)||p.currentInitiative<=0;
     const target=w.contact??w.review.target;
     const attacker=actor(b,w.actor);
-    const unseen=board&&(!attacker.at||!a.at||!board.area.visible(a.at).has(index(attacker.at,board.area.width)));
+    const unseen=board&&(!attacker.at||!a.at||!board.vision(a.at,{id:a.id,owner:a.player??""}).has(index(attacker.at,board.area.width)));
     const uncertain=o.confirmation||unseen||attacker.hidden||target!==o.responder;
     return [{...o,target,opposes:b.oppose?.[o.id],attacker:w.actor,blocked,requiresReview:blocked||uncertain&&!b.aware?.includes(o.id)}];
   });

@@ -1,4 +1,5 @@
 import "server-only";
+import {changeEnvironment} from "@/features/tabletop-environment/commands";
 import {interact} from "@/features/tabletop-interaction/commands";
 import {changeBoard} from "@/features/tabletop-map/binding";
 import { runBattle } from "@/features/tabletop-battle/commands";
@@ -19,6 +20,7 @@ import { bookmark } from "./chronicle";
 
 async function perform(tx:Tx,c:Context,a:Operation,art?:string):Promise<Result>{
   switch(a.kind){
+    case "environment":return changeEnvironment(tx,c,a);
     case "battle":return runBattle(tx,c,a);
     case "interact":return interact(tx,c,a.operation);
     case "atlas":return changeBoard(tx,c,a.operation);

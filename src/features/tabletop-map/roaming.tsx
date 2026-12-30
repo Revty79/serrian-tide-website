@@ -32,7 +32,7 @@ export function useTravel(data:Board,scope:AtTable,refresh:()=>void,ready:boolea
     if(!door&&!data.aligned){report("Ask your G.O.D. for placement on this grid.");return;}
     const steps=door?[to]:line(center,to,v.width,v.wrap);
     if(!steps.length)return;
-    if(!door&&steps.some(p=>p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.current.includes(index(p,v.width)))){
+    if(!door&&steps.some(p=>p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.personal.includes(index(p,v.width)))){
       report("Choose a visible route.");return;
     }
     const id=++epoch.current;

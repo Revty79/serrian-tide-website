@@ -1,4 +1,5 @@
 import "server-only";
+import {observe} from "@/features/tabletop-environment/memory";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
 import {ensure,authorize,roster,one,type Context,type Tx} from "@/features/tabletop-session/authority";
@@ -89,7 +90,7 @@ async function resolveTarget(tx:Tx,c:Context,data:Scene,a:Intent){
 }
 async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
   const {actor,pos,field,board,t}=await resolveTarget(tx,c,data,a);
-  ensure(reaches(t,actor,pos,field?.area)&&(!t.where||t.where.pin===a.pin));
+  ensure(reaches(t,actor,pos,field?.area,pos&&field?.vision(pos,actor))&&(!t.where||t.where.pin===a.pin));
   const key=!!t.key&&(await pack(tx,actor.id)).choices.some(i=>i.item===t.key);
   ensure(verbs(t,key).includes(a.action));
   const prior=data.requests.find(r=>includes([r.actor],actor));
@@ -164,7 +165,7 @@ async function resolve(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"check"|
       if(r.drop)await current(tx,player,intent.step,intent.pin,data);
       else{
         const {t,pos,field}=await resolveTarget(tx,player,data,intent);
-        ensure(reaches(t,actor,pos,field?.area));
+        ensure(reaches(t,actor,pos,field?.area,pos&&field?.vision(pos,actor)));
       }
       r.check=await issueCalledCheckInTransaction(tx,c.user,{sessionId:c.session,sceneId:c.scene,source:a.source,purpose:a.purpose,
         recipientScope:"one",recipientCharacterIds:[actor.id],visibility:"private",idempotencyKey:"interaction-"+r.id});
@@ -185,6 +186,7 @@ export async function interact(tx:Tx,c:Context,a:Command){
   ensure(await mapsReady(tx),mapUpdate);
   await playable(tx,c);
   const state=await interactions(tx,c),{data}=state;
+  const prior=new Map(data.targets.map(t=>[t.id,{where:t.where,version:t.version}]));
   let message="Saved.";
   if(c.player){
     data.replies=data.replies?.filter(r=>r.actor.id!==c.player);
@@ -221,7 +223,7 @@ export async function interact(tx:Tx,c:Context,a:Command){
     ensure(member);
     const board=await room(tx,c),pos=board?.data.locations[member.id];
     const field=t.where?await selected(tx,c,t.where,data):undefined;
-    ensure(!!board===!!t.where&&reaches(t,member,pos,field?.area),"The listener has moved or can no longer see this NPC.");
+    ensure(!!board===!!t.where&&reaches(t,member,pos,field?.area,pos&&field?.vision(pos,member)),"The listener has moved or can no longer see this NPC.");
     await reply(tx,c,t,a,{id:member.id,owner:member.owner});
     message=a.returnToScript?"Prepared replies resumed.":"You are speaking for "+t.name+".";
   }else if(a.op==="remove"){
@@ -241,5 +243,23 @@ export async function interact(tx:Tx,c:Context,a:Command){
     message=await resolve(tx,c,data,a);
   }
   await save(tx,c,state.revision,data);
+  // Observe changed doors and people at the time of the change. Reopening a
+  // browser later must not reconstruct them from their new hidden position.
+  const touched=new Set<string>();
+  for(const t of data.targets){
+    const old=prior.get(t.id);
+    if(old?.version!==t.version&&t.where)touched.add(t.where.map);
+    if(old?.version===t.version)prior.delete(t.id);
+  }
+  for(const old of prior.values())if(old.where)touched.add(old.where.map);
+  if(touched.size){
+    const board=await room(tx,c);
+    const party=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
+    if(board)for(const map of touched){
+      if(!party.some(m=>board.data.locations[m.id]?.map===map))continue;
+      const pin=await loadPin(tx,c.campaign,map);
+      if(pin?.data.active)await observe(tx,c,board.data,data,await selected(tx,c,{map,pin:pin.revision},data),party);
+    }
+  }
   return {message};
 }

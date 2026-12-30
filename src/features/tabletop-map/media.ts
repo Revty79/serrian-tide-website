@@ -17,7 +17,7 @@ export async function safeImage(source:Source,projection:ReturnType<typeof visua
   ensure(data.length===width*height*4);
   if(plane){
     ensure(plane.source.width===width&&plane.source.height===height);
-    filterPlane(data,width,height,plane,new Set(view.known),view.width,view.height);
+    filterPlane(data,width,height,plane,projection.pixels,view.width,view.height);
   }else{
     const frames=used.get(art.id),size=art.framePixels;
     ensure(frames&&width===size*art.columns&&height===size*art.rows);

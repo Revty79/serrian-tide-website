@@ -6,7 +6,8 @@ import {ensure,type Context,type Tx} from "@/features/tabletop-session/authority
 import {save} from "@/features/tabletop-interaction/records";
 import {canSee} from "@/features/tabletop-interaction/model";
 import {index,same} from "@/features/tabletop-map/model";
-import {remember} from "@/features/tabletop-map/binding";
+import {observe} from "@/features/tabletop-environment/memory";
+import {roster} from "@/features/tabletop-session/authority";
 import {store} from "@/features/tabletop-map/records";
 import {facing,stepVector} from "@/features/tabletop-map/travel";
 import {site,occupies,type Site} from "./admission";
@@ -18,7 +19,7 @@ type Board=NonNullable<Site>;
 function layout(s:Board,b:Battle,a:Actor,preview:boolean){
   const {area,field,table,scene}=s;
   const viewer=preview&&a.player?{id:a.id,owner:a.player}:undefined;
-  const visible=viewer&&a.at?area.visible(a.at):undefined;
+  const visible=viewer&&a.at?s.vision(a.at,viewer):undefined;
   const occupants=b.actors.filter(p=>p.id!==a.id&&!p.waiting&&!p.absent&&(!viewer||!p.hidden));
   const occupied=new Set<number>();
   for(const [id,p] of Object.entries(table.locations))if(p.map===field.map&&Number(id)!==a.id)occupied.add(index(p,area.width));
@@ -100,13 +101,13 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
       ensure(p&&p.owner===a.player&&p.map===s.field.map&&same(p,m.step.from));
       p.facing=facing(stepVector(p,m.step.to,s.area.width,s.wrap));
       p.x=m.step.to.x;p.y=m.step.to.y;p.step++;
-      remember(p,s.area);
       changed=true;
     }else{
       const t=s.scene.targets.find(t=>t.type==="person"&&(t.person?.npc===a.id||t.saved===a.id));
       if(t?.where){Object.assign(t.where,m.step.to);npcs=true;}
     }
   }
+  if(changed||npcs)await observe(tx,c,s.table,s.scene,s,(await roster(tx,c,c.scene)).filter(m=>!m.npc));
   if(changed)await store(tx,c,"scene",s.revision,s.table);
   if(npcs)await save(tx,c,s.interactionsRevision,s.scene);
   return logs;

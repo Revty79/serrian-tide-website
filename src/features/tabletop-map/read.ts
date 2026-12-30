@@ -2,6 +2,9 @@ import "server-only";
 import {viewBattle,type BattleView} from "@/features/tabletop-battle/read";
 import {sql} from "drizzle-orm";
 import {interactions,access} from "@/features/tabletop-interaction/records";
+import {recall} from "@/features/tabletop-environment/memory";
+import {conditions,perspective,restriction} from "@/features/tabletop-environment/sight";
+import {personal} from "@/features/tabletop-environment/model";
 import {activity,type Activity} from "@/features/tabletop-interaction/projection";
 import {canSee,cells} from "@/features/tabletop-interaction/model";
 import {doors as runtimeDoors,defaultEntrance} from "@/features/tabletop-interaction/access";
@@ -50,16 +53,35 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const area=terrain(source,pin.data,runtimeDoors(runtime,map,source.document.width));
   const center=pos?{x:pos.x,y:pos.y}:pin.data.entry;
   ensure(area.cell(center).clear);
-  const current=viewer?area.visible(center):boundedArea(center,area.width,area.height);
-  const known=new Set(current);
-  if(viewer&&pos)for(const code of pos.seen[map]??[])if(known.size<20000)known.add(code);
+  const stateOfMap=conditions(runtime,map);
+  const sight=who?perspective(area,state.data,who,party,stateOfMap):undefined;
+  const current=sight?.direct??boundedArea(center,area.width,area.height);
+  const display=sight?.shown??current;
+  const known=new Set(display);
+  const memory=who?await recall(tx,c,who,pin,source):undefined;
+  const own=who&&personal(stateOfMap,who);
+  const covered=(k:number)=>{
+    const p={x:k%area.width,y:Math.floor(k/area.width)};
+    return (restriction(own?.areas??[],p)??restriction(stateOfMap.areas,p))===false;
+  };
+  if(who&&pos)for(const k of Object.keys(memory?.cells??{}).map(Number))
+    if(known.size<20000&&!covered(k))known.add(k);
+  const lastSeen=who&&sight?.settings.markers&&memory?Object.entries(memory.last).flatMap(([id,m])=>{
+    const k=index(m,area.width);
+    if(current.has(k)||!known.has(k))return [];
+    const t=runtime.targets.find(t=>t.id===id);
+    // This is only a dated observation. Never consult the live coordinates
+    // to remove a marker when someone moves in unseen territory.
+    if(!t||!canSee(t,who))return [];
+    return [m];
+  }):[];
   const query=new URLSearchParams();
   for(const [k,v] of Object.entries(input))if(v!==undefined)query.set(k,String(v));
   const scopeKey=JSON.stringify([user,login,query.toString(),map,pin.revision]);
   const concealed=new Set<number>();
   if(who)for(const t of runtime.targets)if(t.where?.map===map&&!canSee(t,who))
     for(const p of cells(t))concealed.add(index(p,area.width));
-  const result=visual(source,known,current,scopeKey,query,concealed);
+  const result=visual(source,known,display,scopeKey,query,concealed,memory,current);
   if(image)ensure(result.digest===image.proof);
   if(image&&!image.resource.startsWith("pose-")){
     const bytes=await safeImage(source,result,image.resource,image.edge);
@@ -108,7 +130,13 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   }
   return {kind:"map" as const,battle,selection,play,center,aligned:aligned(source.document),step:pos?.step,revision:viewer?undefined:state.revision,
     title:pin.data.label,atlasRevision:pin.data.revision,camera:viewer?pin.data.camera:"explore" as const,
-    terrain:result.publicView,tokens,doors,activity:await activity(tx,c,runtime,who,{source,pin,area,current,pos})};
+    terrain:result.publicView,tokens,doors,lastSeen,
+    stopped:pause.paused,sharing:sight?.settings.share,
+    environment:who?undefined:{state:{...stateOfMap,personal:Object.fromEntries(party.flatMap(m=>{
+      const settings=personal(stateOfMap,m);
+      return settings?[[m.id,settings] as const]:[];
+    }))},party:party.filter(m=>positions[m.id]?.owner===m.owner&&positions[m.id].map===map).map(({id,name})=>({id,name}))},
+    activity:await activity(tx,c,runtime,who,{source,pin,area,current,pos})};
 }
 export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"|"pose"}>;
 
