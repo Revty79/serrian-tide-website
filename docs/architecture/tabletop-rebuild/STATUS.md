@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** Pass 8 and 9 local functional gates passed. Exact release qualification pending.
-- **One next action** Verify normal, recovery, both Ubuntu jobs, publisher, independent image and updater proof and installed rehearsal on the final source before reporting and starting the dashboard preview.
+- **Current gate** Local 8 and 9 passed, including 3,402 unit tests. First hosted candidate f1503b95 failed unit startup. Test-only correction requires fresh exact qualification.
+- **One next action** Verify all four corrected-source workflows and installed rehearsal, independent image proof and updater selection before the dashboard.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -287,3 +287,5 @@ See [conditions](battle.md#8b--conditions-and-independent-applications). The nex
 - p9-r1-n exposed the stale transfer. Three deterministic PG18 interleavings and p9-r2-n passed. No permission or timing gate was weakened.
 
 - Optimized N with overlapping transfer 11 groups, integrated adventure 24, ten combat runs 40, measured scale all sizes and corrected F 38 passed. Final targeted compiler, changed-file lint and 89 focused tests exited zero. See battle.md. No shared transition.
+
+- Preserve failed validation 52735573553 and publisher refusal 52735573481. Correction runs the original server-only memory assertions in a child. All 458 feature files retained.
