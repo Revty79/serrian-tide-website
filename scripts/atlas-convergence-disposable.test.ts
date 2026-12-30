@@ -20,14 +20,14 @@ const stage = process.env.SERRIAN_RESTORATION_PASS ?? "C";
 const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const scenes=["TRAP","VEIL","CLUE","LIGHT","FOG"];
+const scenes=["QUEST","TRAP","VEIL","CLUE","LIGHT","FOG"];
 const fights=[...scenes,"BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
-const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
+const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT","TOWNLIVE","TOWNLIVEOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (battle||mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = (battle&&stage.endsWith("OPT")) || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
+const production = (battle&&stage.endsWith("OPT")) || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT","TOWNLIVEOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.

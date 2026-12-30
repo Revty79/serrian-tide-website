@@ -284,9 +284,45 @@ export async function activeJourney(h: RestorationHarness, resumeAfterChecks: bo
     assert.match(await player.locator("main").innerText(), /Waiting for an active Session/);
     assert.equal((await pool.query("SELECT status FROM campaign_session WHERE id=$1",[sessionId])).rows[0].status,"planned");
     assert.doesNotMatch(await player.content(),/Private preparation witness|Unrevealed Scene witness|Prepared encounter private witness/);
+    if(h.stage==="F"&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1"){
+      await god.goto(active.replace("/run-active","/prepare")+"&workspace=maps");
+      await hydrated(god);
+      const prep=god.locator(".tt-hazards");
+      await prep.locator("summary").first().click();
+      await prep.getByText("Add a hazard",{exact:true}).click();
+      await prep.getByLabel("Private source").fill("Wind from the pier");
+      await prep.getByRole("combobox",{name:"Type",exact:true}).selectOption("Weather");
+      await prep.getByLabel("Name after discovery").fill("Gust");
+      await prep.getByLabel("What examination reveals").fill("A squall is coming");
+      await prep.getByLabel("Rule or ruling").fill("Discuss shelter with the table");
+      await prep.getByRole("button",{name:"Prepare hazard"}).click();
+      await prep.locator("summary",{hasText:"Wind from the pier"}).waitFor();
+      await screenshot(god,path.join(out,"10-prepared-weather.png"));
+      h.complete("Mapless weather prepared privately on a planned Scene via Prepare Maps");
+    }
     await god.goto(`${active}&workspace=scenes`); await god.getByRole("heading", {name:"Run Active",exact:true}).waitFor(); await hydrated(god);
     await dialogTransition("Start Session");
     await dialogTransition("Start Scene");
+    if(h.stage==="F"&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1"){
+      const {executeCommand}=await import("../src/features/tabletop-session/service");
+      const scope={campaign:f.campaignId,session:sessionId,scene:sceneIds[0],playRevision:0};
+      const api=base+"/api/tabletop/atlas?campaign="+scope.campaign+"&session="+scope.session+"&scene="+scope.scene;
+      const read=async()=> (await player.request.get(api+"&player="+f.heroId)).json();
+      const before=await read();
+      assert.equal(before.kind,"mapless");
+      assert.doesNotMatch(JSON.stringify(before),/Wind from the pier|Gust|squall/);
+      const source=(await (await god.request.get(api)).json()).activity.hazards.find((v:{name:string})=>v.name==="Wind from the pier");
+      const trigger={...scope,request:crypto.randomUUID(),action:{kind:"hazard",order:{op:"manage",id:source.id,version:source.version,
+        decision:"Trigger",reason:"The squall reaches the pier"}}};
+      await assert.rejects(executeCommand(f.playerId,{...trigger,player:f.heroId}));
+      await executeCommand(f.godId,trigger);
+      await executeCommand(f.godId,trigger);
+      const shown=await read();
+      assert.equal(shown.activity.risks[0].name,"Gust");
+      assert.doesNotMatch(JSON.stringify(shown),/Wind from the pier|squall/);
+      assert.equal((await (await god.request.get(api)).json()).activity.hazards[0].hits,1);
+      h.complete("Private mapless preparation through activation, manual trigger, exact replay and limited disclosure");
+    }
     await god.goto(`${active}&workspace=encounters&encounter=${socialId}`);
     god.once("dialog", d=>d.accept());
     await god.getByRole("button",{name:"Start Noncombat Encounter",exact:true}).click();

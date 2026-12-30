@@ -5,12 +5,12 @@ import type {RestorationHarness as Harness} from "./atlas-convergence-journey";
 import type {TableView} from "../src/features/tabletop-map/read";
 import type {Command} from "../src/features/tabletop-interaction/model";
 type Table=Awaited<ReturnType<typeof import("./tabletop-multiplayer-journey").seedTable>>;
-type Setup={god:Page;players:Page[];map:string;inn:string;smith:string;prepare:string;play:(id:number)=>string;
+type Setup={god:Page;players:Page[];map:string;inn:string;smith:string;archive:string;prepare:string;play:(id:number)=>string;
   themes:(reopen:()=>Promise<void>)=>Promise<void>;shot:(p:Page,name:string)=>Promise<void>;table:(p:Page,url:string)=>Promise<void>;restart:()=>Promise<void>};
 type Board=Extract<TableView,{kind:"map"}>;
 const click=(p:Page|Locator,name:string)=>p.getByRole("button",{name,exact:true}).first().click();
 const panel=(p:Page)=>p.locator(".tt-actions");
-export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,prepare,play,table,shot,restart,themes}:Setup){
+export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,archive,prepare,play,table,shot,restart,themes}:Setup){
   const {fixture:f,complete,pool,base}=h;
   // Restart after the acknowledged save has finished rendering on all
   // clients. Keep the live subscriptions and the normal map polling open.
@@ -258,6 +258,65 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,p
   complete("Movement blocked during visit. Explicit Leave Shop releases movement. Out-of-reach Trade denied and no automatic revisit");
   for(const v of (await pool.query("select id from campaign_session_scene_shop_visit where session_id=$1 and status='active'",[session])).rows)
     await db.transaction(tx=>visits.endShopVisitInTransaction(tx,v.id,"End of market",{userId:f.godId,roles:["god"]}));
+  if(h.stage.startsWith("TOWNLIVE")){
+    const {passage}=await import("./tabletop-adventure");
+    const equipment=async()=> (await pool.query("select * from campaign_character_item_equipment_state where character_id=any($1) order by character_id,item_id",[chars])).rows;
+    const equipped=await equipment();
+    await d.travel(16,16);
+    await table(d.p,play(d.id));await table(god,run);
+    await click(d.p,"Select Concealed stair");await click(panel(d.p),"Request Enter");
+    await review();
+    await d.p.getByText("Vault",{exact:true}).first().waitFor();
+    assert.equal((await d.read()).selection.map,archive);
+    const place=async(character:number,destination:string,x:number,y:number)=>{
+      await executeCommand(f.godId,{...scope,request:randomUUID(),action:{kind:"atlas",operation:{op:"place",map:destination,
+        pin:1,character,expected:(await get(god)).revision,at:{x,y}}}});
+    };
+    for(const v of clients)if(v!==d){
+      const [x,y]=v.id===f.heroId?[4,3]:v.id===h.peerCharacterId?[5,3]:[4,4];
+      await place(v.id,archive,x,y);
+    }
+    assert.ok((await positions()).every(row=>row[0]===archive));
+    complete("Private stair used by its discoverer. The G.O.D. brings the others into the same Vault");
+    const stash=await c.read();
+    const chart=stash.activity.bag!.choices.find(i=>i.item===t.item)!;
+    await c.act({op:"drop",item:t.item,amount:1,instance:chart.instance,inventory:stash.activity.bag!.version,
+      step:stash.step!,pin:stash.selection.pin});
+    const injury=await passage(h,{scope,god,clients,field:{map:archive,pin:1},origin:{x:4,y:3},run,play,table,shot});
+    await click(hero.p,"Select Dropped items");
+    await panel(hero.p).getByText(/Tidal chart × 1/).waitFor();
+    await shot(hero.p,"29-recovered");
+    await table(c.p,play(c.id));
+    await click(c.p,"Select Dropped items");await click(panel(c.p),"Take");
+    await panel(c.p).getByRole("button",{name:"Take",exact:true}).waitFor({state:"detached"});
+    for(let i=0;i<40;i++){
+      const snapshot=(await c.read()).activity;
+      if(snapshot.bag?.choices.some(i=>i.item===t.item)&&!snapshot.markers.some(m=>m.lots.some(l=>l.label==="Tidal chart")))break;
+      if(i===39)throw Error("Chart still missing after pickup "+JSON.stringify({character:c.id,bag:snapshot.bag,markers:snapshot.markers}));
+      await new Promise(r=>setTimeout(r,200));
+    }
+    assert.equal((await pool.query("select 1 from inventory_stack_custody where character_id=$1 and item_id=$2",[c.id,t.item])).rowCount,0);
+    assert.ok((await c.read()).activity.bag?.choices.some(i=>i.item===t.item),"Chart back in the owner's loose pack");
+    complete("Players inspect the dropped chart in the Vault. Its original owner picks it back up");
+    await d.travel();
+    for(const v of clients)if(v!==d)await place(v.id,map,v.entry.center.x,v.entry.center.y);
+    await Promise.all(clients.map(v=>table(v.p,play(v.id))));
+    await table(god,run);
+    const home=await positions();
+    assert.ok(home.every(row=>row[0]===map));
+    const checkpoint=await facts();
+    assert.deepEqual(checkpoint.ledger,before.ledger);assert.deepEqual(checkpoint.money,before.money);
+    assert.deepEqual(checkpoint.items,before.items);assert.deepEqual(await equipment(),equipped);
+    await shot(d.p,"30-home");
+    await restart();
+    await Promise.all([god,...players].map(p=>p.locator(".tabletop-live-status--live").first().waitFor({timeout:90000})));
+    assert.deepEqual(await positions(),home);
+    assert.deepEqual(await facts(),checkpoint);
+    assert.deepEqual(await equipment(),equipped);
+    assert.deepEqual(await injury(),[{hit_location_number:0,damage_amount:1}]);
+    assert.match(JSON.stringify(await d.read()),/Concealed stair/);
+    complete("Returned to town and resumed after a second application restart. Equipment, money, purchases, stock, injuries, secrets, chat and map history retained");
+  }
   await god.goto(run);
   const finish=async(label:string,action:string)=>{
     await click(god,label);

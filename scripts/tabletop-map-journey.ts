@@ -236,7 +236,7 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     if(town){
       const more=await Promise.all(["extra-3","extra-4"].map(key=>h.contexts.get(key)!.newPage()));
       pages.push(...more);
-      await (await import("./tabletop-living-town")).townJourney(h,t,{god,players:[player,peer,...more],map,inn,smith,prepare,play,table,shot,restart,
+      await (await import("./tabletop-living-town")).townJourney(h,t,{god,players:[player,peer,...more],map,inn,smith,archive,prepare,play,table,shot,restart,
         themes:reopen=>checkThemes(h,player,peer,reopen)});
       assert.deepEqual(await original(),before);
       return;

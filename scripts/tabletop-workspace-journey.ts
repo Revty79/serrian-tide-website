@@ -53,7 +53,16 @@ export async function tableJourney(h:RestorationHarness, god:Page, player:Page, 
   await button(player.locator(".ct-modes"),"Table").click();
   await player.getByRole("region",{name:"Table view"}).waitFor();
   await button(player,"Map").click();
-  await player.getByText("Map unavailable").waitFor();
+  await player.getByRole("heading",{name:"Playing without a map",exact:true}).waitFor();
+  assert.equal(await player.locator(".tt-viewport canvas").count(),0);
+  if(h.stage==="F"&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1"){
+    await player.getByRole("button",{name:/^Scene interactions/}).click();
+    const menu=player.locator(".tt-actions");
+    await menu.getByText(/Gust · Triggered/).waitFor();
+    assert.doesNotMatch(await menu.innerText(),/Wind from the pier|squall/);
+    await capture(h,player,"05-mapless-weather");
+    await button(menu,"Close panel").click();
+  }
   await button(player,"Return to Narrative").click();
   await open(player,"Equipment","equipment");
   await player.getByRole("heading",{name:"Items & equipment",exact:true}).waitFor();

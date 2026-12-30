@@ -15,7 +15,7 @@
 - [x] 9B · Personal vision, obstruction, movable lights, sight checks independent of shared display.
 - [x] 9C · Detection, secret requests, authorized clues, retries and discovery history.
 - [x] 9D · Authored hazards, supported triggers, options and exactly-once persistent consequences.
-- [ ] Gate 9 · §13 cases 1–22 through town, interior and passage with different viewers. Include direct asset and mapless checks. Then §14 steps 1–25 with four Players and G.O.D. and 2/5/12 local benchmarks. Retain timings, limitations, screenshots and walkthrough.
+- [x] Gate 9 · §13 cases 1–22 through town, interior and passage with different viewers. Include direct asset and mapless checks. Then §14 steps 1–25 with four Players and G.O.D. and 2/5/12 local benchmarks. Retain timings, limitations, screenshots and walkthrough.
 - [ ] Consolidated qualification · §15–17, scoped custom appearance and both presets, optimized and regression runs, migration and recovery evidence, exact hosted validation, Ubuntu, signed publisher, independent provenance and actual installed updater. Report §20 including any gaps. No shared deployment.
 
 ## Mechanics and dependencies
@@ -269,7 +269,7 @@ Reviewed the new clustered map at the spell and attack, the paused encounter, da
 
 ### Multiplayer measurements
 
-Q ran the existing optimized benchmark, four broadcasts per group with one G.O.D. and independent Player logins, followed by an interrupted stream and recovery. See local `Q/scale.json`, `transport.json` and `cleanup.json`. Times below are measured milliseconds, p50 / p95. Peer samples number 4, 16 and 44. Recovery has only one observation per peer. Each frame sample covers 60 frames. The benchmark is local and uses chat broadcasts. It is not a WAN, capacity or full combat rendering test.
+The earlier Q sample in Q-1798627933341, before the Play transfer correction, ran the existing optimized benchmark, four broadcasts per group with one G.O.D. and independent Player logins, followed by an interrupted stream and recovery. See local `Q-1798627933341/scale.json`, `transport.json` and `cleanup.json`. Times below are measured milliseconds, p50 / p95. Peer samples number 4, 16 and 44. Recovery has only one observation per peer. Each frame sample covers 60 frames. The benchmark is local and uses chat broadcasts. It is not a WAN, capacity or full combat rendering test.
 
 | Accounts | Acknowledgement | Peer display | Replay after interruption | Frame time | Aborted browser POSTs |
 | --- | --- | --- | --- | --- | --- |
@@ -303,3 +303,33 @@ F first stopped on a selector matching the text of Type plus all the option labe
 p9-r1-n stopped after the live role recovery checks. The G.O.D. transferred the peer to Lighthouse while a Play refresh was loading. Source maps located the server refusal at the Scene membership check in authorize, via playerMaterials. The first query had already resolved the previous Scene on a separate database snapshot. Keep the membership checks. Read the hierarchy, authorized materials, live state and current shop in the same repeatable-read snapshot. The next refresh sees the new Scene. The original read grants no authority for subsequent operations.
 
 The first isolated reproduction supplied boolean confirmation where the form uses “yes” and was refused before execution. The corrected transfer-b placed a committed move inside each of three owned snapshot reads, checked each independent stale request was denied, verified fresh destination access and moved the actor back. Optimized p9-r2-n passed all ten browser groups, including website transfer, role loss, pause, recovery and the disputed purchase. This first run loaded the earlier test observer. Repeat with the permanent overlapping-read assertion. The previous PEOPLE and MARKET regressions passed. The original optimized matrix stopped after MARKET to build the corrected inputs. Its remaining combat regression stages continue on the corrected build.
+
+### Corrected optimized regression
+
+p9-r3-n included the new overlapping read on the real two-Scene transfer. All eleven groups passed, including role withdrawal and the competing purchase. The owned server restart rejoined after 5,769 ms. The complete 24-group adventure passed again in p9-r3-townliveopt, this time rejoining in 6,842 ms. Both the first and second application replacement were tested with no shared server operation. The corrected production-mode build ID is PWRUoQLjzN3y1rygqDV32.
+
+Ten optimized combat journeys passed 40 groups, including repeated scope and authentication checks. BATTLEOPT and TACTICOPT cover mapless play, restart, paid steps, preview cancellation, interrupted paths and opposed grapple. SWINGOPT and CLAIMOPT cover paralysis and resumed attack, actual recipient, contested space and split-Scene recovery. ARMOROPT and AWARDOPT cover worn armor and injured movement timing, recipient credit and review without re-award. MASKOPT, AUTOOPT, PACEOPT and SENTRYOPT cover prepared and private combat, overrides, control handoff, automatic runs, four-actor manual replay and held Dodge. The observed negative Initiative and faster commitments match the isolated simulator at each tested payment. This comparison concerns identical choices and starting states, not identical samples of independent percentile rolls.
+
+p9-r3-f passed the new prepared weather, private manual trigger and idempotent retry. It then stopped in a historical assertion expecting “Map unavailable” on a valid mapless Scene. The saved screenshot shows “Playing without a map”. Check that exact heading, no map canvas and the observed weather separately from O’s required denial of an actually withdrawn map.
+
+The final Q rerun on the corrected build passed all three groups in 127 s including setup. Every broadcast and interrupted peer recovered without duplication. Same four broadcasts, peer sample counts, single interruption, units and limitations as the earlier Q table. See `Q/scale.json` and `Q/cleanup.json`. There were zero blocked connections, failures and remaining streams at cleanup.
+
+| Accounts | Acknowledgement | Peer display | Replay after interruption | Frame time | Aborted browser POSTs |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 87 / 101 | 812 / 830 | 304 / 304 | 18 / 21 | 5 |
+| 5 | 95 / 100 | 825 / 848 | 842 / 842 | 18 / 19 | 21 |
+| 12 | 114 / 115 | 1,366 / 1,377 | 1,378 / 1,381 | 18 / 19 | 57 |
+
+Wall times including separate disposable setup in the final regression pass were 91 s for N, 150 s for TOWNLIVEOPT, then 57, 67, 60, 50, 59, 50, 48, 61, 57 and 57 s for the ten combat journeys in the order described above. Private screenshots, interrupted attempts, logs, transport observations and raw profiles stay outside Git.
+
+p9-r4-f passed all 38 groups on the corrected optimized application. Mapless preparation and weather reached the Player as “Gust” after a manual trigger. The source and examination text stayed private. Checked real website movement of panels, layouts, shortcuts, fullscreen and phone drawer, commerce, materials, private checks, retirements including 78 HTTP refusals, closeout, notes and Chronicle. Final joint-c compilation, lint of changed TypeScript and 89 focused tests all exited zero. No change to migrations, workflow files, installed commands or Production configuration. Retain the original database and private storage. Deployment is an owner operation only after release qualification.
+
+### Owner playtest on an isolated current copy
+
+1. Use Prepare → Maps → Add World map to review an approved map. A planned Scene can also hold a prepared trap. Try Quick Start with no map first. Leave an unsaved draft open and cancel once.
+2. Use a G.O.D. browser and two separate Player accounts. Give one Character a light in Visibility, switch it on as that Player and compare View as with the other browser. Look at the same corridor after moving, closing a door and switching the light off. Use Nearby to examine and disarm a prepared hazard.
+3. Start a fight on a calibrated map. Select one private opponent, preview a legal move, cancel, then commit. Try a known attack and a previously learned spell. Have both Players decide when tied. Reveal a hidden actor deliberately and confirm that exposed information follows the correct observer.
+4. Under Automation give one Creature orders. Pause while a response is pending. Reconnect, change control, then resume. A G.O.D. returning to the wrong map in this Scene can choose Return to combat. Check the running Initiative separately from the inspected actor.
+5. End combat, review rewards and loot before confirming, and reconcile. Return to town and reload. Review Past fights and Campaign Chronicle and verify remaining equipment, money, injuries and personal discoveries. Report the specific Scene, chosen actors and last action with any discrepancy. Avoid sharing credentials or private logs.
+
+For reproduction use `node --conditions=react-server --import tsx scripts/atlas-convergence-disposable.test.ts` from the repository on the owned Windows PG18 harness. Enable the SERRIAN_TABLETOP_ flags REBUILD_AUDIT, PASS_THREE, PASS_FOUR, PASS_SIX, PASS_SEVEN and PASS_EIGHT with value 1. Set SERRIAN_RESTORATION_PASS to the indicated stage. Optimized runs use a separate owned checkout. SERRIAN_RESTORATION_REUSE_PRODUCTION=1 is only for an existing local test build with verified matching application inputs. The optimized label refers to the compilation mode. No site was deployed. Ignore earlier pending local instructions above where superseded by the later results. Exact GitHub results, signed digest, installed rehearsal and updater selection must be verified for the final SHA before recommending an update.

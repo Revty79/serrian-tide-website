@@ -45,6 +45,12 @@ export async function environmentJourney(h:Harness,t:Table){
       assert.ok(!JSON.stringify(data).includes("PRIVATE-TABLETOP-BATTLE"));
       return data;
     }
+    if(h.stage.startsWith("QUEST")){
+      const {passage}=await import("./tabletop-adventure");
+      await passage(h,{god,field,origin:{x:16,y:12},scope:{campaign:f.campaignId,session,scene:first,playRevision:0},
+        clients:[{p:a,id:f.heroId,user:f.playerId},{p:b,id:peer,user:"restoration-admin-player"}],run,play,table:enter,shot});
+      return;
+    }
     if(h.stage.startsWith("TRAP")){
       await god.getByRole("button",{name:/^Automatic ·/}).click();
       const panel=god.locator(".tt-hazards");
@@ -140,6 +146,67 @@ export async function environmentJourney(h:Harness,t:Table){
       await shot(a,"01-aware");
       await shot(b,"02-unaware");
       complete("Hidden Creature keeps individual discovery through entry into combat. No duplicate interaction marker or private NPC name");
+      const {getPixelMap,changePixelMap}=await import("../src/features/worlds/pixel-map-service");
+      const {document,bodies}=await getPixelMap(f.godId,h.worldId,field.map);
+      await changePixelMap(f.godId,h.worldId,{action:"save",revision:1,mapId:field.map,requestId:crypto.randomUUID(),
+        name:"Harbor crossing",description:"After the tide",geographyId:null,protected:false,document,bodies});
+      const record=async(subject:string)=>(await h.pool.query("select details from tabletop_map_state where campaign_id=$1 and subject=$2",[f.campaignId,subject])).rows[0].details;
+      const {current}=await import("../src/features/tabletop-battle/records");
+      const battle=async()=> (await db.transaction(tx=>current(tx,{user:f.godId,campaign:f.campaignId,session,scene:first})))!.data;
+      const before=await battle();
+      const approve={kind:"atlas",operation:{op:"approve",expected:1,confirm:true,settings:{map:field.map,world:h.worldId,revision:2,
+        entry:{x:16,y:12},sight:8,floor:"open",camera:"explore",label:"Harbor crossing"}}};
+      await executeCommand(f.godId,{campaign:f.campaignId,request:crypto.randomUUID(),action:approve});
+      const after=await battle();
+      assert.notEqual(after.token,before.token);
+      assert.equal(after.field?.pin,2);
+      assert.deepEqual(after.engine,before.engine);
+      const retained=await record("scene:"+first+":interactions");
+      assert.equal(retained.targets[0].where.pin,2);
+      assert.equal(retained.secrets[0].field.pin,2);
+      await assert.rejects(send({kind:"battle",token:before.token,order:{op:"pause",paused:true}}));
+      await enter(a,play(f.heroId));
+      const updated=await read(a,f.heroId);
+      assert.equal(updated.atlasRevision,2);
+      assert.ok(updated.terrain.known.includes(secret)&&updated.battle?.kind==="battle"&&updated.battle.participants.some(p=>p.id===actor));
+      assert.ok(!JSON.stringify(await read(b,peer)).includes("Veiled lookout"));
+      complete("Republishing compatible geometry retains memory, private discovery and combat, rotates stale orders and updates the interaction pins");
+      const scope={campaign:f.campaignId,session,scene:first,playRevision:0};
+      const context={...scope,user:f.godId,status:"active" as const,sceneStatus:"active" as const};
+      const reason="A blinding flash";
+      const light=async(order:object)=>{
+        const next:Board=await (await god.request.get(api)).json();
+        await send({kind:"environment",map:field.map,pin:2,revision:next.environment!.state.revision,order});
+      };
+      await light({op:"fog",share:true,mode:"automatic",markers:true});
+      await light({op:"senses",character:f.heroId,range:0,night:0,reason});
+      const shared=await read(a,f.heroId),guard=at.y*32+at.x;
+      assert.ok(shared.terrain.known.includes(guard)&&!shared.terrain.personal.includes(guard));
+      assert.ok(shared.battle?.kind==="battle"&&!shared.battle.participants.some(p=>p.id===actor));
+      const {list,inspectSource}=await import("../src/features/tabletop-battle/source");
+      const {withBattleRules}=await import("../src/features/tabletop-battle/authority");
+      const player={...context,user:f.playerId,player:f.heroId};
+      const live=await battle();
+      const blade=(await db.transaction(tx=>list(tx,player,live,f.heroId))).options.find(o=>o.name==="Fixture Shortsword")!;
+      const inspect=async()=>{
+        const s=await battle();
+        return db.transaction(tx=>withBattleRules(tx,player,s,()=>inspectSource(tx,player,s,f.heroId,{target:actor,key:blade.key})));
+      };
+      await assert.rejects(inspect(),/visible target/);
+      await light({op:"ordinary",character:f.heroId});
+      assert.equal((await inspect()).review?.name,"Fixture Shortsword");
+      complete("Even an identified target on shared terrain cannot be attacked without personal sight. Restoring vision permits review");
+      await light({op:"senses",character:actor,range:0,night:0,reason});
+      const issue=async(order:object,id?:number)=>executeCommand(id===peer?"restoration-admin-player":id?f.playerId:f.godId,
+        {...scope,player:id,request:crypto.randomUUID(),action:{kind:"battle",token:(await battle()).token,order}});
+      await issue({op:"assign",actors:[actor],behavior:"approach",reaction:"decline",foes:[f.heroId],overrides:{},reason});
+      for(const id of [f.heroId,peer])await issue({op:"choose",actor:id,pick:{source:"hold"}},id);
+      await issue({op:"step"});
+      const {proposal}=await import("../src/features/tabletop-battle/automation");
+      const prior=await battle();
+      await assert.rejects(db.transaction(tx=>proposal(tx,context,prior,0)),/No known opponent is in sight/);
+      assert.deepEqual(await battle(),prior);
+      complete("Automatic pursuit cannot use the party’s knowledge or a hidden coordinate to move the sentry");
       return;
     }
     if(h.stage.startsWith("CLUE")){
@@ -294,6 +361,36 @@ export async function environmentJourney(h:Harness,t:Table){
     assert.equal(await god.getByRole("button",{name:"Visibility",exact:true}).count(),0);
     await shot(god,"03-preview");
     complete("Shared terrain, distinct direct masks and read-only Player perspective");
+    await god.getByLabel("Map focus").selectOption("");
+    const {executeCommand}=await import("../src/features/tabletop-session/service");
+    const act=(action:object)=>executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,playRevision:0,request:crypto.randomUUID(),action});
+    const manage=async():Promise<Board>=>(await god.request.get(api)).json();
+    const fog=async(mode:"manual"|"automatic")=>act({kind:"environment",...field,revision:(await manage()).environment!.state.revision,
+      order:{op:"fog",character:f.heroId,mode,share:false,markers:true}});
+    const move=(x:number,prior?:{id:string;version:number})=>act({kind:"interact",operation:{op:"configure",prior,
+      name:"Lamp keeper",type:"person",description:"",notes:"Secret identity",contents:"",where:{...field,x,y:11},
+      width:1,height:1,visibility:"public",readers:[],person:{role:"Guide",choices:[],relationships:""},
+      control:"default",automatic:false,locked:false,open:false,take:false,deposit:false}});
+    await fog("automatic");
+    await move(15);
+    const keeper=(await manage()).activity.manager!.targets.find(m=>m.name==="Lamp keeper")!;
+    assert.ok((await read(a,f.heroId)).activity.markers.some(t=>t.name===keeper.name));
+    await fog("manual");
+    const last=(await read(a,f.heroId)).lastSeen;
+    assert.equal(last.length,1);
+    assert.deepEqual([last[0].x,last[0].y,last[0].label],[15,11,keeper.name]);
+    assert.ok(Number.isFinite(Date.parse(last[0].observed)));
+    await move(14,{id:keeper.id,version:keeper.version});
+    await enter(a,play(f.heroId));
+    await a.locator(".tt-last").filter({hasText:/Lamp keeper.*last seen/}).waitFor();
+    await shot(a,"04-memory");
+    const moved=await read(a,f.heroId);
+    assert.deepEqual(moved.lastSeen,last);
+    assert.ok(!moved.activity.markers.some(m=>m.id===keeper.id));
+    assert.equal((await read(b,peer)).activity.markers.find(m=>m.name===keeper.name)?.x,14);
+    await fog("automatic");
+    assert.deepEqual((await read(a,f.heroId)).lastSeen,[]);
+    complete("A dated NPC marker stays at the observed square through hidden movement and reconnect, then clears in sight");
   }catch(error){
     for(const [i,p] of pages.entries())if(!p.isClosed()){
       await shot(p,"failed-"+i).catch(()=>{});
