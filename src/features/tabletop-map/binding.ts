@@ -1,4 +1,5 @@
 import "server-only";
+import {detect} from "@/features/tabletop-environment/detection";
 import {illumination} from "@/features/tabletop-environment/light";
 import {observe} from "@/features/tabletop-environment/memory";
 import {conditions,sight} from "@/features/tabletop-environment/sight";
@@ -11,7 +12,7 @@ import {readPublished} from "./source";
 import {terrain,type Terrain} from "./terrain";
 import {entrances} from "./source";
 import {clearStep,facing,stepVector} from "./travel";
-import {interactions,access,logEvent} from "@/features/tabletop-interaction/records";
+import {interactions,access,logEvent,save} from "@/features/tabletop-interaction/records";
 import {doors} from "@/features/tabletop-interaction/access";
 import {canSee,needsReview,type Scene} from "@/features/tabletop-interaction/model";
 import {changePublication} from "./publication";
@@ -94,7 +95,7 @@ export async function freeToGo(tx:Tx,c:Context,id:number){
 }
 // Only the interaction service passes a reviewed gate. It is never a field
 // of a player command, including when the request was manually approved.
-export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:string){
+export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:string,shared?:Scene){
   if(op.op!=="bind")ensure(await mapsReady(tx),mapUpdate);
   if(op.op==="approve"||op.op==="withdraw")return changePublication(tx,c,op);
   await playable(tx,c);
@@ -103,7 +104,8 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
   }
   const saved=await room(tx,c);ensure(saved);
   const {revision,data}=saved;
-  const {data:runtime}=await interactions(tx,c);
+  const prior=await interactions(tx,c);
+  const runtime=shared??prior.data;
   let destination=await selected(tx,c,op,runtime);
   const {pin,area,source,vision}=destination;
   const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
@@ -153,6 +155,7 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
       await cross(edge,op.targetPin);
     }
   }
+  if(await detect(tx,c,runtime,{field:destination,party:players,room:data})&&!shared)await save(tx,c,prior.revision,runtime);
   await observe(tx,c,data,runtime,destination,players);
   await store(tx,c,"scene",revision,data);
   // Peers recheck on a fixed cadence. A move outside sight must not cause

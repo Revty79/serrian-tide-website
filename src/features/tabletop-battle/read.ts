@@ -7,7 +7,7 @@ import {index} from "@/features/tabletop-map/model";
 import {entries} from "./timeline";
 import {current,history} from "./records";
 import {grappleCost} from "@/features/tabletop-operations/round-continuity";
-import {actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./state";
+import {recognized,actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./state";
 import {decisions} from "./resolve";
 import {windows} from "./response";
 import {movement} from "./conditions";
@@ -26,13 +26,14 @@ async function setup(tx:Tx,c:Context){
 }
 
 export type Sight={map:string;width:number;visible:Set<number>};
-export function apparent(a:Actor,sight?:Sight){
-  return !a.hidden&&!a.absent&&!a.waiting&&(!sight||!!a.at&&sight.visible.has(index(a.at,sight.width)));
+export function apparent(a:Actor,sight?:Sight,observer?:Actor){
+  return recognized(a,observer)&&!a.absent&&!a.waiting&&(!sight||!!a.at&&sight.visible.has(index(a.at,sight.width)));
 }
 export function project(b:Battle,viewer?:number,sight?:Sight){
   const pending=ordinary(b);
   const event=nextEvent(b);
-  const participants=b.actors.filter(a=>!viewer||a.id===viewer||apparent(a,sight)).map(a=>{
+  const observer=viewer?b.actors.find(a=>a.id===viewer):undefined;
+  const participants=b.actors.filter(a=>!viewer||a.id===viewer||apparent(a,sight,observer)).map(a=>{
     const own=viewer===a.id;
     const controls=viewer?own:!a.player;
     const row=b.engine.participants.find(p=>p.characterId===a.id);
@@ -57,10 +58,11 @@ export function project(b:Battle,viewer?:number,sight?:Sight){
       event.kind!=="none"?"Advance":b.ended?"Reconcile":"Round",
     feet:b.field?.feet};
 }
-export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
+export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight,fighting?:Set<number>){
   const saved=await current(tx,c);
   const b=saved?.data;
   if(!b||b.reconciled)return viewer?undefined:{kind:"setup" as const,token:b?.token,setup:await setup(tx,c)};
+  if(c.scene===b.scene)for(const a of b.actors)if(!a.player)fighting?.add(a.id);
   if(c.scene!==b.scene||b.field?.map!==sight?.map||viewer&&!b.actors.some(a=>a.id===viewer&&a.player===c.user))
     return {kind:"waiting" as const};
   const active=project(b,viewer,sight);

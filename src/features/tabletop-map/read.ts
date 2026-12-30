@@ -3,7 +3,7 @@ import {viewBattle,type BattleView} from "@/features/tabletop-battle/read";
 import {sql} from "drizzle-orm";
 import {interactions,access} from "@/features/tabletop-interaction/records";
 import {recall} from "@/features/tabletop-environment/memory";
-import {conditions,perspective,restriction} from "@/features/tabletop-environment/sight";
+import {conditions,perspective,restriction,veiled} from "@/features/tabletop-environment/sight";
 import {personal} from "@/features/tabletop-environment/model";
 import {activity,type Activity} from "@/features/tabletop-interaction/projection";
 import {canSee,cells} from "@/features/tabletop-interaction/model";
@@ -42,7 +42,12 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   if(preview&&member)await authorize(tx,{...scope,user:member.owner,player:preview},"player");
   const who=viewer&&member?{id:viewer,owner:member.owner}:undefined;
   const battleScope=who?{...c,user:who.owner,player:who.id}:c;
-  if(!state)return {kind:"mapless" as const,battle:await viewBattle(tx,battleScope,viewer),activity:await activity(tx,c,runtime,who)};
+  const fighting=new Set<number>();
+  // Once combat begins, only its filtered projection may represent these
+  // people. Suppress their old exploration markers, including private actors.
+  const explore=()=>who&&fighting.size?{...runtime,targets:runtime.targets.filter(t=>
+    !fighting.has(t.person?.npc??t.saved??0))}:runtime;
+  if(!state)return {kind:"mapless" as const,battle:await viewBattle(tx,battleScope,viewer,undefined,fighting),activity:await activity(tx,c,explore(),who)};
   const positions=state.data.locations;
   const pos=id?positions[id]:undefined;
   ensure(!pos||member?.owner===pos.owner);
@@ -63,19 +68,10 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   const own=who&&personal(stateOfMap,who);
   const covered=(k:number)=>{
     const p={x:k%area.width,y:Math.floor(k/area.width)};
-    return (restriction(own?.areas??[],p)??restriction(stateOfMap.areas,p))===false;
+    return who&&veiled(stateOfMap,who,p)||(restriction(own?.areas??[],p)??restriction(stateOfMap.areas,p))===false;
   };
   if(who&&pos)for(const k of Object.keys(memory?.cells??{}).map(Number))
     if(known.size<20000&&!covered(k))known.add(k);
-  const lastSeen=who&&sight?.settings.markers&&memory?Object.entries(memory.last).flatMap(([id,m])=>{
-    const k=index(m,area.width);
-    if(current.has(k)||!known.has(k))return [];
-    const t=runtime.targets.find(t=>t.id===id);
-    // This is only a dated observation. Never consult the live coordinates
-    // to remove a marker when someone moves in unseen territory.
-    if(!t||!canSee(t,who))return [];
-    return [m];
-  }):[];
   const query=new URLSearchParams();
   for(const [k,v] of Object.entries(input))if(v!==undefined)query.set(k,String(v));
   const scopeKey=JSON.stringify([user,login,query.toString(),map,pin.revision]);
@@ -104,6 +100,17 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
     return {kind:"pose" as const,pose:{id:actor.id,owner:positions[actor.id].owner,facing:actor.facing,
       revision:appearances.find(a=>a.id===actor.id)!.revision}};
   }
+  const battle=await viewBattle(tx,battleScope,viewer,{map,width:area.width,visible:current},fighting);
+  const readable=explore();
+  const lastSeen=who&&sight?.settings.markers&&memory?Object.entries(memory.last).flatMap(([id,m])=>{
+    const k=index(m,area.width);
+    if(current.has(k)||!known.has(k))return [];
+    const t=readable.targets.find(t=>t.id===id);
+    // This is only a dated observation. Never consult the live coordinates
+    // to remove a marker when someone moves in unseen territory.
+    if(!t||!canSee(t,who))return [];
+    return [m];
+  }):[];
   const doors:{id:string;label:string;targetPin:number}[]=[];
   if(pos&&viewer){
     const control=await access(tx,c);
@@ -124,7 +131,6 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
   }
   const pause=await pauseState(tx,scope.session);
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
-  const battle=await viewBattle(tx,battleScope,viewer,{map,width:area.width,visible:current});
   if(battle?.kind==="battle")for(const person of battle.participants){
     if(!person.at||person.player||person.state==="Away"||person.state==="Arriving"||!current.has(index(person.at,area.width)))continue;
     tokens.push({id:person.id,name:person.name,...person.at,mine:false,sprite:undefined,facing:"south"});
@@ -140,7 +146,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
       const settings=personal(stateOfMap,m);
       return settings?[[m.id,settings] as const]:[];
     }))},party:party.filter(m=>positions[m.id]?.owner===m.owner&&positions[m.id].map===map).map(({id,name})=>({id,name}))},
-    activity:await activity(tx,c,runtime,who,{source,pin,area,current,pos})};
+    activity:await activity(tx,c,readable,who,{source,pin,area,current,pos})};
 }
 export type TableView=Exclude<Awaited<ReturnType<typeof read>>,{kind:"image"|"pose"}>;
 

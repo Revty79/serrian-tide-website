@@ -1,4 +1,5 @@
 "use client";
+import {Discoveries} from "@/features/tabletop-environment/discovery";
 import {useRouter} from "next/navigation";
 import {useState,type ReactNode} from "react";
 import {Task} from "@/features/tabletop-session/controls";
@@ -175,6 +176,8 @@ function Player({p}:{p:Props}){
   const ctx={...p,disabled:p.disabled||!!pending};
   const ask=t?.review?"Request ":"";
   return <>
+    {!t&&<><Action ctx={ctx} submit="Search the area" command={{op:"discovery",order:{act:"search",...position}}}/>
+      {p.activity.clues.map((clue,i)=><p key={i}>Discovery · {clue}</p>)}</>}
     {p.activity.reply&&<p role="status">{p.activity.reply}</p>}
     {pending&&<small>{pending.action} · {pending.check?"Check requested":"Awaiting a ruling"}</small>}
     {!t?markers.filter(o=>o.near).map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name}</button>):
@@ -220,6 +223,7 @@ export function InteractionPanel(p:Props){
       <Action ctx={p} command={{op:"mode",mode:m.control.mode==="review"?"automatic":"review",expected:m.control.version}}
         submit={m.control.mode==="review"?"Switch to automatic":"Require G.O.D. approval"}/>
       <Requests p={p} m={m}/>
+      <Discoveries {...p}/>
       <button className="st-button is-primary" onClick={()=>p.select("add")}>Quick Add</button>
       {m.targets.map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name} · {label(o.type)}{o.talks?.length?" · speaking":""}</button>)}
     </>:<Player key={p.selected} p={p}/>}

@@ -1,4 +1,5 @@
 import "server-only";
+import {detect} from "./detection";
 import {randomUUID} from "node:crypto";
 import {current as encounter} from "@/features/tabletop-battle/records";
 import {ensure,roster,type Tx,type Context} from "@/features/tabletop-session/authority";
@@ -95,6 +96,7 @@ export async function changeEnvironment(tx:Tx,c:Context,cmd:EnvironmentAction){
   }
   state.revision++;
   (data.environment??={})[cmd.map]=state;
+  if(!battle||battle.reconciled)await detect(tx,c,data,{field:current,party,room:saved.data});
   await save(tx,c,revision,data);
   await observe(tx,c,saved.data,data,current,party);
   await logEvent(tx,c,description,who?.name??"This Scene");

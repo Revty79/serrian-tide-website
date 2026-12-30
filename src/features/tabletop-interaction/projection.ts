@@ -46,6 +46,8 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
   const manager=who?undefined:{control,targets:active,markets:await markets(tx,c,data),people:await people(tx,c,field),requests:data.requests.map(r=>({id:r.id,character:r.actor.id,action:r.intent.action,
     name:r.drop?"On the ground":data.targets.find(t=>t.id===r.intent.id)?.name??"Removed object",check:r.check,amount:r.intent.amount??r.intent.cargo?.amount})),
     paths,catalog:await catalog(tx,c),edges:field?.pin.data.edges.map(e=>({id:e.id,label:e.label,...e.from}))??[]};
-  return {markers,manager,bag,pending,reply,review:control.mode==="review"};
+  const clues=who?data.secrets?.filter(s=>s.attempts.some(a=>a.status==="Found"&&includes([a.actor],who))).map(s=>s.clue):undefined;
+  const secrets=!who?data.secrets?.filter(s=>s.field?.map===map):undefined;
+  return {clues:clues??[],secrets,markers,manager,bag,pending,reply,review:control.mode==="review"};
 }
 export type Activity=Awaited<ReturnType<typeof activity>>;

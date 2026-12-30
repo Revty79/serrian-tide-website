@@ -28,7 +28,7 @@ export type Fog={mode:"automatic"|"manual";share:boolean;markers:boolean};
 export type Personal={owner:string;fog?:Fog;areas?:Rule[]};
 export type Sense=Pick<z.infer<typeof senses>,"range"|"night"|"reason">&{owner:string};
 export type Lamp=Omit<z.infer<typeof lamp>,"op"|"id"|"carrier">&{id:string;version:number;carrier?:Observer};
-export type Conditions={dark?:boolean;senses?:Record<number,Sense>;lamps?:Lamp[];revision:number;fog:Fog;areas:Rule[];personal:Record<number,Personal>};
+export type Conditions={veils?:import("./discovery-model").Veil[];dark?:boolean;senses?:Record<number,Sense>;lamps?:Lamp[];revision:number;fog:Fog;areas:Rule[];personal:Record<number,Personal>};
 export type Observer=Audience;
 export const initial=():Conditions=>({revision:0,fog:{mode:"automatic",share:false,markers:false},areas:[],personal:{}});
 export function personal(state:Conditions,who:Observer){

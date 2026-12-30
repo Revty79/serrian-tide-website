@@ -12,7 +12,7 @@ import {store} from "@/features/tabletop-map/records";
 import {facing,stepVector} from "@/features/tabletop-map/travel";
 import {site,occupies,type Site} from "./admission";
 import {movement} from "./conditions";
-import {actor,type Actor,type Battle,type Entry,type Locked} from "./state";
+import {recognized,actor,type Actor,type Battle,type Entry,type Locked} from "./state";
 import {arrivals,competing,contest,land,overlaps} from "./travel";
 
 type Board=NonNullable<Site>;
@@ -20,7 +20,7 @@ function layout(s:Board,b:Battle,a:Actor,preview:boolean){
   const {area,field,table,scene}=s;
   const viewer=preview&&a.player?{id:a.id,owner:a.player}:undefined;
   const visible=a.player&&a.at?s.vision(a.at,{id:a.id,owner:a.player}):undefined;
-  const occupants=b.actors.filter(p=>p.id!==a.id&&!p.waiting&&!p.absent&&(!viewer||!p.hidden));
+  const occupants=b.actors.filter(p=>p.id!==a.id&&!p.waiting&&!p.absent&&(!viewer||recognized(p,a)));
   const occupied=new Set<number>();
   for(const [id,p] of Object.entries(table.locations))if(p.map===field.map&&Number(id)!==a.id)occupied.add(index(p,area.width));
   for(const t of scene.targets){

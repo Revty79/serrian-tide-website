@@ -9,6 +9,10 @@ export function restriction(rules:Rule[],p:Point){
   return rules.find(r=>p.x>=r.x&&p.y>=r.y&&p.x<=r.end.x&&p.y<=r.end.y)?.show;
 }
 
+export function veiled(state:Conditions,who:Observer,p:Point){
+  return state.veils?.some(v=>p.x>=v.from.x&&p.x<=v.to.x&&p.y>=v.from.y&&p.y<=v.to.y&&
+    !v.allowed.some(a=>a.id===who.id&&a.owner===who.owner));
+}
 function apply(mask:Set<number>,width:number,rules:Rule[]){
   for(const r of rules)for(let y=r.y;y<=r.end.y;y++)for(let x=r.x;x<=r.end.x;x++){
     const k=y*width+x;
@@ -22,6 +26,8 @@ export function sight(area:Terrain,origin:Point,who:Observer,state:Conditions,li
   const shown=settings.mode==="automatic"?new Set(geometry):new Set<number>();
   apply(shown,area.width,state.areas);
   if(own?.areas)apply(shown,area.width,own.areas);
+  if(state.veils?.length)for(const k of shown)
+    if(veiled(state,who,{x:k%area.width,y:Math.floor(k/area.width)}))shown.delete(k);
   // A manual reveal may show a drawing through a wall. It cannot grant
   // physical line of sight. A viewer always knows their own position.
   shown.add(index(origin,area.width));
@@ -40,7 +46,7 @@ export function perspective(area:Terrain,room:Room,who:Observer,party:Observer[]
       for(const k of sight(area,p,m,state,light).direct){
         const at={x:k%area.width,y:Math.floor(k/area.width)};
         const override=restriction(own?.areas??[],at)??restriction(state.areas,at);
-        if(override===false||override===undefined&&result.settings.mode==="manual")continue;
+        if(veiled(state,who,at)||override===false||override===undefined&&result.settings.mode==="manual")continue;
         if(result.shown.size<20000)result.shown.add(k);
       }
     }

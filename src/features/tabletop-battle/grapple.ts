@@ -8,7 +8,7 @@ import {grappleCost,grappleResult} from "@/features/tabletop-operations/round-co
 import {resolvePercentileCheck} from "@/features/tabletop-operations/percentile-resolution";
 import {ensure,one,type Tx,type Context} from "@/features/tabletop-session/authority";
 import {index,same} from "@/features/tabletop-map/model";
-import {actor,ready,type Actor,type Battle,type Contest,type Entry,type Locked,type Work} from "./state";
+import {recognized,actor,ready,type Actor,type Battle,type Contest,type Entry,type Locked,type Work} from "./state";
 import {site} from "./admission";
 import {roll} from "./rolls";
 import {interrupt} from "./travel";
@@ -41,7 +41,7 @@ export async function prepareContests(tx:Tx,c:Context,b:Battle,group:Locked[]){
     const other=b.actors.find(x=>x.id===target);
     ensure(other&&!other.absent&&!other.waiting,"Choose a current target.");
     if(initiating){
-      ensure(!a.heldBy&&(!a.player||!other.hidden));
+      ensure(!a.heldBy&&(!a.player||recognized(other,a)));
       if(b.field){
         const s=await site(tx,c,b.field);
         ensure(s&&a.at&&other.at&&(!a.player||s.vision(a.at,{id:a.id,owner:a.player}).has(index(other.at,s.area.width))),"Choose a visible target.");

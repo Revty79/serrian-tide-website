@@ -1,3 +1,4 @@
+import {discovery,type Secret} from "@/features/tabletop-environment/discovery-model";
 import {z} from "zod";
 import {point,selection,type Point} from "@/features/tabletop-map/model";
 
@@ -32,7 +33,7 @@ const source=z.discriminatedUnion("kind",[
   z.strictObject({kind:z.literal("skill"),endpointSkillId:id,rootToEndpointSkillIds:z.array(id).min(1).max(100)})
 ]);
 export const interaction=z.discriminatedUnion("op",[
-  configure,intent,
+  configure,intent,discovery,
   z.strictObject({op:z.literal("merchant"),...subject,shop:id.optional(),name:text.max(100)}),
   z.strictObject({op:z.literal("storefront"),...subject,expected:version,open:z.boolean(),review:z.boolean(),retain:z.boolean(),reason:text.min(1)}),
   z.strictObject({op:z.literal("stock"),...subject,item:id,offering:id.optional(),expected:version,
@@ -59,7 +60,7 @@ export type Target=Omit<z.infer<typeof configure>,"op"|"prior"|"readers">&{
   id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];talks?:Talk[];saved?:number;merchant?:{id:number;temporary:boolean;visitors:(Audience&{visit:number})[]};
 };
 export type Request={id:string;actor:Audience;intent:Intent;drop?:boolean;check?:number};
-export type Scene={environment?:Record<string,import("@/features/tabletop-environment/model").Conditions>;targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};
+export type Scene={secrets?:Secret[];environment?:Record<string,import("@/features/tabletop-environment/model").Conditions>;targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};
 export type Mode=typeof modes[number];
 export type Access={mode:Mode;version:number};
 export const canSee=(t:Target,who:Audience)=>t.visibility==="public"||(t.visibility!=="private"&&includes(t.readers,who));

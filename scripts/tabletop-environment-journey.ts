@@ -32,7 +32,7 @@ export async function environmentJourney(h:Harness,t:Table){
   const play=(id:number)=>base+"/convergence/play?campaign="+f.campaignId+"&character="+id+"&tab=rolls";
   const api=base+"/api/tabletop/atlas"+scope;
   const peer=h.peerCharacterId!;
-  await tacticalField(f.godId,h.worldId,f.campaignId,session,first);
+  const field=await tacticalField(f.godId,h.worldId,f.campaignId,session,first);
   try{
     const god=await create("god"),a=await create("player"),b=await create("admin-player");
     await enter(god,run);await enter(a,play(f.heroId));await enter(b,play(peer));
@@ -44,6 +44,97 @@ export async function environmentJourney(h:Harness,t:Table){
       assert.equal(data.environment,undefined);
       assert.ok(!JSON.stringify(data).includes("PRIVATE-TABLETOP-BATTLE"));
       return data;
+    }
+    if(h.stage.startsWith("VEIL")){
+      const {executeCommand}=await import("../src/features/tabletop-session/service");
+      const {createNpcDefinitionInTransaction}=await import("../src/features/campaigns/definition-constructor-service");
+      const {db}=await import("../src/db");
+      const actor=await db.transaction(tx=>createNpcDefinitionInTransaction(tx,f.godId,{campaignId:f.campaignId,origin:"creature",
+        buildMode:"detailed",sourceId:f.templateId,name:"Veiled lookout",roleLabel:"Guardian"}));
+      const send=(action:object)=>executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,playRevision:0,request:crypto.randomUUID(),action});
+      const at={x:16,y:11};
+      await send({kind:"interact",operation:{op:"configure",type:"person",where:{...field,...at},
+        name:"Veiled lookout",person:{npc:actor,role:"Guardian",relationships:"",choices:[]},
+        description:"",contents:"",notes:"Secret password",visibility:"discoverable",readers:[],control:"default",
+        width:1,height:1,automatic:false,locked:false,open:false,deposit:false,take:false}});
+      const manager:Board=await (await god.request.get(api)).json();
+      const target=manager.activity.manager!.targets.find(t=>t.person?.npc===actor)!.id;
+      await send({kind:"interact",operation:{op:"discovery",order:{act:"set",trigger:"search",label:"Secret password",
+        policy:"grant",clue:"A lookout at the gate",field:{...field,at,radius:3},share:false,target,
+        room:{from:{x:15,y:9},to:{x:17,y:10}}}}});
+      const secret=15+32*10;
+      assert.ok(!(await read(a,f.heroId)).terrain.known.includes(secret));
+      await a.getByRole("button",{name:/^Nearby/}).click();
+      await click(a.locator(".tt-actions"),"Search the area");
+      await a.getByText(/Discovery · A lookout/).waitFor();
+      await click(a.locator(".tt-actions"),"Close panel");
+      assert.ok((await read(a,f.heroId)).terrain.personal.includes(secret));
+      assert.ok(!(await read(b,peer)).terrain.known.includes(secret));
+      complete("An individual discovery unlocks a private room without revealing it to the other observer");
+      await send({kind:"battle",order:{op:"start",...field,title:"The watch",people:[
+        ...[f.heroId,peer].map(character=>({character,side:"ally",width:1,height:1,hidden:false})),
+        {character:actor,side:"enemy",width:1,height:1,hidden:true}]}});
+      const firstView=await read(a,f.heroId),second=await read(b,peer);
+      assert.ok(firstView.battle?.kind==="battle"&&firstView.battle.participants.some(p=>p.id===actor));
+      assert.ok(second.battle?.kind==="battle"&&!JSON.stringify(second).includes("Veiled lookout"));
+      assert.ok(!JSON.stringify(firstView).includes("Secret password"));
+      await a.locator(".tt-token").filter({hasText:"Veiled lookout"}).waitFor();
+      await shot(a,"01-aware");
+      await shot(b,"02-unaware");
+      complete("Hidden Creature keeps individual discovery through entry into combat. No duplicate interaction marker or private NPC name");
+      return;
+    }
+    if(h.stage.startsWith("CLUE")){
+      const menu=god.locator(".tt-actions");
+      await god.getByRole("button",{name:/^Automatic ·/}).click();
+      await menu.getByText("Discoveries and sounds",{exact:true}).click();
+      await menu.getByText("New discovery",{exact:true}).click();
+      const form=menu.locator("form").filter({hasText:"Save discovery"});
+      async function add(title:string,trigger:string,clue:string,policy:string){
+        await form.getByLabel("Private name").fill(title);
+        await form.getByLabel("Clue to share").fill(clue);
+        await form.getByLabel("When to check").selectOption(trigger);
+        await form.getByLabel("Origin x").fill("16");
+        await form.getByLabel("Origin y").fill("12");
+        await form.getByLabel("Range in squares").fill("0");
+        await form.getByLabel("Decision").selectOption(policy);
+        if(policy==="check")await form.getByLabel("Attribute or Skill").selectOption("WIS");
+        await click(form,"Save discovery");
+        await menu.locator("summary").filter({hasText:title}).waitFor();
+      }
+      const count=async(title:string)=>Number((await h.pool.query(`select count(*) n from campaign_session_called_check_batch b
+        join campaign_session_called_check_request r on r.batch_id=b.id where b.session_id=$1 and b.purpose=$2 and b.visibility='god-only' and r.roll_id is not null`,[session,title])).rows[0].n);
+      await add("Private floor test","passive","The floor is uneven","check");
+      assert.equal(await count("Private floor test"),1);
+      await add("Boots of the lookout","sound","You hear boots on stone","grant");
+      await add("Heraldry test","search","A faint crest","check");
+      assert.equal(await count("Heraldry test"),0);
+      const own=await read(a,f.heroId);
+      assert.ok(own.activity.clues.includes("You hear boots on stone"));
+      for(const v of [own,await read(b,peer),await read(god,f.heroId)]){
+        assert.ok(!JSON.stringify(v).match(/Heraldry test|Boots of the lookout|Private floor test/));
+      }
+      assert.deepEqual((await read(b,peer)).activity.clues,[]);
+      await shot(god,"01-hidden");
+      complete("Private passive Called Check and one-character sound reveal no source identity to Players");
+      const search=async()=>{
+        await a.getByRole("button",{name:/^Nearby/}).click();
+        const menu=a.locator(".tt-actions");
+        await menu.getByText(/You hear boots/).waitFor();
+        await click(menu,"Search the area");
+        await menu.getByText(/You search the area/).waitFor();
+        await shot(a,"02-find");
+        await click(menu,"Close panel");
+      };
+      await search();
+      await enter(a,play(f.heroId));await search();
+      assert.equal(await count("Heraldry test"),1);
+      const {readPlayerCalledCheckSessionWorkspaceInTransaction:checks}=await import("../src/features/tabletop-operations/called-check-service");
+      const {db}=await import("../src/db");
+      const history=await db.transaction(tx=>checks(tx,session,f.heroId,f.playerId));
+      assert.ok(history&&!JSON.stringify(history).match(/Heraldry test|Private floor test/));
+      complete("Search, reconnect, no second percentile check and no secret in recipient check history");
+      return;
     }
     const panel=god.locator(".tt-sight");
     await click(god,"Visibility");

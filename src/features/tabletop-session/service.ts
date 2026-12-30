@@ -52,7 +52,7 @@ export async function executeCommand(user:string,raw:unknown,file?:File){
   ensure(parsed.success,"Check the selected records, required fields and amounts.");
   const {action,request,...scope}=parsed.data;
   const recipient=action.kind==="invitation" && ["accept","decline"].includes(action.answer);
-  ensure(!scope.player || action.kind==="battle" || (action.kind==="environment"&&action.order.op==="toggle") || (action.kind==="interact"&&["act","drop"].includes(action.operation.op)) || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
+  ensure(!scope.player || action.kind==="battle" || (action.kind==="environment"&&action.order.op==="toggle") || (action.kind==="interact"&&(["act","drop"].includes(action.operation.op)||action.operation.op==="discovery"&&action.operation.order.act==="search")) || action.kind==="say" || action.kind==="result" || (action.kind==="atlas"&&["arrive","move","cross"].includes(action.operation.op)));
   ensure(!file || action.kind==="material" && action.type==="handout");
   const mode=recipient?"recipient":scope.player?"player":"owner";
   if(file)await db.transaction(tx=>authorize(tx,{user,...scope},mode));

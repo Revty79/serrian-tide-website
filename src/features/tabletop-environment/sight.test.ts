@@ -34,3 +34,14 @@ test("manual reveal does not see through a wall, and clearing one region retains
   assert.ok(v.shown.has(4));
   assert.deepEqual([...v.direct],[1,2]);
 });
+
+test("a private room is absent even from a shared manual reveal until individually discovered",()=>{
+  const state=initial();
+  state.fog.share=true;
+  state.areas=[{x:2,y:0,end:{x:4,y:0},show:true}];
+  state.veils=[{id:"hall",from:{x:2,y:0},to:{x:2,y:0},allowed:[b]}];
+  assert.ok(!perspective(area,room,a,[a,b],state).shown.has(2));
+  assert.ok(perspective(area,room,b,[a,b],state).shown.has(2));
+  state.veils[0].allowed.push(a);
+  assert.ok(perspective(area,room,a,[a,b],state).direct.has(2));
+});

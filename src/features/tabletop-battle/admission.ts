@@ -75,6 +75,7 @@ async function enroll(tx:Tx,c:Context,encounter:number,entry:Entrant,order:numbe
   let id=entry.character;
   let player:string|undefined,name:string;
   let at=entry.at;
+  let knownBy:Actor["knownBy"];
   if(entry.creature){
     const context=await lockOwnedEncounterRuntimeInTransaction(tx,encounter,c.user);
     ensure(context.sessionId===c.session&&context.sceneId===c.scene&&context.encounterStatus==="active");
@@ -95,6 +96,7 @@ async function enroll(tx:Tx,c:Context,encounter:number,entry:Entrant,order:numbe
       }
       if(!present)await admit(tx,c,[id]);
       const placed=s?.scene.targets.find(t=>t.type==="person"&&(t.person?.npc===id||t.saved===id));
+      if(entry.hidden&&placed?.visibility==="discoverable")knownBy=placed.readers;
       if(placed?.where){
         ensure(placed.where.map===s?.field.map,"This NPC is in another location.");
         at={x:placed.where.x,y:placed.where.y};
@@ -114,7 +116,7 @@ async function enroll(tx:Tx,c:Context,encounter:number,entry:Entrant,order:numbe
       (campaign_id,session_id,scene_id,encounter_id,character_id,sort_order)
       values(${c.campaign},${c.session},${c.scene},${encounter},${id},${order})`);
   }
-  const a:Actor={id,name,player,at,width:entry.width,height:entry.height,hidden:entry.hidden,side:entry.side,
+  const a:Actor={id,name,player,at,knownBy,width:entry.width,height:entry.height,hidden:entry.hidden,side:entry.side,
     capacity:await capacity(tx,c,id,entry,name,player),ruling:entry.ruling?.reason};
   placement(s,people,a);
   return a;

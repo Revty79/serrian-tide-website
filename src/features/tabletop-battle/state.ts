@@ -6,6 +6,7 @@ import type {Point,Selection} from "@/features/tabletop-map/model";
 import type {Entrant,Order,PickAction} from "./model";
 
 export type Actor={
+  knownBy?:{id:number;owner:string}[];
   id:number; name:string; player?:string; side:Entrant["side"]; hidden:boolean;
   width:number; height:number; at?:Point; capacity:ResolvedInitiativeCapacity;
   ruling?:string; absent?:boolean; waiting?:boolean; unable?:string;
@@ -46,6 +47,9 @@ export type Battle={
 
 export function requireRule(value:unknown,reason:string):asserts value {
   if(!value)throw new Error(reason);
+}
+export function recognized(a:Actor,observer?:Actor){
+  return !a.hidden||!!observer?.player&&!!a.knownBy?.some(m=>m.id===observer.id&&m.owner===observer.player);
 }
 export function actor(b:Battle,id:number){
   const person=b.actors.find(a=>a.id===id);
@@ -195,7 +199,7 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
     case "reveal":
       requireRule(!a.player,"Player appearance follows the map.");
       requireRule(a.hidden===cmd.visible,"That visibility change is already in effect.");
-      a.hidden=!cmd.visible;
+      a.hidden=!cmd.visible;delete a.knownBy;
       summary=a.hidden?"Concealed":"Revealed";
       break;
   }

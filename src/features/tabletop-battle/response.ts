@@ -8,7 +8,7 @@ import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/
 import {hasUnfinishedInitiativeAction} from "@/features/tabletop-operations/initiative-runtime";
 import {readCharacterEquipmentStateInTransaction} from "@/features/items/equipment-state-service";
 import {ensure,rows,type Tx,type Context} from "@/features/tabletop-session/authority";
-import {actor,initiative,ready,type Battle,type Entry} from "./state";
+import {recognized,actor,initiative,ready,type Battle,type Entry} from "./state";
 import {runtime} from "./clock";
 import {index} from "@/features/tabletop-map/model";
 import {site} from "./admission";
@@ -36,7 +36,7 @@ export async function windows(tx:Tx,b:Battle,c:Context){
     const target=w.contact??w.review.target;
     const attacker=actor(b,w.actor);
     const unseen=board&&(!attacker.at||!a.at||!board.vision(a.at,{id:a.id,owner:a.player??""}).has(index(attacker.at,board.area.width)));
-    const uncertain=o.confirmation||unseen||attacker.hidden||target!==o.responder;
+    const uncertain=o.confirmation||unseen||!recognized(attacker,a)||target!==o.responder;
     return [{...o,target,opposes:b.oppose?.[o.id],attacker:w.actor,blocked,requiresReview:blocked||uncertain&&!b.aware?.includes(o.id)}];
   });
   return reached.map(o=>({...o,partner:o.target!==o.responder?reached.find(w=>w.work===o.work&&w.responder===o.target&&!w.requiresReview&&!w.opposes)?.id:undefined}));

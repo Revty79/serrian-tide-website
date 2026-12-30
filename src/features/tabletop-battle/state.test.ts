@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {calculateNormalTotalInitiative} from "@/features/tabletop-operations/initiative-runtime";
 import {roundedDecimalShare} from "@/lib/decimal";
-import {add,adjust,boundary,finish,initiative,ordinary,start,type Actor,type Battle} from "./state";
+import {recognized,add,adjust,boundary,finish,initiative,ordinary,start,type Actor,type Battle} from "./state";
 import {advance,seal} from "./flow";
 import {measurePath} from "@/features/tabletop-operations/tactical-path";
 import {arrivals,contest,interrupt,land} from "./travel";
@@ -182,4 +182,17 @@ test("reveal and conceal are absolute, keep the pointer and reject ineffective c
     assert.throws(()=>adjust(b,{...change,actor:1}));
     assert.deepEqual(b.engine,before);
   }
+});
+
+test("a discovered combatant remains unknown to other observers and explicit concealment clears recognition",()=>{
+  const a=member(1),b=member(2),hidden=member(3);
+  a.player="one";b.player="two";
+  hidden.hidden=true;hidden.knownBy=[{id:a.id,owner:"one"}];
+  assert.equal(recognized(hidden,a),true);
+  assert.equal(recognized(hidden,{...a,player:"changed"}),false);
+  assert.equal(recognized(hidden,b),false);
+  const field=setup(a,b,hidden);
+  adjust(field,{op:"reveal",actor:3,visible:true});
+  adjust(field,{op:"reveal",actor:3,visible:false});
+  assert.equal(recognized(field.actors[2],a),false);
 });

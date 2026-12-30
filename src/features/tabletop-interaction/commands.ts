@@ -1,4 +1,5 @@
 import "server-only";
+import {discover,detect} from "@/features/tabletop-environment/detection";
 import {observe} from "@/features/tabletop-environment/memory";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
@@ -64,6 +65,10 @@ async function configure(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"confi
   }else ensure(t.type==="person","Open a map before placing this object.");
   await validatePerson(tx,c,t,data,old,field);
   if(old){
+    if(data.secrets?.some(s=>s.target===old.id)){
+      ensure(t.visibility==="discoverable"&&!t.discoverAt&&t.where?.map===old.where?.map,"Unlink the discovery before changing its visibility or map.");
+      t.readers=old.readers;
+    }
     if(old.merchant){await noVisitors(tx,c,old);t.merchant=old.merchant;}
     data.targets[data.targets.indexOf(old)]=t;
   }else data.targets.push(t);
@@ -109,7 +114,7 @@ async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
       const edge=field?.pin.data.edges.find(e=>e.id===t.edge);
       ensure(pos&&edge);
       const dest=await loadPin(tx,c.campaign,edge.destination);ensure(dest?.data.active);
-      await changeBoard(tx,c,{op:"cross",step:a.step,map:pos.map,pin:a.pin,from:pos,edge:edge.id,targetPin:dest.revision},t.id);
+      await changeBoard(tx,c,{op:"cross",step:a.step,map:pos.map,pin:a.pin,from:pos,edge:edge.id,targetPin:dest.revision},t.id,data);
       break;
     }
     case "Examine":grant(t.inspected,actor);break;
@@ -188,6 +193,21 @@ export async function interact(tx:Tx,c:Context,a:Command){
   const state=await interactions(tx,c),{data}=state;
   const prior=new Map(data.targets.map(t=>[t.id,{where:t.where,version:t.version}]));
   let message="Saved.";
+  if(a.op==="discovery"){
+    const board=await room(tx,c);
+    const party=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
+    const o=a.order;
+    const where=o.act==="search"?undefined:o.act==="set"?o.field:data.secrets?.find(s=>s.id===o.id)?.field;
+    const map=where?.map??(c.player?board?.data.locations[c.player]?.map:undefined);
+    const pin=map?await loadPin(tx,c.campaign,map):undefined;
+    if(o.act==="set")ensure(o.field?.pin===pin?.revision);
+    const field=pin&&map?await selected(tx,c,{map,pin:pin.revision},data):undefined;
+    ensure(!!field===!!board);
+    message=await discover(tx,c,data,o,{room:board?.data,party,field});
+    if(field&&board)await observe(tx,c,board.data,data,field,party);
+    await save(tx,c,state.revision,data);
+    return {message};
+  }
   if(c.player){
     data.replies=data.replies?.filter(r=>r.actor.id!==c.player);
     if(a.op==="act")message=await perform(tx,c,data,a,false);
@@ -232,6 +252,7 @@ export async function interact(tx:Tx,c:Context,a:Command){
       await noVisitors(tx,c,t);
       ensure(!t.merchant.temporary,"Keep the Shop for later or leave the temporary merchant here until Session close.");
     }
+    ensure(!data.secrets?.some(s=>s.target===t.id),"Remove the linked discovery first.");
     ensure(!t.lots.length&&!data.targets.some(o=>o.discoverAt===t.id),"Empty the container or unlink its discoveries first.");
     if(t.type==="door"&&t.open){
       const board=await room(tx,c);ensure(board&&empty(t,board.data.locations),"A Character occupies this door.");
@@ -242,7 +263,6 @@ export async function interact(tx:Tx,c:Context,a:Command){
     ensure(a.op==="check"||a.op==="rule");
     message=await resolve(tx,c,data,a);
   }
-  await save(tx,c,state.revision,data);
   // Observe changed doors and people at the time of the change. Reopening a
   // browser later must not reconstruct them from their new hidden position.
   const touched=new Set<string>();
@@ -258,8 +278,13 @@ export async function interact(tx:Tx,c:Context,a:Command){
     if(board)for(const map of touched){
       if(!party.some(m=>board.data.locations[m.id]?.map===map))continue;
       const pin=await loadPin(tx,c.campaign,map);
-      if(pin?.data.active)await observe(tx,c,board.data,data,await selected(tx,c,{map,pin:pin.revision},data),party);
+      if(pin?.data.active){
+        const field=await selected(tx,c,{map,pin:pin.revision},data);
+        await detect(tx,c,data,{field,room:board.data,party});
+        await observe(tx,c,board.data,data,field,party);
+      }
     }
   }
+  await save(tx,c,state.revision,data);
   return {message};
 }

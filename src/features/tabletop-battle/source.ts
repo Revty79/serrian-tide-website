@@ -14,7 +14,7 @@ import {checkHandling} from "./inventory";
 import {handling,prepare} from "./equipment";
 import {groups,selectSpell} from "./magic";
 import {sources} from "./catalog";
-import {actor,initiative,ordinary,type Actor,type Review,type Measure,type Battle,type Locked} from "./state";
+import {recognized,actor,initiative,ordinary,type Actor,type Review,type Measure,type Battle,type Locked} from "./state";
 import type {Selection} from "./model";
 
 function convert(feet:number,unit:string){
@@ -44,7 +44,7 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   const {context,who,options}=await list(tx,c,b,id);
   const source=options.find(s=>s.key===selection.key);
   ensure(source&&!source.unavailable,"That source is unavailable. Review your equipment and current abilities.");
-  const a=actor(b,id),target=b.actors.find(p=>p.id===selection.target&&!p.waiting&&!p.absent&&(!a.player||!p.hidden));
+  const a=actor(b,id),target=b.actors.find(p=>p.id===selection.target&&!p.waiting&&!p.absent&&(!a.player||recognized(p,a)));
   ensure(target,"Choose an available target.");
   if(source.missing?.unarmed){
     const ruling=b.reach?.[source.key];
@@ -67,7 +67,7 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
     const visible=s&&a.at&&s.vision(a.at,{id:a.id,owner:a.player??""});
     for(const other of spell.targetIds){
       const p=b.actors.find(v=>v.id===other&&!v.waiting&&!v.absent);
-      ensure(p&&(!a.player||!p.hidden&&(!s||p.at&&visible?.has(index(p.at,s.area.width)))),"Choose visible spell targets.");
+      ensure(p&&(!a.player||recognized(p,a)&&(!s||p.at&&visible?.has(index(p.at,s.area.width)))),"Choose visible spell targets.");
     }
     Object.assign(choice,spell);
   }
