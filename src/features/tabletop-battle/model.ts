@@ -38,7 +38,7 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("range"),actor:id,selection}),
   z.strictObject({op:z.literal("distance"),request:positive,accept:z.boolean(),reason,modifier:z.number().nonnegative().optional()}),
   z.strictObject({op:z.literal("sourceRule"),...change,key:selection.shape.key,cost:fact.optional(),
-    method:z.string().min(1).max(64),target:z.number().min(-100000).max(100000).optional(),usable:z.boolean()}),
+    foe:id.optional(),method:z.string().min(1).max(64),target:z.number().min(-100000).max(100000).optional(),usable:z.boolean()}),
   z.strictObject({op:z.literal("offer"),...change,label,cost:fact}),
   z.strictObject({op:z.literal("grappling"),...change,value:z.number().min(-100000).max(100000)}),
   z.strictObject({op:z.literal("grip"),work:positive,success:z.boolean(),reason}),

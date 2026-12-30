@@ -46,6 +46,12 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   ensure(source&&!source.unavailable,"That source is unavailable. Review your equipment and current abilities.");
   const a=actor(b,id),target=b.actors.find(p=>p.id===selection.target&&!p.waiting&&!p.absent&&(!a.player||!p.hidden));
   ensure(target,"Choose an available target.");
+  if(source.missing?.unarmed){
+    const ruling=b.reach?.[source.key];
+    ensure(ruling?.actor===id&&ruling.foe===target.id&&ruling.from?.x===a.at?.x&&ruling.from?.y===a.at?.y
+      &&ruling.to?.x===target.at?.x&&ruling.to?.y===target.at?.y,
+      "Ask the G.O.D. to confirm reach and the check under Manage participant.");
+  }
   if(source.position)ensure(!a.player&&selection.position,"Confirm melee reach for this older attack.");
   else ensure(!selection.position);
   const attack=!source.preparation&&["weapon","creature-attack","race-natural-attack"].includes(source.kind);
@@ -141,7 +147,7 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
     ...(source.position?{position:selection.position}:{}),...(areas.length?{areas}:{}),...(choice.spellSelections?{targets:choice.targetIds}:{}),
     approval:approval?.id,range,key:source.key,name:source.name,target:target.id,melee:choice.range?.attackMode==="melee",distance,cost:snap.initiativeCost,modifiers,
     resources:frozen.resourceCosts.map(r=>({name:r.kind==="mana"?(r.resourceKey?r.resourceKey+" mana":"Mana"):r.resourceKey??r.kind,amount:r.amount})),
-    effects:attack?["Check for a hit, location, armor and damage"]:frozen.effects.map(({effect})=>{
+    effects:attack?[source.missing?.unarmed?"Base damage "+String(frozen.authoredData.damage)+" blunt":"Check for a hit, location, armor and damage"]:frozen.effects.map(({effect})=>{
       switch(effect?.kind){
         case "condition.apply":return "Apply "+effect.name;
         case "modifier.apply":return effect.label;

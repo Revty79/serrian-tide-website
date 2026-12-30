@@ -25,8 +25,8 @@ export async function reviewAction(input:unknown){
       const b=(await current(tx,c,true))?.data;
       ensure(b&&b.token===token&&c.scene===b.scene&&c.status==="active"&&c.sceneStatus==="active"&&!b.reconciled);
       if(rulings){
-        const {options,choices}=await optionsForRuling(tx,c,b,id);
-        return {kind:"rulings" as const,options:options.map(({key,name,missing,target})=>({key,name,missing,target})),
+        const {options,opponents,choices}=await optionsForRuling(tx,c,b,id);
+        return {kind:"rulings" as const,opponents,options:options.map(({key,name,missing,target})=>({key,name,missing,target})),
           checks:choices.map(({key,name})=>({key,name}))};
       }
       const a=b.actors.find(a=>a.id===id);

@@ -15,7 +15,7 @@ import type {CombatSourceChoice} from "@/features/tabletop-operations/authored-c
 import type {OwnedEncounterRuntimeContext} from "@/features/tabletop-operations/runtime-integration-service";
 import {ensure,type Tx} from "@/features/tabletop-session/authority";
 
-export type Missing={cost:boolean;check:"choice"|"automatic"|"opposed"|"natural";anatomy?:boolean;existing?:string};
+export type Missing={cost:boolean;check:"choice"|"automatic"|"opposed"|"natural";anatomy?:boolean;unarmed?:boolean;existing?:string};
 export type Option=CombatSourceChoice&{key:string;position?:boolean;missing?:Missing;preparation?:import("./equipment").Preparation;reach?:number|null;modes?:{id:number;name:string;sustained:boolean}[]};
 const records=(value:unknown):Record<string,unknown>[]=>Array.isArray(value)?value.filter(r=>r&&typeof r==="object"):[];
 export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:number,user:string){
@@ -56,7 +56,7 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
     const selected=s.governance.selected?.source;
     const existing=selected?.kind==="attribute"?"att-"+selected.attributeKey:selected?.kind==="skill"?"skill-"+selected.allocationId:undefined;
     const missing:Missing|undefined=!selected||s.anatomyRulingRequired||rule.initiativeCost===null?
-      {cost:rule.initiativeCost===null,check:"natural",anatomy:s.anatomyRulingRequired,existing}:undefined;
+      {cost:rule.initiativeCost===null,unarmed:s.unarmed,check:"natural",anatomy:s.anatomyRulingRequired,existing}:undefined;
     add({missing,name:s.definition.attackName,kind:"race-natural-attack",ref:s.ref,rangeMode:rule.mode,distanceUnit:rule.range.unit,
       reach:rule.range.reach,unavailable:s.unavailable??undefined});
   }
@@ -95,5 +95,5 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
     if(s.power)add({kind:"item",name:s.name+" · "+s.powerName,itemId,instanceId,ref:"item-power:"+s.power,
       missing:s.method!=="fixed-roll"&&(s.powerTime===null||s.method==="manual")?{cost:s.powerTime===null,check:s.method==="manual"?"choice":"automatic"}:undefined});
   }
-  return list;
+  return list.sort((a,b)=>Number(!!a.missing?.unarmed)-Number(!!b.missing?.unarmed));
 }

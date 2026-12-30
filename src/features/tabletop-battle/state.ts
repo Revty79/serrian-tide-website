@@ -35,6 +35,7 @@ export type Battle={
   distances?:Distance[];
   aware?:number[];
   oppose?:Record<number,number>;
+  reach?:Record<string,{actor:number;foe:number;from?:Point;to?:Point}>;
   interventions?:Record<number,{actor:number;input:import("@/features/tabletop-operations/defense-intervention-service").DefenseDeclarationInput}>;
   responding?:{remaining:number[];prior:Record<number,number>;events:Entry[]};
   rulings?:{work:number;reason:string}[];

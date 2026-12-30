@@ -1,5 +1,6 @@
 import { readEffectiveFormInTransaction, formBoundSourceRef } from '@/features/forms/effective-form-service';
 import "server-only";
+import {unarmed} from "@/features/tabletop-battle/unarmed";
 import { and, asc, eq } from "drizzle-orm";
 import { race, raceNaturalAttack } from "@/db/race-schema";
 import { campaignCharacter, campaignCharacterProfile, campaignCharacterActiveHealthPool, campaignCharacterInjury } from "@/db/realm-schema";
@@ -35,7 +36,9 @@ export async function readRaceAttackSourcesInTransaction(tx: Tx, context: OwnedE
     key: attack.key, attackName: attack.attackName, damage: attack.damage, damageType: attack.damageType, notes: attack.notes,
     authoring: attack.authoring, anatomy: attack.anatomy, skillId: attack.skillId, skillName: skillName ?? '', basisNotes: attack.basisNotes, sortOrder: attack.sortOrder,
   }));
-  if (!definitions.length) return [];
+  const baseline = "tabletopBattle" in context && context.tabletopBattle === true && (!active || active.kind === "race")
+    ? unarmed(owner.anatomy, definitions) : [];
+  if (!definitions.length && !baseline.length) return [];
   const lineage = await loadCharacterSkillLineageInputInTransaction(tx, participantId);
   const disabled = combatLimbConditions(owner.local).filter(limb => !limb.recoveredAt).map(limb => limb.poolKey);
   const pools = await tx.select({ poolKey: campaignCharacterActiveHealthPool.poolKey, damage: campaignCharacterActiveHealthPool.damage })
@@ -43,7 +46,7 @@ export async function readRaceAttackSourcesInTransaction(tx: Tx, context: OwnedE
   const injuries = await tx.select().from(campaignCharacterInjury).where(and(eq(campaignCharacterInjury.characterId, participantId), eq(campaignCharacterInjury.resolved, false))).orderBy(asc(campaignCharacterInjury.id));
   const body = owner.anatomy ?? createHumanoidRaceAnatomy();
   const archivedSkills = active ? await tx.select({ id: skill.id, archivedAt: skill.archivedAt }).from(skill) : [];
-  return definitions.map(definition => {
+  return [...definitions,...baseline].map(definition => {
     const skillArchived = active ? archivedSkills.find(row => row.id === definition.skillId)?.archivedAt : rows.find(row => row.attack.key === definition.key)?.skillArchived;
     const governance = resolveRaceAttackGovernance(lineage, skillArchived ? null : definition.skillId);
     const requiredPools = new Set([...definition.anatomy.hpPoolIds, ...body.hitLocations.filter(location => definition.anatomy.hitLocationNumbers.includes(location.hitLocationNumber)).flatMap(location => location.hpPoolCanonicalId ? [location.hpPoolCanonicalId] : [])]);
@@ -55,7 +58,7 @@ export async function readRaceAttackSourcesInTransaction(tx: Tx, context: OwnedE
         || requiredPools.size > 0 && injury.poolKey === null && injury.hitLocationNumber === null)
         .map(injury => ({ id: injury.id, poolKey: injury.poolKey, hitLocationNumber: injury.hitLocationNumber, updatedAt: injury.updatedAt.toISOString() })) };
     const anatomyRulingRequired = injuryEvidence.pools.length > 0 || injuryEvidence.injuries.length > 0;
-    return { raceId: owner.raceId, raceName: owner.raceName, anatomy: owner.anatomy, revision: owner.revision, ref: formBoundSourceRef(raceNaturalAttackRef(owner.raceId, definition.key), active?.identity), currentForm: active?.identity ?? null, definition, governance, injuryEvidence, anatomyRulingRequired,
+    return { unarmed:baseline.includes(definition), raceId: owner.raceId, raceName: owner.raceName, anatomy: owner.anatomy, revision: owner.revision, ref: formBoundSourceRef(raceNaturalAttackRef(owner.raceId, definition.key), active?.identity), currentForm: active?.identity ?? null, definition, governance, injuryEvidence, anatomyRulingRequired,
       unavailable: raceAttackAnatomyIssue(definition, owner.anatomy, disabled),
       skillDefinitions: lineage.skillCatalog.filter(skill => skill.id === definition.skillId || governance.alternatives.some(alternative => alternative.canonicalPath.rootToEndpoint.some(node => node.id === skill.id))) };
   });
@@ -99,6 +102,13 @@ export async function resolveRaceNaturalAttackInTransaction(tx: Tx, context: Own
   if (draft.targetCharacterIds.length !== 1) throw new Error("Choose one exact target for a melee or ranged Natural Attack.");
   const attackMode = mode === "hybrid" ? payload.rangeAttackMode : mode;
   if (attackMode !== "melee" && attackMode !== "ranged") throw new Error("Choose melee or ranged for this Hybrid Natural Attack.");
+  if(source.unarmed){
+    const ruling=ruled.snapshot.authoredData.combatResolutionRuling as {targetParticipantIds?:number[]}|undefined;
+    if(ruling?.targetParticipantIds?.length!==1||ruling.targetParticipantIds[0]!==draft.targetCharacterIds[0])
+      throw new Error("Confirm the exact opponent is within reach before using this attack.");
+    return {...ruled,snapshot:{...ruled.snapshot,authoredData:{...ruled.snapshot.authoredData,
+      range:{attackMode:"melee",adjustment:0,label:"Melee reach confirmed by the G.O.D."}}}};
+  }
   const range = resolveWeaponRange({ profile: { mode, ...definition.authoring.range }, attackMode,
     distance: typeof payload.rangeDistance === "number" ? payload.rangeDistance : null, unit: typeof payload.rangeUnit === "string" ? payload.rangeUnit : null,
     beyondLongModifier: typeof payload.rangeBeyondLongModifier === "number" ? payload.rangeBeyondLongModifier : null, beyondLongReason: typeof payload.rangeBeyondLongReason === "string" ? payload.rangeBeyondLongReason : "" });

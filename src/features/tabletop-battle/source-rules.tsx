@@ -34,7 +34,7 @@ export function SourceRules({scope,refresh,actor,token}:{scope:AtTable;refresh:(
           </select>
         </label>
         {option&&<Task key={option.key} scope={scope} after={refresh} submit="Record ruling" action={f=>({kind:"battle",token,
-          order:{actor,op:"sourceRule",method,key,reason:f.get("reason"),usable:f.has("usable"),cost:f.has("cost")?Number(f.get("cost")):undefined,
+          order:{actor,op:"sourceRule",foe:f.has("foe")?Number(f.get("foe")):undefined,method,key,reason:f.get("reason"),usable:f.has("usable"),cost:f.has("cost")?Number(f.get("cost")):undefined,
             target:method==="target"?option.target??Number(f.get("target")):undefined}})}>
           <small>This applies to future uses in this encounter. It won’t take an action.</small>
           {option.missing.cost&&<label className="st-field">Missing Initiative cost<input className="st-control" name="cost" type="number" min="0" step="any" required/></label>}
@@ -49,6 +49,13 @@ export function SourceRules({scope,refresh,actor,token}:{scope:AtTable;refresh:(
             </label>}
           {method==="target"&&(option.target!=null?<p>Recorded target · {option.target}</p>:<label className="st-field">Roll target
             <input name="target" type="number" step="any" className="st-control" required/></label>)}
+          {option.missing.unarmed&&<label className="st-field">Confirm who is within reach
+            <select name="foe" className="st-control" required defaultValue="">
+              <option value="">Choose a nearby opponent</option>
+              {rules.opponents.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <small>Check the limb is free and usable. This applies only to the current positions.</small>
+          </label>}
           {option.missing.anatomy&&<label><input type="checkbox" required name="usable"/> The injured body part can be used for this attack.</label>}
           <label className="st-field">Reason for the record<input className="st-control" name="reason" required maxLength={600}/></label>
         </Task>}

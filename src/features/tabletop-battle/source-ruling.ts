@@ -32,11 +32,12 @@ export async function optionsForRuling(tx:Tx,c:Context,b:Battle,id:number){
   ensure(context.ownerUserId===c.user&&!a.absent&&!a.waiting);
   const available=await sources(tx,context,id,a.player??c.user);
   const options=available.flatMap(s=>s.missing&&!s.unavailable?[{key:s.key,name:s.name,kind:s.kind,ref:s.ref,missing:s.missing,target:s.attackTarget}]:[]);
-  return {context,options,choices:options.length?await choices(tx,id):[]};
+  const opponents=b.actors.filter(p=>p.id!==id&&!p.absent&&!p.waiting).map(p=>({id:p.id,name:p.name}));
+  return {context,options,opponents,choices:options.length?await choices(tx,id):[]};
 }
 
 export async function ruleSource(tx:Tx,c:Context,b:Battle,o:Extract<Order,{op:"sourceRule"}>):Promise<Entry[]>{
-  const {options,choices,context}=await optionsForRuling(tx,c,b,o.actor);
+  const {options,opponents,choices,context}=await optionsForRuling(tx,c,b,o.actor);
   const s=options.find(v=>v.key===o.key);
   ensure(s);
   const {check,existing,cost,anatomy}=s.missing;
@@ -48,7 +49,12 @@ export async function ruleSource(tx:Tx,c:Context,b:Battle,o:Extract<Order,{op:"s
   ensure(check==="automatic"?automatic:check==="opposed"?fixed:check==="natural"?selected||fixed:automatic||selected||fixed);
   ensure(fixed===(o.target!==undefined));
   if(s.target!=null)ensure(o.target===s.target,"Keep the recorded Attack %.");
+  if(s.missing.unarmed){
+    ensure(o.foe&&opponents.some(p=>p.id===o.foe),"Choose a nearby participant.");
+    (b.reach??={})[s.key]={actor:o.actor,foe:o.foe,from:actor(b,o.actor).at,to:actor(b,o.foe).at};
+  }else ensure(!o.foe);
   const input:CombatSourceResolutionRuling={
+    targetParticipantIds:o.foe?[o.foe]:undefined,
     sourceRef:s.ref,sourceKind:s.kind,participantId:o.actor,initiativeCost:o.cost,
     useRequirementsReason:o.usable?o.reason:undefined,effectScaling:{},reason:o.reason,
     mode:automatic?"automatic-no-roll":fixed||check==="natural"?"opposed-roll":selected?.kind==="skill"?"skill-roll":"attribute-roll",

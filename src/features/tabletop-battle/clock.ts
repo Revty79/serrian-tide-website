@@ -14,7 +14,7 @@ export async function runtime(tx:Tx,c:Context,encounter:number){
   const context=await lockOwnedEncounterRuntimeInTransaction(tx,encounter,owner);
   ensure(context.campaignId===c.campaign&&context.sessionId===c.session&&context.sceneId===c.scene&&
     context.sessionStatus==="active"&&context.sceneStatus==="active"&&context.encounterStatus==="active");
-  return context;
+  return {...context,tabletopBattle:true};
 }
 export async function pendingId(tx:Tx){
   const {id}=await one<{id:number}>(tx,sql`select nextval(pg_get_serial_sequence('campaign_session_encounter_pending_action','id'))::integer as id`);
