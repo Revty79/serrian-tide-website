@@ -101,8 +101,25 @@ export async function multiJourney(h:Harness,t:Table,restart:()=>Promise<void>){
       await click(controls,"Transfer participant");
       if(dest===second)await text(controls,"Participant transferred. Your focus stays here.");
     };
-    await transfer(second);
+    // Keep a read open across the actual website transfer, reproducing
+    // a refresh which already began reading the departing Scene.
+    const {db}=await import("../src/db");
+    const {readPlayerTabletopStateInTransaction:runtime}=await import("../src/features/tabletop-operations/player-tabletop-console-service");
+    const {playerMaterialsInTransaction:materials}=await import("../src/features/tabletop-session/read");
+    const prior={campaign:f.campaignId,session,scene:first,player:peer,user:"restoration-admin-player"};
+    const snapshot={isolationLevel:"repeatable read",accessMode:"read only"} as const;
+    await db.transaction(async tx=>{
+      assert.equal((await runtime(tx,peer,prior.user)).hierarchy.scene?.id,first);
+      await transfer(second);
+      assert.ok((await materials(tx,prior)).live);
+    },snapshot);
+    await assert.rejects(db.transaction(tx=>materials(tx,prior),snapshot),/selection has changed/);
+    await db.transaction(async tx=>{
+      assert.equal((await runtime(tx,peer,prior.user)).hierarchy.scene?.id,second);
+      assert.ok((await materials(tx,{...prior,scene:second})).live);
+    },snapshot);
     await text(b,"Lighthouse");
+    h.complete("Overlapping transfer retains a coherent in-flight read. Fresh access to the old Scene fails and the Player moves to Lighthouse");
     await open(god,godUrl(second));
     await b.reload();await text(b,"Lighthouse");
     await open(a,play(f.heroId,"conversation"));await open(b,play(peer,"conversation"));

@@ -894,7 +894,7 @@ async function readPlayerCombatConsole(
   } };
 }
 
-async function readPlayerTabletopStateInTransaction(
+export async function readPlayerTabletopStateInTransaction(
   tx: PlayerTabletopConsoleTransaction,
   characterId: number,
   playerUserId: string,

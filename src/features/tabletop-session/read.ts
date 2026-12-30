@@ -8,7 +8,7 @@ import { campaignInventoryItem } from "@/db/realm-schema";
 import { item } from "@/db/item-schema";
 import { catalogVisibilityPredicate } from "@/features/catalog-visibility/catalog-query";
 import { listCreatureCatalogInTransaction } from "@/features/tabletop-operations/creature-spawn-service";
-import { authorize, launchVersion, members, rows, roster, type Member, type Principal } from "./authority";
+import { authorize, launchVersion, members, rows, roster, type Member, type Principal, type Tx } from "./authority";
 import { invitations } from "./membership";
 import { readLive } from "@/features/tabletop-multiplayer/read";
 import { library, shared } from "./materials";
@@ -43,20 +43,18 @@ export function director(c:Principal) {
 }
 export type Director=Awaited<ReturnType<typeof director>>;
 
-export function playerMaterials(c:Principal) {
-  return db.transaction(async tx=>{
-    const ctx=await authorize(tx,c,"player");
-    const past=await rows<{id:number;title:string}>(tx,sql`select s.id,s.title from campaign_session s join campaign_session_roster r on s.id=r.session_id
-      where s.status='completed' and s.campaign_id=${c.campaign} and r.character_id=${c.player} order by s.sequence_number desc`);
-    const archive=await rows<{id:number;session:number;author:string;speaker:string;content:string;at:string;kind:string;scene:number}>(tx,sql`
-      select m.id,m.session_id as session,m.author_name as author,m.speaker,m.content,m.created_at::text as at,m.kind,m.scene_id as scene
-      from session_chat_message m join campaign_session s on s.id=m.session_id join campaign_session_roster r on r.session_id=m.session_id
-      where s.campaign_id=${c.campaign} and s.status='completed' and r.character_id=${c.player}
-      and m.audience @> ${JSON.stringify([{owner:c.user,id:c.player}])}::jsonb order by m.id desc`);
-    const adjustments=await rows<{id:number;title:string;experience:number;fame:number;quintessence:number;at:string}>(tx,sql`select a.id,s.title,
-      a.experience,a.fame,a.quintessence,a.created_at::text as at from tabletop_award_supplement a join campaign_session s on s.id=a.session_id
-      where a.campaign_id=${c.campaign} and a.character_id=${c.player} order by a.id desc`);
-    return {live:await readLive(tx,ctx),lines:await lines(tx,ctx),hands:await shared(tx,ctx),past,archive,adjustments};
-  },{isolationLevel:"repeatable read",accessMode:"read only"});
+export async function playerMaterialsInTransaction(tx:Tx,c:Principal) {
+  const ctx=await authorize(tx,c,"player");
+  const past=await rows<{id:number;title:string}>(tx,sql`select s.id,s.title from campaign_session s join campaign_session_roster r on s.id=r.session_id
+    where s.status='completed' and s.campaign_id=${c.campaign} and r.character_id=${c.player} order by s.sequence_number desc`);
+  const archive=await rows<{id:number;session:number;author:string;speaker:string;content:string;at:string;kind:string;scene:number}>(tx,sql`
+    select m.id,m.session_id as session,m.author_name as author,m.speaker,m.content,m.created_at::text as at,m.kind,m.scene_id as scene
+    from session_chat_message m join campaign_session s on s.id=m.session_id join campaign_session_roster r on r.session_id=m.session_id
+    where s.campaign_id=${c.campaign} and s.status='completed' and r.character_id=${c.player}
+    and m.audience @> ${JSON.stringify([{owner:c.user,id:c.player}])}::jsonb order by m.id desc`);
+  const adjustments=await rows<{id:number;title:string;experience:number;fame:number;quintessence:number;at:string}>(tx,sql`select a.id,s.title,
+    a.experience,a.fame,a.quintessence,a.created_at::text as at from tabletop_award_supplement a join campaign_session s on s.id=a.session_id
+    where a.campaign_id=${c.campaign} and a.character_id=${c.player} order by a.id desc`);
+  return {live:await readLive(tx,ctx),lines:await lines(tx,ctx),hands:await shared(tx,ctx),past,archive,adjustments};
 }
-export type Reader=Awaited<ReturnType<typeof playerMaterials>>;
+export type Reader=Awaited<ReturnType<typeof playerMaterialsInTransaction>>;

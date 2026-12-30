@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 9A–D implemented. Compatible publication, private discovery and persisted injury verified. Combined adventure and regression tests in progress.
-- **One next action** Complete the optimized town adventure, prepared mapless case, scale and regressions, then qualify the combined release. Keep dashboard preview next on main.
+- **Current gate** Adventure and scale passed. The stale Scene transfer rendering failure is fixed on local main. Rerunning optimized tests on the corrected source.
+- **One next action** Finish prepared mapless, concurrent transfer, four-Player adventure, scale and combat regression checks before publication and exact qualification.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -281,3 +281,7 @@ See [conditions](battle.md#8b--conditions-and-independent-applications). The nex
 9C at a63e7665. 9D receipts and limitations are in battle.md. No database migration or shared operation.
 
 - 0e922380 corrected hit location 0. See battle.md for the compatible publication test and retained attempts. The dashboard change remains queued behind 8 and 9.
+
+- 0da49f05 added compatible placements, map label layout and owner Return to combat. TOWNLIVEOPT 24 groups, Q all sizes, O, DOOR and all five environmental journeys passed. See battle.md.
+
+- p9-r1-n exposed the stale transfer. Three deterministic PG18 interleavings and p9-r2-n passed. No permission or timing gate was weakened.

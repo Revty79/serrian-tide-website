@@ -1,6 +1,6 @@
 import { visibleReceipts } from "@/features/tabletop-multiplayer/receipts";
 import { LiveProvider } from "@/features/tabletop-multiplayer/connection";
-import { playerMaterials } from "@/features/tabletop-session/read";
+import { playerMaterialsInTransaction } from "@/features/tabletop-session/read";
 import { Companion } from "@/features/convergence/workspace/companion";
 import { convergenceFoundation } from "@/features/convergence/foundation-service";
 import { readPlayerEncounterHistory } from "@/features/convergence/encounter-history-service";
@@ -20,7 +20,7 @@ import {
 } from "@/features/tabletop-operations/player-tabletop-console";
 import {
   listPlayerTabletopCharacters,
-  readPlayerTabletopState,
+  readPlayerTabletopStateInTransaction,
 } from "@/features/tabletop-operations/player-tabletop-console-service";
 import { readSourceUseRequestsInTransaction } from "@/features/tabletop-operations/source-use-service";
 import { readPlayerCloseoutAwardsInTransaction } from "@/features/tabletop-operations/closeout-award-service";
@@ -44,21 +44,30 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   if (query.combat !== undefined) return <main className={styles.page}><CombatComingSoon campaignId={foundation.selectedCampaign.id} characterId={characterId} role="player"/></main>;
   const sourceUses = await db.transaction((tx) => readSourceUseRequestsInTransaction(tx, { role: "player", userId: access.user.id }, { characterId }));
   const closeoutAwards = await db.transaction((tx) => readPlayerCloseoutAwardsInTransaction(tx, characterId, access.user.id));
-  const [aggregate, runtime] = await Promise.all([
+  // A transfer can commit while Play renders. Read the hierarchy and its
+  // permission-scoped data from one snapshot, including the ledger pop-out.
+  const campaignId = foundation.selectedCampaign.id;
+  const [aggregate, {runtime, reader, shopVisit, shopCommerce}] = await Promise.all([
     getCharacter(characterId, false),
-    readPlayerTabletopState(characterId),
+    db.transaction(async tx => {
+      const runtime = await readPlayerTabletopStateInTransaction(tx, characterId, access.user.id);
+      const {session, scene, rostered} = runtime.hierarchy;
+      const reader = await playerMaterialsInTransaction(tx, {
+        campaign: campaignId, user: access.user.id, player: characterId,
+        session: rostered ? session?.id : undefined,
+        scene: rostered ? scene?.id : undefined,
+      });
+      const shopVisit = await readPlayerShopVisitInTransaction(tx, characterId, access.user.id);
+      const shopCommerce = shopVisit ? await readShopCommerceInTransaction(tx, {
+        campaignId: shopVisit.campaignId,
+        shopId: shopVisit.shop.id,
+        characterId,
+        viewerUserId: access.user.id,
+        godView: false,
+      }) : null;
+      return { runtime, reader, shopVisit, shopCommerce };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" }),
   ]);
-  const { shopVisit, shopCommerce } = await db.transaction(async tx => {
-    const shopVisit = await readPlayerShopVisitInTransaction(tx, characterId, access.user.id);
-    const shopCommerce = shopVisit ? await readShopCommerceInTransaction(tx, {
-      campaignId: shopVisit.campaignId,
-      shopId: shopVisit.shop.id,
-      characterId,
-      viewerUserId: access.user.id,
-      godView: false,
-    }) : null;
-    return { shopVisit, shopCommerce };
-  }, { isolationLevel: "repeatable read", accessMode: "read only" });
   const presence = resolvePlayerTabletopPresence({
     hasActiveSession: runtime.hierarchy.session !== null,
     rostered: runtime.hierarchy.rostered,
@@ -97,8 +106,6 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     derivedAbilityUses: runtime.derivedAbilityUses,
   };
 
-  const reader=await playerMaterials({campaign:foundation.selectedCampaign.id,user:access.user.id,player:characterId,
-    session:view.session?.rostered ? view.session.id:undefined,scene:view.session?.rostered ? view.scene?.id:undefined});
   if (query.companion === "ledger") return <Companion shared={reader.live?.cards} campaign={view.identity.campaignId}
     title={view.identity.characterName} character={characterId} rolls={visibleReceipts(view.rolls,reader.live?.cards)}/>;
   const skills = aggregate.skillAllocations.filter(skill=>skill.points>0).map(skill=>({

@@ -11,10 +11,10 @@
 - [x] 8C · Per-function presets, personal standing orders, scoped control and overrides, deterministic visible choices, bounded progression, pause and attributed corrections.
 - [x] 8D · Guide pp. 5 and 8, compact accessible controls, inspector independent of pointer, G.O.D. preview, filtered expandable history, durable outcome receipt, end and reward review, post-encounter choices and recovery.
 - [x] Gate 8 · Record each of §8 cases 1–24 in authenticated browser sessions. Compare live and isolated traces. Preserve out-of-order and competing request evidence, restart and failures. Require a functional path before environment work.
-- [ ] 9A · Current, explored and unknown geography, historical observations, map compatibility and scoped fog controls.
-- [ ] 9B · Personal vision, obstruction, movable lights, sight checks independent of shared display.
-- [ ] 9C · Detection, secret requests, authorized clues, retries and discovery history.
-- [ ] 9D · Authored hazards, supported triggers, options and exactly-once persistent consequences.
+- [x] 9A · Current, explored and unknown geography, historical observations, map compatibility and scoped fog controls.
+- [x] 9B · Personal vision, obstruction, movable lights, sight checks independent of shared display.
+- [x] 9C · Detection, secret requests, authorized clues, retries and discovery history.
+- [x] 9D · Authored hazards, supported triggers, options and exactly-once persistent consequences.
 - [ ] Gate 9 · §13 cases 1–22 through town, interior and passage with different viewers. Include direct asset and mapless checks. Then §14 steps 1–25 with four Players and G.O.D. and 2/5/12 local benchmarks. Retain timings, limitations, screenshots and walkthrough.
 - [ ] Consolidated qualification · §15–17, scoped custom appearance and both presets, optimized and regression runs, migration and recovery evidence, exact hosted validation, Ubuntu, signed publisher, independent provenance and actual installed updater. Report §20 including any gaps. No shared deployment.
 
@@ -252,3 +252,54 @@ A compatible approval used to advance only the battle pointer. Existing Scene in
 - TOWNLIVEOPT-a reached five responses, automatic guard, one paid spell, a sword attack and the sourced injury. Reopening on the Harbor entrance left the referee away from the fight. The second attempt explicitly selected Rowan, passed pause, control, reconnect, return, end and loot, then checked for the chart before the pickup had settled. A private PG18 clone of the failed run (chart-b-a) showed exactly the two sold charts in their respective loose packs, no ground lots and no outstanding custody. Wait for both sides of the transfer and check custody separately.
 - Return to combat now offers the facilitator a one-click route to a present participant on the battle map from elsewhere in the Scene. No link is sent to Player or preview views. The earlier clustered screenshot also showed an actor name covering a neighbor. Reserve visible tokens before placing labels, with a deterministic least-overlap fallback at dense zoom. A new guard checks the five-token passage cluster in both orders.
 - Trial 9-i on PG18 passed a real blade refusal under shared fog and zero personal range, confirmation after restoring sight, and refusal to pursue a known foe outside the NPC's vision. No order committed on refusal. 89 targeted tests passed with types and focused lint.
+
+### Integrated adventure · local pass
+
+TOWNLIVEOPT-c passed all 24 groups against optimized build 6C52GIFzGqT-sxp5iwJcn, using the same 196 migration files as the qualified Pass 7 source. The local browser fixture uses a disposable installation with 196 entries. The G.O.D. and four Players have separate authenticated browser contexts. Screenshots and receipts are local under `artifacts/phase0-convergence/tabletop-p8/TOWNLIVEOPT`. Creature, spell, darkness, hazards, explicit party placement and several facilitator orders are set up through application services. The Players used website controls for the torch, search and disarm, combat movement, spell, attack, and pickup. The facilitator used the website to rejoin the fight, pause, resume, end, review loot, reconcile, and review the Chronicle. The test invokes the authoritative command service for variable timing, hit and awareness decisions. Database reads independently verify the outcomes.
+
+| Adventure steps | What happened | Local captures |
+| --- | --- | --- |
+| 1–6 | Start a mapped Session with four Players from Prepare. Two entered the tavern, one went to the smith, and the fourth investigated loose cobbles. The G.O.D. improvised a stranger and took over a conversation. Two receipts were issued. Exactly one buyer received the contested final chart. The first application restart rejoined in 6,730 ms. | 02–11 |
+| 7–10 | Only the discoverer requested the hidden stair. After approval the G.O.D. placed the others with them in the Vault. The torch bearer lit the passage, found and disarmed a wire. Rowan found the sentry. The other Player and matching preview did not receive the name. | 20–22 |
+| 11–15 | Rowan cast Arc Bolt and attacked with the equipped sword. The torch bearer moved. Five response opportunities went through the server. The guard followed a Hold order. At the Round boundary falling stone caused one point of localized damage to the Creature's only defined location. The fixture uses a ruled hazard so injury persistence does not depend on a random attack succeeding. | 23–25 |
+| 16–21 | Paused, took manual control, disconnected and rejoined the torch bearer, restored orders, resumed, ended the encounter and reviewed loot. The guard remained injured through reconciliation. The party inspected the dropped chart and its owner recovered it. The pickup test requires the right loose pack, no remaining lot and no matching outstanding custody. | 26–29 |
+| 22–25 | Returned to the town, survived a second application restart with identical equipment, balances, inventory, transaction and exploration state, injuries, and private history. Closed the Scene and Session, reviewed the receipts and private conversation in Campaign Chronicle. Also ran a mapless conversation and trade and revoked the Player role. | 30, 12–13, 15–16 |
+
+Reviewed the new clustered map at the spell and attack, the paused encounter, darkness, light, examination and loot. Five adjacent names cleared the faces in the reviewed cluster. Highly crowded maps at distant zoom can still require zooming. These are loopback browser measurements. Real network, device, and artistic acceptance belong to the owner.
+
+### Multiplayer measurements
+
+Q ran the existing optimized benchmark, four broadcasts per group with one G.O.D. and independent Player logins, followed by an interrupted stream and recovery. See local `Q/scale.json`, `transport.json` and `cleanup.json`. Times below are measured milliseconds, p50 / p95. Peer samples number 4, 16 and 44. Recovery has only one observation per peer. Each frame sample covers 60 frames. The benchmark is local and uses chat broadcasts. It is not a WAN, capacity or full combat rendering test.
+
+| Accounts | Acknowledgement | Peer display | Replay after interruption | Frame time | Aborted browser POSTs |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 104 / 107 | 829 / 833 | 818 / 818 | 18 / 21 | 6 |
+| 5 | 103 / 113 | 828 / 843 | 846 / 847 | 18 / 22 | 19 |
+| 12 | 115 / 123 | 1,360 / 1,371 | 1,360 / 1,363 | 18 / 20 | 57 |
+
+All intended messages appeared once. Reported browser cancellations count ERR_ABORTED requests across the entire sample. There were no recorded response failures or duplicate messages. Cleanup saw zero streams, zero blocked connections and 21 pooled connections.
+
+### Pass 9 qualification matrix
+
+| Section 13 | Evidence on the optimized application |
+| --- | --- |
+| 1–2 | VEILOPT and TOWNLIVEOPT. Only Rowan discovered the sentry. Shared terrain and remembered coordinates did not permit a sword target under blinded personal vision. Removing the override restored a legal preview. |
+| 3 | FOGOPT. A visible lamp keeper moved from 15,11 to 14,11 after the observer lost sight. Only the unblinded peer got the new position. The dated marker kept the original time and cell across reload and cleared when sight returned. Reviewed 04-memory. |
+| 4–5 | LIGHTOPT. Independent night sight, carrier movement and extinguishing changed the direct mask and memory. Only the bearer had the switch. |
+| 6 | DOOR. Closed latch blocked movement and sight beyond it, opening it restored visible ground for the owner and synchronized the peer, stale requests refused. |
+| 7–9 | TOWNLIVEOPT, VEILOPT and CLUEOPT. Concealed stairs, private room and audience-restricted sound. No protected identity in either Player's sound response. |
+| 10–12 | CLUEOPT and DOOR. Private passive checks, active request history, retry after reconnect, stale requests and restricted approvals. Mapless competing searches also covered by perception-db-a. |
+| 13 | FOGOPT. Reveal, conceal, physical obstruction through an area reveal, separate overrides, shared presentation. |
+| 14–16 | TRAPOPT and TOWNLIVEOPT. Search, examine, disarm, enter, exact health and private source. A separate round effect injured one defined location. |
+| 17–18 | VEILOPT. Discovery preserved for one Player into combat. Automatic pursuit refused an unseen opponent despite a named instruction. No change to the encounter. |
+| 19–20 | FOGOPT and VEILOPT. Memory survived reconnect. Revision 2 retained exploration, private discovery, participants and Initiative. O held an incompatible change. |
+| 21 | O. Fresh and stale direct media requests, blank hidden frames, missing private artwork, withdrawal, cross-actor sprite and direct file denial. |
+| 22 | FOGOPT, LIGHTOPT and TOWNLIVEOPT. Actual separate Player credentials compared with read-only preview on personal ground, sight and battle. |
+
+F first stopped on a selector matching the text of Type plus all the option labels. The screenshot showed the field and the entered private name. Select by the accessible combobox role and name.
+
+### Transfer during Play refresh
+
+p9-r1-n stopped after the live role recovery checks. The G.O.D. transferred the peer to Lighthouse while a Play refresh was loading. Source maps located the server refusal at the Scene membership check in authorize, via playerMaterials. The first query had already resolved the previous Scene on a separate database snapshot. Keep the membership checks. Read the hierarchy, authorized materials, live state and current shop in the same repeatable-read snapshot. The next refresh sees the new Scene. The original read grants no authority for subsequent operations.
+
+The first isolated reproduction supplied boolean confirmation where the form uses “yes” and was refused before execution. The corrected transfer-b placed a committed move inside each of three owned snapshot reads, checked each independent stale request was denied, verified fresh destination access and moved the actor back. Optimized p9-r2-n passed all ten browser groups, including website transfer, role loss, pause, recovery and the disputed purchase. This first run loaded the earlier test observer. Repeat with the permanent overlapping-read assertion. The previous PEOPLE and MARKET regressions passed. The original optimized matrix stopped after MARKET to build the corrected inputs. Its remaining combat regression stages continue on the corrected build.
