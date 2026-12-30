@@ -16,7 +16,7 @@
 - [x] 9C · Detection, secret requests, authorized clues, retries and discovery history.
 - [x] 9D · Authored hazards, supported triggers, options and exactly-once persistent consequences.
 - [x] Gate 9 · §13 cases 1–22 through town, interior and passage with different viewers. Include direct asset and mapless checks. Then §14 steps 1–25 with four Players and G.O.D. and 2/5/12 local benchmarks. Retain timings, limitations, screenshots and walkthrough.
-- [ ] Consolidated qualification · §15–17, scoped custom appearance and both presets, optimized and regression runs, migration and recovery evidence, exact hosted validation, Ubuntu, signed publisher, independent provenance and actual installed updater. Report §20 including any gaps. No shared deployment.
+- [x] Consolidated qualification · §15–17, scoped custom appearance and both presets, optimized and regression runs, migration and recovery evidence, exact hosted validation, Ubuntu, signed publisher, independent provenance and actual installed updater. Report §20 including any gaps. No shared deployment.
 
 ## Mechanics and dependencies
 
@@ -337,3 +337,11 @@ For reproduction use `node --conditions=react-server --import tsx scripts/atlas-
 ### Hosted unit correction
 
 Source f1503b95b23970012e431557515b5553f0230292 on main failed validation 52735573553, job 163215704210. The publisher 52735573481 correctly refused. The new memory test loaded the server-only view projector under the unit runner’s default export conditions. The focused tests had used the server condition. Retain the server-only guard, all frame and digest assertions and normal feature discovery. Execute just that test body in a child under the server export condition, following the authorization tests. The default entry, focused compilation, lint, 89 focused tests and `npm.cmd run validate:unit` now pass locally. The full run executed 3,402 tests in 458 files with no skips and exited 0. No runtime or build configuration changes. The earlier hosted lint warning was for an existing unused LoreFamily type in worlds-stories-checks.ts. Require the checks again at the corrected commit.
+
+## Qualified release · December 30, 2026
+
+Main `48f6fe33dedd7beea784bdf8f538480ffa823627` passed [validation](https://github.com/Revty79/serrian-tide-website/actions/runs/52737425559), [disaster recovery](https://github.com/Revty79/serrian-tide-website/actions/runs/52737425531) and [all three Ubuntu jobs](https://github.com/Revty79/serrian-tide-website/actions/runs/52737425575). The first publisher attempt timed out. [Attempt 2](https://github.com/Revty79/serrian-tide-website/actions/runs/52737425526/attempts/2) succeeded on identical source. Independent registry and signature verification matched that run, all 4,563 source files and digest `sha256:8ec72d9d26b93eeb50df6b4919ff5b6ee2199cdcd47a35b4f6c66736976e9029`. The updater selected this exact source first at verification.
+
+[Installed command](https://github.com/Revty79/serrian-tide-website/actions/runs/52761908537) passed cold update, writer refusal, rollback, guided 173 through 196, independent restoration, interruption, original authenticated state, Campaign and Creature identities, acceptance of new writes and unchanged repeat. No new migration in 8 or 9. Existing installations behind entry 196 still require the appropriate earlier migrations. The owner runs `serrian-update` only after checking the selected release and the target. No shared DEV or Production operation occurred.
+
+All eight subpasses have technical evidence above. The complete adventure ran on the authenticated website with supporting service calls for fixtures, decisions and state checks. The simulator remains an independent replay tool. No claim of universal rule automation, wide-area performance, real device or owner acceptance. See the owner playtest and the private 8–9 report in `artifacts/phase0-convergence/tabletop-p9/release.md`. Ready for owner review before any Pass 10 authorization. Stop Tabletop here.
