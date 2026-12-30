@@ -120,6 +120,8 @@ import {
 export type RuntimeIntegrationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type OwnedEncounterRuntimeContext = {
+  /** Server-derived interruptions that still have a legal return path in the rebuilt Tabletop. */
+  tabletopSuspensions?: ReadonlySet<number>;
   encounterId: number;
   sceneId: number;
   sessionId: number;

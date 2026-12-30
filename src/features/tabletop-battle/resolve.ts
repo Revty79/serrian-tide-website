@@ -5,7 +5,6 @@ import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/
 import {resolveDeclaredDefensesIfReadyInTransaction,ruleOnDefenseInterventionInTransaction} from "@/features/tabletop-operations/defense-intervention-service";
 import {generateActionEffectPlanInTransaction,applyRoutineCombatConsequencesInTransaction,ruleOrdinaryAttackConsequenceInTransaction,
   ruleIncomingActionEffectInTransaction,confirmActionEffectRulingInTransaction,declineActionEffectPlanInTransaction,resolveManualActionEffectInTransaction} from "@/features/tabletop-operations/action-effect-plan-service";
-import {resolveActionDeclarationInTransaction} from "@/features/tabletop-operations/action-declaration-service";
 import {commitFirearmAttackTriggerInTransaction,fireFirearmAttackInTransaction,finalizeFirearmAttackConsequencesInTransaction} from "@/features/tabletop-operations/firearm-attack-service";
 import {reconcileFirearmPreparationAfterResponderInTransaction} from "@/features/tabletop-operations/firearm-readiness-service";
 import {controller} from "./source";
@@ -35,11 +34,17 @@ export async function decisions(tx:Tx,b:Battle){
 }
 async function report(tx:Tx,b:Battle,w:Work,status:string,reason?:string):Promise<Entry>{
   const result=w.plan&&await effects(tx,b,w.plan);
-  w.settled=status==="applied"||status==="declined";
+  const plan=w.plan;
+  const done=status==="applied"||status==="declined";
+  w.settled=done&&!w.portion;
+  if(done&&w.portion){
+    delete w.portion;
+    delete w.plan;
+  }
   const rolls=await rows(tx,sql`select id,result_total as result,label from campaign_session_roll
     where encounter_id=${b.encounter} and pending_action_id=${w.id} order by id`);
-  return {summary:actor(b,w.actor).name+" · "+w.label+" · "+(w.settled?status:"G.O.D. review needed"),
-    actors:[w.actor],evidence:{review:w.review,declaration:w.declaration,plan:w.plan,result,rolls,status,reason}};
+  return {summary:actor(b,w.actor).name+" · "+w.label+" · "+(done?status:"G.O.D. review needed"),
+    actors:[w.actor],evidence:{review:w.review,declaration:w.declaration,plan,result,rolls,status,reason}};
 }
 export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"resolve"|"incoming"|"ruleDefense"|"ruleEffect"|"ruleHit"}>){
   ensure(!c.player);
@@ -98,7 +103,6 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
     ensure(w&&w.plan&&w.declaration);
     if(order.decision==="decline"){
       await declineActionEffectPlanInTransaction(tx,ctx,god,w.plan,order.reason);
-      await resolveActionDeclarationInTransaction(tx,ctx,god,w.declaration,order.reason);
       logs.push(await report(tx,b,w,"declined",order.reason));
     }else if(order.decision==="record"){
       ensure(order.effect&&order.outcome);
@@ -123,7 +127,9 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
         logs.push({summary:actor(b,w.actor).name+" · "+w.label+" completed",actors:[w.actor],evidence:{preparation:w.equipment}});
         continue;
       }
-      const result=await resolveDeclaredDefensesIfReadyInTransaction(tx,ctx,god,w.declaration!);
+      const span=w.portion&&b.engine.pendingActions.find(p=>p.id===w.id);
+      const result=await resolveDeclaredDefensesIfReadyInTransaction(tx,ctx,god,w.declaration!,
+        span?span.expectedCompletionInitiative+span.remainingInitiativeCost:undefined);
       if(result&&result.status!=="resolved"){
         const review=await rows<{id:number}>(tx,sql`select id from campaign_session_encounter_reaction
           where encounter_id=${b.encounter} and pending_action_id=${w.id} and status='needs-ruling'`);

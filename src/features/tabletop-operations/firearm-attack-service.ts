@@ -980,6 +980,26 @@ async function cancellationTransition(
     }
   }
   const now = new Date();
+  // A stopped burst has a last fired portion too. A reversible
+  // suspension never takes this transition.
+  if (mayStopSustained && attack.roundsConsumed && "tabletopBattle" in context && context.tabletopBattle === true) {
+    const [state] = await tx.select().from(campaignCharacterFirearmState).where(and(
+      eq(campaignCharacterFirearmState.itemInstanceId, attack.itemInstanceId),
+      eq(campaignCharacterFirearmState.campaignId, context.campaignId),
+      eq(campaignCharacterFirearmState.characterId, attack.actorParticipantId)
+    )).for("update");
+    if (!state || state.version !== attack.stateVersionBefore + attack.firingPortionsResolved ||
+        state.loadedRounds !== attack.roundsLoadedAfter || state.selectedFiringModeId !== attack.firingModeId) {
+      throw new Error("Review the weapon state before stopping sustained fire.");
+    }
+    const followUp = postShotReadinessFromAuthoredTiming((attack.frozenSnapshotJson as FirearmAttackPreview).firearm);
+    const next = { ...state, requiresCycling: followUp.requiresCycling, requiresRecoilRecovery: followUp.requiresRecoilRecovery,
+      version: state.version + 1, updatedAt: now, updatedByUserId: actor.userId };
+    await writeFirearmAmmunitionState(tx, state, next);
+    await tx.insert(campaignCharacterFirearmEvent).values({ itemInstanceId: state.itemInstanceId, campaignId: context.campaignId,
+      characterId: attack.actorParticipantId, eventKind: "sustained-fire-stopped", beforeStateJson: state, afterStateJson: next,
+      metadataJson: { firearmAttackId: attack.id, roundsConsumed: attack.roundsConsumed }, actorUserId: actor.userId });
+  }
   await tx.update(campaignSessionEncounterFirearmAttack).set({
     status: "cancelled",
     cancelledByUserId: actor.userId,
@@ -2099,6 +2119,7 @@ export async function reconcileSustainedFireProgressInTransaction(
     const [attack] = await tx.select().from(campaignSessionEncounterFirearmAttack)
       .where(eq(campaignSessionEncounterFirearmAttack.triggerPendingActionId, pending.id)).for("update");
     if (!attack || (attack.frozenSnapshotJson as FirearmAttackPreview).delivery.kind !== "sustained" || attack.status === "cancelled") continue;
+    if (pending.status === "interrupted" && context.tabletopSuspensions?.has(pending.id)) continue;
     if (["interrupted", "abandoned", "ended"].includes(pending.status)) {
       if (attack.roundsConsumed > 0) {
         const followUp = postShotReadinessFromAuthoredTiming((attack.frozenSnapshotJson as FirearmAttackPreview).firearm);

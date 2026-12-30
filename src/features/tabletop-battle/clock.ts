@@ -31,7 +31,10 @@ export async function persistClock(tx:Tx,c:Context,b:Battle,before?:InitiativeEn
     await tx.insert(campaignSessionEncounterInitiative).values({...b.engine.runtime,sceneId:b.scene,sessionId:c.session,campaignId:c.campaign});
     before=await loadInitiativeEngineInTransaction(tx,b.encounter);
   }
-  await persistInitiativeEngineInTransaction(tx,context,before,b.engine);
+  // Only these specific actions can resume. An injury, confirmed departure
+  // or explicit abandonment still closes any unfired portions.
+  const tabletopSuspensions=new Set(b.actors.flatMap(a=>a.frozen?.action?[a.frozen.action]:a.disposition?[a.disposition]:[]));
+  await persistInitiativeEngineInTransaction(tx,{...context,tabletopSuspensions},before,b.engine);
   // Modifier expiry and Form changes can affect capacity during settlement.
   b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter,b.reconciled);
 }

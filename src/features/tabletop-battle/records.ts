@@ -1,6 +1,7 @@
 import "server-only";
 import {sql} from "drizzle-orm";
 import {rows,ensure,type Tx,type Context} from "@/features/tabletop-session/authority";
+import {readMaturedSustainedFireInTransaction} from "@/features/tabletop-operations/firearm-progress-service";
 import {syncConditions} from "./conditions";
 import {mapsReady} from "@/features/tabletop-map/records";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
@@ -16,7 +17,22 @@ export async function current(tx:Tx,c:Context,lock=false){
   if(!item)return;
   const engine=await loadInitiativeEngineInTransaction(tx,item.data.encounter,item.data.reconciled,lock);
   const data={...item.data,engine};
-  if(!data.reconciled)await syncConditions(tx,data);
+  if(!data.reconciled){
+    await syncConditions(tx,data);
+    // The clock can stop for a defense between paid portions. Derive the
+    // due portion and its exact plan again on each read, including reload.
+    const firing=data.work.filter(w=>w.shot&&!w.aim&&!w.settled&&engine.pendingActions.some(p=>p.id===w.id&&p.status==="active"));
+    if(firing.length){
+      const due=await readMaturedSustainedFireInTransaction(tx,data.encounter);
+      const plans=await rows<{id:number;work:number;declaration:number}>(tx,sql`select id,pending_action_id work,declaration_id declaration
+        from campaign_session_encounter_effect_plan where encounter_id=${data.encounter} and firearm_portion>0
+        and status not in ('applied','declined','cancelled','superseded') order by firearm_portion`);
+      for(const w of firing){
+        w.plan=plans.find(p=>p.work===w.id&&p.declaration===w.declaration)?.id;
+        w.portion=!!w.plan||due.some(a=>a.id===w.shot&&a.declarationId===w.declaration);
+      }
+    }
+  }
   return {revision:item.revision,data};
 }
 

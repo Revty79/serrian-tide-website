@@ -979,7 +979,13 @@ export async function declineActionEffectPlanInTransaction(
     updatedAt: now,
   }).where(eq(campaignSessionEncounterEffectPlan.id, plan.id));
   await recordEvent(tx, context, plan.id, plan.status, "declined", "effect-plan-declined", actor.userId, reason);
-  await resolveActionDeclarationInTransaction(tx, context, actor, plan.declarationId, reason);
+  // As with an applied plan, declining one shot leaves the remaining
+  // portions of a sustained declaration in progress.
+  const [timing] = await tx.select({ status: campaignSessionEncounterPendingAction.status }).from(campaignSessionEncounterPendingAction)
+    .where(eq(campaignSessionEncounterPendingAction.id, plan.pendingActionId));
+  if (plan.firearmPortion === 0 || timing?.status === "completed") {
+    await resolveActionDeclarationInTransaction(tx, context, actor, plan.declarationId, reason);
+  }
 }
 
 function finalMechanicalEffect(value: unknown): { effect: MechanicalEffect; application: MechanicalEffectApplication } {

@@ -35,6 +35,13 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
+  const crossing=h.stage.startsWith("CROSS");
+  if(crossing){
+    const {campaignCharacterItem,campaignCharacterItemEquipmentState}=await import("../src/db/realm-schema");
+    const characterId=h.peerCharacterId!,itemId=f.weaponId;
+    await db.insert(campaignCharacterItem).values({characterId,itemId,quantity:1,unitCostCredits:0});
+    await db.insert(campaignCharacterItemEquipmentState).values({characterId,itemId,state:"wielded",quantity:1});
+  }
   const delayed=h.stage.startsWith("DELAY");
   const power=delayed||h.stage.startsWith("POWER");
   const suspend=h.stage.startsWith("CAST");
@@ -59,12 +66,19 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await db.transaction(tx=>addScreenSpell(tx,f,circle));
   }
   const loading=h.stage.startsWith("LOAD");
-  const fire=loading||h.stage.startsWith("FIRE")?await db.transaction(async tx=>{
+  const abandon=h.stage.startsWith("ABANDON");
+  const sustain=abandon||h.stage.startsWith("BURST");
+  const fire=sustain||loading||h.stage.startsWith("FIRE")?await db.transaction(async tx=>{
     const {addScreenFirearm}=await import("./fixtures/combat-screens-browser-fixture");
     const added=await addScreenFirearm(tx,f);
-    const {weaponProfile}=await import("../src/db/item-schema");
+    const {weaponProfile,weaponFiringMode}=await import("../src/db/item-schema");
     const {eq}=await import("drizzle-orm");
     await tx.update(weaponProfile).set({reloadType:"Single"}).where(eq(weaponProfile.itemId,added.gun.id));
+    if(sustain){
+      const [profile]=await tx.select({id:weaponProfile.id}).from(weaponProfile).where(eq(weaponProfile.itemId,added.gun.id));
+      await tx.update(weaponFiringMode).set({name:"Bursts",normalizedName:"bursts",deliveryCadence:"sustained-per-initiative"})
+        .where(eq(weaponFiringMode.weaponProfileId,profile.id));
+    }
     return added;
   }):undefined;
   const state=()=>db.transaction(async tx=>(await current(tx,{user:f.godId,session,campaign:f.campaignId,scene:first}))?.data,
@@ -344,7 +358,9 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       const detail=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
       if(!await detail.locator("select").first().isVisible())await detail.locator("summary").first().click();
       await detail.getByRole("combobox",{name:"Change",exact:true}).selectOption(op);
+      if(sustain&&op==="freeze")await detail.getByLabel("Conscious and aware").check();
       if(op==="recover"){
+        if(sustain)await detail.getByLabel("Physically able to stop").check();
         await detail.getByLabel("Round parts left").fill("1");
         await detail.getByLabel("Total parts").fill("2");
       }
@@ -492,9 +508,27 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       complete("Private "+(circle?"area":"targeted")+" spell preview and cancel, sealed choice, one Mana charge, one Roll, exact recipients and reload");
       return;
     }
+    const closeStep=async(title:string,button:string)=>{
+      const form=panel(god).locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
+      await form.locator("summary").first().click();
+      assert.equal(await form.locator("[name=reason]").inputValue(),"");
+      await form.locator("[name=reason]").fill("One shared period. All clear.");
+      await click(form,button);
+    };
     if(fire){
       const pa=panel(a),pg=panel(god);
       const load=async()=>Number((await pool.query("select loaded_rounds from campaign_character_firearm_state where item_instance_id=$1",[fire.instance.id])).rows[0].loaded_rounds);
+      if(abandon){
+        await pg.locator(".tb-list button").filter({hasText:"Second Voyager"}).click();
+        const menu=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
+        await menu.locator("summary").first().click();
+        await menu.getByRole("combobox",{name:"Change",exact:true}).selectOption("balance");
+        await menu.getByLabel("New balance").fill("21");
+        await menu.getByLabel("Reason for the record").fill("Act just after Rowan");
+        await click(menu,"Record change");
+        await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.currentInitiative===21));
+        await enter(a,play(f.heroId));
+      }
       if(loading){
         for(const [i,name] of ["Unload","Load","Reload"].entries()){
           const before=await state();
@@ -536,6 +570,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       await click(pa,"Weapons, items & powers");
       const options=pa.getByRole("combobox",{name:"Action source"});
       await options.selectOption(await options.locator("option").filter({hasText:/^Screen Pistol/}).innerText().then(label=>({label})));
+      if(sustain)await pa.locator("input[name=duration]").fill("3");
       await pa.getByLabel("Distance (feet)").fill("10");
       await pa.getByRole("combobox",{name:"Target",exact:true}).selectOption(String(peer));
       await click(pa,"Review action");
@@ -553,31 +588,86 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       assert.equal(await load(),3);
       await shot(a,"03-preview");
       await click(pa,"Commit action");
-      await pa.getByText(/Locked\. Waiting/).waitFor();
-      await choose(b,"Hold");
+      if(abandon){
+        await until(s=>s.work.some(w=>!!w.shot));
+        await click(pg,"Advance Initiative");
+        await until(s=>s.work.some(w=>w.portion));
+        assert.equal(await load(),3);
+        await enter(b,play(peer));
+      }else{
+        await pa.getByText(/Locked\. Waiting/).waitFor();
+        await choose(b,"Hold");
+      }
       await click(panel(b),"Review responses");
       await click(panel(b),"No defense · 0 Initiative");
       await click(panel(b),"Confirm No defense");
-      await click(pg,"Advance Initiative");
+      const advance=async()=>{
+        await pg.getByRole("button",{name:"Advance Initiative",disabled:false}).waitFor();
+        await click(pg,"Advance Initiative");
+      };
+      if(abandon){
+        await click(pg,"Resolve actions");
+        await until(s=>s.work.some(w=>w.shot&&!w.portion));
+        await choose(b,"Hold");
+        await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.participationStatus==="holding"));
+        await pg.getByRole("button",{name:"Advance Initiative",disabled:false}).waitFor();
+        complete("First firing portion waits for a later defender, then releases the next decision");
+      }else await advance();
+      if(sustain){
+        await until(s=>s.engine.pendingActions.some(p=>p.actorCharacterId===f.heroId&&p.initiativeSpent===1));
+        assert.equal(await load(),2);
+        await pg.getByText(/^Round 1 · Initiative 21$/).waitFor();
+        await condition("freeze");
+        await until(s=>!!s.actors.find(a=>a.id===f.heroId)?.frozen?.action);
+        await enter(a,play(f.heroId));
+        await pa.getByText(/1 spent · 2 left/).waitFor();
+        await shot(a,"04-first-portion");
+        if(abandon){
+          await closeStep("End encounter","End combat");
+          await until(s=>s.ended);
+          await enter(god,run);
+        }
+        await condition("recover");
+        await pa.getByRole("button",{name:"Continue",exact:true}).waitFor();
+        await click(pa,abandon?"Abandon":"Continue");
+        await until(s=>!s.actors.find(a=>a.id===f.heroId)?.disposition);
+        if(abandon){
+          await enter(a,play(f.heroId));
+          assert.equal(await load(),2);
+          assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,1);
+          await closeStep("Reconcile and return to exploration","Resume exploration");
+          await until(s=>s.reconciled);
+          assert.equal(await load(),2);
+          complete("Post-combat abandonment spends only the one completed firing portion and retains the Roll");
+          return;
+        }
+        await advance();
+        await until(s=>s.engine.pendingActions.some(p=>p.actorCharacterId===f.heroId&&p.initiativeSpent===2));
+        assert.equal(await load(),1);
+        // The recovery grant puts Rowan above the shared clock. Pay the next
+        // point against his balance before the pointer can move again.
+        await pg.getByText(/2 spent · 1 left/).waitFor();
+        await advance();
+      }
       await click(pg,"Resolve actions");
       const final=await until(s=>!!s.work[0].plan);
-      assert.equal(await load(),2);
+      assert.equal(await load(),sustain?0:2);
       assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,1);
       await enter(a,play(f.heroId));
-      assert.equal(await load(),2);
+      assert.equal(await load(),sustain?0:2);
       assert.deepEqual(await state(),final);
-      complete("Exact pistol, Player distance request, private G.O.D. confirmation, loaded ammunition preview, one cartridge fired, reload retained one Roll");
+      complete(sustain?"Three separate firing portions around paralysis, recovery and explicit continuation retained one Roll":"Exact pistol, Player distance request, private G.O.D. confirmation, loaded ammunition preview, one cartridge fired, reload retained one Roll");
       return;
     }
-    if(h.stage.startsWith("STRIKE")||swing){
+    if(h.stage.startsWith("STRIKE")||swing||crossing){
       const foe=saved.actors.find(a=>a.id<0);
       const target=swing?foe!.id:peer;
-      const blade=async()=>{
-        await click(panel(a),"Weapons, items & powers");
-        await panel(a).getByRole("combobox",{name:"Action source"}).selectOption({label:"Fixture Shortsword"});
-        await panel(a).getByRole("combobox",{name:"Target",exact:true}).selectOption(String(target));
-        await click(panel(a),"Review action");
-        await panel(a).getByText(/4 Initiative · 18 left/).waitFor();
+      const blade=async(p=a,to=target)=>{
+        await click(panel(p),"Weapons, items & powers");
+        await panel(p).getByRole("combobox",{name:"Action source"}).selectOption({label:"Fixture Shortsword"});
+        await panel(p).getByRole("combobox",{name:"Target",exact:true}).selectOption(String(to));
+        await click(panel(p),"Review action");
+        await panel(p).getByText(/4 Initiative · 18 left/).waitFor();
       };
       await blade();
       await shot(a,"02-attack-preview");
@@ -588,6 +678,27 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       assert.deepEqual((await state())?.engine,saved.engine);
       const hidden=await (await god.request.get(api)).json();
       assert.doesNotMatch(JSON.stringify(hidden.battle),/Fixture Shortsword|stack:1/);
+      if(crossing){
+        await enter(b,play(peer));
+        await blade(b,f.heroId);
+        await click(panel(b),"Commit action");
+        const both=await until(s=>s.work.length===2);
+        assert.equal(both.engine.pendingActions.filter(p=>p.status==="active").length,2);
+        await click(panel(god),"Advance Initiative");
+        const ready=await until(s=>s.engine.runtime.timelineInitiative===18);
+        assert.ok(ready.engine.participants.every(p=>p.currentInitiative===18));
+        assert.ok(ready.engine.pendingActions.every(p=>p.status==="completed"));
+        await click(panel(god),"Resolve actions");
+        const result=await until(s=>s.work.every(w=>!!w.plan));
+        assert.equal(new Set(result.work.map(w=>w.plan)).size,2);
+        const plans=await pool.query("select declaration_id from campaign_session_encounter_effect_plan where encounter_id=$1",[result.encounter]);
+        assert.deepEqual(new Set(plans.rows.map(r=>r.declaration_id)),new Set(result.work.map(w=>w.declaration)));
+        await enter(god,run);
+        await shot(god,"03-both-paid");
+        assert.deepEqual(await state(),result);
+        complete("Two independent attacks at one Initiative, two private commitments, both completed before consequences and retained across reload");
+        return;
+      }
       if(swing){
         const g=panel(god);
         const move=async(direction:string)=>{
@@ -780,14 +891,8 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await click(panel(god),"Resume fight");
     await until(s=>!s.paused);
     complete("Pause and owned restart preserve the complete combat record");
-    for(const [title,button] of [["End encounter","End combat"],["Reconcile and return to exploration","Resume exploration"]]){
-      const form=panel(god).locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
-      assert.equal(await form.getAttribute("open"),null);
-      await form.locator("summary").first().click();
-      assert.equal(await form.locator("[name=reason]").inputValue(),"");
-      await form.locator("[name=reason]").fill("One shared period. All clear.");
-      await click(form,button);
-    }
+    await closeStep("End encounter","End combat");
+    await closeStep("Reconcile and return to exploration","Resume exploration");
     await until(s=>s.reconciled);
     assert.equal((await pool.query("select status from campaign_session_encounter where id=$1",[saved.encounter])).rows[0].status,"completed");
     await god.getByRole("button",{name:"Start a fight"}).waitFor();

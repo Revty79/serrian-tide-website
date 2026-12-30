@@ -26,7 +26,7 @@ export type Review={position?:string;areas?:TargetGroup[];targets?:number[];appr
   resources:{name:string;amount:number|null}[];targetNumber:number|null;effects:string[];review:string};
 export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;review?:Review};
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean;personal?:boolean};
-export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;gear?:boolean;equipment?:number;shot?:number;aim?:boolean;suspended?:boolean;contact?:number|null;defense?:number[];plan?:number};
+export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;gear?:boolean;equipment?:number;shot?:number;portion?:boolean;aim?:boolean;suspended?:boolean;contact?:number|null;defense?:number[];plan?:number};
 export type Battle={
   control?:import("./policy").Control;
   encounter:number;scene:number;title:string;prepared?:number;token:string;
@@ -100,7 +100,7 @@ export function nextEvent(b:Battle){
   return clock.getNextInitiativeTimelineEvent(b.engine,checkpoints(b));
 }
 export function unresolved(b:Battle){
-  return b.work.filter(w=>w.declaration&&!w.settled&&b.engine.pendingActions.some(a=>a.id===w.id&&a.status==="completed"));
+  return b.work.filter(w=>w.declaration&&!w.settled&&b.engine.pendingActions.some(a=>a.id===w.id&&(a.status==="completed"||w.portion&&a.status==="active")));
 }
 export function ordinary(b:Battle){
   if(b.rulings?.length||b.conflict||b.ended||unresolved(b).length||b.actors.some(a=>a.disposition!==undefined))return [];
