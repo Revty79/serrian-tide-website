@@ -8,6 +8,7 @@ import {abandonActionDeclarationInTransaction,cancelActionDeclarationInTransacti
   resolveActionDeclarationInTransaction} from "@/features/tabletop-operations/action-declaration-service";
 import {cancelDeclaredResponseInTransaction} from "@/features/tabletop-operations/defense-intervention-service";
 import type {ActionDeclarationStatus} from "@/features/tabletop-operations/action-declaration";
+import {cancelFirearmAttackInTransaction} from "@/features/tabletop-operations/firearm-attack-service";
 import {impactEvent} from "@/features/tabletop-operations/physical-impact";
 import {occupies} from "./admission";
 import {runtime,persistClock} from "./clock";
@@ -26,7 +27,8 @@ export async function endWork(tx:Tx,c:Context,b:Battle,w:Work,abandon:boolean,re
   const ctx=await runtime(tx,c,b.encounter);
   await retireResponses(tx,ctx,w,reason);
   const transition=abandon?abandonActionDeclarationInTransaction:cancelActionDeclarationInTransaction;
-  await transition(tx,ctx,{authority:"god-owner",userId:ctx.ownerUserId},w.declaration,reason);
+  if(w.shot)await cancelFirearmAttackInTransaction(tx,ctx,ctx.ownerUserId,w.shot,reason);
+  else await transition(tx,ctx,{authority:"god-owner",userId:ctx.ownerUserId},w.declaration,reason);
   w.settled=true;
 }
 

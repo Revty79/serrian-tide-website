@@ -33,6 +33,15 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
+  const loading=h.stage.startsWith("LOAD");
+  const fire=loading||h.stage.startsWith("FIRE")?await db.transaction(async tx=>{
+    const {addScreenFirearm}=await import("./fixtures/combat-screens-browser-fixture");
+    const added=await addScreenFirearm(tx,f);
+    const {weaponProfile}=await import("../src/db/item-schema");
+    const {eq}=await import("drizzle-orm");
+    await tx.update(weaponProfile).set({reloadType:"Single"}).where(eq(weaponProfile.itemId,added.gun.id));
+    return added;
+  }):undefined;
   const state=()=>db.transaction(async tx=>(await current(tx,{user:f.godId,session,campaign:f.campaignId,scene:first}))?.data,
     {isolationLevel:"repeatable read",accessMode:"read only"});
   const until=async(fn:(b:Battle)=>boolean)=>{
@@ -96,6 +105,83 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(fire){
+      const pa=panel(a),pg=panel(god);
+      const load=async()=>Number((await pool.query("select loaded_rounds from campaign_character_firearm_state where item_instance_id=$1",[fire.instance.id])).rows[0].loaded_rounds);
+      if(loading){
+        for(const [i,name] of ["Unload","Load","Reload"].entries()){
+          const before=await state();
+          await click(pa,"Weapons, items & powers");
+          const select=pa.getByRole("combobox",{name:"Action source"});
+          const option=select.locator("option").filter({hasText:new RegExp("^"+name+" · Screen Pistol")});
+          await select.selectOption({label:await option.innerText()});
+          if(i)await pa.getByLabel("Rounds to load").fill(i===1?"2":"1");
+          await click(pa,"Review action");
+          await pa.getByRole("button",{name:"Commit action",exact:true}).waitFor();
+          await pa.getByText(/loaded · .* loose/).waitFor();
+          assert.deepEqual(await state(),before);
+          await shot(a,"0"+(i+2)+"-"+name);
+          await click(pa,"Commit action");
+          if(!i){
+            await pa.getByText(/Locked\. Waiting/).waitFor();
+            await choose(b,"Hold");
+          }
+          await until(s=>s.work.length===i+1);
+          for(let j=0;j<10;j++){
+            const now=await state();
+            if(now?.work[i].settled)break;
+            const next=await (await god.request.get(api)).json();
+            if(next.battle.responses.length){
+              const req=pg.locator("form").filter({hasText:"Record eligibility"}).first();
+              await req.locator("select").selectOption("no");
+              await req.getByLabel("Reason for the record").fill("Cannot intervene from the opposite bank");
+              await click(req,"Record eligibility");
+            }else await click(pg,next.battle.next==="Resolve"?"Resolve actions":"Advance Initiative");
+            await until(s=>s.token!==now?.token);
+          }
+          assert.equal((await state())?.work[i].settled,true);
+          assert.equal(await load(),[0,2,3][i]);
+          await enter(a,play(f.heroId));
+        }
+        complete("Three paid handling decisions through the interface with exact rounds before, during and after reloading");
+        return;
+      }
+      await click(pa,"Weapons, items & powers");
+      const options=pa.getByRole("combobox",{name:"Action source"});
+      await options.selectOption(await options.locator("option").filter({hasText:/^Screen Pistol/}).innerText().then(label=>({label})));
+      await pa.getByLabel("Distance (feet)").fill("10");
+      await pa.getByRole("combobox",{name:"Target",exact:true}).selectOption(String(peer));
+      await click(pa,"Review action");
+      await click(pa,"Ask G.O.D. to confirm distance");
+      await until(s=>s.distances?.length===1);
+      const other=await (await b.request.get(api+"&player="+peer)).json();
+      assert.doesNotMatch(JSON.stringify(other.battle),/Screen Pistol|10 feet/);
+      const req=pg.locator("form").filter({hasText:"Record distance decision"});
+      await req.getByRole("combobox").selectOption("yes");
+      await req.getByLabel("Reason for the record").fill("Clear across the room");
+      await shot(god,"02-range");
+      await click(req,"Record distance decision");
+      await click(pa,"Review approved shot");
+      await pa.getByText(/3 loaded/).waitFor();
+      assert.equal(await load(),3);
+      await shot(a,"03-preview");
+      await click(pa,"Commit action");
+      await pa.getByText(/Locked\. Waiting/).waitFor();
+      await choose(b,"Hold");
+      await click(panel(b),"Review responses");
+      await click(panel(b),"No defense · 0 Initiative");
+      await click(panel(b),"Confirm No defense");
+      await click(pg,"Advance Initiative");
+      await click(pg,"Resolve actions");
+      const final=await until(s=>!!s.work[0].plan);
+      assert.equal(await load(),2);
+      assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,1);
+      await enter(a,play(f.heroId));
+      assert.equal(await load(),2);
+      assert.deepEqual(await state(),final);
+      complete("Exact pistol, Player distance request, private G.O.D. confirmation, loaded ammunition preview, one cartridge fired, reload retained one Roll");
+      return;
+    }
     if(h.stage.startsWith("STRIKE")||swing){
       const foe=saved.actors.find(a=>a.id<0);
       const target=swing?foe!.id:peer;

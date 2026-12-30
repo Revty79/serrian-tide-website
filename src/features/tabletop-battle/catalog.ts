@@ -15,7 +15,7 @@ import type {CombatSourceChoice} from "@/features/tabletop-operations/authored-c
 import type {OwnedEncounterRuntimeContext} from "@/features/tabletop-operations/runtime-integration-service";
 import {ensure,type Tx} from "@/features/tabletop-session/authority";
 
-export type Option=CombatSourceChoice&{key:string;reach?:number|null};
+export type Option=CombatSourceChoice&{key:string;preparation?:import("./equipment").Preparation;reach?:number|null;modes?:{id:number;name:string;sustained:boolean}[]};
 const records=(value:unknown):Record<string,unknown>[]=>Array.isArray(value)?value.filter(r=>r&&typeof r==="object"):[];
 export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:number,user:string){
   const list:Option[]=[];
@@ -55,7 +55,8 @@ export async function sources(tx:Tx,context:OwnedEncounterRuntimeContext,id:numb
     try{rangeMode=w.rangeMode==="hybrid"?"hybrid":weaponAttackMode(w.rangeMode,null,!!w.ammunitionTiming,w.weaponType);}
     catch{ /* Preserve the source, explicitly require a ruling. */ }
     add({name:w.itemName,kind:"weapon",ref:w.ownershipKey,itemId:w.itemId,instanceId:w.instanceId,handedness:w.handedness,rangeMode,
-      distanceUnit:w.distanceUnit,reach:profile?.reach,unavailable:!rangeMode?"Review this weapon’s attack mode.":w.initiativeCost==null&&!w.firingModes.length?"Review the missing weapon timing.":undefined});
+      modes:w.firingModes.flatMap(m=>m.id?[{id:m.id,name:m.name,sustained:m.deliveryCadence==="sustained-per-initiative"}]:[]),
+      distanceUnit:w.distanceUnit,reach:profile?.reach,unavailable:w.firingModes.length&&!w.firingModes.some(m=>m.id)?"Review the firing mode for this weapon.":!rangeMode?"Review this weapon’s attack mode.":w.initiativeCost==null&&!w.firingModes.length?"Review the missing weapon timing.":undefined});
   }
   const learned=await tx.select({name:skill.name,id:allocation.id,points:allocation.points}).from(allocation)
     .innerJoin(skill,eq(skill.id,allocation.skillId)).innerJoin(skillExtension,and(eq(skillExtension.skillId,skill.id),

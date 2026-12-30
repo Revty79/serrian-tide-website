@@ -14,6 +14,7 @@ import {gripTarget,settleContests,ruleGrip} from "./grapple";
 import {settleContact,endWork} from "./contact";
 import {interrupt} from "./travel";
 import {resolve} from "./resolve";
+import {distanceRequest} from "./range";
 import {answer,windows} from "./response";
 import {choose} from "./declare";
 import {settlePaths} from "./path-service";
@@ -43,7 +44,7 @@ async function conclude(tx:Tx,c:Context,b:Battle){
 
 async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promise<Entry[]>{
   if(c.player){
-    ensure((o.op==="choose"||o.op==="disposition"||o.op==="respond")&&o.actor===c.player);
+    ensure((o.op==="choose"||o.op==="range"||o.op==="disposition"||o.op==="respond")&&o.actor===c.player);
     ensure(b.actors.some(a=>a.id===c.player&&a.player===c.user));
   }else if(o.op==="choose"||o.op==="disposition"){
     ensure(!actor(b,o.actor).player,"That decision belongs to the Player.");
@@ -57,6 +58,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   const pending=await windows(tx,b,c);
   if(o.op==="awareness"||o.op==="respond")return answer(tx,c,b,pending,o);
   ensure(!pending.length,"Resolve the pending responses before continuing.");
+  if(o.op==="range"||o.op==="distance")return distanceRequest(tx,c,b,o);
   ensure(!b.responding||o.op==="choose"||o.op==="reset","Complete the other simultaneous decisions first.");
   if(o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense"){
     ensure(!b.conflict&&!b.rulings?.length,"Finish the outstanding ruling first.");
@@ -157,11 +159,11 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
     if(o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
-    if(o.op!=="choose"||!b.sealed.length)b.token=randomUUID();
+    if(o.op!=="range"&&o.op!=="distance"&&(o.op!=="choose"||!b.sealed.length))b.token=randomUUID();
   }
   await persist(tx,c,saved?.revision??0,b,events);
   await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
   if(b.reconciled)await conclude(tx,c,b);
-  if(events.length)await notify(tx,c,[],events.every(e=>e.private));
+  if(events.length)await notify(tx,c,[],o.op!=="distance"&&o.op!=="awareness"&&events.every(e=>e.private));
   return {message:b.sealed.length?"Choice locked. Waiting for the others.":"Encounter updated."};
 }

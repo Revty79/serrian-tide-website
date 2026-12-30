@@ -6,7 +6,7 @@ import {envelope} from "@/features/tabletop-session/commands";
 import {authorize,ensure,Refusal} from "@/features/tabletop-session/authority";
 import {current} from "./records";
 import {windows,prepareResponses} from "./response";
-import {list,inspectSource} from "./source";
+import {candidate,matching,list,inspectSource} from "./source";
 import {selection} from "./model";
 
 const query=envelope.pick({campaign:true,session:true,scene:true,player:true,playRevision:true}).extend({
@@ -31,12 +31,17 @@ export async function reviewAction(input:unknown){
       }
       ensure(!b.ended&&!pending.length);
       if(choice){
+        if(a.player){
+          const {measure}=await candidate(tx,c,b,id,choice);
+          const record=measure&&matching(b,measure);
+          if(measure&&!record?.accepted)return {kind:"measure" as const,measure,waiting:!!record&&record.accepted===undefined,rejection:record?.reason};
+        }
         const {review}=await inspectSource(tx,c,b,id,choice);
         return {kind:"review" as const,review};
       }
       const {options}=await list(tx,c,b,id);
-      return {kind:"options" as const,options:options.map(({key,kind,name,instanceId,rangeMode,handedness,unavailable})=>
-        ({key,kind,name,instanceId,rangeMode,handedness,unavailable}))};
+      return {kind:"options" as const,options:options.map(({key,kind,name,instanceId,rangeMode,modes,distanceUnit,handedness,unavailable,preparation})=>
+        ({key,kind,name,instanceId,rangeMode,handedness,unavailable,modes,distanceUnit,preparation:preparation?{stock:preparation.stock,max:preparation.single}:undefined}))};
     });
   }catch(error){
     return {kind:"error" as const,message:error instanceof Refusal?error.message:"Unable to prepare this action. Review the active equipment, timing and check with the G.O.D."};

@@ -15,10 +15,13 @@ export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Tabl
   const [list,show]=useState<Source[]>();
   const [error,warn]=useState("");
   const [chosen,select]=useState<Source>();
+  const [measurement,measure]=useState<{choice:Selection;response:Extract<Result,{kind:"measure"}>}>();
+  const [mode,changeMode]=useState("melee");
+  const [firing,changeFiring]=useState(0);
   const [pending,wait]=useState(false);
   const [review,preview]=useState<{choice:Selection;facts:Review}>();
   const nonce=useRef(0);
-  function clear(){nonce.current++;wait(false);warn("");show(undefined);preview(undefined);select(undefined);}
+  function clear(){measure(undefined);nonce.current++;wait(false);warn("");show(undefined);preview(undefined);select(undefined);}
   async function inspect(choice?:Selection){
     const request=++nonce.current;
     wait(true);warn("");
@@ -27,39 +30,67 @@ export function ActionPicker({table,actor,scope,refresh}:{table:Table;actor:Tabl
       if(request!==nonce.current)return;
       if(response.kind==="error")warn(response.message);
       if(response.kind==="options")show(response.options);
-      if(choice&&response.kind==="review")preview({choice,facts:response.review});
+      if(choice&&response.kind==="measure")measure({choice,response});
+      if(choice&&response.kind==="review"){measure(undefined);preview({choice,facts:response.review});}
     }catch{if(request===nonce.current)warn("Reconnect and review the action again.");}
     finally{if(request===nonce.current)wait(false);}
   }
   const targets=table.participants.filter(t=>t.state&&t.state!=="Away"&&t.state!=="Arriving"&&
     (t.id!==actor.id||!chosen||!["weapon","creature-attack","race-natural-attack"].includes(chosen.kind)));
   const facts=review?.facts;
+  const ranged=chosen?.rangeMode==="ranged"||chosen?.rangeMode==="hybrid"&&mode==="ranged";
+  const firingMode=chosen?.modes?.find(m=>m.id===firing);
+  const m=measurement?.response.measure;
+  const verdict=m&&table.distances?.findLast(r=>r.actor===actor.id&&r.key===m.key&&r.target===m.target&&r.distance===m.distance&&r.firingMode===m.firingMode);
   return <div className="tb-inspect">
-    {!list?<button className="st-button" disabled={pending} onClick={()=>void inspect()}>Weapons, items & powers</button>:
+    {measurement&&m?<div>
+      <strong>{m.name} → {targets.find(t=>t.id===m.target)?.name}</strong>
+      <p>Distance · {m.distance} {m.unit}</p>
+      {verdict?.reason&&<p>{verdict.accepted?"Approved":"Rejected"} · {verdict.reason}</p>}
+      {verdict?.accepted?<button className="st-button" disabled={pending} onClick={()=>void inspect(measurement.choice)}>Review approved shot</button>:
+        verdict||measurement.response.waiting?<p role="status">{verdict?.accepted===false?"Choose a different distance or action.":"Waiting for the G.O.D. to confirm distance."}</p>:
+        <Task scope={scope} submit="Ask G.O.D. to confirm distance" after={refresh}
+          action={{kind:"battle",token:table.token,order:{op:"range",actor:actor.id,selection:measurement.choice}}}/>}
+      <button className="st-button" onClick={()=>measure(undefined)}>Back to choices</button>
+    </div>:!list?<button className="st-button" disabled={pending} onClick={()=>void inspect()}>Weapons, items & powers</button>:
       !list.length?<p>No equipped weapons, attacks or active powers to choose from.</p>:
       !review?<form className="tb-inspect" onSubmit={e=>{
         e.preventDefault();if(!chosen)return;
         const data=new FormData(e.currentTarget);
-        void inspect({key:chosen.key,target:Number(data.get("target")),hands:data.has("hands")?Number(data.get("hands")) as 1|2:undefined,
+        void inspect({key:chosen.key,target:chosen.preparation?actor.id:Number(data.get("target")),
+          rounds:data.has("rounds")?Number(data.get("rounds")):undefined,hands:data.has("hands")?Number(data.get("hands")) as 1|2:undefined,
+          distance:data.has("distance")?Number(data.get("distance")):undefined,
+          firingMode:data.has("firingMode")?Number(data.get("firingMode")):undefined,
+          aim:data.has("aim")?Number(data.get("aim")):undefined,duration:data.has("duration")?Number(data.get("duration")):undefined,
           mode:data.has("mode")?String(data.get("mode")) as "melee"|"ranged":undefined});
       }}>
         <label className="st-field">Action source<select className="st-control" required disabled={pending} value={chosen?.key??""}
-          onChange={e=>{select(list.find(s=>s.key===e.target.value));warn("");}}>
+          onChange={e=>{const next=list.find(s=>s.key===e.target.value);select(next);changeMode("melee");changeFiring(next?.modes?.[0]?.id??0);warn("");}}>
           <option value="">Choose a weapon, item or power</option>
           {list.map(s=><option key={s.key} value={s.key}>{s.name}{s.instanceId?" · copy "+s.instanceId:""}</option>)}
         </select></label>
         {chosen?.unavailable?<p>{chosen.unavailable}</p>:chosen&&<>
-          {chosen.rangeMode==="hybrid"&&<label className="st-field">Attack mode<select name="mode" className="st-control" disabled={pending}>
+          {chosen.rangeMode==="hybrid"&&<label className="st-field">Attack mode<select name="mode" value={mode} onChange={e=>changeMode(e.target.value)} className="st-control" disabled={pending}>
             <option value="melee">Melee</option><option value="ranged">Ranged</option></select></label>}
+          {ranged&&!table.feet&&<label className="st-field">Distance ({chosen.distanceUnit??"ft"})<input name="distance" className="st-control" type="number" min={0} step="any" required/></label>}
+          {ranged&&!!chosen.modes?.length&&<>
+            <label className="st-field">Firing mode<select className="st-control" value={firing} name="firingMode" onChange={e=>changeFiring(+e.target.value)}>
+              {chosen.modes.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+            </select></label>
+            <label className="st-field">Aim (Initiative)<input className="st-control" name="aim" type="number" min={0} defaultValue={0}/></label>
+            {firingMode?.sustained&&<label className="st-field">Firing duration (Initiative)<input className="st-control" name="duration" type="number" min={1} defaultValue={1} required/></label>}
+          </>}
           {chosen.handedness?.toLowerCase()==="versatile"&&<label className="st-field">Hands<select name="hands" className="st-control" disabled={pending}>
             <option value="1">One</option><option value="2">Two</option></select></label>}
-          <label className="st-field">Target<select name="target" key={chosen.key} className="st-control" disabled={pending} required defaultValue="">
-            <option value="">Choose a target</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          {chosen.preparation?<><span>{chosen.preparation.stock}</span>
+            {chosen.preparation.max&&<label className="st-field">Rounds to load<input name="rounds" className="st-control" type="number" min={1} max={chosen.preparation.max} required defaultValue={1}/></label>}
+          </>:<label className="st-field">Target<select name="target" key={chosen.key} className="st-control" disabled={pending} required defaultValue="">
+            <option value="">Choose a target</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
           <button disabled={pending} type="submit" className="st-button">Review action</button>
         </>}
       </form>:facts&&<>
         <strong>{facts.name} → {targets.find(t=>t.id===facts.target)?.name}</strong>
-        <p>{facts.cost} Initiative · {(actor.initiative??0)-facts.cost} left{facts.distance!==undefined?" · "+Number(facts.distance.toFixed(6))+" ft":""}</p>
+        <p>{facts.cost} Initiative · {(actor.initiative??0)-facts.cost} left{facts.range?" · "+facts.range:facts.distance!==undefined?" · "+Number(facts.distance.toFixed(6))+" ft":""}</p>
         {facts.targetNumber!==null&&<span>Roll {facts.targetNumber} or higher</span>}
         {facts.modifiers.map((m,i)=><span key={i}>{m.label} · {m.value}</span>)}
         {facts.resources.map((r,i)=><span key={i}>{r.name} · {r.amount??"Review"}</span>)}
@@ -130,6 +161,18 @@ function HitRuling({scope,refresh,table,work,effect}:{work:number;effect:Hit}&Co
       <Reason/><small>Review the result before applying the effects below.</small>
     </Task>
   </details>;
+}
+export function Distances({scope,refresh,table}:Controls){
+  return table.distances?.map(r=><Task scope={scope} key={r.id} after={refresh} submit="Record distance decision" action={f=>({
+    kind:"battle",token:table.token,order:{op:"distance",request:r.id,accept:f.get("decision")==="yes",
+      modifier:f.get("modifier")?Number(f.get("modifier")):undefined,reason:f.get("reason")}})}>
+    <strong>{table.participants.find(p=>p.id===r.actor)?.name} · {r.name} → {table.participants.find(p=>p.id===r.target)?.name}</strong>
+    <label className="st-field">Confirm {r.distance} {r.unit}?<select name="decision" className="st-control" defaultValue="" required>
+      <option value="">Choose</option><option value="yes">Confirm distance</option><option value="no">Reject</option>
+    </select></label>
+    <details><summary>Beyond long range</summary><label className="st-field">Modifier<input type="number" min={0} step="any" className="st-control" name="modifier"/></label></details>
+    <Reason/>
+  </Task>);
 }
 export function Outcomes({scope,refresh,table}:Controls){
   if(!table.outcomes.length)return null;

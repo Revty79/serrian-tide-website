@@ -6,6 +6,9 @@ import {resolveDeclaredDefensesIfReadyInTransaction,ruleOnDefenseInterventionInT
 import {generateActionEffectPlanInTransaction,applyRoutineCombatConsequencesInTransaction,ruleOrdinaryAttackConsequenceInTransaction,
   confirmActionEffectRulingInTransaction,declineActionEffectPlanInTransaction,resolveManualActionEffectInTransaction} from "@/features/tabletop-operations/action-effect-plan-service";
 import {resolveActionDeclarationInTransaction} from "@/features/tabletop-operations/action-declaration-service";
+import {commitFirearmAttackTriggerInTransaction,fireFirearmAttackInTransaction,finalizeFirearmAttackConsequencesInTransaction} from "@/features/tabletop-operations/firearm-attack-service";
+import {reconcileFirearmPreparationAfterResponderInTransaction} from "@/features/tabletop-operations/firearm-readiness-service";
+import {controller} from "./source";
 import {runtime} from "./clock";
 import {actor,unresolved,type Battle,type Entry,type Work} from "./state";
 import type {Order} from "./model";
@@ -77,7 +80,16 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
   }else{
     ensure(due.some(w=>!w.plan&&!w.defense?.length),"Resolve the outstanding rulings first.");
     for(const w of due){
-      if(w.plan||w.defense?.length)continue;
+      if(w.plan||w.defense?.length||w.aim)continue;
+      if(w.equipment){
+        await reconcileFirearmPreparationAfterResponderInTransaction(tx,w.declaration!,c.user);
+        const [row]=await rows<{status:string}>(tx,sql`select status from campaign_character_firearm_preparation
+          where id=${w.equipment} and action_declaration_id=${w.declaration} and encounter_id=${b.encounter}`);
+        ensure(row?.status==="completed","Review the weapon and ammunition to complete this action.");
+        w.settled=true;
+        logs.push({summary:actor(b,w.actor).name+" · "+w.label+" completed",actors:[w.actor],evidence:{preparation:w.equipment}});
+        continue;
+      }
       const result=await resolveDeclaredDefensesIfReadyInTransaction(tx,ctx,god,w.declaration!);
       if(result&&result.status!=="resolved"){
         const review=await rows<{id:number}>(tx,sql`select id from campaign_session_encounter_reaction
@@ -91,11 +103,34 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
     if(!unresolved(b).some(w=>w.defense?.length)){
       // Calculate every same-point result before applying any injury. The
       // first casualty cannot invalidate a second independent commitment.
-      const pending=unresolved(b).filter(w=>!w.plan);
-      for(const w of pending)w.plan=await generateActionEffectPlanInTransaction(tx,ctx,god,w.declaration!);
+      const pending=unresolved(b).filter(w=>!w.plan&&!w.aim);
       for(const w of pending){
+        if(w.shot){
+          const a=actor(b,w.actor);
+          const result=await fireFirearmAttackInTransaction(tx,ctx,controller(a,ctx.ownerUserId),w.shot,
+            {method:"random",visibility:a.player?"private":"god-only"},true);
+          ensure(!result.waitingForDefenseRolls,"Resolve the remaining responses first.");
+          if(result.effectPlanId)w.plan=result.effectPlanId;
+          else if(result.reused&&result.status==="fired-awaiting-timing")
+            w.plan=await finalizeFirearmAttackConsequencesInTransaction(tx,ctx,c.user,w.shot);
+          logs.push({summary:w.label+" · "+result.roundsConsumed+" fired",actors:[w.actor],evidence:result});
+        }else w.plan=await generateActionEffectPlanInTransaction(tx,ctx,god,w.declaration!);
+      }
+      for(const w of pending){
+        if(!w.plan)continue;
         const result=await applyRoutineCombatConsequencesInTransaction(tx,ctx,god,w.declaration!,w.plan);
         logs.push(await report(tx,b,w,result.status));
+      }
+      for(const w of due.filter(w=>w.shot&&w.aim)){
+        const a=actor(b,w.actor);
+        const next=await commitFirearmAttackTriggerInTransaction(tx,ctx,controller(a,ctx.ownerUserId),w.shot!,
+          {method:"random",visibility:a.player?"private":"god-only"});
+        const [declaration]=await rows<{id:number}>(tx,sql`select id from campaign_session_encounter_action_declaration
+          where pending_action_id=${next} and encounter_id=${b.encounter}`);
+        ensure(declaration&&w.review);
+        w.settled=true;
+        b.work.push({...w,settled:false,id:next,aim:false,label:w.review.name,declaration:declaration.id});
+        logs.push({summary:a.name+" finished aiming.",actors:[w.actor],evidence:{shot:w.shot,next}});
       }
     }
   }

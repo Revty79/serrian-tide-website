@@ -46,7 +46,7 @@ async function alternatives(tx:Tx,b:Battle,response:Window){
   const candidates:{key:string;label:string;input:DefenseDeclarationInput}[]=[
     {key:"decline",label:"No defense",input:{...base,reactionType:"no-reaction"}}
   ];
-  if(response.target!==response.responder)return candidates;
+  if(response.target!==response.responder||b.work.find(w=>w.id===response.work)?.aim)return candidates;
   candidates.push({key:"dodge",label:"Dodge",input:{...base,reactionType:"dodge"}});
   if(response.responder>0){
     const gear=await readCharacterEquipmentStateInTransaction(tx,response.responder);

@@ -797,144 +797,7 @@ async function startFirearmPreparationInternal(
     return { preparationId: reused.id, status: reused.status, pendingActionId: reused.pendingActionId, reused: true };
   }
 
-  await lockEquipmentStateCharacterInTransaction(tx, command.characterId);
-  const formEquipment = await assertFormEquipmentUseInTransaction(tx, command.characterId, await readFormEquipmentApprovalInTransaction(tx, context.encounterId, command.characterId, "weapon", `instance:${command.itemInstanceId}`) ?? (command.formEquipmentReason ? { userId: actorUserId, reason: command.formEquipmentReason } : null));
-  const state = await lockState(tx, context, command.characterId, command.itemInstanceId);
-  await assertInstanceLooseInTransaction(tx, command.characterId, state.itemInstanceId, "Move this firearm to Loose before preparing it.");
-  const { campaignSessionEncounterFirearmAttack, campaignSessionEncounterPendingAction } = await import("@/db/tabletop-operations-schema");
-  const [firing] = await tx.select({ id: campaignSessionEncounterFirearmAttack.id }).from(campaignSessionEncounterFirearmAttack)
-    .innerJoin(campaignSessionEncounterPendingAction, eq(campaignSessionEncounterPendingAction.id, campaignSessionEncounterFirearmAttack.triggerPendingActionId))
-    .where(and(eq(campaignSessionEncounterFirearmAttack.itemInstanceId, state.itemInstanceId), eq(campaignSessionEncounterPendingAction.status, "active"))).limit(1);
-  if (firing) throw new Error("Interrupt the active firearm attack before changing its readiness or ammunition.");
-  const [open] = await tx.select({ id: campaignCharacterFirearmPreparation.id })
-    .from(campaignCharacterFirearmPreparation)
-    .where(and(
-      eq(campaignCharacterFirearmPreparation.itemInstanceId, state.itemInstanceId),
-      inArray(campaignCharacterFirearmPreparation.status, ["pending", "interrupted", "requires-god-ruling"]),
-    )).limit(1);
-  if (open) throw new Error("This exact firearm already has an open preparation action.");
-  const [owned] = await tx.select({ equipmentState: campaignCharacterItemInstance.equipmentState })
-    .from(campaignCharacterItemInstance)
-    .where(and(
-      eq(campaignCharacterItemInstance.id, state.itemInstanceId),
-      eq(campaignCharacterItemInstance.characterId, state.characterId),
-      eq(campaignCharacterItemInstance.itemId, state.itemId),
-      isNull(campaignCharacterItemInstance.retiredAt),
-    )).limit(1).for("update");
-  if (!owned) throw new Error("The exact firearm instance is no longer owned by this Character.");
-  const { profile, modes } = await loadProfileAndModes(tx, state.itemId, state.weaponProfileId);
-  const ammunition = await loadAmmunitionDefinition(tx, profile.ammunitionItemId);
-  const resolvedModes = modes.map((mode) => resolveAmmunitionWeaponMode(profile.weaponType,
-    { ...mode, deliveryCadence: mode.deliveryCadence as ResolvedFirearmFiringMode["deliveryCadence"] },
-    ammunition?.cyclingModifier ?? 0, ammunition?.recoilModifier ?? 0));
-  const currentMode = resolvedModes.find(({ id }) => id === state.selectedFiringModeId) ?? null;
-  const targetMode = command.operation === "change-mode"
-    ? resolvedModes.find(({ id }) => id === command.targetFiringModeId) ?? null
-    : currentMode;
-  if (!currentMode) throw new Error("The persisted selected Firing Mode no longer belongs to this Weapon Profile.");
-  if (command.operation === "change-mode" && (!targetMode || targetMode.id === state.selectedFiringModeId)) {
-    throw new Error("Choose a different exact Firing Mode from this Weapon Profile.");
-  }
-  if (command.operation === "draw" && owned.equipmentState === "wielded") throw new Error("This exact firearm is already drawn or wielded.");
-  if (command.operation === "ready") throw new Error("Loaded weapons do not need a separate Ready action. Load ammunition, or finish any required cycling and recoil recovery.");
-  if (command.operation === "cycle" && !state.requiresCycling) throw new Error("This firearm does not currently require cycling.");
-  if (command.combineFollowUp !== undefined && typeof command.combineFollowUp !== "boolean") throw new Error("Combined preparation must be explicitly selected.");
-  if (command.combineFollowUp && command.operation !== "recover-recoil") throw new Error("Choose Prepare next shot for combined cycling and recoil recovery.");
-  if (command.operation === "recover-recoil" && !state.requiresRecoilRecovery && !(command.combineFollowUp && state.requiresCycling)) throw new Error("This firearm does not currently require follow-up preparation.");
-  if (command.operation === "change-mode" && (!targetMode?.timing || !targetMode.deliveryCadence || !targetMode.roundsPerCadence)) {
-    throw new Error("The target Firing Mode delivery and follow-up timing are still review-required.");
-  }
-
-  const [attached] = await tx.select().from(firearmMagazineAttachment).where(eq(firearmMagazineAttachment.weaponInstanceId, state.itemInstanceId));
-  const magazineSwap = ["load", "reload", "unload"].includes(command.operation) && profile.reloadType === "Magazine"
-    && (command.operation !== "unload" || !!attached)
-    ? { replacementId: command.operation === "unload" ? null : command.magazineInstanceId ?? null, beforeMagazineId: attached?.magazineInstanceId ?? null } : null;
-  if (magazineSwap) {
-    if (command.operation !== "unload" && !magazineSwap.replacementId) throw new Error("Select a compatible owned magazine copy before starting the swap.");
-    await validateMagazineSwap(tx, state, magazineSwap.replacementId);
-  } else if (command.operation === "load" || command.operation === "reload" || command.operation === "unload") {
-    if (command.operation !== "unload" && profile.reloadType !== "Single") throw new Error(profile.reloadType === "Magazine"
-      ? "Select a compatible owned magazine for this weapon. Loose-round loading cannot stand in for a magazine swap."
-      : "Set Reload Type to Single or Magazine in Heavens → Items → Weapon Profile before loading this weapon.");
-    if (command.operation !== "unload" && command.replaceCurrentLoad) throw new Error("Single reloads insert additional rounds. Unload first if you intend to replace the existing ammunition.");
-    const ammoItemId = command.operation === "unload" ? state.loadedAmmunitionItemId : profile.ammunitionItemId;
-    if (ammoItemId === null || !ammunition) throw new Error("The Weapon Profile has no exact supported ammunition Profile relationship.");
-    const inventory = await ammunitionInventoryRow(tx, state.characterId, ammoItemId, false);
-    planFirearmAmmunitionTransition({
-      operation: command.operation,
-      loadedRounds: state.loadedRounds,
-      inventoryRounds: inventory?.quantity ?? 0,
-      capacityRounds: state.capacityRounds,
-      requestedRounds: command.requestedRounds,
-      replaceCurrentLoad: command.replaceCurrentLoad,
-      disposition: command.partialLoadDisposition,
-      loadedAmmunitionItemId: state.loadedAmmunitionItemId,
-      requestedAmmunitionItemId: command.operation === "unload" ? null : ammunition.itemId,
-      canonicalAmmunitionItemId: profile.ammunitionItemId,
-    });
-  }
-
-  const timing = resolveFirearmPreparationTiming({
-    operation: command.operation,
-    ...(command.combineFollowUp ? { followUp: { requiresCycling: state.requiresCycling, requiresRecoilRecovery: state.requiresRecoilRecovery } } : {}),
-    authored: {
-      drawInitiativeCost: profile.drawInitiativeCost,
-      readyInitiativeCost: profile.readyInitiativeCost,
-      reloadInitiativeCost: ammunitionSelectionInitiativeCost(profile),
-      unloadInitiativeCost: profile.unloadInitiativeCost,
-      firingModeChangeInitiativeCost: profile.firingModeChangeInitiativeCost,
-      selectedMode: targetMode,
-    },
-    godInitiativeCost: command.godInitiativeCost,
-    godReason: command.godReason,
-  });
-  if (timing.status === "requires-god-ruling") throw new Error(`${timing.reason} Supply an explicit nonnegative cost and reason.`);
-  const singleLoading = (command.operation === "load" || command.operation === "reload") && profile.reloadType === "Single"
-    ? { costPerRound: timing.initiativeCost, requestedRounds: command.requestedRounds! } : null;
-  const totalInitiativeCost = decimalMultiply(timing.initiativeCost, singleLoading?.requestedRounds ?? 1);
-  if (totalInitiativeCost === 0) await assertInstantPreparationOpportunity(tx, context, command.characterId);
-  if (totalInitiativeCost > 0) {
-    const { loadInitiativeEngineInTransaction } = await import("./runtime-integration-service");
-    const { initiativeAffordabilityIssue } = await import("./initiative-affordability");
-    const participant = (await loadInitiativeEngineInTransaction(tx, context.encounterId)).participants.find((entry) => entry.characterId === command.characterId);
-    if (!participant) throw new Error("Enroll this combatant in Initiative before beginning preparation.");
-    const issue = initiativeAffordabilityIssue(totalInitiativeCost, participant.currentInitiative);
-    if (issue) throw new Error(issue);
-  }
-  const reason = boundedText(timing.reason || command.godReason || "", "Firearm preparation reason", false);
-  const disposition = command.partialLoadDisposition ?? "none";
-  if (disposition === "discard" && !reason) throw new Error("Deliberately discarding ammunition requires an explicit reason.");
-  const frozenSnapshot = {
-    schemaVersion: 1,
-    ...(command.combineFollowUp ? { combinedFollowUp: { requiresCycling: state.requiresCycling, requiresRecoilRecovery: state.requiresRecoilRecovery,
-      cyclingCost: state.requiresCycling ? currentMode.timing?.effectiveCyclingInitiativeCost ?? null : 0,
-      recoilCost: state.requiresRecoilRecovery ? currentMode.timing?.effectiveRecoilResetInitiativeCost ?? null : 0 } } : {}),
-    singleLoading,
-    magazineSwap,
-    originalRequest,
-    formEquipment,
-    ...(command.formEquipmentReason ? { formEquipmentReason: command.formEquipmentReason } : {}),
-    operation: command.operation,
-    state: stateSnapshot(state),
-    canonical: {
-      weaponProfileId: profile.id,
-      ammunitionItemId: profile.ammunitionItemId,
-      capacityRounds: profile.capacityRounds,
-      readinessMode: profile.readinessMode,
-      firingModeId: targetMode?.id ?? state.selectedFiringModeId,
-      firingModeName: targetMode?.name ?? currentMode.name,
-      deliveryCadence: targetMode?.deliveryCadence ?? null,
-      roundsPerCadence: targetMode?.roundsPerCadence ?? null,
-    },
-    request: {
-      requestedRounds: command.requestedRounds ?? null,
-      replaceCurrentLoad: command.replaceCurrentLoad === true,
-      partialLoadDisposition: disposition,
-      targetFiringModeId: command.targetFiringModeId ?? null,
-    },
-    timing: { initiativeCost: totalInitiativeCost, source: timing.source, reason },
-  };
-
+  const { state, currentMode, targetMode, totalInitiativeCost, singleLoading, frozenSnapshot, disposition, reason, timing, ammunition } = await prepareHandling(tx, context, actorUserId, command, originalRequest);
   let actionDeclarationId: number | null = null;
   let pendingActionId: number | null = null;
   if (totalInitiativeCost > 0) {
@@ -1504,4 +1367,158 @@ export async function readFirearmWorkspaceInTransaction(
     })),
     firearms,
   };
+}
+
+// Both the read-only review and the actual declaration use these checks.
+// Recompute from the locked instance at commitment. A preview creates no action.
+export async function previewFirearmPreparationInTransaction(tx: FirearmReadinessTransaction, context: OwnedEncounterRuntimeContext,
+  actor: ActionDeclarationActor, command: StartFirearmPreparationCommand) {
+  await assertPersistentParticipant(tx, context, command.characterId);
+  await assertActionChoiceAuthority(tx, context, actor, command.characterId);
+  if (actor.authority === "player" && command.godInitiativeCost != null) throw new Error("Only the G.O.D. can rule on a missing cost.");
+  const result = await prepareHandling(tx, context, actor.userId, command, JSON.parse(JSON.stringify(command)));
+  return { cost: result.totalInitiativeCost, snapshot: result.frozenSnapshot };
+}
+
+async function prepareHandling(tx: FirearmReadinessTransaction, context: OwnedEncounterRuntimeContext,
+  actorUserId: string, command: StartFirearmPreparationCommand, originalRequest: Record<string, unknown>) {
+  await lockEquipmentStateCharacterInTransaction(tx, command.characterId);
+  const formEquipment = await assertFormEquipmentUseInTransaction(tx, command.characterId, await readFormEquipmentApprovalInTransaction(tx, context.encounterId, command.characterId, "weapon", `instance:${command.itemInstanceId}`) ?? (command.formEquipmentReason ? { userId: actorUserId, reason: command.formEquipmentReason } : null));
+  const state = await lockState(tx, context, command.characterId, command.itemInstanceId);
+  await assertInstanceLooseInTransaction(tx, command.characterId, state.itemInstanceId, "Move this firearm to Loose before preparing it.");
+  const { campaignSessionEncounterFirearmAttack, campaignSessionEncounterPendingAction } = await import("@/db/tabletop-operations-schema");
+  const [firing] = await tx.select({ id: campaignSessionEncounterFirearmAttack.id }).from(campaignSessionEncounterFirearmAttack)
+    .innerJoin(campaignSessionEncounterPendingAction, eq(campaignSessionEncounterPendingAction.id, campaignSessionEncounterFirearmAttack.triggerPendingActionId))
+    .where(and(eq(campaignSessionEncounterFirearmAttack.itemInstanceId, state.itemInstanceId), eq(campaignSessionEncounterPendingAction.status, "active"))).limit(1);
+  if (firing) throw new Error("Interrupt the active firearm attack before changing its readiness or ammunition.");
+  const [open] = await tx.select({ id: campaignCharacterFirearmPreparation.id })
+    .from(campaignCharacterFirearmPreparation)
+    .where(and(
+      eq(campaignCharacterFirearmPreparation.itemInstanceId, state.itemInstanceId),
+      inArray(campaignCharacterFirearmPreparation.status, ["pending", "interrupted", "requires-god-ruling"]),
+    )).limit(1);
+  if (open) throw new Error("This exact firearm already has an open preparation action.");
+  const [owned] = await tx.select({ equipmentState: campaignCharacterItemInstance.equipmentState })
+    .from(campaignCharacterItemInstance)
+    .where(and(
+      eq(campaignCharacterItemInstance.id, state.itemInstanceId),
+      eq(campaignCharacterItemInstance.characterId, state.characterId),
+      eq(campaignCharacterItemInstance.itemId, state.itemId),
+      isNull(campaignCharacterItemInstance.retiredAt),
+    )).limit(1).for("update");
+  if (!owned) throw new Error("The exact firearm instance is no longer owned by this Character.");
+  const { profile, modes } = await loadProfileAndModes(tx, state.itemId, state.weaponProfileId);
+  const ammunition = await loadAmmunitionDefinition(tx, profile.ammunitionItemId);
+  const resolvedModes = modes.map((mode) => resolveAmmunitionWeaponMode(profile.weaponType,
+    { ...mode, deliveryCadence: mode.deliveryCadence as ResolvedFirearmFiringMode["deliveryCadence"] },
+    ammunition?.cyclingModifier ?? 0, ammunition?.recoilModifier ?? 0));
+  const currentMode = resolvedModes.find(({ id }) => id === state.selectedFiringModeId) ?? null;
+  const targetMode = command.operation === "change-mode"
+    ? resolvedModes.find(({ id }) => id === command.targetFiringModeId) ?? null
+    : currentMode;
+  if (!currentMode) throw new Error("The persisted selected Firing Mode no longer belongs to this Weapon Profile.");
+  if (command.operation === "change-mode" && (!targetMode || targetMode.id === state.selectedFiringModeId)) {
+    throw new Error("Choose a different exact Firing Mode from this Weapon Profile.");
+  }
+  if (command.operation === "draw" && owned.equipmentState === "wielded") throw new Error("This exact firearm is already drawn or wielded.");
+  if (command.operation === "ready") throw new Error("Loaded weapons do not need a separate Ready action. Load ammunition, or finish any required cycling and recoil recovery.");
+  if (command.operation === "cycle" && !state.requiresCycling) throw new Error("This firearm does not currently require cycling.");
+  if (command.combineFollowUp !== undefined && typeof command.combineFollowUp !== "boolean") throw new Error("Combined preparation must be explicitly selected.");
+  if (command.combineFollowUp && command.operation !== "recover-recoil") throw new Error("Choose Prepare next shot for combined cycling and recoil recovery.");
+  if (command.operation === "recover-recoil" && !state.requiresRecoilRecovery && !(command.combineFollowUp && state.requiresCycling)) throw new Error("This firearm does not currently require follow-up preparation.");
+  if (command.operation === "change-mode" && (!targetMode?.timing || !targetMode.deliveryCadence || !targetMode.roundsPerCadence)) {
+    throw new Error("The target Firing Mode delivery and follow-up timing are still review-required.");
+  }
+
+  const [attached] = await tx.select().from(firearmMagazineAttachment).where(eq(firearmMagazineAttachment.weaponInstanceId, state.itemInstanceId));
+  const magazineSwap = ["load", "reload", "unload"].includes(command.operation) && profile.reloadType === "Magazine"
+    && (command.operation !== "unload" || !!attached)
+    ? { replacementId: command.operation === "unload" ? null : command.magazineInstanceId ?? null, beforeMagazineId: attached?.magazineInstanceId ?? null } : null;
+  if (magazineSwap) {
+    if (command.operation !== "unload" && !magazineSwap.replacementId) throw new Error("Select a compatible owned magazine copy before starting the swap.");
+    await validateMagazineSwap(tx, state, magazineSwap.replacementId);
+  } else if (command.operation === "load" || command.operation === "reload" || command.operation === "unload") {
+    if (command.operation !== "unload" && profile.reloadType !== "Single") throw new Error(profile.reloadType === "Magazine"
+      ? "Select a compatible owned magazine for this weapon. Loose-round loading cannot stand in for a magazine swap."
+      : "Set Reload Type to Single or Magazine in Heavens → Items → Weapon Profile before loading this weapon.");
+    if (command.operation !== "unload" && command.replaceCurrentLoad) throw new Error("Single reloads insert additional rounds. Unload first if you intend to replace the existing ammunition.");
+    const ammoItemId = command.operation === "unload" ? state.loadedAmmunitionItemId : profile.ammunitionItemId;
+    if (ammoItemId === null || !ammunition) throw new Error("The Weapon Profile has no exact supported ammunition Profile relationship.");
+    const inventory = await ammunitionInventoryRow(tx, state.characterId, ammoItemId, false);
+    planFirearmAmmunitionTransition({
+      operation: command.operation,
+      loadedRounds: state.loadedRounds,
+      inventoryRounds: inventory?.quantity ?? 0,
+      capacityRounds: state.capacityRounds,
+      requestedRounds: command.requestedRounds,
+      replaceCurrentLoad: command.replaceCurrentLoad,
+      disposition: command.partialLoadDisposition,
+      loadedAmmunitionItemId: state.loadedAmmunitionItemId,
+      requestedAmmunitionItemId: command.operation === "unload" ? null : ammunition.itemId,
+      canonicalAmmunitionItemId: profile.ammunitionItemId,
+    });
+  }
+
+  const timing = resolveFirearmPreparationTiming({
+    operation: command.operation,
+    ...(command.combineFollowUp ? { followUp: { requiresCycling: state.requiresCycling, requiresRecoilRecovery: state.requiresRecoilRecovery } } : {}),
+    authored: {
+      drawInitiativeCost: profile.drawInitiativeCost,
+      readyInitiativeCost: profile.readyInitiativeCost,
+      reloadInitiativeCost: ammunitionSelectionInitiativeCost(profile),
+      unloadInitiativeCost: profile.unloadInitiativeCost,
+      firingModeChangeInitiativeCost: profile.firingModeChangeInitiativeCost,
+      selectedMode: targetMode,
+    },
+    godInitiativeCost: command.godInitiativeCost,
+    godReason: command.godReason,
+  });
+  if (timing.status === "requires-god-ruling") throw new Error(`${timing.reason} Supply an explicit nonnegative cost and reason.`);
+  const singleLoading = (command.operation === "load" || command.operation === "reload") && profile.reloadType === "Single"
+    ? { costPerRound: timing.initiativeCost, requestedRounds: command.requestedRounds! } : null;
+  const totalInitiativeCost = decimalMultiply(timing.initiativeCost, singleLoading?.requestedRounds ?? 1);
+  if (totalInitiativeCost === 0) await assertInstantPreparationOpportunity(tx, context, command.characterId);
+  if (totalInitiativeCost > 0) {
+    const { loadInitiativeEngineInTransaction } = await import("./runtime-integration-service");
+    const { initiativeAffordabilityIssue } = await import("./initiative-affordability");
+    const participant = (await loadInitiativeEngineInTransaction(tx, context.encounterId)).participants.find((entry) => entry.characterId === command.characterId);
+    if (!participant) throw new Error("Enroll this combatant in Initiative before beginning preparation.");
+    const issue = initiativeAffordabilityIssue(totalInitiativeCost, participant.currentInitiative);
+    if (issue) throw new Error(issue);
+  }
+  const reason = boundedText(timing.reason || command.godReason || "", "Firearm preparation reason", false);
+  const disposition = command.partialLoadDisposition ?? "none";
+  if (disposition === "discard" && !reason) throw new Error("Deliberately discarding ammunition requires an explicit reason.");
+  const frozenSnapshot = {
+    schemaVersion: 1,
+    ...(command.combineFollowUp ? { combinedFollowUp: { requiresCycling: state.requiresCycling, requiresRecoilRecovery: state.requiresRecoilRecovery,
+      cyclingCost: state.requiresCycling ? currentMode.timing?.effectiveCyclingInitiativeCost ?? null : 0,
+      recoilCost: state.requiresRecoilRecovery ? currentMode.timing?.effectiveRecoilResetInitiativeCost ?? null : 0 } } : {}),
+    singleLoading,
+    magazineSwap,
+    originalRequest,
+    formEquipment,
+    ...(command.formEquipmentReason ? { formEquipmentReason: command.formEquipmentReason } : {}),
+    operation: command.operation,
+    state: stateSnapshot(state),
+    canonical: {
+      weaponProfileId: profile.id,
+      ammunitionItemId: profile.ammunitionItemId,
+      capacityRounds: profile.capacityRounds,
+      readinessMode: profile.readinessMode,
+      firingModeId: targetMode?.id ?? state.selectedFiringModeId,
+      firingModeName: targetMode?.name ?? currentMode.name,
+      deliveryCadence: targetMode?.deliveryCadence ?? null,
+      roundsPerCadence: targetMode?.roundsPerCadence ?? null,
+    },
+    request: {
+      requestedRounds: command.requestedRounds ?? null,
+      replaceCurrentLoad: command.replaceCurrentLoad === true,
+      partialLoadDisposition: disposition,
+      targetFiringModeId: command.targetFiringModeId ?? null,
+    },
+    timing: { initiativeCost: totalInitiativeCost, source: timing.source, reason },
+  };
+
+  return { state, currentMode, targetMode, totalInitiativeCost, singleLoading, frozenSnapshot, disposition, reason, timing, ammunition };
 }

@@ -89,6 +89,7 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
     if(viewer&&(e.private||!e.actors.includes(viewer)||e.actors.some(id=>id!==viewer)))return [];
     return [{round:r.round,point:r.point,summary:e.summary,by:viewer?undefined:r.by,detail:viewer?undefined:e.evidence}];
   }));
-  return {kind:"battle" as const,token:b.token,injuries,responses,outcomes,setup:viewer?undefined:await setup(tx,c),events,...active};
+  const distances=b.distances?.filter(r=>ordinary(b).includes(r.actor)&&(viewer?viewer===r.actor&&active.participants.some(a=>a.id===r.target):r.accepted===undefined));
+  return {kind:"battle" as const,token:b.token,distances,injuries,responses,outcomes,setup:viewer?undefined:await setup(tx,c),events,...active};
 }
 export type BattleView=Awaited<ReturnType<typeof viewBattle>>;

@@ -4,7 +4,7 @@ import {CardPanel} from "@/components/cards";
 import {Prompt,Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {TableView} from "@/features/tabletop-map/read";
-import {ActionPicker,Response,Outcomes} from "./action-picker";
+import {ActionPicker,Response,Outcomes,Distances} from "./action-picker";
 import type {Planner} from "./planner";
 import type {BattleView} from "./read";
 import type {Entrant,Order} from "./model";
@@ -19,7 +19,10 @@ const number=(data:FormData,key:string)=>Number(data.get(key));
 const value=(data:FormData,key:string)=>String(data.get(key)??"").trim();
 function command(token:string|undefined,order:Order){return {kind:"battle",token,order};}
 function Action({ctx,order,label,disabled}:{ctx:Controls;order:Order;label:string;disabled?:boolean}){
-  return <Task scope={ctx.scope} submit={label} disabled={disabled} action={command(ctx.token,order)} after={ctx.refresh}/>;
+  const [paid,lock]=useState<string>();
+  const waiting=order.op==="step"&&!!paid&&paid===ctx.token;
+  return <Task scope={ctx.scope} submit={label} disabled={disabled||waiting} action={command(ctx.token,order)}
+    after={()=>{if(order.op==="step")lock(ctx.token);ctx.refresh();}}/>;
 }
 function Explanation(){return <Prompt label="Reason for the record" name="reason" limit={600} required/>;}
 type Row={id:number;kind:"player"|"npc"|"creature";name:string};
@@ -189,6 +192,7 @@ export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scop
         <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>{plan.cancel();inspect(a.id);}} aria-pressed={p?.id===a.id}>
           <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
         {!preview&&!b.paused&&b.responses.map(r=><Response key={b.token+r.id} table={b} request={r} scope={scope} refresh={refresh}/>)}
+        {b.setup&&!b.paused&&<Distances scope={scope} table={b} refresh={refresh}/>}
         {b.setup&&!b.paused&&<Outcomes scope={scope} table={b} refresh={refresh}/>}
         {p&&<fieldset disabled={preview||b.paused} key={p.id}><Inspect plan={plan} ctx={ctx} p={p} b={b}/></fieldset>}
         {b.setup&&!b.paused&&<>
