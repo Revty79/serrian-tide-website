@@ -39,7 +39,8 @@ async function sheet(h:Harness){
   await as(()=>changeArtwork(userId,{action:"publish",requestId:randomUUID(),collectionId,revision:1,version:1,reviewedLicense:true}));
   return id;
 }
-export async function mapJourney(h:Harness,t:Table){
+export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
+  const town=h.stage.startsWith("TOWN");
   const {pool,base,fixture:f,out,worldId,complete}=h;
   if(h.stage==="LINK"){
     const god=await h.contexts.get("god")!.newPage();
@@ -105,7 +106,7 @@ export async function mapJourney(h:Harness,t:Table){
     ...(revision?{revision}:{}),document,bodies:revision?{}:{[hash]:body}});
   await save(0);
   const roaming=h.stage!=="A";
-  const inn=randomUUID(),link=randomUUID();
+  const inn=randomUUID(),link=randomUUID(),smith=randomUUID(),archive=randomUUID();
   const {executeCommand}=await import("../src/features/tabletop-session/service");
   const gear=roaming?await wardrobe(h):null;
   if(roaming){
@@ -117,6 +118,18 @@ export async function mapJourney(h:Harness,t:Table){
       protected:false,source:{mapId:map,x:13,y:12},destination:{mapId:inn,x:3,y:3}});
     await executeCommand(f.godId,{campaign:f.campaignId,request:randomUUID(),action:{kind:"atlas",operation:{op:"approve",expected:0,confirm:true,
       settings:{world:worldId,map:inn,revision:1,entry:{x:3,y:3},sight:6,floor:"open",camera:"explore",label:"Lantern Room"}}}});
+  }
+  if(town){
+    const {changeMapTransition}=await import("../src/features/worlds/pixel-map-transitions");
+    for(const [id,name,x,y,tile] of [[smith,"Blacksmith",19,12,3],[archive,"Vault",16,16,1]] as const){
+      const inside=emptyMap(randomUUID(),"tactical",24,18);
+      inside.layers[0].background={artwork:"starter",frame:tile};
+      await changePixelMap(f.godId,worldId,{...config,name,action:"create",requestId:randomUUID(),mapId:id,document:inside,bodies:{}});
+      await changeMapTransition(f.godId,worldId,{action:"create",requestId:randomUUID(),id:randomUUID(),name:name+" steps",
+        classification:"stairs",reciprocal:true,protected:false,source:{mapId:map,x,y},destination:{mapId:id,x:3,y:3}});
+      await executeCommand(f.godId,{campaign:f.campaignId,request:randomUUID(),action:{kind:"atlas",operation:{op:"approve",expected:0,confirm:true,
+        settings:{world:worldId,map:id,revision:1,entry:{x:3,y:3},sight:6,floor:"open",camera:"explore",label:name}}}});
+    }
   }
   const original=async()=>(await pool.query("select to_jsonb(m) as snapshot from world_pixel_map m where id=$1",[map])).rows[0].snapshot;
   const before=await original();
@@ -192,7 +205,7 @@ export async function mapJourney(h:Harness,t:Table){
     assert.equal(await library.locator("[name=floor]").inputValue(),"open");
     assert.match(await library.innerText(),/3 × 3 ft per cell/);
     if(roaming){
-      await library.getByText("Travel links (1)").click();
+      await library.getByText(town?"Travel links (3)":"Travel links (1)").click();
       await library.getByText(/Lantern arch → Lantern Room/).waitFor();
     }
     await library.getByText(/Places and people/).click();
@@ -220,6 +233,14 @@ export async function mapJourney(h:Harness,t:Table){
     await god.goForward();
     await god.getByLabel("Session Number").first().waitFor();
     complete("Linked World town, shop, saved Individual, private notes withheld and tab navigation after approval");
+    if(town){
+      const more=await Promise.all(["extra-3","extra-4"].map(key=>h.contexts.get(key)!.newPage()));
+      pages.push(...more);
+      await (await import("./tabletop-living-town")).townJourney(h,t,{god,players:[player,peer,...more],map,inn,smith,prepare,play,table,shot,restart,
+        themes:reopen=>checkThemes(h,player,peer,reopen)});
+      assert.deepEqual(await original(),before);
+      return;
+    }
     await table(god,run);
     await god.locator(".tt-map .stt-form select").selectOption(map);
     await click(god,"Open selected map");

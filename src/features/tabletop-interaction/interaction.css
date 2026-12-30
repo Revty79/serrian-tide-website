@@ -17,3 +17,11 @@
 .ct-stage:has(>.tt-nearby){position:relative}
 .ct-stage>.tt-nearby{position:absolute;right:.55rem;top:.45rem;z-index:2}
 .tt-action-dot,.tt-actions,.tt-actions *{box-sizing:border-box}
+
+.tt-verbs{display:flex;flex-wrap:wrap;gap:.5rem;align-items:start}
+.tt-verbs:empty{display:none}
+.tt-verbs .stt-form{min-width:0;max-width:100%}
+@media(max-width:650px){
+  .tt-viewport>.tt-actions{padding:.5rem;gap:.35rem;max-height:calc(100% - 3.75rem)}
+  .tt-viewport>.tt-actions .tt-bar{top:-.5rem;padding:0}
+}

@@ -1,6 +1,6 @@
 # Dependencies and owner decisions
 
-**Current direction** · [Pass 7](pass-07.md) · [Living World checklist](living-world.md) · [Rulings](../../rules/tabletop-continuation.md) · [Status](STATUS.md). The 5/6 continuation and both supplements qualified. Complete 7A environmental interactions, 7B NPCs, 7C merchants and 7D integrated exploration, then stop. Live combat stays closed.
+**Current direction** · [Pass 7](pass-07.md) · [Living World checklist](living-world.md) · [Rulings](../../rules/tabletop-continuation.md) · [Status](STATUS.md). The 5/6 continuation and both supplements qualified. 7A environmental interactions, 7B NPCs, 7C merchants and 7D integrated exploration passed local qualification. Check the exact signed-release report for eligibility and stop before Pass 8. Live combat stays closed.
 
 [Pass 1](README.md) · [Rulings](rulings.md) · [Network](multiplayer.md)
 

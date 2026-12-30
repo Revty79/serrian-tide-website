@@ -69,6 +69,22 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   assert.equal((await get(god,api)).activity.manager!.requests.length,1);
   await god.getByRole("button",{name:/^G.O.D. control · 1/}).click();
   await shot(god,"06-pending");
+  await panel.getByText("Request a check",{exact:true}).click();
+  await panel.getByLabel("Check source").selectOption("WIS");
+  await panel.getByRole("button",{name:"Request private check"}).click();
+  await panel.getByText(/Review the private result/).waitFor();
+  const requestId=(await get(god,api)).activity.manager!.requests[0];
+  const {answerCalledCheckInTransaction}=await import("../src/features/tabletop-operations/called-check-service");
+  const checks=await import("../src/db");
+  const roll=(await pool.query("select id from campaign_session_called_check_request where batch_id=$1 and recipient_character_id=$2",[requestId.check,f.heroId])).rows[0];
+  await assert.rejects(owner({op:"rule",result:"allow",request:requestId.id,note:""}));
+  assert.doesNotMatch(JSON.stringify(await other()),/Moon stair|Review the private result/);
+  const rollKey=randomUUID();
+  const answer=()=>checks.db.transaction(tx=>answerCalledCheckInTransaction(tx,{kind:"player",userId:f.playerId,characterId:f.heroId},
+    {requestId:roll.id,method:"random",idempotencyKey:rollKey}));
+  assert.equal(await answer(),await answer());
+  assert.doesNotMatch(JSON.stringify(await get()),/Moon stair/);
+  complete("Private WIS percentile check requested through live controls. No early approval or automatic discovery. Retry returned the original roll");
   await panel.getByRole("button",{name:"Approve",exact:true}).click();
   await god.getByRole("button",{name:/^G.O.D. control · 0/}).waitFor();
   assert.match(JSON.stringify(await get()),/Moon stair/);
@@ -101,6 +117,21 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   const quantities=await pool.query("select character_id,quantity from campaign_character_item where character_id=any($1) and item_id=$2",[[h.peerCharacterId,f.heroId],id]);
   assert.deepEqual(quantities.rows.map(r=>r.quantity),[2,2]);
   complete("Real inventory drop retry and contested pickup transfer exactly two loose copies, preserving wielded item");
+  const unique=(await pool.query("insert into items(canonical_id,name,catalog_scope,record_type,family,category,credits,price_basis,created_by_user_id) values('SEAL-7','Charged seal','inventory','misc','Travel','Travel',2,'Each',$1) returning id",[f.godId])).rows[0].id;
+  await pool.query("insert into item_runtime_profiles(item_id,use_mode,maximum_charges,charges_per_use) values($1,'charges',5,1)",[unique]);
+  await pool.query("insert into campaign_inventory_item(campaign_id,item_id,sort_order) values($1,$2,94)",[f.campaignId,unique]);
+  const instance=(await pool.query("insert into campaign_character_item_instance(character_id,item_id,current_charges,unit_cost_credits) values($1,$2,3,2) returning id",[f.heroId,unique])).rows[0].id;
+  const deposit={...drop,item:unique,instance,amount:1,inventory:(await get()).activity.bag!.version};
+  await act(deposit);
+  await assert.rejects(act(deposit));
+  const seal=(await other()).activity.markers.find(m=>m.type==="ground"&&m.lots.some(l=>l.label==="Charged seal"))!;
+  const counterpart=await other();
+  const claim=()=>executeCommand(peerId,{...scope,player:h.peerCharacterId,request:randomUUID(),action:{kind:"interact",
+    operation:{...take,id:seal.id,version:seal.version,step:counterpart.step,inventory:counterpart.activity.bag!.version,lot:seal.lots[0].id,amount:1}}});
+  assert.equal((await Promise.allSettled([claim(),claim()])).filter(r=>r.status==="fulfilled").length,1);
+  assert.deepEqual((await pool.query("select id,current_charges,character_id from campaign_character_item_instance where item_id=$1",[unique])).rows,
+    [{id:instance,current_charges:3,character_id:h.peerCharacterId}]);
+  complete("Two simultaneous claims on a unique charged item preserve one copy, its identity, its charges and exactly one new owner");
   await owner({op:"mode",mode:"review",expected:2});
   await act(intent);
   const pending=(await get(god,api)).activity.manager!.requests[0];

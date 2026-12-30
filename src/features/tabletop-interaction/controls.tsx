@@ -192,8 +192,8 @@ function Player({p}:{p:Props}){
         </>}
         {!t.near&&<p>Move closer to interact.</p>}
         {t.description&&<p>{t.description}</p>}{t.contents&&<p>{t.contents}</p>}
-        {t.actions.filter(k=>!["Place","Take"].includes(k)&&!(k==="Talk"&&t.talk)).map(action=>
-          <Action key={action} ctx={ctx} submit={ask+action} after={action==="Trade"?()=>{p.select("");router.refresh();}:undefined} command={{...act,action}}/>)}
+        <div className="tt-verbs">{t.actions.filter(k=>!["Place","Take"].includes(k)&&!(k==="Talk"&&t.talk)).map(action=>
+          <Action key={action} ctx={ctx} submit={ask+action} after={action==="Trade"?()=>{p.select("");router.refresh();}:undefined} command={{...act,action}}/>)}</div>
         {t.lots.map(l=><Action key={l.id} ctx={ctx} submit={ask+"Take"} command={f=>({...act,action:"Take",amount:Number(f.get("quantity")),lot:l.id,inventory:bag?.version})}>
           <strong>{l.label} × {l.quantity}</strong><Amount max={l.quantity}/>
         </Action>)}

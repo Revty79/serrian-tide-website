@@ -23,7 +23,7 @@ const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT"].includes(stage);
 const mapped=living||pass6&&["A","B","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (stage==="S" && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage === "F" || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
+const production = stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WORLDOPT","CRELOPT","TOWNOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
@@ -73,7 +73,9 @@ async function main() {
       prior.include=prior.include.filter((entry:string)=>!entry.startsWith(".next-restoration-"));
       assert.deepEqual(prior,current,"Changed production TypeScript configuration");
     }
-    await mkdir(path.dirname(target), { recursive: true }); await copyFile(file, target); source.update(file + "\0").update(bytes);
+    await mkdir(path.dirname(target), { recursive: true }); // Write the captured bytes, so old checkout modification times do not
+    // make the disposable files appear abandoned to temporary-file cleanup.
+    await writeFile(target,bytes); source.update(file + "\0").update(bytes);
   }
   await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
   const sourceSha256 = source.digest("hex"), dist = production ? (rebuild ? ".next" : ".next-restoration-production") : ".next-restoration-development";
@@ -145,6 +147,12 @@ async function main() {
     await writeFile(path.join(out, "environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, fixture, retained, worldId, sourceSha256 }, null, 2));
     if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) { const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"); await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]); }
     await writeFile(cacheFile, JSON.stringify({ checkout, packageLockSha256: createHash("sha256").update(await readFile("package-lock.json")).digest("hex") }));
+    const verifyInputs=createHash("sha256");
+    for(const file of inputs){
+      const bytes=await readFile(path.resolve(checkout,file));
+      verifyInputs.update(file+"\0").update(bytes);
+    }
+    assert.equal(verifyInputs.digest("hex"),sourceSha256,"Owned source changed during setup");
     if (production && !reuseProduction) {
       if (rebuild) {
         // Exercise the three required production phases from ops/build-website.mjs
@@ -180,7 +188,10 @@ async function main() {
     };
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     const contexts = new Map<string, BrowserContext>();
-    for (const [name, id] of actors) { if(["CREATURE","CRELOPT"].includes(stage)&&!["god","player"].includes(name))continue; if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>errors.push(error.message))); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
+    for (const [name, id] of actors) { if(["CREATURE","CRELOPT"].includes(stage)&&!["god","player"].includes(name))continue; if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(stage==="S" && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>{
+      errors.push(error.message);
+      transport.push({at:Date.now(),kind:"pageerror",path:new URL(page.url()).pathname,message:error.stack??error.message});
+    })); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
     contexts.set("anonymous", await browser.newContext());
     if(pass4)for(const context of contexts.values())context.on("requestfailed",request=>{
       if(!request.url().startsWith(base+"/"))return;
@@ -190,7 +201,7 @@ async function main() {
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
     if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
-    else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table);
+    else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table,replaceOwnedServer);
     else if(table && stage==="Q") {
       const running=server as ReturnType<typeof spawn>|undefined;
       assert.ok(running?.pid);
