@@ -63,8 +63,15 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight,fig
   const b=saved?.data;
   if(!b||b.reconciled)return viewer?undefined:{kind:"setup" as const,token:b?.token,setup:await setup(tx,c)};
   if(c.scene===b.scene)for(const a of b.actors)if(!a.player)fighting?.add(a.id);
-  if(c.scene!==b.scene||b.field?.map!==sight?.map||viewer&&!b.actors.some(a=>a.id===viewer&&a.player===c.user))
+  if(c.scene!==b.scene||b.field?.map!==sight?.map||viewer&&!b.actors.some(a=>a.id===viewer&&a.player===c.user)){
+    // The facilitator may have reopened at the entrance or be following a
+    // different group. Never send an anchor to Players or Player previews.
+    if(!viewer&&c.scene===b.scene&&b.field){
+      const anchor=b.actors.find(a=>a.player&&!a.absent&&a.at);
+      if(anchor)return {kind:"waiting" as const,resume:anchor.id};
+    }
     return {kind:"waiting" as const};
+  }
   const active=project(b,viewer,sight);
   const pending=await windows(tx,b,c);
   const outcomes=!viewer&&!pending.length&&!b.conflict&&!b.rulings?.length?await decisions(tx,b):[];

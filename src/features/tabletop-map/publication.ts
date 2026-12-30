@@ -1,4 +1,5 @@
 import "server-only";
+import {alignScenes,linkedScenes} from "./scene-publication";
 import {alignBattlefields,checkBattlefields} from "@/features/tabletop-battle/publication";
 import {sql} from "drizzle-orm";
 import {db} from "@/db";
@@ -50,7 +51,7 @@ async function inspect(tx:Tx,c:Context,settings:Settings,prior?:Pin){
     const rooms=await rows<{details:Room}>(tx,sql`select m.details from tabletop_map_state m join campaign_session s on s.id=m.session_id
       where m.campaign_id=${c.campaign} and s.status<>'completed' and m.subject ~ '^scene:[0-9]+$'`);
     const active=rooms.filter(r=>r.details.entry===settings.map||Object.values(r.details.locations).some(a=>a.map===settings.map||a.seen[settings.map]));
-    if(active.length){
+    if(active.length||(await linkedScenes(tx,c,settings.map)).length){
       const geometry=(d:typeof next)=>JSON.stringify([d.width,d.height,d.wrapEastWest,d.family,d.calibration,d.grid?.shape,d.grid?.spacing,d.grid?.x,d.grid?.y,d.level,d.parent]);
       ensure(geometry(before)===geometry(next),"The map geometry changed. Keep the current version and repair the layout in Atlas, or finish affected Scenes before replacing it.");
       await checkBattlefields(tx,c,source,settings);
@@ -77,6 +78,7 @@ export async function changePublication(tx:Tx,c:Context,op:Extract<MapOperation,
   const approved=await inspect(tx,c,op.settings,old);
   await store(tx,c,map,op.expected,approved);
   await alignBattlefields(tx,c,map,op.expected+1);
+  await alignScenes(tx,c,map,op.expected+1);
   await notifyMaps(tx,c);
   return {message:"Campaign map approved. Its publication and entrance are ready for play."};
 }
@@ -105,14 +107,16 @@ export async function publishAtlas(user:string,world:string,map:string,revision:
       try{
         const updated=await inspect(tx,c,candidate,old);
         await store(tx,c,map,old.revision,updated);
-        await alignBattlefields(tx,c,map,old.revision+1);
       }catch(error){
         if(!(error instanceof Refusal))throw error;
         await store(tx,c,map,old.revision,{...old.data,blocked:revision});
         await alignBattlefields(tx,c,map,old.revision+1);
+        await alignScenes(tx,c,map,old.revision+1);
         await notifyMaps(tx,c);
         return "Kept the last safe version. Review the entrance, layout and occupied locations in Convergence";
       }
+      await alignBattlefields(tx,c,map,old.revision+1);
+      await alignScenes(tx,c,map,old.revision+1);
       await notifyMaps(tx,c);
       return "Campaign updated";
     }));

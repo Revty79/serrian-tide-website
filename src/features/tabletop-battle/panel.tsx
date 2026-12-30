@@ -197,12 +197,17 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
   </details>;
 }
 
-export function BattlePanel({scope,data,refresh,preview,plan}:{plan:Planner;scope:AtTable;data:Table;refresh:()=>void;preview:boolean}){
+export function BattlePanel({scope,data,refresh,preview,plan,follow}:{follow:(id:number)=>void;plan:Planner;scope:AtTable;data:Table;refresh:()=>void;preview:boolean}){
   const [opened,open]=useState<boolean>();
   const [focus,inspect]=useState<number>();
   const b=data.battle;
   if(!b)return !preview&&scope.player?<Archive scope={scope}/>:null;
-  if(b.kind==="waiting")return <small>Exploration is on hold. Your place is saved.</small>;
+  if(b.kind==="waiting"){
+    if(scope.player||preview)return <small>Exploration is on hold. Your place is saved.</small>;
+    const id=b.resume;
+    return id?<button type="button" className="st-button" onClick={()=>follow(id)}>Return to combat</button>:
+      <small>Combat is elsewhere. Check the active Scenes and map focus.</small>;
+  }
   const ctx={scope,token:b.token,refresh};
   const p=b.kind==="battle"?(b.participants.find(a=>a.id===focus)??b.participants.find(a=>a.own)??b.participants.find(a=>a.current)??b.participants[0]):undefined;
   const expanded=opened??b.kind==="battle";

@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
 import Image from "next/image";
+import {namePositions} from "./labels";
 import {MapCanvas} from "@/features/map-rendering/map-surface";
 import type {MapCamera,MapRenderReader,MapSurface} from "@/features/map-rendering/model";
 import {usePlanner,type Planner} from "@/features/tabletop-battle/planner";
@@ -61,6 +62,7 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
   const [lines,grid]=useState<boolean>();
   const showGrid=lines??data.battle?.kind==="battle";
   const cell=camera.zoom*64;
+  const labels=useMemo(()=>namePositions(data.tokens,cell),[data.tokens,cell]);
   const {x,y}=center;
   useEffect(()=>{
     if(scope.player||data.camera==="follow")surface.current?.center({x:x+.5,y:y+.5});
@@ -143,10 +145,10 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
     {data.lastSeen.map((m,i)=><div key={"old"+i} className="tt-last"
       style={{left:`calc(50% + ${(m.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(m.y+.5-camera.y)*cell}px)`}}>
       {m.label} · last seen <time dateTime={m.observed}>{new Date(m.observed).toLocaleString()}</time></div>)}
-    {data.tokens.map(t=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
+    {data.tokens.map((t,i)=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
       style={{left:`calc(50% + ${(t.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.5-camera.y)*cell}px)`,
       width:Math.min(108,cell*.95),height:Math.min(108,cell*.95)}}>
-      <Portrait key={t.sprite??"marker"} token={t}/><span style={{top:data.tokens.some(o=>o.y===t.y&&o.x<t.x&&o.x>=t.x-2)?"-55%":"95%"}}>{t.name}</span>
+      <Portrait key={t.sprite??"marker"} token={t}/><span style={{transform:`translate(${labels[i].left}px,${labels[i].top}px)`}}>{t.name}</span>
     </div>)}</>}
     {mode==="walk"&&choices.map(t=>t.x!==undefined&&t.y!==undefined&&
       <button type="button" className="tt-action-dot" key={t.id} aria-label={"Select "+t.name} title={t.name} data-near={t.near}
@@ -252,7 +254,7 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
         {party.filter(p=>!p.npc).map(p=><optgroup key={p.id} label={p.name}><option value={"g"+p.id}>Focus on {p.name}</option>
           <option value={"p"+p.id}>View as {p.name}</option></optgroup>)}
       </select>}
-      {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel plan={plan} key={look} scope={scope} data={data} refresh={again} preview={preview}/>}
+      {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel plan={plan} key={look} scope={scope} data={data} refresh={again} preview={preview} follow={id=>change("g"+id)}/>}
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
     {data?.kind==="map"?<Field plan={plan} key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">

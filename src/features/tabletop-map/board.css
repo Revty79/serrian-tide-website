@@ -8,7 +8,7 @@
 .tt-token b,.tt-token span,.tt-zoom{color:var(--st-text);background:var(--st-surface);border:1px solid var(--st-border-strong);border-radius:.55rem}
 .tt-token b{width:90%;height:90%;border-radius:50%;display:grid;place-items:center}
 .tt-token[data-own=true] b{border:2px solid var(--st-primary)}
-.tt-token span{position:absolute;top:95%;padding:.06rem .3rem;white-space:nowrap;font-size:.7rem;max-width:9rem;text-overflow:ellipsis;overflow:hidden}
+.tt-token span{position:absolute;align-self:center;justify-self:center;width:max-content;padding:.06rem .3rem;white-space:nowrap;font-size:.7rem;max-width:9rem;text-overflow:ellipsis;overflow:hidden}
 .tt-zoom{position:absolute;bottom:.65rem;right:.65rem;display:flex;gap:.25rem;padding:.25rem}
 
 .tt-map{min-height:0;overflow:auto}
