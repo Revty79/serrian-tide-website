@@ -17,7 +17,7 @@ import {
 function refreshActiveHealth(characterId: number) {
   revalidatePath(`/realms/characters/${characterId}`);
   revalidatePath(`/heavens/characters/${characterId}`);
-  revalidatePath(`/heavens/npcs/${characterId}`);
+  revalidatePath(`/worlds/npcs/${characterId}`);
 }
 
 export { getActiveHealth };

@@ -14,9 +14,9 @@ export function displayOrder(card: AccessDestinationCard) {
 }
 
 const help: Record<string, string> = {
-  heavens: "Start a Campaign or prepare the people, creatures and equipment your group will meet. Open Races or Skills to browse your libraries.",
+  heavens: "Start a Campaign, choose a player or browse your libraries of Races, Creatures, Skills and equipment.",
   realms: "Start here to create a Character, spend experience or prepare a Spellbook for your next adventure.",
-  worlds: "Check invitations here to open a shared World. Your access depends on what its owner shared. For Worlds you manage, use Atlas to make maps and place settlements.",
+  worlds: "Check invitations here to open a shared World. Your access depends on what its owner shared. Use Atlas to make maps. G.O.D.s and administrators can also open Campaign NPCs here.",
   admin: "Manage accounts, permissions, official content and the website appearance. Check the account or setting before saving changes.",
   crossroads: "Meet other members of the community and join conversations in The Commons.",
   convergence: "Join an adventure as a Player or prepare and run a session as the G.O.D. Choose the Campaign you want to play.",

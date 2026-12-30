@@ -167,7 +167,7 @@ test("the Admin content route is guarded, linked, and keeps long sections closed
 });
 
 test("the NPC archive makes Admin site-wide scope and G.O.D. owner scope explicit", () => {
-  const page = read("src/app/heavens/npcs/page.tsx");
+  const page = read("src/app/worlds/npcs/page.tsx");
   const adminContentPage = read("src/app/admin/content/page.tsx");
   const actions = read("src/app/heavens/npcs/actions.ts");
   const workspace = read("src/app/heavens/npcs/npc-workspace.tsx");

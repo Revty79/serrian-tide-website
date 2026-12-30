@@ -116,7 +116,7 @@ export async function checkCreatureForms(page: Page, input: { base: string; arti
   template = (await db.transaction(tx => readCreatureNpcTemplateInTransaction(tx, creatureId)))!;
   const npcId = await db.transaction(tx => createCreatureNpcInTransaction(tx, { campaignId, controllerUserId: userId, creatureId, name: "Form Browser NPC", roleLabel: "Form fixture", snapshot: buildCreatureNpcSnapshot(template) }));
   await page.setViewportSize({ width: 1365, height: 1000 });
-  await page.goto(`${base}/heavens/npcs/${npcId}`);
+  await page.goto(`${base}/worlds/npcs/${npcId}`);
   const viewer = page.getByRole("region", { name: "Creature Form viewer", exact: true });
   const select = viewer.getByLabel("View Form", { exact: true });
   assert.equal(await select.inputValue(), "");
@@ -176,7 +176,7 @@ export async function checkCreatureForms(page: Page, input: { base: string; arti
   await page.reload(); await select.waitFor(); assert.equal(await select.inputValue(), "");
   await select.selectOption(String(template.forms![1].id));
   await page.goto(`${base}/heavens/npcs?campaign=${campaignId}`);
-  await page.goto(`${base}/heavens/npcs/${npcId}`); await select.waitFor(); assert.equal(await select.inputValue(), "");
+  await page.goto(`${base}/worlds/npcs/${npcId}`); await select.waitFor(); assert.equal(await select.inputValue(), "");
   console.log("PASS: Creature Access author/save/reload, all eligibility statuses, locked inspection, Normal self-unlock prevention and frozen mutation-free snapshots at desktop/390px");
   console.log("PASS: Creature Form browser authoring, all 18 snapshot Forms, full native preview, local reset, zero mutation requests, unchanged DB/runtime, safe unrelated save, desktop and 390px");
 }

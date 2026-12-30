@@ -29,7 +29,7 @@ function revalidateLifecyclePaths(
   switch (target.entityKind) {
     case "campaign":
       revalidatePath("/heavens/campaigns");
-      revalidatePath("/heavens/npcs");
+      revalidatePath("/worlds/npcs");
       revalidatePath("/heavens/tabletop");
       revalidatePath("/realms");
       revalidatePath("/realms/tabletop");
@@ -39,8 +39,8 @@ function revalidateLifecyclePaths(
     case "race-npc":
     case "creature-npc":
       revalidatePath("/heavens/campaigns");
-      revalidatePath("/heavens/npcs");
-      revalidatePath(`/heavens/npcs/${target.entityId}`);
+      revalidatePath("/worlds/npcs");
+      revalidatePath(`/worlds/npcs/${target.entityId}`);
       revalidatePath(`/heavens/characters/${target.entityId}`);
       revalidatePath("/heavens/tabletop");
       revalidatePath("/realms");
@@ -51,12 +51,12 @@ function revalidateLifecyclePaths(
     case "race":
       revalidatePath("/heavens/races");
       revalidatePath("/heavens/campaigns");
-      revalidatePath("/heavens/npcs");
+      revalidatePath("/worlds/npcs");
       revalidatePath("/realms");
       break;
     case "creature":
       revalidatePath("/heavens/creatures");
-      revalidatePath("/heavens/npcs");
+      revalidatePath("/worlds/npcs");
       revalidatePath("/heavens/tabletop");
       break;
     case "skill":

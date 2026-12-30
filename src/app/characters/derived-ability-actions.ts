@@ -17,7 +17,7 @@ import {
 function revalidateCharacter(characterId: number): void {
   revalidatePath(`/realms/characters/${characterId}`);
   revalidatePath(`/heavens/characters/${characterId}`);
-  revalidatePath(`/heavens/npcs/${characterId}`);
+  revalidatePath(`/worlds/npcs/${characterId}`);
 }
 
 export async function learnDerivedAbility(input: {

@@ -111,7 +111,8 @@ test("Town authoring moves to Worlds while the exact Campaign migration and runt
   assert.doesNotMatch(navigation, /label: "Towns", href: "\/heavens\/towns"/);
   assert.doesNotMatch(heavensPage, /title: "TOWN BUILDER"/);
   assert.match(read("src/app/heavens/towns/page.tsx"), /redirect\("\/worlds\/towns"\)/);
-  assert.match(heavensPage, /title: "NPCS",[\s\S]*?href: "\/heavens\/npcs",[\s\S]*?wide: true/);
+  assert.doesNotMatch(heavensPage, /title: "NPCS"/);
+  assert.ok(read("src/features/worlds/world-registry.tsx").includes('href="/worlds/npcs"'));
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as {
     entries: Array<{ idx: number; version: string; when: number; tag: string; breakpoints: boolean }>;
   };

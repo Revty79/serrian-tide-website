@@ -5,7 +5,7 @@ import { readIndividualFormRuntime, previewFormTransition, executeFormTransition
 import type { FormRuntimeCommand, FormRuntimeSelection } from '@/features/forms/form-runtime';
 const actor=async()=>({userId:(await requireSession()).user.id});
 function refresh(id:number) {
-  revalidatePath(`/heavens/characters/${id}`);revalidatePath(`/heavens/npcs/${id}`);revalidatePath('/realms/characters/[characterId]','page');
+  revalidatePath(`/heavens/characters/${id}`);revalidatePath(`/worlds/npcs/${id}`);revalidatePath('/realms/characters/[characterId]','page');
 }
 export async function getCurrentForm(characterId:number) {return readIndividualFormRuntime(characterId,await actor());}
 export async function reviewFormTransition(selection:FormRuntimeSelection) {return previewFormTransition(selection,await actor());}

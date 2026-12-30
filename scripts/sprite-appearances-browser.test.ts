@@ -563,7 +563,7 @@ async function qualifySpriteWorkshop({ god, player, base, characterUrl, equipmen
   await createNpc.getByLabel("NPC Name",{exact:true}).fill("Workshop watch captain");
   await createNpc.getByLabel("Role / Label",{exact:true}).fill("Guard the harbor");
   await createNpc.getByRole("button",{name:"Create Detailed NPC",exact:true}).click();
-  await god.waitForURL(url => /^\/heavens\/npcs\/\d+$/.test(url.pathname));
+  await god.waitForURL(url => /^\/worlds\/npcs\/\d+$/.test(url.pathname));
   await choose(god,assigned.get("npc-preset")!);
   await button(god,"Save appearance").click();
   await saved(god);

@@ -185,23 +185,17 @@ async function main(): Promise<void> {
     const playerPage = await login(playerContext, baseUrl, fixture.playerEmail);
 
     await godPage.goto(`${baseUrl}/heavens`);
-    const townCard = godPage.getByRole("link", { name: /TOWN BUILDER/ });
-    await townCard.waitFor();
-    assert.equal(await townCard.getAttribute("href"), "/heavens/towns");
-    const creationLibrary = godPage.locator("section.mt-10");
-    const libraryCards = creationLibrary.locator('a[href^="/heavens/"]');
-    const npcCard = creationLibrary.locator('a[href="/heavens/npcs"]');
-    const townCardBox = await townCard.boundingBox();
-    const npcCardBox = await npcCard.boundingBox();
-    assert.equal(await libraryCards.last().getAttribute("href"), "/heavens/npcs", "NPCs is not the final Heavens library card.");
-    assert.ok(townCardBox && npcCardBox && npcCardBox.width > townCardBox.width * 1.8, "The final NPC card does not span the desktop library grid.");
+    assert.equal(await godPage.locator('main a[href$="/npcs"]').count(), 0);
     await mkdir(SCREENSHOT_DIRECTORY, { recursive: true });
-    await creationLibrary.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-library-desktop.png") });
-    await godPage.setViewportSize({ width: 390, height: 900 });
-    const narrowNpcBox = await npcCard.boundingBox();
-    const narrowTownBox = await townCard.boundingBox();
-    assert.ok(narrowNpcBox && narrowTownBox && Math.abs(narrowNpcBox.width - narrowTownBox.width) <= 2, "Narrow library cards do not share one balanced column.");
-    await creationLibrary.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-library-narrow.png") });
+    await godPage.goto(baseUrl + "/worlds");
+    const npcCard = godPage.getByRole("link", {name:"Campaign NPCs", exact:true});
+    for (const width of [1365,390]) {
+      await godPage.setViewportSize({width,height:900});
+      await npcCard.waitFor();
+      assert.equal(await npcCard.getAttribute("href"), "/worlds/npcs");
+      assert.ok(await godPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await godPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "worlds-npcs-" + width + ".png") });
+    }
     await godPage.setViewportSize({ width: 1365, height: 760 });
 
     await godPage.goto(`${baseUrl}/heavens/towns?campaign=${fixture.campaignId}&town=${fixture.townId}`);
@@ -278,7 +272,7 @@ async function main(): Promise<void> {
     assert.equal(await npcOptions.locator(`option[value="${fixture.npcIds[0]}"]`).count(), 0, "Associated NPC remained available as a duplicate.");
     const mara = godPage.locator(".towns-card.is-editable").filter({ hasText: "Mara Quickquill" });
     assert.equal(await mara.getByLabel("Town relationship").inputValue(), "Harbormaster");
-    assert.equal(await mara.getByRole("link", { name: "Open NPC Record" }).getAttribute("href"), `/heavens/npcs/${fixture.npcIds[0]}?campaign=${fixture.campaignId}`);
+    assert.equal(await mara.getByRole("link", { name: "Open NPC Record" }).getAttribute("href"), `/worlds/npcs/${fixture.npcIds[0]}?campaign=${fixture.campaignId}`);
 
     await godPage.locator(`.towns-card:has(a[href="/heavens/shops?campaign=${fixture.campaignId}&shop=${fixture.standaloneShopId}"])`).getByRole("button", { name: "Detach" }).click();
     await godPage.getByText("The Unmoored Lantern detached; the Shop remains standalone.").waitFor();

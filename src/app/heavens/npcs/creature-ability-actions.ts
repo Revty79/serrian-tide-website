@@ -15,8 +15,8 @@ export async function executeCreatureAbilityUseAction(request: CreatureAbilityUs
   for (const characterId of new Set(result.automaticEffects.map(({ targetCharacterId }) => targetCharacterId))) {
     revalidatePath(`/realms/characters/${characterId}`);
     revalidatePath(`/heavens/characters/${characterId}`);
-    revalidatePath(`/heavens/npcs/${characterId}`);
+    revalidatePath(`/worlds/npcs/${characterId}`);
   }
-  revalidatePath(`/heavens/npcs/${request.sourceCharacterId}`);
+  revalidatePath(`/worlds/npcs/${request.sourceCharacterId}`);
   return result;
 }

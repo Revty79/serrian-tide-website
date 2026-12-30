@@ -65,7 +65,7 @@ function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
       <Merchant p={p} m={m} t={t}/>
       <Exchange ctx={p} m={m} t={t}/>
       {!t.saved&&<Action ctx={p} submit="Save NPC to Prep" command={{op:"keep",id:t.id,version:t.version}}/>}
-      {t.person.npc&&<a className="st-button" target="_blank" rel="noopener" href={`/heavens/npcs?campaign=${p.scope.campaign}&npc=${t.person.npc}`}>Edit Campaign NPC ↗</a>}
+      {t.person.npc&&<a className="st-button" target="_blank" rel="noopener" href={`/worlds/npcs?campaign=${p.scope.campaign}&npc=${t.person.npc}`}>Edit Campaign NPC ↗</a>}
     </>}
     <Action ctx={p} submit={t?"Save changes":"Add to Scene"} command={command} after={()=>p.select("")} guard>
       <h3>{t?"Edit "+t.name:"Quick Add"}{point?" · "+point.x+", "+point.y:""}</h3>

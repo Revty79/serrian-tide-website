@@ -74,6 +74,8 @@ export default async function AdminPage() {
   }
 
   const scenes: Record<string, string> = {
+    "/admin/artwork": "office-artwork",
+    "/admin/appearance": "office-appearance",
     "/admin/users": "office-users",
     "/admin/content": "office-overview",
   };

@@ -310,8 +310,8 @@ export async function setCreatureNpcOwner(input: {
     if (manager.campaignArchivedAt) throw new Error("Restore this Campaign before changing Creature ownership.");
     await setCreatureOwnerInTransaction(tx, input);
   });
-  revalidatePath("/heavens/npcs");
-  revalidatePath(`/heavens/npcs/${input.characterId}`);
+  revalidatePath("/worlds/npcs");
+  revalidatePath(`/worlds/npcs/${input.characterId}`);
 }
 
 export async function createCreatureNpc(
@@ -341,7 +341,7 @@ export async function createCreatureNpc(
     roleLabel: source.roleLabel.trim() || source.fallbackRoleLabel.trim() || "Creature",
   });
 
-  revalidatePath("/heavens/npcs");
+  revalidatePath("/worlds/npcs");
   return getCreatureNpc(created.characterId);
 }
 
@@ -425,7 +425,7 @@ export async function createNpc(input: CreateNpcValues): Promise<CreateNpcResult
   const access = await requireGodOrAdminAccessContext();
   const characterId = await db.transaction(tx => createNpcDefinitionInTransaction(tx,access.session.user.id,normalized));
 
-  revalidatePath("/heavens/npcs");
+  revalidatePath("/worlds/npcs");
   revalidatePath("/heavens");
   return {
     characterId,
@@ -623,7 +623,7 @@ export async function saveSimpleNpc(input: SimpleNpcSaveInput): Promise<SimpleNp
       if (!updated.length) throw new Error("Race NPC profile is missing.");
     }
   });
-  revalidatePath("/heavens/npcs");
+  revalidatePath("/worlds/npcs");
   return getSimpleNpc(normalized.characterId);
 }
 
@@ -692,8 +692,8 @@ export async function upgradeNpcToDetailed(characterId: number): Promise<CreateN
       origin,
     };
   });
-  revalidatePath("/heavens/npcs");
-  revalidatePath(`/heavens/npcs/${upgraded.characterId}`);
+  revalidatePath("/worlds/npcs");
+  revalidatePath(`/worlds/npcs/${upgraded.characterId}`);
   revalidatePath(`/heavens/characters/${upgraded.characterId}`);
   return {
     ...upgraded,
@@ -1171,7 +1171,7 @@ export async function saveCreatureNpc(input: CreatureNpcDraft): Promise<Creature
     await reconcileEquipmentAfterOwnershipMutationInTransaction(tx, input.characterId);
   });
 
-  revalidatePath("/heavens/npcs");
-  revalidatePath(`/heavens/npcs/${input.characterId}`);
+  revalidatePath("/worlds/npcs");
+  revalidatePath(`/worlds/npcs/${input.characterId}`);
   return getCreatureNpc(input.characterId);
 }

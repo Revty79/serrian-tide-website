@@ -567,11 +567,11 @@ export async function executeCharacterItemUse(
 
   revalidatePath(`/realms/characters/${request.sourceCharacterId}`);
   revalidatePath(`/heavens/characters/${request.sourceCharacterId}`);
-  revalidatePath(`/heavens/npcs/${request.sourceCharacterId}`);
+  revalidatePath(`/worlds/npcs/${request.sourceCharacterId}`);
   if (request.targetCharacterId !== null && request.targetCharacterId !== request.sourceCharacterId) {
     revalidatePath(`/realms/characters/${request.targetCharacterId}`);
     revalidatePath(`/heavens/characters/${request.targetCharacterId}`);
-    revalidatePath(`/heavens/npcs/${request.targetCharacterId}`);
+    revalidatePath(`/worlds/npcs/${request.targetCharacterId}`);
   }
   return result;
 }

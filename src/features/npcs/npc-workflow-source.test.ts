@@ -117,7 +117,7 @@ test("Detailed Race NPC editor maps and saves its separate role label and blocks
   const actions = read("src/app/characters/actions.ts");
   const editor = read("src/app/characters/character-editor.tsx");
   const raceRoute = read("src/app/heavens/characters/[characterId]/page.tsx");
-  const creatureRoute = read("src/app/heavens/npcs/[npcId]/page.tsx");
+  const creatureRoute = read("src/app/worlds/npcs/[npcId]/page.tsx");
   const rules = read("src/features/characters/character-rules.ts");
   assert.match(actions, /npcRoleLabel: campaignCharacter\.npcRoleLabel/);
   assert.match(actions, /npcRoleLabel: normalized\.npcRoleLabel/);

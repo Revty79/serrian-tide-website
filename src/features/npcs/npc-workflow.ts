@@ -144,7 +144,7 @@ export function getDetailedNpcHref(input: {
   const campaignId = positiveId(input.campaignId, "Campaign");
   const characterId = positiveId(input.characterId, "NPC");
   return input.origin === "creature"
-    ? `/heavens/npcs/${characterId}`
+    ? `/worlds/npcs/${characterId}`
     : `/heavens/characters/${characterId}?source=npcs&campaign=${campaignId}`;
 }
 
@@ -158,7 +158,7 @@ export function getSimpleNpcHref(input: {
   if (!NPC_ARCHIVE_STATUSES.includes(input.status)) {
     throw new Error("NPC archive status must be active or archived.");
   }
-  return `/heavens/npcs?campaign=${campaignId}&status=${input.status}&npc=${characterId}`;
+  return `/worlds/npcs?campaign=${campaignId}&status=${input.status}&npc=${characterId}`;
 }
 
 export function assertNpcCanBeChanged(input: {

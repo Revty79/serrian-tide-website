@@ -44,13 +44,6 @@ const coreTools = [
     description: "Create and manage Creatures, attacks, hit locations, defenses, variants, and CR.",
     href: "/heavens/creatures",
   },
-  {
-    title: "NPCS",
-    subtitle: "Characters",
-    description: "Create Race NPCs and independent Creature NPC individuals inside Campaigns.",
-    href: "/heavens/npcs",
-    wide: true,
-  },
 ];
 
 export default async function HeavensPage({
@@ -58,7 +51,7 @@ export default async function HeavensPage({
 }: {
   searchParams: Promise<{ campaign?: string; player?: string }>;
 }) {
-  const { session, roles } = await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
+  const { session } = await requireGodOrAdminAccessContext().catch(() => redirect("/access"));
   const campaigns = await listCampaignsForGod();
   const query = await searchParams;
   const requestedCampaignId = Number(query.campaign);
@@ -70,7 +63,7 @@ export default async function HeavensPage({
     const key = tool.href.split("/").at(-1)!;
     return {
       ...tool, key,
-      scene: key === "npcs" ? undefined : "office-" + key,
+      scene: "office-" + key,
       tip: key === "creatures"
         ? "Build a Creature here. To use one in a game, open Convergence as G.O.D. and choose the Campaign for your session."
         : undefined,
@@ -89,7 +82,7 @@ export default async function HeavensPage({
       }}>
       <section className={styles.control} aria-labelledby="campaign-title">
         <h2 id="campaign-title">Campaign Control</h2>
-        <HeavensCampaignControl canRunTable={roles.includes("god")}
+        <HeavensCampaignControl
           actorId={session.user.id}
           campaigns={campaigns}
           initialCampaignId={initialCampaignId}

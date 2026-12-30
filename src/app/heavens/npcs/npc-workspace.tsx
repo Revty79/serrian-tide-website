@@ -354,9 +354,9 @@ export function NpcWorkspace({
 
   return <main className="npcs-page">
     <header className="npcs-header">
-      <Link href="/heavens" className="font-evanescent npcs-logo">SERRIAN<br />TIDE</Link>
-      <div><p>THE HEAVENS / NPCS</p><h1 className="font-sans">NPC Master Sheet</h1><span>Create, find, edit, archive, and restore Campaign NPCs.</span></div>
-      <nav><Link href="/heavens">← The Heavens</Link></nav>
+      <Link href="/worlds" className="font-evanescent npcs-logo">SERRIAN<br />TIDE</Link>
+      <div><p>WORLDS / NPCS</p><h1 className="font-sans">NPC Master Sheet</h1><span>Create, find, edit, archive, and restore Campaign NPCs.</span></div>
+      <nav><Link href="/worlds">← Worlds</Link></nav>
     </header>
 
     <aside
@@ -452,8 +452,8 @@ export function NpcWorkspace({
         <span>Upgrade is one-way. It preserves this record and opens the full editor.</span>
         <div><button type="button" disabled={busy || simpleDraft.status === "archived"} onClick={() => void saveSimple()}>{busy ? "Working…" : "Save Simple NPC"}</button><button type="button" disabled={busy || simpleDraft.status === "archived"} onClick={() => void upgradeSimple()}>Upgrade to Detailed</button></div>
       </footer>
-      <AppearancePanel key={simpleDraft.id} actorId={actorId} subject={{ kind: "character", id: simpleDraft.id }} disabled={busy || simpleDraft.status === "archived"} />
-      {simpleDraft.npcKind === "creature" && simpleDraft.ownerCharacterId !== null ? <><CompanionDispositionEditor key={`${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /><CompanionProfileEditor key={`profile-${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /></> : simpleDraft.npcKind === "creature" ? <UnownedCompanionInspector key={simpleDraft.id} creatureCharacterId={simpleDraft.id} /> : null}
+      <AppearancePanel key={`appearance-${simpleDraft.id}`} actorId={actorId} subject={{ kind: "character", id: simpleDraft.id }} disabled={busy || simpleDraft.status === "archived"} />
+      {simpleDraft.npcKind === "creature" && simpleDraft.ownerCharacterId !== null ? <><CompanionDispositionEditor key={`${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /><CompanionProfileEditor key={`profile-${simpleDraft.id}:${simpleDraft.ownerCharacterId}`} ownerCharacterId={simpleDraft.ownerCharacterId} creatureCharacterId={simpleDraft.id} disabled={busy} /></> : simpleDraft.npcKind === "creature" ? <UnownedCompanionInspector key={`companion-${simpleDraft.id}`} creatureCharacterId={simpleDraft.id} /> : null}
     </section> : null}
 
     <dialog ref={createDialogRef} className="npcs-dialog" aria-labelledby="create-npc-heading" onCancel={(event) => { event.preventDefault(); closeCreator(); }}>

@@ -13,8 +13,8 @@ export async function changeCompanionDisposition(input: CompanionDispositionComm
   const session = await requireSession();
   const result = await changeCompanionDispositionForActor(input, session.user.id);
   revalidatePath(`/realms/characters/${input.ownerCharacterId}`);
-  revalidatePath(`/heavens/npcs/${input.creatureCharacterId}`);
-  revalidatePath("/heavens/npcs");
+  revalidatePath(`/worlds/npcs/${input.creatureCharacterId}`);
+  revalidatePath("/worlds/npcs");
   return result;
 }
 
@@ -26,5 +26,5 @@ export async function renameOwnedCreature(input: { ownerCharacterId: number; cre
   const session = await requireSession();
   await renameOwnedCreatureForActor(input, session.user.id);
   revalidatePath("/characters", "layout");
-  revalidatePath("/heavens/npcs");
+  revalidatePath("/worlds/npcs");
 }

@@ -61,7 +61,7 @@ export function OwnedCreatures({ characterId, revision, onInventoryChange, equip
           const next = await readOwnedCreatures(characterId); setView(next);
           setSelected(current => current ? next.individuals.find(row => row.characterId === current.characterId) ?? null : null);
         }} />
-        {view?.canManage ? <a href={`/heavens/npcs/${selected.characterId}`}>Open NPC editor</a> : null}
+        {view?.canManage ? <a href={`/worlds/npcs/${selected.characterId}`}>Open NPC editor</a> : null}
         {error ? <p role="alert">{error}</p> : null}<footer><button className="st-button is-secondary" type="button" disabled={busy} onClick={() => dialog.current?.close()}>Close</button></footer>
       </section> : null}
     </dialog>

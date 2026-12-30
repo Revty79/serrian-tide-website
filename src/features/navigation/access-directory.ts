@@ -24,7 +24,7 @@ const ROLE_ACCESS_CARDS: readonly AccessDestinationCard[] = [
     title: "THE HEAVENS",
     subtitle: "G.O.D. Access",
     href: "/heavens",
-    description: "Create and manage Campaigns, catalogs, NPCs and the records behind your game.",
+    description: "Create and manage Campaigns, catalogs and the records behind your game.",
   },
   {
     key: "realms",
@@ -41,7 +41,7 @@ export const WORLDS_ACCESS_CARD: AccessDestinationCard = {
   title: "WORLDS",
   subtitle: "World Building",
   href: "/worlds",
-  description: "Discover the narrative home for your worlds: their people, places, histories, and stories.",
+  description: "Build Worlds, draw maps in Atlas and manage your Campaign NPCs.",
 };
 
 export const CROSSROADS_ACCESS_CARD: AccessDestinationCard = {

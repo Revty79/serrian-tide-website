@@ -11,7 +11,7 @@ import type { WorldInvitationView } from "./world-collaboration";
 import Link from "next/link";
 import { useEffect,useRef,useState } from "react";
 import { Entrance } from "@/features/navigation/directory/entrance";
-import { Globe2, Plus, Search, Shield } from "lucide-react";
+import { Globe2, Plus, Search, Shield, Users } from "lucide-react";
 import { worldApi } from "./client-api";
 import { WorldEditor, type EditorTarget } from "./world-editor";
 import type { TagReference, WorldBundle, WorldRecord } from "./history";
@@ -44,7 +44,11 @@ export function WorldRegistry({ initialWorlds, tags, isAdmin, review, campaignCh
       { target: "world-collections", title: "Find a World", content: "Original Worlds are your own creations. Campaign Worlds are separate copies for play. Open Shared with you for someone else’s World." },
       { target: "create-world", title: "Create a World", content: "Start with a name. Open its workshop to draw a map in Atlas, record history or add places." },
       { target: "world-search", title: "Search", content: "Find a World by name or classification. Switch to Archived to find Worlds you put away." },
-    ]}><p>Open a World to draw maps in Atlas and explore its timeline.</p></Entrance>
+      ...(!review && canCreateWorld ? [{ target: "campaign-npcs", title: "NPCs", content: "Open NPCs and choose a Campaign to find its people and creatures. You can do this before creating a World." }] : []),
+    ]}>
+      <p>Open a World to draw maps in Atlas and explore its timeline.</p>
+      {!review && canCreateWorld && <Link id="campaign-npcs" href="/worlds/npcs" className="st-button mt-2"><Users size={18} aria-hidden="true"/>Campaign NPCs</Link>}
+    </Entrance>
     <div className={styles.sectionHeading}><div><h2>{review ? "Administrator review" : collection==="shared"?"Shared with you":collection==="campaigns"?"Campaign Worlds":"Your original Worlds"}</h2><p className={styles.muted}>{review ? "Read-only review of other owners’ private worlds." : "A private collection of worlds, histories and unfinished possibilities."}</p></div>{!review && canCreateWorld && collection==="mine" && <button id="create-world" className="st-button" onClick={() => setEditor({kind:"world"})}><Plus size={18}/>Create world</button>}</div>
     {!review&&<><WorldInvitationInbox initial={initialInvitations} onAccepted={()=>reloadShared()}/><nav id="world-collections" className={styles.scopeTabs} aria-label="Your World collections"><button className={collection==="mine"?styles.activeTab:""} aria-pressed={collection==="mine"} onClick={()=>setCollection("mine")}>Original Worlds</button><button className={collection==="campaigns"?styles.activeTab:""} aria-pressed={collection==="campaigns"} onClick={()=>setCollection("campaigns")}>Campaign Worlds</button><button className={collection==="shared"?styles.activeTab:""} aria-pressed={collection==="shared"} onClick={()=>setCollection("shared")}>Shared with you</button></nav></>}
     {!review&&<CanonWorldLibrary/>}

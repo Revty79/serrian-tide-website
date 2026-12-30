@@ -25,13 +25,11 @@ const EMPTY_MEMBERS: CampaignMemberData = {
 };
 
 export function HeavensCampaignControl({
-  canRunTable = false,
   actorId,
   campaigns,
   initialCampaignId = null,
   initialPlayerUserId = null,
 }: {
-  canRunTable?: boolean;
   actorId: string;
   campaigns: CampaignAdminSummary[];
   initialCampaignId?: number | null;
@@ -145,10 +143,6 @@ export function HeavensCampaignControl({
         </select>
         <div className="flex flex-wrap gap-2 lg:justify-end">
           <button type="button" disabled={!selectedCampaign} onClick={() => setInformationOpen((current) => !current)} className="min-h-10 rounded-full border border-white/15 bg-black/20 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-40">Campaign Information</button>
-          {canRunTable && selectedCampaign?.accessKind === "owner" && !selectedCampaign.archivedAt && <>
-            <Link className="st-button" href={"/convergence/communication?campaign="+selectedCampaign.id}>Campaign Communication</Link>
-            <Link className="st-button" href={"/convergence/god/prepare?campaign="+selectedCampaign.id+"&workspace=chronicle"}>Campaign Chronicle</Link>
-          </>}
           <Link href={getCampaignSettingsHref(selectedCampaign?.id)} className="min-h-10 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-sm text-amber-100/80">Edit Campaign</Link>
           <Link href="/heavens/campaigns/new" className="min-h-10 rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-sm text-amber-100/80">Create Campaign</Link>
         </div>

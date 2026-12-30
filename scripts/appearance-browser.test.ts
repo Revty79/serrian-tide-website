@@ -242,7 +242,32 @@ async function main(): Promise<void> {
       return;
     }
 
-    await adminPage.goto(`${baseUrl}/admin`);
+    await adminPage.goto(baseUrl + "/admin");
+    await adminPage.waitForFunction(() => document.querySelectorAll("main article canvas[data-frame]").length === 4);
+    for (const card of ["artwork", "appearance"]) {
+      const link = adminPage.locator("#card-" + card + " a");
+      assert.equal(await link.getAttribute("href"), "/admin/" + card);
+      await link.focus();
+      await adminPage.waitForFunction(key => Number(document.querySelector<HTMLCanvasElement>('canvas[data-scene="office-' + key + '"]')?.dataset.frame) >= 8, card);
+    }
+    await adminPage.screenshot({path:join(SCREENSHOT_DIRECTORY, "admin-office-art.png"),fullPage:true});
+    await adminPage.emulateMedia({reducedMotion:"reduce"});
+    await adminPage.setViewportSize({width:390,height:844});
+    await adminPage.waitForFunction(() => document.querySelectorAll('main canvas[data-frame="0"]').length === 4);
+    assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const key of ["artwork", "users", "content", "appearance"]) {
+      const card = adminPage.locator("#card-" + key);
+      await card.scrollIntoViewIfNeeded();
+      await card.locator("h2").waitFor({state:"visible"});
+      assert.ok(await card.locator("h2").evaluate(title => {
+        const box = title.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && box.width > 0;
+      }));
+      await card.screenshot({path:join(SCREENSHOT_DIRECTORY, "admin-narrow-" + key + ".png")});
+    }
+    await adminPage.screenshot({path:join(SCREENSHOT_DIRECTORY, "admin-office-narrow.png"),fullPage:true});
+    await adminPage.emulateMedia({reducedMotion:"no-preference"});
+    await adminPage.setViewportSize({width:1440,height:960});
     assert.equal(await adminPage.getByRole("link", { name: /APPEARANCE/ }).getAttribute("href"), "/admin/appearance");
     await adminPage.getByRole("link", { name: /APPEARANCE/ }).click();
     await adminPage.getByRole("heading", { name: "Site Appearance" }).waitFor();
@@ -346,10 +371,12 @@ async function main(): Promise<void> {
     await adminPage.getByRole("heading", { name: "THE HEAVENS" }).waitFor();
     await assertComputedTheme(adminPage, "main", { color: "var(--st-text)" });
     await adminPage.waitForFunction(() => document.querySelectorAll("main article canvas[data-frame]").length === 6);
+    await adminPage.locator("#campaign-choice").selectOption(String(fixture.campaignId));
+    assert.equal(await adminPage.locator('a[href$="/npcs"],a[href*="/convergence/communication"],a[href*="workspace=chronicle"]').count(), 0);
+    for (const name of ["Edit Campaign", "Create Campaign"]) await adminPage.getByRole("link", {name, exact:true}).waitFor();
+    await adminPage.getByRole("button", {name:"Campaign Information", exact:true}).waitFor();
+    await adminPage.waitForFunction(() => !document.querySelector<HTMLSelectElement>("#player-choice")?.disabled);
     await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-themed-desktop.png"), fullPage: true });
-    const npc = adminPage.locator('main a[href="/heavens/npcs"]');
-    const race = adminPage.locator('main a[href="/heavens/races"]');
-    assert.ok((await npc.boundingBox())!.width > (await race.boundingBox())!.width);
     await adminPage.setViewportSize({ width: 390, height: 844 });
     assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await adminPage.screenshot({ path: join(SCREENSHOT_DIRECTORY, "heavens-themed-phone.png"), fullPage: true });
@@ -404,7 +431,23 @@ async function main(): Promise<void> {
 
     // The Campaign URLs now lead to the World's Town and Shop workshop.
     // Exercise the current modal, backdrop, tab and mobile layout on a real World.
-    await adminPage.goto(baseUrl + "/worlds");
+    for (const width of [1440,390]) {
+      await adminPage.setViewportSize({width,height:900});
+      await adminPage.goto(baseUrl + "/worlds");
+      const entry = adminPage.getByRole("link", {name:"Campaign NPCs", exact:true});
+      await entry.waitFor();
+      assert.ok(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await adminPage.screenshot({path:join(SCREENSHOT_DIRECTORY, "worlds-npcs-" + width + ".png")});
+      await entry.click();
+      await adminPage.getByRole("heading", {name:"NPC Master Sheet"}).waitFor();
+      await adminPage.locator(".npcs-page select").first().selectOption(String(fixture.campaignId));
+      await adminPage.goto(baseUrl + "/heavens/npcs?campaign=" + fixture.campaignId + "&status=archived");
+      await adminPage.waitForURL(baseUrl + "/worlds/npcs?campaign=" + fixture.campaignId + "&status=archived");
+      assert.equal(await adminPage.locator(".npcs-page select").first().inputValue(), String(fixture.campaignId));
+      await adminPage.locator(".npcs-header nav a").click();
+      await adminPage.waitForURL(baseUrl + "/worlds");
+    }
+    await adminPage.setViewportSize({width:1440,height:960});
     await adminPage.getByRole("button", { name: "Create world", exact: true }).click();
     const createWorld = adminPage.getByRole("dialog", { name: "Create a world" });
     await createWorld.getByLabel("World name", { exact: true }).fill("Prism Harbor");

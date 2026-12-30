@@ -27,7 +27,7 @@ const contextNames: Record<AuthenticatedContext, string> = {
 };
 
 export function AuthenticatedNavigation({
-  context,
+  context: section,
   roles,
   username,
 }: {
@@ -41,11 +41,13 @@ export function AuthenticatedNavigation({
   const [signingOut, setSigningOut] = useState(false);
   const navigationRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDetailsElement>(null);
+  const characterSource = searchParams.get("source");
+  const context = section === "heavens" && pathname.startsWith("/heavens/characters/") && characterSource === "npcs"
+    ? "worlds" : section;
   const contextName = context ? contextNames[context] : "Your Account";
-  const navigationItems = context ? getContextNavigationItems(context, pathname).filter((item) => !(context === "convergence" && !roles.length && item.href === "/commons")) : [{ label: "Choose Your Path", href: "/access" }];
+  const navigationItems = context ? getContextNavigationItems(context, pathname, roles).filter((item) => !(context === "convergence" && !roles.length && item.href === "/commons")) : [{ label: "Choose Your Path", href: "/access" }];
   const contextHomeHref = context ? getContextHomeHref(context) : "/access";
   const alternateRoleDestinations = context ? getAlternateRoleDestinations(roles, context) : getRoleDestinations(roles);
-  const characterSource = searchParams.get("source");
   const requestedCampaignId = Number(searchParams.get("campaign"));
   const campaignId = Number.isInteger(requestedCampaignId) && requestedCampaignId > 0
     ? requestedCampaignId

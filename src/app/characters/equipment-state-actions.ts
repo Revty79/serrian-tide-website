@@ -20,7 +20,7 @@ function refresh(characterId: number) {
   revalidatePath("/heavens/tabletop");
   revalidatePath(`/realms/characters/${characterId}`);
   revalidatePath(`/heavens/characters/${characterId}`);
-  revalidatePath(`/heavens/npcs/${characterId}`);
+  revalidatePath(`/worlds/npcs/${characterId}`);
 }
 
 export { getCharacterEquipmentState };

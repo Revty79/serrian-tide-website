@@ -15,7 +15,7 @@ function refreshCharacterRuntime(characterId: number): void {
   revalidatePath(`/realms/characters/${characterId}/spellbook`);
   revalidatePath(`/realms/characters/${characterId}/magic`);
   revalidatePath(`/heavens/characters/${characterId}`);
-  revalidatePath(`/heavens/npcs/${characterId}`);
+  revalidatePath(`/worlds/npcs/${characterId}`);
 }
 
 export async function executeCharacterSpellCastAction(

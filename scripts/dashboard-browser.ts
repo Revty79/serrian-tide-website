@@ -77,6 +77,12 @@ export async function verifyDashboard(
   await player.goto(dashboard);
   await player.locator('article a[href="/worlds"]').click();
   await player.getByText(/Silver Cove/).first().waitFor();
+  assert.equal(await player.locator('a[href="/worlds/npcs"]').count(), 0);
+  for (const path of ["/worlds/npcs", "/worlds/npcs/1", "/heavens/npcs"]) {
+    await player.goto(base + path);
+    await player.waitForURL(dashboard);
+    assert.equal(await player.getByRole("heading", { name: "NPC Master Sheet" }).count(), 0);
+  }
   await player.goto(dashboard);
   await player.getByRole("button", { name: "Log Out" }).click();
   await player.waitForURL(base + "/login");

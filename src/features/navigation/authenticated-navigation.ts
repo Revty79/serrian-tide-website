@@ -40,11 +40,11 @@ const CONTEXT_ITEMS: Record<AuthenticatedContext, AuthenticatedNavigationItem[]>
     { label: "Creatures", href: "/heavens/creatures" },
     { label: "Equipment", href: "/heavens/equipment" },
     { label: "Inventory", href: "/heavens/inventory" },
-    { label: "NPCs", href: "/heavens/npcs" },
   ],
   worlds: [
     { label: "Worlds", href: "/worlds" },
     CROSSROADS_ITEM,
+    { label: "NPCs", href: "/worlds/npcs" },
   ],
   realms: [
     { label: "Realms Dashboard", href: "/realms" },
@@ -77,8 +77,12 @@ export function getContextHomeHref(context: AuthenticatedContext) {
 export function getContextNavigationItems(
   context: AuthenticatedContext,
   pathname?: string,
+  roles: readonly SerrianAppRole[] = [],
 ) {
   const baseItems = CONTEXT_ITEMS[context];
+  if (context === "worlds" && !roles.includes("admin") && !roles.includes("god")) {
+    return baseItems.filter(item => item.href !== "/worlds/npcs");
+  }
   const characterId = context === "realms" ? getRealmsCharacterId(pathname) : null;
   if (!characterId) return baseItems;
 
@@ -117,7 +121,7 @@ export function isNavigationItemActive(
   if (pathname === item.href) return true;
   if (/^\/realms\/characters\/\d+$/.test(item.href)) return false;
   if (
-    item.href === "/heavens/npcs" &&
+    item.href === "/worlds/npcs" &&
     pathname.startsWith("/heavens/characters/") &&
     characterSource === "npcs"
   ) {
@@ -143,28 +147,27 @@ export function getNavigationBreadcrumbs(
   campaignId?: number | null,
   playerUserId?: string | null,
 ): NavigationBreadcrumb[] {
-  const contextRoot = CONTEXT_ITEMS[context][0]!;
+  const npcCharacter = pathname.startsWith("/heavens/characters/") && characterSource === "npcs";
+  const contextRoot = CONTEXT_ITEMS[npcCharacter ? "worlds" : context][0]!;
   const breadcrumbs: AuthenticatedNavigationItem[] = [contextRoot];
 
-  if (context === "heavens") {
+  if (npcCharacter || pathname === "/worlds/npcs" || pathname.startsWith("/worlds/npcs/")) {
+    breadcrumbs.push({ label: "NPCs", href: getGodCharacterReturnHref({ source: "npcs", campaignId }) });
+    if (npcCharacter || pathname !== "/worlds/npcs") {
+      breadcrumbs.push({ label: npcCharacter ? "Character" : "Creature Individual", href: pathname });
+    }
+  } else if (context === "heavens") {
     if (pathname.startsWith("/heavens/campaigns")) {
       breadcrumbs.push({ label: "Campaign Settings", href: "/heavens/campaigns" });
       if (pathname === "/heavens/campaigns/new") {
         breadcrumbs.push({ label: "Create Campaign", href: pathname });
       }
     } else if (pathname.startsWith("/heavens/characters/")) {
-      breadcrumbs.push(
-        characterSource === "npcs"
-          ? { label: "NPCs", href: "/heavens/npcs" }
-          : {
-              label: "Campaign Control",
-              href: getCampaignControlHref({ campaignId, playerUserId }),
-            },
-      );
+      breadcrumbs.push({
+        label: "Campaign Control",
+        href: getCampaignControlHref({ campaignId, playerUserId }),
+      });
       breadcrumbs.push({ label: "Character", href: pathname });
-    } else if (pathname.startsWith("/heavens/npcs/")) {
-      breadcrumbs.push({ label: "NPCs", href: "/heavens/npcs" });
-      breadcrumbs.push({ label: "Creature Individual", href: pathname });
     } else {
       const active = CONTEXT_ITEMS.heavens.find((item) =>
         isNavigationItemActive(pathname, item, characterSource),
@@ -217,7 +220,7 @@ export function getGodCharacterReturnHref(input: {
       playerUserId: input.playerUserId,
     });
   }
-  const base = "/heavens/npcs";
+  const base = "/worlds/npcs";
   const query = params.toString();
   return query ? `${base}?${query}` : base;
 }

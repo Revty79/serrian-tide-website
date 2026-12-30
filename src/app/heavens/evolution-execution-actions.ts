@@ -13,7 +13,7 @@ export async function previewEvolutionExecution(kind: EvolutionOwner, characterI
 }
 export async function executeEvolution(input: EvolutionExecutionInput) {
   const result = await executePersistentEvolution(input, await actor());
-  revalidatePath("/characters"); revalidatePath("/heavens/npcs"); revalidatePath("/heavens/races"); revalidatePath("/heavens/creatures");
+  revalidatePath("/characters"); revalidatePath("/worlds/npcs"); revalidatePath("/heavens/races"); revalidatePath("/heavens/creatures");
   revalidateIndividual(input.characterId);
   return result;
 }
@@ -24,7 +24,7 @@ export async function getNextEvolutionPaths(kind: EvolutionOwner, characterId: n
   return readNextEvolutionPaths(kind, characterId, await actor());
 }
 function revalidateIndividual(id: number) {
-  revalidatePath(`/heavens/characters/${id}`); revalidatePath(`/heavens/npcs/${id}`);
+  revalidatePath(`/heavens/characters/${id}`); revalidatePath(`/worlds/npcs/${id}`);
   revalidatePath("/realms/characters/[characterId]", "page");
 }
 export async function getIndividualEvolutionState(characterId: number) {
@@ -40,7 +40,7 @@ export async function commitIndividualEvolution(operation: "evolution" | "return
     const result = operation === "return"
       ? await executePersistentEvolutionReturn(input as EvolutionReturnInput, currentActor)
       : await executePersistentEvolution(input as EvolutionExecutionInput, currentActor);
-    revalidateIndividual(input.characterId); revalidatePath("/heavens/npcs");
+    revalidateIndividual(input.characterId); revalidatePath("/worlds/npcs");
     return { ok: true as const, result };
   } catch (reason) {
     const retrySameRequest = await hasPersistentEvolutionReceipt(input.characterId, input.idempotencyKey, currentActor).catch(() => true);

@@ -540,13 +540,14 @@ async function createDetailedNpc(
   await page.waitForURL((url) => (
     input.origin === "Race"
       ? /^\/heavens\/characters\/\d+$/.test(url.pathname)
-      : /^\/heavens\/npcs\/\d+$/.test(url.pathname)
+      : /^\/worlds\/npcs\/\d+$/.test(url.pathname)
   ));
   const characterId = Number(new URL(page.url()).pathname.split("/").at(-1));
   assert.ok(Number.isSafeInteger(characterId) && characterId > 0);
   if (input.origin === "Race") {
-    await page.getByRole("heading", { name: "Edit NPC", exact: true }).waitFor();
-    await page.getByText(new RegExp("Character: " + input.name)).waitFor();
+    await page.getByRole("heading", { name: input.name, exact: true, level: 1 }).waitFor();
+    await page.getByText("NPC CHARACTER SHEET", { exact: true }).waitFor();
+    assert.equal(await page.locator(".character-header__actions a").getAttribute("href"), "/worlds/npcs?campaign=" + input.campaignId);
   } else {
     await page.getByRole("heading", { name: input.name, exact: true }).first().waitFor();
   }
@@ -632,8 +633,14 @@ async function main(): Promise<void> {
       viewport: { width: 1100, height: 760 },
     });
     const ownerPage = await login(ownerContext, fixture.ownerEmail);
+    const duplicateKeys: string[] = [];
+    ownerPage.on("console", message => {
+      if (message.text().includes("Encountered two children with the same key")) duplicateKeys.push(message.text());
+    });
     const otherGodPage = await login(otherGodContext, fixture.otherGodEmail);
     const playerPage = await login(playerContext, fixture.playerEmail);
+    // The four independent sessions share one loopback address. Respect the sign-in window.
+    await new Promise(resolveWait => setTimeout(resolveWait, 11_000));
     const adminPage = await login(adminContext, fixture.adminEmail);
 
     await ownerPage.goto(
@@ -915,8 +922,9 @@ async function main(): Promise<void> {
     await ownerPage.waitForURL((url) => (
       url.pathname === "/heavens/characters/" + raceNpcInitial.id
     ));
-    await ownerPage.getByRole("heading", { name: "Edit NPC", exact: true }).waitFor();
-    await ownerPage.getByText(new RegExp("Character: " + raceNpcName)).waitFor();
+    await ownerPage.getByRole("heading", { name: raceNpcName, exact: true, level: 1 }).waitFor();
+    await ownerPage.getByText("NPC CHARACTER SHEET", { exact: true }).waitFor();
+    assert.equal(await ownerPage.locator(".character-header__actions a").getAttribute("href"), "/worlds/npcs?campaign=" + fixture.campaignId);
     const raceAfterUpgrade = await readNpc(
       pool,
       fixture.campaignId,
@@ -959,12 +967,17 @@ async function main(): Promise<void> {
       exact: true,
     }).click();
     await ownerPage.waitForURL((url) => (
-      url.pathname === "/heavens/npcs/" + creatureNpcInitial.id
+      url.pathname === "/worlds/npcs/" + creatureNpcInitial.id
     ));
     await ownerPage.getByRole("heading", {
       name: creatureNpcName,
       exact: true,
     }).first().waitFor();
+    const savedPath = "/npcs/" + creatureNpcInitial.id + "?campaign=" + fixture.campaignId;
+    await ownerPage.goto(BASE_URL + "/heavens" + savedPath);
+    await ownerPage.waitForURL(BASE_URL + "/worlds" + savedPath);
+    await ownerPage.getByRole("heading", { name: creatureNpcName, exact: true }).first().waitFor();
+    await ownerPage.getByRole("navigation", {name:"Breadcrumb"}).getByRole("link",{name:"NPCs",exact:true}).waitFor();
     const creatureAfterUpgrade = await readNpc(
       pool,
       fixture.campaignId,
@@ -1237,6 +1250,7 @@ async function main(): Promise<void> {
       playerContext.close(),
       adminContext.close(),
     ]);
+    assert.deepEqual(duplicateKeys, [], "An NPC panel shares a React key with another panel.");
     console.log(JSON.stringify({
       passed: true,
       marker: MARKER,

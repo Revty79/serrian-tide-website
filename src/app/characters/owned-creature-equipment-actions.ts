@@ -11,6 +11,6 @@ export async function changeCompanionEquipment(command: CompanionEquipmentComman
   const result = await changeCompanionEquipmentForActor(command, session.user.id);
   revalidatePath(`/realms/characters/${command.ownerCharacterId}`);
   revalidatePath(`/heavens/characters/${command.ownerCharacterId}`);
-  revalidatePath(`/heavens/npcs/${command.creatureCharacterId}`);
+  revalidatePath(`/worlds/npcs/${command.creatureCharacterId}`);
   return result;
 }

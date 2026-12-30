@@ -232,7 +232,7 @@ async function requireEditableTown(townId: number, campaignId: number) {
 function revalidateTownPaths(): void {
   revalidatePath("/heavens/towns");
   revalidatePath("/heavens/shops");
-  revalidatePath("/heavens/npcs");
+  revalidatePath("/worlds/npcs");
   revalidatePath("/heavens/campaigns");
   revalidatePath("/heavens");
 }

@@ -31,7 +31,6 @@ test("Heavens exposes one consistent set of major destinations", () => {
       "Creatures",
       "Equipment",
       "Inventory",
-      "NPCs",
     ],
   );
 });
@@ -95,7 +94,7 @@ test("active destination identifies both libraries and their nested editors", ()
   assert.equal(
     isNavigationItemActive(
       "/heavens/characters/42",
-      { label: "NPCs", href: "/heavens/npcs" },
+      { label: "NPCs", href: "/worlds/npcs" },
       "npcs",
     ),
     true,
@@ -109,7 +108,7 @@ test("NPC Character editing identifies and breadcrumbs back to the NPC workshop"
     getNavigationBreadcrumbs("/heavens/characters/42", "heavens", "npcs").map(
       ({ label }) => label,
     ),
-    ["Heavens Dashboard", "NPCs", "Character"],
+    ["Worlds", "NPCs", "Character"],
   );
 });
 
@@ -223,14 +222,17 @@ test("every public, shared, and contextual navigation destination has an applica
     ...getRoleDestinations(["admin", "god", "player"]).map(({ href }) => href),
     "/heavens/campaigns/new",
     "/heavens/characters/42",
-    "/heavens/npcs/42",
+    "/worlds/npcs",
+    "/worlds/npcs/42",
+    "/heavens/npcs",
+    "/heavens/npcs/[npcId]",
     "/realms/characters/42/random/guided",
   ]);
 
   for (const destination of destinations) {
     const sourceRoute = destination
       .replace(/^\/heavens\/characters\/\d+/, "/heavens/characters/[characterId]")
-      .replace(/^\/heavens\/npcs\/\d+/, "/heavens/npcs/[npcId]")
+      .replace(/^\/worlds\/npcs\/\d+/, "/worlds/npcs/[npcId]")
       .replace(/^\/realms\/characters\/\d+/, "/realms/characters/[characterId]");
     const pageFile = join(
       process.cwd(),
@@ -241,4 +243,15 @@ test("every public, shared, and contextual navigation destination has an applica
     );
     assert.equal(existsSync(pageFile), true, `${destination} is missing ${pageFile}`);
   }
+});
+
+test("Campaign NPCs live in Worlds for facilitators, never for invitation-only players", () => {
+  for (const role of ["god", "admin"] as const) {
+    const links = getContextNavigationItems("worlds", "/worlds", [role]);
+    assert.deepEqual(links.filter(item => item.label === "NPCs"), [{ label: "NPCs", href: "/worlds/npcs" }]);
+  }
+  assert.ok(!getContextNavigationItems("worlds", "/worlds", ["player"]).some(item => item.label === "NPCs"));
+  assert.equal(getGodCharacterReturnHref({source:"npcs", campaignId:7}), "/worlds/npcs?campaign=7");
+  assert.deepEqual(getNavigationBreadcrumbs("/worlds/npcs/45", "worlds", null, 7).map(item => item.href),
+    ["/worlds", "/worlds/npcs?campaign=7", "/worlds/npcs/45"]);
 });

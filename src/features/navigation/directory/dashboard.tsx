@@ -9,12 +9,12 @@ import { cardGuide, dashboardTour, displayOrder, sceneFor } from "./guidance";
 import { useScenes } from "./use-scenes";
 import styles from "./dashboard.module.css";
 
-export type DirectoryCard = AccessDestinationCard & { scene?: string; tip?: string; wide?: boolean };
+export type DirectoryCard = AccessDestinationCard & { scene?: string; tip?: string };
 
 function DestinationCard({ card, open }: { card: DirectoryCard; open: (step: GuideStep) => void }) {
   const name = "card-" + card.key;
   const scene = card.scene ?? sceneFor(card);
-  return <article className={styles.card} data-wide={card.wide} id={name} aria-labelledby={name + "-title"}>
+  return <article className={styles.card} id={name} aria-labelledby={name + "-title"}>
     {scene && <div className={styles.scene}>
       <canvas width="176" height="96" data-scene={scene} aria-hidden="true" />
     </div>}

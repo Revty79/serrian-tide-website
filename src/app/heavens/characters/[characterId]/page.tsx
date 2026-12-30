@@ -30,7 +30,7 @@ export default async function GodCharacterPage({
   const aggregate = await getCharacter(id, true).catch(() => null);
   if (!aggregate) redirect("/heavens");
   if (aggregate.character.isNpc && aggregate.character.npcBuildMode === "simple") {
-    redirect(`/heavens/npcs?campaign=${aggregate.campaign.id}`);
+    redirect(`/worlds/npcs?campaign=${aggregate.campaign.id}`);
   }
   const [activeHealth, activeMana, activeEffects, equipmentState, chargeState] = await Promise.all([
     getActiveHealth(id).catch(() => null),

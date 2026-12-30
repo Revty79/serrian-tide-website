@@ -60,7 +60,7 @@ function refreshRuntime(characterIds: readonly number[] = []): void {
   for (const characterId of new Set(characterIds)) {
     revalidatePath(`/realms/characters/${characterId}`);
     revalidatePath(`/heavens/characters/${characterId}`);
-    revalidatePath(`/heavens/npcs/${characterId}`);
+    revalidatePath(`/worlds/npcs/${characterId}`);
   }
 }
 

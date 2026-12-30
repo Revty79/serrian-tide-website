@@ -12,7 +12,7 @@ test("detailed Character and Creature NPC routes resolve record and runtime capa
   const service = source("src/features/authorization/managed-character-capability-service.ts");
   const policy = source("src/features/authorization/managed-character-capability.ts");
   const characterPage = source("src/app/heavens/characters/[characterId]/page.tsx");
-  const creaturePage = source("src/app/heavens/npcs/[npcId]/page.tsx");
+  const creaturePage = source("src/app/worlds/npcs/[npcId]/page.tsx");
 
   assert.match(service, /^import "server-only";/);
   assert.match(service, /requireGodOrAdminAccessContext\(\)/);

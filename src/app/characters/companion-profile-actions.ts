@@ -33,7 +33,7 @@ export async function changeCompanionProfile(input: CompanionProfileCommand) {
   const session = await requireSession();
   const result = await changeCompanionProfileForActor(input, session.user.id);
   revalidatePath(`/realms/characters/${input.ownerCharacterId}`);
-  revalidatePath(`/heavens/npcs/${input.creatureCharacterId}`);
-  revalidatePath("/heavens/npcs");
+  revalidatePath(`/worlds/npcs/${input.creatureCharacterId}`);
+  revalidatePath("/worlds/npcs");
   return result;
 }
