@@ -111,6 +111,26 @@ export function Response({table,scope,refresh,request:r}:Controls&{request:Table
 function Reason(){
   return <label className="st-field">Reason for the record<input className="st-control" required name="reason" maxLength={600}/></label>;
 }
+type Hit=Table["outcomes"][number]["effects"][number];
+function HitRuling({scope,refresh,table,work,effect}:{work:number;effect:Hit}&Controls){
+  const [defeated,mark]=useState(false);
+  return <details><summary>Review hit location and damage</summary>
+    <Task scope={scope} after={refresh} submit="Update hit for review" action={f=>({kind:"battle",token:table.token,
+      order:{op:"ruleHit",effect:effect.id,work,reason:f.get("reason"),location:Number(f.get("location")),
+        damage:f.get("damage")?Number(f.get("damage")):undefined,injury:f.get("injury")||undefined,
+        defeated,xp:defeated&&f.get("xp")?Number(f.get("xp")):undefined}})}>
+      <label className="st-field">Hit location{effect.locations?
+        <select name="location" className="st-control" required defaultValue={effect.locations.some(l=>l.number===effect.location)?effect.location??"":""}>
+          <option value="">Choose a location</option>{effect.locations.map(l=><option key={l.number} value={l.number}>{l.number} · {l.name}</option>)}
+        </select>:<input type="number" min={0} max={9} name="location" className="st-control" required defaultValue={effect.location??""}/>}</label>
+      <label className="st-field">Final damage after protection<input name="damage" placeholder="Keep calculation" type="number" min={0} step="any" className="st-control"/></label>
+      <label className="st-field">Injury, if applicable<input name="injury" className="st-control" maxLength={120}/></label>
+      <label><input type="checkbox" checked={defeated} onChange={e=>mark(e.target.checked)}/> Confirm defeat</label>
+      {defeated&&<label className="st-field">Defeat value in XP<input name="xp" type="number" min={0} step="any" className="st-control"/></label>}
+      <Reason/><small>Review the result before applying the effects below.</small>
+    </Task>
+  </details>;
+}
 export function Outcomes({scope,refresh,table}:Controls){
   if(!table.outcomes.length)return null;
   const pending=table.outcomes.filter(o=>!o.plan&&!o.defense?.length);
@@ -128,8 +148,12 @@ export function Outcomes({scope,refresh,table}:Controls){
       </Task>)}
       {o.plan&&<details open><summary>{o.label} · review effects</summary>
         {o.effects.map(e=><details key={e.id}><summary>{e.kind} · {table.participants.find(a=>a.id===e.target)?.name} · {e.status}</summary>
-          <pre>{JSON.stringify(e.amount,null,2)}</pre>
-          {e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Record manual effect"
+          {e.reason&&<p>{e.reason}</p>}
+          {e.summary&&<p>{e.summary}</p>}
+          <details><summary>Calculation</summary><pre>{JSON.stringify(e.amount,null,2)}</pre></details>
+          {e.ordinary&&e.locations?.length!==0&&["requires-god-ruling","calculated","approved"].includes(e.status)&&
+            <HitRuling scope={scope} refresh={refresh} table={table} work={o.work} effect={e}/>}
+          {!e.supported&&e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Record manual effect"
             action={f=>({kind:"battle",token:table.token,order:{op:"ruleEffect",work:o.work,effect:e.id,decision:"record",outcome:f.get("outcome"),reason:f.get("reason")}})}>
             <label className="st-field">Table outcome<input name="outcome" required maxLength={600} className="st-control"/></label><Reason/>
           </Task>}

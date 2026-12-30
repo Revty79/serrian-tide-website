@@ -19,17 +19,17 @@ export async function reviewAction(input:unknown){
     return await db.transaction(async tx=>{
       const c=await authorize(tx,{user:user.id,...scope},scope.player?"player":"owner",true);
       const b=(await current(tx,c,true))?.data;
-      ensure(b&&b.token===token&&c.scene===b.scene&&c.status==="active"&&c.sceneStatus==="active"&&!b.ended&&!b.reconciled);
+      ensure(b&&b.token===token&&c.scene===b.scene&&c.status==="active"&&c.sceneStatus==="active"&&!b.reconciled);
       const a=b.actors.find(a=>a.id===id);
       ensure(a&&(c.player?c.player===id&&a.player===c.user:!a.player));
-      const pending=await windows(tx,b);
+      const pending=await windows(tx,b,c);
       if(opportunity){
         const response=pending.find(w=>w.id===opportunity&&w.responder===id&&!w.requiresReview);
         ensure(response&&!b.paused);
         const {choices}=await prepareResponses(tx,c,b,response);
         return {kind:"responses" as const,choices:choices.map(({key,label,cost})=>({key,label,cost}))};
       }
-      ensure(!pending.length);
+      ensure(!b.ended&&!pending.length);
       if(choice){
         const {review}=await inspectSource(tx,c,b,id,choice);
         return {kind:"review" as const,review};

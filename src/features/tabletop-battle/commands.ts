@@ -11,6 +11,7 @@ import type {Command,Order} from "./model";
 import {actor,adjust,boundary,finish,unresolved,type Battle,type Entry} from "./state";
 import {initiate,reinforce,placement,site} from "./admission";
 import {gripTarget,settleContests,ruleGrip} from "./grapple";
+import {settleContact,endWork} from "./contact";
 import {interrupt} from "./travel";
 import {resolve} from "./resolve";
 import {answer,windows} from "./response";
@@ -53,10 +54,11 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
     return [{summary:o.paused?"Combat paused":"Combat resumed",actors:[]}];
   }
   ensure(!b.paused,"The G.O.D. paused combat. Pending decisions are saved.");
-  const pending=await windows(tx,b);
+  const pending=await windows(tx,b,c);
   if(o.op==="awareness"||o.op==="respond")return answer(tx,c,b,pending,o);
   ensure(!pending.length,"Resolve the pending responses before continuing.");
-  if(o.op==="resolve"||o.op==="ruleEffect"||o.op==="ruleDefense"){
+  ensure(!b.responding||o.op==="choose"||o.op==="reset","Complete the other simultaneous decisions first.");
+  if(o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense"){
     ensure(!b.conflict&&!b.rulings?.length,"Finish the outstanding ruling first.");
     return resolve(tx,c,b,o);
   }
@@ -106,8 +108,15 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
       return [{summary:a.name+" may choose "+o.label,actors:[a.id],evidence:o,private:true}];
     }
     case "return":placement(await site(tx,c,b.field),b.actors,actor(b,o.actor));return [adjust(b,o)];
-    case "freeze":case "recover":case "balance":case "reveal":case "disposition":case "leave":
-      return [adjust(b,o)];
+    case "disposition":case "leave":{
+      const entry=adjust(b,o);
+      if(o.op==="leave"||!o.resume){
+        const work=b.work.find(w=>w.actor===o.actor&&w.declaration&&!w.settled&&b.engine.pendingActions.some(p=>p.id===w.id&&["ended","abandoned"].includes(p.status)));
+        if(work)await endWork(tx,c,b,work,o.op==="disposition",o.op==="leave"?o.reason:"Actor chose to abandon the outstanding action.");
+      }
+      return [entry];
+    }
+    case "freeze":case "recover":case "balance":case "reveal":return [adjust(b,o)];
     case "finish":
       finish(b);
       return [{summary:"Combat ended. Review the shared period.",actors:[],evidence:o}];
@@ -136,12 +145,16 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
     await one(tx,sql`select 1 from campaign_session_encounter where id=${b.encounter} and session_id=${c.session}
       and scene_id=${c.scene} and campaign_id=${c.campaign} and encounter_type='combat' and status='active' and frozen_at is null for update`);
     const present=await roster(tx,c,c.scene);
-    if(o.op==="choose"||o.op==="step"||o.op==="round"||o.op==="return"){
+    if(o.op==="choose"||o.op==="respond"||o.op==="step"||o.op==="round"||o.op==="return"){
       ensure(b.actors.every(a=>!a.player||a.absent||present.some(m=>m.id===a.id&&m.owner===a.player&&!m.npc)),
         "The roster changed. Ask the G.O.D. to review control.");
     }
-    events=await withBattleRules(tx,c,b,()=>act(tx,c,b,o));
-    if(o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
+    events=await withBattleRules(tx,c,b,async()=>{
+      const entries=await act(tx,c,b,o);
+      if(o.op==="step"||o.op==="award")entries.push(...await settleContact(tx,c,b,before!));
+      return entries;
+    });
+    if(o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
     if(o.op!=="choose"||!b.sealed.length)b.token=randomUUID();

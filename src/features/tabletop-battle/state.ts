@@ -19,16 +19,17 @@ export type Field=Selection&{feet:number;scaleReason?:string};
 export type Route=ReturnType<typeof measurePath>&{through:number};
 export type Contest={kind:"Grapple"|"Strength"|"Grappling";target:number;cost:number;cell?:Point;
   attempt?:number;resistance?:number};
-export type Review={key:string;name:string;target:number;distance?:number;cost:number;modifiers:{label:string;value:number}[];
+export type Review={key:string;name:string;target:number;melee?:boolean;distance?:number;cost:number;modifiers:{label:string;value:number}[];
   resources:{name:string;amount:number|null}[];targetNumber:number|null;effects:string[];review:string};
 export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;review?:Review};
 export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean};
-export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;defense?:number[];plan?:number};
+export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;suspended?:boolean;contact?:number|null;defense?:number[];plan?:number};
 export type Battle={
   encounter:number;scene:number;title:string;prepared?:number;token:string;
   engine:clock.InitiativeEngineState;actors:Actor[];field?:Field;sealed:Locked[];
   offers:{actor:number;label:string;cost:number;reason:string;id:string}[];work:Work[];
   aware?:number[];
+  responding?:{remaining:number[];prior:Record<number,number>;events:Entry[]};
   rulings?:{work:number;reason:string}[];
   conflict?:{ids:number[];tied:number[];rolls:Record<string,number>};
   point:Fraction;allocated:number[];grants:Grant[];paused:boolean;ended:boolean;reconciled:boolean;
@@ -96,7 +97,7 @@ export function ordinary(b:Battle){
   if(b.rulings?.length||b.conflict||b.ended||unresolved(b).length||b.actors.some(a=>a.disposition!==undefined))return [];
   const event=nextEvent(b);
   if(event.kind!=="normal-opportunity"||event.initiative!==b.engine.runtime.timelineInitiative)return [];
-  return event.characterIds.filter(id=>!b.sealed.some(s=>s.actor===id));
+  return event.characterIds.filter(id=>(!b.responding||b.responding.remaining.includes(id))&&!b.sealed.some(s=>s.actor===id));
 }
 
 // Once the encounter ends, advance only already committed work. Free
@@ -135,6 +136,8 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
       requireRule(ready(a),"That participant cannot be suspended again.");
       const result=suspend(b.engine,id);
       b.engine=result.engine;
+      const work=b.work.find(w=>w.id===result.action);
+      if(work?.cell)work.suspended=true;
       a.frozen={reason:cmd.reason,aware:cmd.aware,action:result.action};
       summary="Paralyzed";
       break;

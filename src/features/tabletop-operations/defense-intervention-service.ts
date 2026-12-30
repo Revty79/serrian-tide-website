@@ -3,6 +3,7 @@ import { assertFormEquipmentUseInTransaction, readFormEquipmentApprovalInTransac
 import { creatureAttackRuntime } from "./creature-attack-runtime";
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 import "server-only";
+import {atImpact} from "./physical-impact";
 import { readAbilityResponseChoicesInTransaction, commitAbilityResponseResourcesInTransaction } from "./ability-response-service";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -344,7 +345,7 @@ async function loadResponseContext(
       && !canHoldingParticipantIntervene(engine.runtime, participant)) {
     throw new Error("The response is outside the current Initiative window; confirm a specific exceptional opportunity if the fiction permits it.");
   }
-  return { opportunity, declaration, pendingAction, lockedAction: parseLockedActionDeclarationSnapshot(declaration.lockedSnapshotJson) };
+  return { opportunity, declaration, pendingAction, lockedAction: await atImpact(tx,declaration) };
 }
 
 async function loadDodgeMappings(tx: DefenseInterventionTransaction) {
@@ -1045,7 +1046,7 @@ async function lockedActionForRoll(
     eq(campaignSessionEncounterActionDeclaration.campaignId, context.campaignId),
   )).limit(1);
   if (!row || row.pendingActionId === null) throw new Error("The exact committed action declaration was not found.");
-  return { row, snapshot: parseLockedActionDeclarationSnapshot(row.lockedSnapshotJson) };
+  return { row, snapshot: await atImpact(tx,row) };
 }
 
 export async function recordDeclaredAttackRollInTransaction(

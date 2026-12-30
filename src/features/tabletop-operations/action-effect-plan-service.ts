@@ -1,5 +1,6 @@
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 import "server-only";
+import {atImpact} from "./physical-impact";
 import { assertExactInventoryAvailable, assertLooseStackAvailable } from "@/features/items/inventory-access-service";
 import { assertNoOpenDeclarationCheckpoint } from "./declaration-checkpoint-service";
 
@@ -358,7 +359,7 @@ async function generateActionEffectPlanInternal(
   if (declaration.pendingActionId === null || declaration.lockedSnapshotJson === null) {
     throw new Error("The declaration must be locked and committed before consequences can be generated.");
   }
-  const locked = parseLockedActionDeclarationSnapshot(declaration.lockedSnapshotJson);
+  const locked = await atImpact(tx,declaration);
   if (locked.actionKind.startsWith("firearm-attack:")) {
     throw new Error("Resolve this firearm through its exact firearm attack and bullet allocation before applying consequences.");
   }
@@ -1262,7 +1263,7 @@ async function applySupportedEffects(
           }
         } else {
         const [declaration] = await tx.select().from(campaignSessionEncounterActionDeclaration).where(eq(campaignSessionEncounterActionDeclaration.id, plan.declarationId));
-        const locked = parseLockedActionDeclarationSnapshot(declaration.lockedSnapshotJson);
+        const locked = await atImpact(tx,declaration);
         const base = effects.find(({ effectKey }) => effectKey.startsWith("ordinary-attack:target:"));
         const application = isRecord(base?.finalValueJson) && isRecord(base.finalValueJson.application) ? base.finalValueJson.application : {};
         const ordinary = isRecord(application.ordinaryAttack) ? application.ordinaryAttack : {};
@@ -1627,7 +1628,7 @@ export async function ruleOrdinaryAttackConsequenceInTransaction(tx: ActionEffec
   const [declaration] = await tx.select().from(campaignSessionEncounterActionDeclaration)
     .where(eq(campaignSessionEncounterActionDeclaration.id, plan.declarationId)).limit(1);
   if (!declaration) throw new Error("The originating declaration no longer exists.");
-  const locked = parseLockedActionDeclarationSnapshot(declaration.lockedSnapshotJson);
+  const locked = await atImpact(tx,declaration);
   const roll = parseRollMechanicalSnapshot(plan.governingRollSnapshotJson);
   if (!roll) throw new Error("The original immutable attack Roll is required.");
   const proposals = await buildOrdinaryAttackConsequenceProposalInTransaction(tx, context, locked, roll,

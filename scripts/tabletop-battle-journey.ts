@@ -20,7 +20,8 @@ async function enter(p:Page,url:string){
 export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
-  const mapped=h.stage.startsWith("TACTIC");
+  const swing=h.stage.startsWith("SWING");
+  const mapped=swing||h.stage.startsWith("TACTIC");
   if(mapped)await (await import("./tabletop-battle-map")).tacticalField(f.godId,h.worldId,f.campaignId,session,first);
   const pages:Page[]=[];
   const create=async(name:string)=>{
@@ -57,10 +58,16 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await click(god,"Start a fight");
     await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).check();
     await panel(god).getByRole("checkbox",{name:"Second Voyager",exact:true}).check();
+    if(swing){
+      const key="creature"+f.templateId;
+      await panel(god).locator('input[value="'+key+'"]').check();
+      await panel(god).locator('input[name="'+key+'x"]').fill("16");
+      await panel(god).locator('input[name="'+key+'y"]').fill("11");
+    }
     await shot(god,"01-start");
     await click(panel(god),"Start combat");
-    const saved=await until(s=>s.actors.length===2);
-    const [r1,r2]=saved.engine.participants;
+    const saved=await until(s=>s.actors.length===(swing?3:2));
+    const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
     const {assertCharacterCombatWritableInTransaction}=await import("../src/features/tabletop-operations/combat-freeze-service");
@@ -89,11 +96,13 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
-    if(h.stage.startsWith("STRIKE")){
+    if(h.stage.startsWith("STRIKE")||swing){
+      const foe=saved.actors.find(a=>a.id<0);
+      const target=swing?foe!.id:peer;
       const blade=async()=>{
         await click(panel(a),"Weapons, items & powers");
         await panel(a).getByRole("combobox",{name:"Action source"}).selectOption({label:"Fixture Shortsword"});
-        await panel(a).getByRole("combobox",{name:"Target",exact:true}).selectOption(String(peer));
+        await panel(a).getByRole("combobox",{name:"Target",exact:true}).selectOption(String(target));
         await click(panel(a),"Review action");
         await panel(a).getByText(/4 Initiative · 18 left/).waitFor();
       };
@@ -106,6 +115,70 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       assert.deepEqual((await state())?.engine,saved.engine);
       const hidden=await (await god.request.get(api)).json();
       assert.doesNotMatch(JSON.stringify(hidden.battle),/Fixture Shortsword|stack:1/);
+      if(swing){
+        const g=panel(god);
+        const move=async(direction:string)=>{
+          await click(panel(b),"Move");await click(panel(b),direction);await click(panel(b),"Confirm move");
+        };
+        const change=async(name:string,option:string)=>{
+          await g.locator(".tb-list button").filter({hasText:name}).click();
+          const detail=g.locator("details").filter({has:g.page().locator("summary",{hasText:"Manage participant"})}).last();
+          if(!await detail.locator("select").first().isVisible())await detail.locator("summary").first().click();
+          await detail.getByRole("combobox",{name:/Change/}).selectOption(option);
+          if(option==="recover"){
+            await detail.getByLabel("Round parts left").fill("1");
+            await detail.getByLabel("Total parts").fill("2");
+            await detail.getByLabel("Physically able to stop").check();
+          }
+          await detail.getByLabel("Reason for the record").fill("At the river crossing");
+          await click(detail,"Record change");
+        };
+        await move("↑");
+        await until(s=>s.engine.pendingActions.length===2);
+        await click(g,"Advance Initiative");
+        await g.getByText("Round 1 · Initiative 20",{exact:true}).waitFor();
+        await change("Rowan","freeze");
+        const frozen=await until(s=>s.actors.some(a=>a.frozen?.action));
+        assert.equal(frozen.engine.pendingActions.find(p=>p.actorCharacterId===f.heroId)?.initiativeSpent,2);
+        await enter(god,run);
+        await change(foe!.name,"leave");
+        await until(s=>!!s.actors.find(a=>a.id===target)?.absent);
+        await enter(b,play(peer));
+        await move("←");
+        await until(s=>s.engine.pendingActions.length===3);
+        await click(g,"Advance Initiative");
+        await g.getByText("Round 1 · Initiative 18",{exact:true}).waitFor();
+        await choose(b,"Hold");
+        await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.participationStatus==="holding"));
+        await enter(god,run);
+        await change("Rowan","recover");
+        const awake=await until(s=>!s.actors.some(a=>a.frozen));
+        assert.equal(awake.grants[0].amount,11);assert.ok(!awake.actors.some(a=>a.disposition));
+        await click(g,"Advance Initiative");
+        const contact=await until(s=>s.work[0].contact===peer);
+        assert.equal(contact.work[0].review?.target,target);
+        assert.equal(contact.engine.pendingActions.find(p=>p.actorCharacterId===f.heroId)?.initiativeSpent,4);
+        await g.locator('select[name="answer"]').scrollIntoViewIfNeeded();
+        await shot(god,"03-contact");
+        await g.locator('select[name="answer"]').selectOption("yes");
+        await g.locator(".tb-inspect input[name=reason]:visible").first().fill("Saw the swing");
+        await click(g,"Record eligibility");
+        await panel(b).getByRole("button",{name:"Review responses"}).waitFor();
+        await enter(b,play(peer));
+        await click(panel(b),"Review responses");
+        await click(panel(b),"Dodge · 1 Initiative");
+        await shot(b,"04-ally-defense");
+        await click(panel(b),"Confirm Dodge");
+        await until(s=>s.engine.participants.find(p=>p.characterId===peer)?.currentInitiative===17);
+        await click(g,"Resolve actions");
+        const resolved=await until(s=>!!s.work[0].plan);
+        const effects=await pool.query("select target_participant_id target from campaign_session_encounter_effect where plan_id=$1",[resolved.work[0].plan]);
+        assert.ok(effects.rows.length&&effects.rows.every(row=>row.target===peer));
+        const rolls=await pool.query("select visibility from campaign_session_roll where encounter_id=$1",[saved.encounter]);
+        assert.deepEqual(rolls.rows.map(r=>r.visibility),["private","private"]);
+        complete("Paralysis, departure and an ally entering the original path, retained costs, one half-Round grant, confirmed awareness, reconnected Dodge and exact recipient");
+        return;
+      }
       await choose(b,"Hold");
       const waiting=await until(s=>s.work.some(w=>!!w.declaration));
       await panel(b).getByRole("button",{name:"Review responses"}).waitFor();

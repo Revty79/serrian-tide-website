@@ -65,9 +65,9 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
   const modifiers=[...snap.explicitModifiers];
   const targetNumber=snap.governing?.rollOverTarget;
   const data={
-    key:source.key,name:source.name,target:target.id,distance,cost:snap.initiativeCost,modifiers,
+    key:source.key,name:source.name,target:target.id,melee:choice.range?.attackMode==="melee",distance,cost:snap.initiativeCost,modifiers,
     resources:frozen.resourceCosts.map(r=>({name:r.resourceKey??r.kind,amount:r.amount})),
-    effects:frozen.effects.map(e=>e.effect?.kind??"G.O.D. review"),
+    effects:attack?["Check for a hit, location, armor and damage"]:frozen.effects.map(e=>e.effect?.kind??"G.O.D. review"),
     targetNumber:targetNumber==null?null:calculateFinalPercentileTarget(targetNumber,modifiers.map(m=>({
       label:m.label,magnitude:Math.abs(m.value),kind:m.value>=0?"bonus":"penalty"}))),
   };

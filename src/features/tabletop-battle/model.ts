@@ -40,6 +40,8 @@ export const order=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("reset"),reason}),
   z.strictObject({op:z.literal("resolve")}),
   z.strictObject({op:z.literal("ruleDefense"),work:positive,reaction:positive,success:z.boolean(),reason}),
+  z.strictObject({op:z.literal("ruleHit"),work:positive,effect:positive,location:z.int().min(0).max(9),damage:z.number().nonnegative().optional(),
+    injury:label.optional(),defeated:z.boolean(),xp:z.number().nonnegative().optional(),reason}).refine(s=>s.defeated||s.xp===undefined),
   z.strictObject({op:z.literal("ruleEffect"),work:positive,decision:z.enum(["approve","decline","record"]),effect:positive.optional(),outcome:reason.optional(),reason}),
   z.strictObject({op:z.literal("awareness"),opportunity:positive,allow:z.boolean(),reason}),
   z.strictObject({op:z.literal("respond"),actor:id,opportunity:positive,choice:z.string().min(1).max(160)}),

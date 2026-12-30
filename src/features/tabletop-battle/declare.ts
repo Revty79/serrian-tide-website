@@ -8,7 +8,7 @@ import {seal} from "./flow";
 import {prepareSources} from "./source";
 import {prepareContests} from "./grapple";
 import {planRoutes} from "./path-service";
-import {pendingId,persistClock} from "./clock";
+import {pendingId,persistClock,runtime} from "./clock";
 
 export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>{
   const remaining=ordinary(b);
@@ -29,7 +29,7 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
     return seal(b,d);
   }
   const local=group.filter(s=>!s.review);
-  const result:Entry[]=[];
+  const result:Entry[]=[...b.responding?.events??[]];
   b.sealed=[];
   const drafts=[];
   for(const q of queue){
@@ -40,7 +40,7 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
   for(const {key,context,who,id,review} of drafts){
     const action=await commitActionDeclarationInTransaction(tx,context,who,key,
       {method:"random",visibility:who.authority==="player"?"private":"god-only"});
-    b.work.push({id:action,actor:id,label:review.name,source:"authored",review,declaration:key,cell:actor(b,review.target).at});
+    b.work.push({id:action,actor:id,label:review.name,source:"authored",review,declaration:key,cell:review.melee?actor(b,review.target).at:undefined});
     result.push({summary:actor(b,id).name+" began "+review.name,actors:[id],evidence:{review,action,key}});
   }
   if(queue.length)b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
@@ -48,12 +48,15 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
   const ids=[];
   for(const pick of local)if(!["pass","hold"].includes(pick.pick.source))ids.push(await pendingId(tx));
   for(const entry of local)result.push(...seal(b,entry,ids));
-  if(queue.length){
-    const context=queue[0].context;
+  // A response at a tied opportunity may already have opened the same
+  // checkpoint. Hold, Pass and movement must finish it too, even if no
+  // remaining player chose an authored source.
+  const checkpoint=await readOpenDeclarationCheckpoint(tx,b.encounter);
+  if(queue.length||checkpoint){
+    const context=queue[0]?.context??await runtime(tx,c,b.encounter);
     if(local.length){
-      await persistClock(tx,c,b,before);
-      const checkpoint=await readOpenDeclarationCheckpoint(tx,b.encounter);
       ensure(checkpoint);
+      await persistClock(tx,c,b,before);
       for(const request of local){
         const source=request.pick.source;
         await finishDeclarationCheckpointChoiceInTransaction(tx,checkpoint.id,{participantId:request.actor,
@@ -63,5 +66,6 @@ export async function choose(tx:Tx,c:Context,b:Battle,d:Locked):Promise<Entry[]>
     ensure(!await readOpenDeclarationCheckpoint(tx,b.encounter),"Finish the simultaneous decisions first.");
     b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
   }
+  delete b.responding;
   return result;
 }

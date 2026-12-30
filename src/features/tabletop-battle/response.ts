@@ -1,6 +1,7 @@
 import "server-only";
 import {sql} from "drizzle-orm";
 import {declareDefenseInterventionInTransaction,previewDefenseInterventionInTransaction,type DefenseDeclarationInput} from "@/features/tabletop-operations/defense-intervention-service";
+import {readOpenDeclarationCheckpoint} from "@/features/tabletop-operations/declaration-checkpoint-service";
 import {reconcileResponderOpportunityInTransaction} from "@/features/tabletop-operations/action-declaration-service";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
 import {hasUnfinishedInitiativeAction} from "@/features/tabletop-operations/initiative-runtime";
@@ -8,17 +9,21 @@ import {readCharacterEquipmentStateInTransaction} from "@/features/items/equipme
 import {ensure,rows,type Tx,type Context} from "@/features/tabletop-session/authority";
 import {actor,initiative,ready,type Battle,type Entry} from "./state";
 import {runtime} from "./clock";
+import {index} from "@/features/tabletop-map/model";
+import {site} from "./admission";
 import {controller} from "./source";
 import type {Order} from "./model";
 
 type Opportunity={id:number;responder:number;work:number;confirmation:boolean;at:number};
-export async function windows(tx:Tx,b:Battle){
+export async function windows(tx:Tx,b:Battle,c:Context){
   if(!b.work.some(w=>w.declaration&&!w.settled))return [];
   const pending=await rows<Opportunity>(tx,sql`select id,responder_character_id responder,pending_action_id work,
     requires_god_confirmation confirmation,reached_at_initiative as "at"
     from campaign_session_encounter_responder_opportunity where encounter_id=${b.encounter}
     and status='pending' and reaction_id is null order by id`);
+  const board=pending.length&&b.field?await site(tx,c,b.field):undefined;
   return pending.flatMap(o=>{
+    if(b.responding&&!b.responding.remaining.includes(o.responder))return [];
     const span=b.engine.pendingActions.find(p=>p.id===o.work);
     if(!span||!["active","completed"].includes(span.status))return [];
     const p=initiative(b,o.responder);
@@ -27,8 +32,11 @@ export async function windows(tx:Tx,b:Battle){
     if(!w?.review)return [];
     const blocked=hasUnfinishedInitiativeAction(b.engine.pendingActions,a.id)||!ready(a)||
       !["active","holding"].includes(p.participationStatus)||p.currentInitiative<=0;
-    const uncertain=o.confirmation||actor(b,w.actor).hidden||w.review.target!==o.responder;
-    return [{...o,target:w.review.target,attacker:w.actor,blocked,requiresReview:blocked||uncertain&&!b.aware?.includes(o.id)}];
+    const target=w.contact??w.review.target;
+    const attacker=actor(b,w.actor);
+    const unseen=board&&(!attacker.at||!a.at||!board.area.visible(a.at).has(index(attacker.at,board.area.width)));
+    const uncertain=o.confirmation||unseen||attacker.hidden||target!==o.responder;
+    return [{...o,target,attacker:w.actor,blocked,requiresReview:blocked||uncertain&&!b.aware?.includes(o.id)}];
   });
 }
 export type Window=Awaited<ReturnType<typeof windows>>[number];
@@ -92,5 +100,14 @@ export async function answer(tx:Tx,c:Context,b:Battle,pending:Window[],o:Extract
   const reaction=await declareDefenseInterventionInTransaction(tx,context,who,choice.input,
     {method:"random",visibility:a.player?"private":"god-only"});
   b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
-  return [{summary:a.name+" · "+choice.label,actors:[a.id],evidence:{reaction,before,after:initiative(b,a.id).currentInitiative,cost:choice.cost}}];
+  const events=[...b.responding?.events??[],{summary:a.name+" · "+choice.label,actors:[a.id],
+    evidence:{reaction,before,after:initiative(b,a.id).currentInitiative,cost:choice.cost}}];
+  const checkpoint=await readOpenDeclarationCheckpoint(tx,b.encounter);
+  if(checkpoint){
+    const remaining=checkpoint.participantIdsJson.filter(id=>!checkpoint.choicesJson.some(e=>e.participantId===id));
+    b.responding={remaining,events,prior:{...b.responding?.prior,[a.id]:before}};
+    return [];
+  }
+  delete b.responding;
+  return events;
 }
