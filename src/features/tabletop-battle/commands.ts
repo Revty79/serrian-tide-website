@@ -17,6 +17,7 @@ import {resolve} from "./resolve";
 import {handleRequest} from "./inventory";
 import {distanceRequest} from "./range";
 import {answer,permit,windows} from "./response";
+import {ruleCondition} from "./conditions";
 import {ruleSource} from "./source-ruling";
 import {choose} from "./declare";
 import {settlePaths} from "./path-service";
@@ -64,7 +65,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   if(o.op==="askCost"||o.op==="ruleCost")return handleRequest(tx,c,b,o);
   if(o.op==="range"||o.op==="distance")return distanceRequest(tx,c,b,o);
   ensure(!b.responding||o.op==="choose"||o.op==="reset","Complete the other simultaneous decisions first.");
-  if(o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense"){
+  if(o.op==="resolve"||o.op==="incoming"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense"){
     ensure(!b.conflict&&!b.rulings?.length,"Finish the outstanding ruling first.");
     return resolve(tx,c,b,o);
   }
@@ -80,6 +81,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   ensure(!b.sealed.length||o.op==="choose","Waiting for the rest of the simultaneous choices.");
   ensure(!b.ended||["recover","disposition","step","reconcile","award","stop","release"].includes(o.op),"Combat has ended.");
   switch(o.op){
+    case "condition":return ruleCondition(tx,c,b,o);
     case "sourceRule":return ruleSource(tx,c,b,o);
     case "choose":return choose(tx,c,b,{actor:o.actor,pick:o.pick});
     case "step":return [...advance(b),...await settlePaths(tx,c,b),...await settleContests(tx,c,b)];
@@ -161,7 +163,7 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
       if(o.op==="step"||o.op==="award")entries.push(...await settleContact(tx,c,b,before!));
       return entries;
     });
-    if(o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
+    if(o.op==="condition"||o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="incoming"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
     if(o.op!=="askCost"&&o.op!=="ruleCost"&&o.op!=="range"&&o.op!=="distance"&&(o.op!=="choose"||!b.sealed.length))b.token=randomUUID();

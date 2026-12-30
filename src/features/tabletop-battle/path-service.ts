@@ -10,6 +10,7 @@ import {remember} from "@/features/tabletop-map/binding";
 import {store} from "@/features/tabletop-map/records";
 import {facing,stepVector} from "@/features/tabletop-map/travel";
 import {site,occupies,type Site} from "./admission";
+import {movement} from "./conditions";
 import {actor,type Actor,type Battle,type Entry,type Locked} from "./state";
 import {arrivals,competing,contest,land,overlaps} from "./travel";
 
@@ -40,6 +41,7 @@ export async function planRoutes(tx:Tx,c:Context,b:Battle,group:Locked[]){
     if(d.pick.source!=="move")continue;
     const a=actor(b,d.actor);
     ensure(a.at&&d.pick.path?.length);
+    a.capacity=await movement(tx,c,a,b);
     const limbs=await readTimingLimbsInTransaction(tx,b.encounter,a.id);
     try{
       const plan=measurePath(layout(s,b,a,true),[a.at,...d.pick.path],a.capacity.baseMovement,limbs);

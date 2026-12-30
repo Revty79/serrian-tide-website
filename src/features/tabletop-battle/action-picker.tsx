@@ -233,6 +233,27 @@ export function Outcomes({scope,refresh,table}:Controls){
           <details><summary>Calculation</summary><pre>{JSON.stringify(e.amount,null,2)}</pre></details>
           {e.ordinary&&e.locations?.length!==0&&["requires-god-ruling","calculated","approved"].includes(e.status)&&
             <HitRuling scope={scope} refresh={refresh} table={table} work={o.work} effect={e}/>}
+          {!e.ordinary&&e.original&&e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Review ruling"
+            action={f=>({kind:"battle",token:table.token,order:{op:"incoming",work:o.work,effect:e.id,decision:f.get("decision"),
+              location:f.get("location")?Number(f.get("location")):undefined,
+              amount:f.get("amount")?Number(f.get("amount")):undefined,reason:f.get("reason")}})}>
+            {Array.isArray(e.explanation)&&e.explanation.filter(v=>typeof v==="string").map((v,i)=><small key={i}>{v}</small>)}
+            <label className="st-field">How should this affect the recipient?
+              <select required name="decision" defaultValue="" className="st-control">
+                <option value="">Choose a ruling</option>
+                {!!e.locations?.length&&<option value="location">Recalculate at a location</option>}
+                {e.original==="health.damage"?<>
+                  <option value="damage">Set final damage</option><option value="healing">Convert to healing</option>
+                </>:<option value="allow">Allow the effect</option>}
+                <option value="prevent">Prevent the effect</option>
+              </select>
+            </label>
+            {!!e.locations?.length&&<label className="st-field">Location<select name="location" defaultValue="" className="st-control">
+              <option value="">No change</option>{e.locations.map(l=><option key={l.number} value={l.number}>{l.number} · {l.name}</option>)}
+            </select></label>}
+            {e.original==="health.damage"&&<label className="st-field">Amount for damage or healing<input className="st-control" type="number" name="amount" step="any" min={0}/></label>}
+            <small>Review first, then confirm the remaining effects.</small><Reason/>
+          </Task>}
           {!e.supported&&e.status==="requires-god-ruling"&&<Task scope={scope} after={refresh} submit="Record manual effect"
             action={f=>({kind:"battle",token:table.token,order:{op:"ruleEffect",work:o.work,effect:e.id,decision:"record",outcome:f.get("outcome"),reason:f.get("reason")}})}>
             <label className="st-field">Table outcome<input name="outcome" required maxLength={600} className="st-control"/></label><Reason/>

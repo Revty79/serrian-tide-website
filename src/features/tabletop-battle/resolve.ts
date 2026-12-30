@@ -4,7 +4,7 @@ import {ensure,rows,type Context,type Tx} from "@/features/tabletop-session/auth
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
 import {resolveDeclaredDefensesIfReadyInTransaction,ruleOnDefenseInterventionInTransaction} from "@/features/tabletop-operations/defense-intervention-service";
 import {generateActionEffectPlanInTransaction,applyRoutineCombatConsequencesInTransaction,ruleOrdinaryAttackConsequenceInTransaction,
-  confirmActionEffectRulingInTransaction,declineActionEffectPlanInTransaction,resolveManualActionEffectInTransaction} from "@/features/tabletop-operations/action-effect-plan-service";
+  ruleIncomingActionEffectInTransaction,confirmActionEffectRulingInTransaction,declineActionEffectPlanInTransaction,resolveManualActionEffectInTransaction} from "@/features/tabletop-operations/action-effect-plan-service";
 import {resolveActionDeclarationInTransaction} from "@/features/tabletop-operations/action-declaration-service";
 import {commitFirearmAttackTriggerInTransaction,fireFirearmAttackInTransaction,finalizeFirearmAttackConsequencesInTransaction} from "@/features/tabletop-operations/firearm-attack-service";
 import {reconcileFirearmPreparationAfterResponderInTransaction} from "@/features/tabletop-operations/firearm-readiness-service";
@@ -15,7 +15,9 @@ import {actor,unresolved,type Battle,type Entry,type Work} from "./state";
 import type {Order} from "./model";
 
 async function effects(tx:Tx,b:Battle,plan:number){
-  const result=await rows<{locations:{number:number;name:string;poolKey:string|null}[]|null;id:number;kind:string;status:string;target:number;amount:unknown;result:unknown;summary:string|null;reason:string;ordinary:boolean;location:number|null;supported:boolean}>(tx,sql`select id,effect_type kind,status,
+  const result=await rows<{original:string|null;explanation:string[]|null;locations:{number:number;name:string;poolKey:string|null}[]|null;id:number;kind:string;status:string;target:number;amount:unknown;result:unknown;summary:string|null;reason:string;ordinary:boolean;location:number|null;supported:boolean}>(tx,sql`select id,effect_type kind,status,
+    authored_value_json#>>'{incomingOriginalEffect,kind}' as original,
+    authored_value_json#>'{incomingEffectResolution,issues}' as explanation,
     target_participant_id target,applied_result_json->>'summary' summary,amendment_reason reason,
     effect_key=('ordinary-attack:target:'||target_participant_id) as ordinary,application_supported as supported,
     authored_value_json#>'{incomingEffectResolution,input,target,applicationLocations}' as locations,
@@ -39,7 +41,7 @@ async function report(tx:Tx,b:Battle,w:Work,status:string,reason?:string):Promis
   return {summary:actor(b,w.actor).name+" · "+w.label+" · "+(w.settled?status:"G.O.D. review needed"),
     actors:[w.actor],evidence:{review:w.review,declaration:w.declaration,plan:w.plan,result,rolls,status,reason}};
 }
-export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"resolve"|"ruleDefense"|"ruleEffect"|"ruleHit"}>){
+export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"resolve"|"incoming"|"ruleDefense"|"ruleEffect"|"ruleHit"}>){
   ensure(!c.player);
   const ctx=await runtime(tx,c,b.encounter);
   const god={authority:"god-owner" as const,userId:c.user};
@@ -69,6 +71,18 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
     ensure(updated.length===1);
     w.defense=w.defense.filter(id=>id!==order.reaction);
     logs.push({summary:"G.O.D. resolved a defense.",actors:[w.actor],evidence:order});
+  }else if(order.op==="incoming"){
+    const w=due.find(w=>w.id===order.work);
+    ensure(w?.plan&&w.declaration);
+    const e=(await effects(tx,b,w.plan)).find(item=>item.id===order.effect&&!item.ordinary&&item.original);
+    ensure(e&&e.status==="requires-god-ruling","Check which incoming effect still needs a ruling.");
+    ensure((order.decision==="damage"||order.decision==="healing")===(order.amount!==undefined),"Specify the amount for this ruling.");
+    ensure(order.decision!=="location"||order.location!==undefined,"Choose a location to recheck.");
+    if(order.location!==undefined)ensure(e.locations?.some(l=>l.number===order.location),"Choose an available location.");
+    await ruleIncomingActionEffectInTransaction(tx,ctx,god,w.plan,e.id,{disposition:order.decision,amount:order.amount,
+      hitLocationNumber:order.location,reason:order.reason});
+    logs.push({summary:"G.O.D. reviewed the effect on "+actor(b,e.target).name,actors:[e.target],private:true,
+      evidence:{prior:e,order,updated:await effects(tx,b,w.plan)}});
   }else if(order.op==="ruleHit"){
     const w=due.find(w=>w.id===order.work);
     ensure(w?.plan&&w.declaration);

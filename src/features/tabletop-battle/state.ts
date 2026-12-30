@@ -152,7 +152,7 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
     }
     case "recover":{
       const f=a.frozen;
-      requireRule(f,"There is no paralysis to remove.");
+      requireRule(f&&!a.unable,"Resolve the other conditions before recovering from paralysis.");
       const point={round:b.engine.runtime.roundNumber,parts:cmd.parts,remaining:cmd.remaining};
       requireRule(!later(b.point,point),"The shared Round cannot rewind.");
       const recovered=recoverBalance(b.engine,id,point,b.allocated,b.grants);
@@ -186,7 +186,7 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
       summary="Withdrew";
       break;
     case "return":
-      requireRule(a.absent,"Only a departed participant may return.");
+      requireRule(a.absent&&!a.unable,"Only a capable departed participant may return.");
       delete a.absent;
       b.engine=clock.setInitiativeParticipationStatus(b.engine,id,"active");
       summary="Returned";

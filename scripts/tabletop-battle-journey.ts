@@ -33,16 +33,24 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
   const shot=(p:Page,name:string)=>p.screenshot({path:path.join(out,name+".png")});
   const {db}=await import("../src/db");
   const {current}=await import("../src/features/tabletop-battle/records");
-  const power=h.stage.startsWith("POWER");
+  const delayed=h.stage.startsWith("DELAY");
+  const power=delayed||h.stage.startsWith("POWER");
+  const suspend=h.stage.startsWith("CAST");
+  if(delayed){
+    const {campaignCharacterActiveHealthPool}=await import("../src/db/realm-schema");
+    await db.insert(campaignCharacterActiveHealthPool).values({characterId:h.peerCharacterId!,poolKey:"torso",poolNameSnapshot:"Torso",damage:5});
+  }
   if(power){
     const {itemPower,itemPowerEffect}=await import("../src/db/item-schema");
     const [smoke]=await db.insert(itemPower).values({itemId:f.weaponId,name:"Smoke",description:"A veil of smoke",trigger:"activated",
       activationLabel:"Release smoke",resourceCostKind:"none",resolutionMode:"automatic",initiativeCost:null,sortOrder:0}).returning();
     await db.insert(itemPowerEffect).values({itemPowerId:smoke.id,sortOrder:0,schemaVersion:2,
-      effectJson:{kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
+      effectJson:delayed?
+        {kind:"health.heal",amount:1,scope:"full-body",timing:{mode:"over-time",frequency:"combat-rounds",applications:2,firstApplication:"next-interval"}}:
+        {kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
   }
   const circle=h.stage.startsWith("CIRCLE");
-  const magic=circle||h.stage.startsWith("SPELL");
+  const magic=suspend||circle||h.stage.startsWith("SPELL");
   if(magic){
     const {addScreenSpell}=await import("./fixtures/combat-screens-browser-fixture");
     await db.transaction(tx=>addScreenSpell(tx,f,circle));
@@ -119,6 +127,23 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    const condition=async(op:"freeze"|"recover"|"condition",status="incapacitated")=>{
+      const pg=panel(god);
+      await pg.locator(".tb-list button").filter({hasText:"Rowan"}).click();
+      const detail=pg.locator("details").filter({has:god.locator("summary",{hasText:"Manage participant"})}).last();
+      if(!await detail.locator("select").first().isVisible())await detail.locator("summary").first().click();
+      await detail.getByRole("combobox",{name:"Change",exact:true}).selectOption(op);
+      if(op==="recover"){
+        await detail.getByLabel("Round parts left").fill("1");
+        await detail.getByLabel("Total parts").fill("2");
+      }
+      if(op==="condition"){
+        await detail.locator("select[name=condition]").selectOption(status);
+        if(status==="incapacitated")await detail.locator("select[name=treatment]").selectOption("preserve");
+      }
+      await detail.getByLabel("Reason for the record").fill("The mist at the dock");
+      await click(detail,"Record change");
+    };
     if(power){
       const pg=panel(god),pa=panel(a);
       const detail=pg.locator("details").filter({has:god.locator("summary").filter({hasText:"Manage participant"})}).last();
@@ -138,7 +163,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       await pa.getByRole("radio",{name:"Second Voyager"}).check();
       await click(pa,"Review action");
       await pa.getByText(/3 Initiative · 19 left/).waitFor();
-      await pa.getByText("Effects · Apply Marked").waitFor();
+      await pa.getByText(delayed?"Effects · Base healing 1":"Effects · Apply Marked").waitFor();
       await shot(a,"03-preview");
       await click(pa,"Commit action");
       await pa.getByText(/Locked\. Waiting/).waitFor();
@@ -153,6 +178,39 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       const applied=await pool.query("select status,target_participant_id from campaign_session_encounter_effect where plan_id=$1",[final.work[0].plan]);
       assert.deepEqual(applied.rows,[{status:"applied",target_participant_id:peer}]);
       assert.equal((await pool.query("select id from campaign_session_roll where encounter_id=$1",[saved.encounter])).rowCount,0);
+      if(delayed){
+        const check=async(round:number)=>{
+          const receipt=await pool.query("select remaining_applications,status from campaign_session_periodic_health_effect where encounter_id=$1 and character_id=$2",[saved.encounter,peer]);
+          assert.deepEqual(receipt.rows,[{remaining_applications:3-round,status:round===3?"completed":"active"}]);
+          assert.equal((await pool.query("select damage from campaign_character_active_health_pool where character_id=$1 and pool_key='torso'",[peer])).rows[0].damage,6-round);
+        };
+        await condition("freeze");
+        await until(s=>!!s.actors[0].frozen);
+        await check(1);
+        for(const round of [2,3]){
+          await choose(b,"Pass");
+          await click(pg,"Next Round");
+          await pg.getByText(new RegExp("^Round "+round+" · Initiative")).waitFor();
+          const current=await until(s=>s.engine.runtime.roundNumber===round);
+          assert.equal(current.engine.participants.find(p=>p.characterId===f.heroId)?.currentInitiative,19);
+          await check(round);
+          await enter(b,play(peer));
+          await check(round);
+        }
+        await shot(god,"04-released");
+        await condition("recover");
+        await until(s=>!s.actors[0].frozen);
+        await condition("condition");
+        const disabled=await until(s=>s.actors[0].unable==="incapacitated");
+        await enter(a,play(f.heroId));
+        assert.equal(await pa.getByRole("button",{name:"Hold",exact:true}).count(),0);
+        await condition("condition","able");
+        const recovered=await until(s=>!s.actors[0].unable);
+        assert.equal(disabled.engine.participants[0].currentInitiative,recovered.engine.participants[0].currentInitiative);
+        await check(3);
+        complete("Independent healing across two Round boundaries, paralysis, no replay after reconnect, incapacity and return with preserved balance");
+        return;
+      }
       complete("G.O.D. supplies missing timing without advancing the clock. Player uses the activated item and applies one condition with no Roll");
       return;
     }
@@ -191,6 +249,18 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
           await click(panel(b),"No defense · 0 Initiative");
           await click(panel(b),"Confirm No defense");
         }
+      }
+      if(suspend){
+        await condition("freeze");
+        const frozen=await until(s=>!!s.actors[0].frozen);
+        assert.equal(frozen.actors[0].frozen?.action,frozen.work[0].id);
+        await enter(a,play(f.heroId));
+        assert.equal(await mana(),amount-cost);
+        await shot(a,"03-suspended");
+        await condition("recover");
+        const restored=await until(s=>!s.actors[0].frozen);
+        assert.equal(restored.work.length,1);
+        assert.equal(restored.work[0].declaration,frozen.work[0].declaration);
       }
       await click(pg,"Advance Initiative");
       await pg.getByRole("button",{name:"Resolve actions"}).waitFor();

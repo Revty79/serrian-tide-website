@@ -9,6 +9,7 @@ import {grappleCost} from "@/features/tabletop-operations/round-continuity";
 import {actor,nextEvent,ordinary,unresolved,type Actor,type Battle} from "./state";
 import {decisions} from "./resolve";
 import {windows} from "./response";
+import {movement} from "./conditions";
 import {choices} from "./flow";
 
 async function setup(tx:Tx,c:Context){
@@ -34,13 +35,13 @@ export function project(b:Battle,viewer?:number,sight?:Sight){
     const controls=viewer?own:!a.player;
     const row=b.engine.participants.find(p=>p.characterId===a.id);
     const span=b.engine.pendingActions.find(p=>p.actorCharacterId===a.id&&(p.status==="active"||p.status==="interrupted"));
-    const state=a.waiting?"Arriving":a.absent?"Away":a.unable??(a.frozen?"Paralyzed":a.disposition?"Decision needed":
+    const state=a.waiting?"Arriving":a.absent?"Away":(a.unable&&viewer&&!own?"Unavailable":a.unable)??(a.frozen?"Paralyzed":a.disposition?"Decision needed":
       span?"Committed":row?.participationStatus);
     return {id:a.id,name:a.name,side:a.side,at:a.at,width:a.width,height:a.height,own,state,held:(!viewer||own)&&!!a.heldBy,
       hidden:viewer?undefined:a.hidden,player:!!a.player,initiative:b.responding?.prior[a.id]??row?.currentInitiative,
       current:b.responding?.prior[a.id]!==undefined||pending.includes(a.id)||b.sealed.some(s=>s.actor===a.id),controls,decide:controls&&!!a.disposition,
       options:controls&&row?choices(b,a.id):[],
-      detail:!viewer||own?{movement:a.capacity.movementMode,speed:a.capacity.baseMovement,allocation:a.capacity.normalTotalInitiative,
+      detail:!viewer||own?{movement:a.capacity.movementMode,speed:a.capacity.baseMovement,allocation:row?.normalTotalInitiative??a.capacity.normalTotalInitiative,
         locked:b.responding?.prior[a.id]!==undefined||b.sealed.some(s=>s.actor===a.id),pending:span?{moving:span.actionKind==="tactical-move"&&span.status==="active",label:span.label,spent:span.initiativeSpent,left:span.remainingInitiativeCost}:undefined}:undefined};
   });
   const {timelineInitiative:point,roundNumber:round}=b.engine.runtime;
@@ -78,6 +79,16 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
   });
   const injuries:Record<number,Awaited<ReturnType<typeof readTimingLimbsInTransaction>>>={};
   for(const p of active.participants)if(p.options.some(o=>o.source==="hold")){
+    if(p.detail&&b.field){
+      try{
+        const capacity=await movement(tx,c,actor(b,p.id),b);
+        p.detail.speed=capacity.baseMovement;
+        p.detail.movement=capacity.movementMode;
+      }catch(error){
+        if(!(error instanceof Error)||!error.message.includes("Movement mode"))throw error;
+        p.options=p.options.filter(o=>o.source!=="move");
+      }
+    }
     injuries[p.id]=await readTimingLimbsInTransaction(tx,b.encounter,p.id);
     for(const o of p.options)if(["Grapple","Strength","Grappling"].includes(o.source)){
       try{o.cost=grappleCost(b.actors.find(a=>a.id===p.id)?.hands??"",injuries[p.id]);}

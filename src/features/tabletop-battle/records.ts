@@ -1,6 +1,7 @@
 import "server-only";
 import {sql} from "drizzle-orm";
 import {rows,ensure,type Tx,type Context} from "@/features/tabletop-session/authority";
+import {syncConditions} from "./conditions";
 import {mapsReady} from "@/features/tabletop-map/records";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
 import type {Battle,Entry} from "./state";
@@ -14,7 +15,9 @@ export async function current(tx:Tx,c:Context,lock=false){
     where campaign_id=${c.campaign} and session_id=${c.session} and subject=${head(c.session)}`);
   if(!item)return;
   const engine=await loadInitiativeEngineInTransaction(tx,item.data.encounter,item.data.reconciled,lock);
-  return {revision:item.revision,data:{...item.data,engine}};
+  const data={...item.data,engine};
+  if(!data.reconciled)await syncConditions(tx,data);
+  return {revision:item.revision,data};
 }
 
 export async function requireExploration(tx:Tx,session:number){

@@ -156,13 +156,24 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
       <option value="grappling">Supply missing Grappling target</option>
       <option value="hands">Review grappling hands</option>
       {p.held&&<option value="release">Release hold</option>}
+      {p.state!=="Away"&&<option value="condition">Record incapacity, death or recovery</option>}
       <option value="balance">Correct Initiative</option><option value="freeze">Paralyze</option>
       <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
       <option value="return">Return to combat</option></select></label>
     {option==="sourceRule"?<SourceRules key={ctx.token} {...ctx} actor={p.id}/>:option&&<Task key={option} scope={ctx.scope} after={ctx.refresh} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
-      ...option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
+      ...option==="condition"?{status:value(f,"condition"),treatment:value(f,"condition")==="incapacitated"?value(f,"treatment"):undefined}:option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
         option==="balance"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
       {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}
+      {option==="condition"&&<>
+        <label className="st-field">Condition<select name="condition" required defaultValue="" className="st-control">
+          <option value="">Choose an outcome</option><option value="incapacitated">Incapacitated</option>
+          <option value="able">Recovered from incapacity</option><option value="dead">Confirmed dead</option></select></label>
+        <label className="st-field">If incapacitated<select name="treatment" defaultValue="" className="st-control">
+          <option value="">Choose how to treat Initiative</option>
+          <option value="preserve">Keep current balance</option><option value="zero">Clear positive Initiative and retain debt</option>
+        </select></label>
+        <small>Incapacity ends unfinished work. Use Paralyze for work that can resume. Death requires a revival effect to reverse.</small>
+      </>}
       {option==="hands"&&<label className="st-field">Hands required<select name="hands" className="st-control" required defaultValue="">
         <option value="">Choose</option><option value="one-handed">One</option><option value="two-handed">Two</option></select></label>}
       {option==="grappling"&&<label className="st-field">Grappling roll target<input name="value" type="number" step="any" className="st-control" required/></label>}
