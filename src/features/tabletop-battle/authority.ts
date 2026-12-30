@@ -42,3 +42,19 @@ export async function assertMechanicalWrite(tx:Tx,ids:readonly number[]){
         for update of e,p,c`);
   }
 }
+
+// A Player can accept only the exact opportunity and intent that the
+// facilitator has already signed off in this encounter. No sheet or old
+// combat route has the transaction grant.
+export async function approvedResponse(tx:Tx,encounter:number,actor:number,input:import("@/features/tabletop-operations/defense-intervention-service").DefenseDeclarationInput){
+  const grant=writes.getStore();
+  if(!grant||grant.encounter!==encounter)return false;
+  const [row]=await tx.execute(sql`select 1 from tabletop_map_state s
+    where s.campaign_id=${grant.campaign} and s.session_id=${grant.session}
+      and s.subject=${"scene:battle:"+grant.session} and s.details->>'encounter'=${String(encounter)}
+      and s.details->>'paused'='false' and s.details->>'reconciled'='false'
+      and pg_current_xact_id()::text=${grant.xid} and pg_backend_pid()=${grant.pid}
+      and s.details->'interventions'->${String(input.opportunityId)}::text =
+        ${JSON.stringify({actor,input})}::jsonb`).then(r=>r.rows);
+  return !!row;
+}

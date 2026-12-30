@@ -708,7 +708,12 @@ async function buildSourceAndCost(
       derivedAbilityId: input.sourceKind === "derived-ability" ? input.derivedAbilityId! : null, sourceRef: choice.ref, governingSource, governingSnapshot,
       authoredContext: { abilityResponse: choice } }, initiativeCost, rollRequired, godReason: isGod ? godReason || recordedReason : recordedReason };
   }
-  if (!isGod) throw new Error("Tackle and general Intervention require Campaign-owning G.O.D. approval.");
+  if (!isGod) {
+    const {approvedResponse}=await import("@/features/tabletop-battle/authority");
+    if (!await approvedResponse(tx,context.encounterId,loaded.opportunity.responderCharacterId,input)) {
+      throw new Error("Tackle and general Intervention require Campaign-owning G.O.D. approval.");
+    }
+  }
   if (!godReason) throw new Error("Tackle or general Intervention requires a G.O.D. approval reason.");
   const sourceKind = input.sourceKind ?? "manual";
   const rollRequired = input.rollRequired !== false;
@@ -1242,6 +1247,10 @@ export async function resolveDeclaredDefensesInTransaction(
       : null;
     const objective = stored?.objective;
     if (!objective || typeof objective !== "object") throw new Error("The stored defense reconciliation is unreadable.");
+    if (stored && "tableRulings" in stored && Array.isArray(stored.tableRulings) && stored.tableRulings.length
+      && (stored.originalActionDisposition === "stopped" || stored.originalActionDisposition === "continue")) {
+      return { ...objective as DefenseGroupOutcome, status:"resolved", attackStopped:stored.originalActionDisposition==="stopped" };
+    }
     return stored?.originalActionDisposition === "awaiting-god-ruling"
       ? { ...objective as DefenseGroupOutcome, status: "awaiting-god-ruling" }
       : objective as DefenseGroupOutcome;

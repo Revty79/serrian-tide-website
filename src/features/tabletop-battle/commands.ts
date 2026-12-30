@@ -16,7 +16,7 @@ import {interrupt} from "./travel";
 import {resolve} from "./resolve";
 import {handleRequest} from "./inventory";
 import {distanceRequest} from "./range";
-import {answer,windows} from "./response";
+import {answer,permit,windows} from "./response";
 import {ruleSource} from "./source-ruling";
 import {choose} from "./declare";
 import {settlePaths} from "./path-service";
@@ -58,6 +58,7 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"}>):Promi
   }
   ensure(!b.paused,"The G.O.D. paused combat. Pending decisions are saved.");
   const pending=await windows(tx,b,c);
+  if(o.op==="permit")return permit(tx,c,b,pending,o);
   if(o.op==="awareness"||o.op==="respond")return answer(tx,c,b,pending,o);
   ensure(!pending.length,"Resolve the pending responses before continuing.");
   if(o.op==="askCost"||o.op==="ruleCost")return handleRequest(tx,c,b,o);
@@ -168,6 +169,6 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
   await persist(tx,c,saved?.revision??0,b,events);
   await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
   if(b.reconciled)await conclude(tx,c,b);
-  if(events.length)await notify(tx,c,[],o.op!=="sourceRule"&&o.op!=="distance"&&o.op!=="ruleCost"&&o.op!=="awareness"&&events.every(e=>e.private));
+  if(events.length)await notify(tx,c,[],o.op!=="permit"&&o.op!=="sourceRule"&&o.op!=="distance"&&o.op!=="ruleCost"&&o.op!=="awareness"&&events.every(e=>e.private));
   return {message:b.sealed.length?"Choice locked. Waiting for the others.":"Encounter updated."};
 }

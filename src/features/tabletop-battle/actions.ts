@@ -35,7 +35,7 @@ export async function reviewAction(input:unknown){
       if(opportunity){
         const response=pending.find(w=>w.id===opportunity&&w.responder===id&&!w.requiresReview);
         ensure(response&&!b.paused);
-        const {choices}=await prepareResponses(tx,c,b,response);
+        const {choices}=await withBattleRules(tx,c,b,()=>prepareResponses(tx,c,b,response));
         return {kind:"responses" as const,choices:choices.map(({key,label,cost})=>({key,label,cost}))};
       }
       ensure(!b.ended&&!pending.length);

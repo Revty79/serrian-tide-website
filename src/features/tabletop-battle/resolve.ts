@@ -49,8 +49,24 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
   if(order.op==="ruleDefense"){
     const w=due.find(w=>w.id===order.work);
     ensure(w&&w.defense&&w.defense.includes(order.reaction));
-    await ruleOnDefenseInterventionInTransaction(tx,ctx,god,order.reaction,{disposition:order.success?"cancel":"continue",
+    await ruleOnDefenseInterventionInTransaction(tx,ctx,god,order.reaction,{disposition:order.success?"continue-modified":"continue",
+      modifiedOutcome:order.success?"Defense stops impact. Keep elapsed time and any paid costs.":undefined,
       defenseSucceeded:order.success,reason:order.reason});
+    // A paid action must still finish its effect plan. Preserve the first
+    // comparison and the individual decisions. A stop prevents impact
+    // without cancelling an already completed action or refunding it.
+    const updated=await rows(tx,sql`update campaign_session_encounter_action_declaration d
+      set defense_resolution_json=defense_resolution_json || jsonb_build_object(
+        'tableRulings',coalesce(defense_resolution_json->'tableRulings','[]'::jsonb) || ${JSON.stringify([{...order,by:c.user}])}::jsonb,
+        'originalActionDisposition',case when exists(select 1 from campaign_session_encounter_reaction r
+          where r.encounter_id=d.encounter_id and r.pending_action_id=d.pending_action_id and r.status='needs-ruling')
+          then 'awaiting-god-ruling'
+          when ${order.success} or defense_resolution_json#>>'{objective,attackStopped}'='true'
+            or defense_resolution_json->'tableRulings' @> '[{"success":true}]'::jsonb then 'stopped'
+          else 'continue' end)
+      where d.id=${w.declaration} and d.encounter_id=${b.encounter} and d.pending_action_id=${w.id}
+        and d.defense_resolution_json->>'originalActionDisposition'='awaiting-god-ruling' returning id`);
+    ensure(updated.length===1);
     w.defense=w.defense.filter(id=>id!==order.reaction);
     logs.push({summary:"G.O.D. resolved a defense.",actors:[w.actor],evidence:order});
   }else if(order.op==="ruleHit"){

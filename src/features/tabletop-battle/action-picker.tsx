@@ -133,7 +133,7 @@ export function Response({table,scope,refresh,request:r}:Controls&{request:Table
     }catch{warn("Reconnect to review your response.");}
   }
   return <div className="tb-inspect">
-    <strong>{r.name} · {r.attacker?"Action by "+r.attacker:"Incoming action"}</strong>
+    <strong>{r.name} · {r.tackle?"Tackle · Choose No defense to cooperate":r.attacker?"Action by "+r.attacker:"Incoming action"}</strong>
     {r.controls&&!r.review?chosen?<div className="tb-line">
       <Task scope={scope} after={refresh} submit={"Confirm "+chosen.label} action={{kind:"battle",token:table.token,
         order:{op:"respond",actor:r.actor,opportunity:r.id,choice:chosen.key}}}/>
@@ -143,7 +143,22 @@ export function Response({table,scope,refresh,request:r}:Controls&{request:Table
         <button className="st-button" onClick={()=>void inspect()}>Review responses</button>:
       !r.review&&<p>Waiting for the Player.</p>}
     {error&&<span role="alert">{error}</span>}
-    {table.setup&&<details open={r.review}><summary>Check awareness and eligibility</summary>
+    {table.setup&&!r.review&&r.mayHelp&&<details><summary>Offer an intervention</summary>
+      <Task scope={scope} after={refresh} submit="Offer response"
+        action={f=>({kind:"battle",token:table.token,order:{op:"permit",opportunity:r.id,reason:f.get("reason"),
+          mode:f.get("kind"),cost:f.get("kind")==="tackle"?undefined:Number(f.get("cost")),
+          target:f.get("target")===""?undefined:Number(f.get("target")),label:f.get("label")}})}>
+        <label className="st-field">Response<select name="kind" className="st-control" defaultValue="" required>
+          <option value="">Choose</option>{r.canTackle&&<option value="tackle">Tackle · 3 Initiative</option>}
+          <option value="intervention">Other intervention</option></select></label>
+        <label className="st-field">What can they do?<input className="st-control" name="label" maxLength={120} required/></label>
+        <label className="st-field">Initiative for other intervention<input type="number" step="any" min="0" className="st-control" name="cost"/></label>
+        <label className="st-field">Roll target (required for Tackle)<input type="number" step="any" className="st-control" name="target"/></label>
+        <small>Leave the target empty for a response without a roll. They decide whether to accept.</small>
+        <Reason/>
+      </Task>
+    </details>}
+    {table.setup&&!r.tackle&&<details open={r.review}><summary>Check awareness and eligibility</summary>
       <Task scope={scope} after={refresh} submit="Record eligibility"
         action={f=>({kind:"battle",token:table.token,order:{op:"awareness",opportunity:r.id,allow:f.get("answer")==="yes",reason:f.get("reason")}})}>
         <label className="st-field">Can they respond?<select name="answer" required className="st-control" defaultValue="">

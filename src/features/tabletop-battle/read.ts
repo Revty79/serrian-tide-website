@@ -71,7 +71,9 @@ export async function viewBattle(tx:Tx,c:Context,viewer?:number,sight?:Sight){
   const responses=pending.flatMap(w=>{
     if(viewer&&(viewer!==w.responder||w.requiresReview))return [];
     const attacker=active.participants.find(p=>p.id===w.attacker);
-    return [{id:w.id,actor:w.responder,name:actor(b,w.responder).name,review:w.requiresReview,blocked:w.blocked,
+    const work=b.work.find(item=>item.id===w.work);
+    const mayHelp=!viewer&&w.responder!==w.target&&!work?.aim&&!work?.review?.areas?.length&&work?.review?.targets?.length!==0;
+    return [{mayHelp,tackle:!!w.opposes,canTackle:!viewer&&!!w.partner,id:w.id,actor:w.responder,name:actor(b,w.responder).name,review:w.requiresReview,blocked:w.blocked,
       controls:viewer?viewer===w.responder:!actor(b,w.responder).player,attacker:attacker?.name}];
   });
   const injuries:Record<number,Awaited<ReturnType<typeof readTimingLimbsInTransaction>>>={};

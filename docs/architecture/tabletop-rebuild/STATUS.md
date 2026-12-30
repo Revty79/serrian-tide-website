@@ -5,8 +5,8 @@
 ## Current work
 
 - [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** 8B missing-source rules and activated item example. NPCs, interventions and completion coverage remain open.
-- **One next action** Verify the corrected power browser journey. Expand defense opportunities, effect timing, injury and termination coverage, then exercise automation.
+- **Current gate** 8B owned activated item workflow and intervention checks. More action and consequence coverage required.
+- **One next action** Connect §35 unarmed actions through stable body identities. Check exceptional responses, delayed effects and injury before integrated automation and §8.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -253,3 +253,5 @@ See [inventory](battle.md#8b--inventory) for the wielded-copy refusal and indepe
 See [spell and item targets](battle.md#8b--spell-and-item-targets) for the cast guard correction, refusal checks, isolated settlement and initial browser proof.
 
 See [missing costs, checks and Creature reach](battle.md#8b--missing-costs-checks-and-creature-reach). Two browser test issues and the next run recorded with that evidence.
+
+See [intervention evidence](battle.md#8b--intervention-authority-and-settlement) and power-ui-c.

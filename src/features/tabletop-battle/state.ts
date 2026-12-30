@@ -34,6 +34,8 @@ export type Battle={
   costs?:{key:string;actor:number;id:number;name:string;quantity:number;approved?:boolean;reason?:string}[];
   distances?:Distance[];
   aware?:number[];
+  oppose?:Record<number,number>;
+  interventions?:Record<number,{actor:number;input:import("@/features/tabletop-operations/defense-intervention-service").DefenseDeclarationInput}>;
   responding?:{remaining:number[];prior:Record<number,number>;events:Entry[]};
   rulings?:{work:number;reason:string}[];
   conflict?:{ids:number[];tied:number[];rolls:Record<string,number>};
