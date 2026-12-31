@@ -17,17 +17,24 @@ async function enter(p:Page,url:string){
   await click(p,"Map");
 }
 
-export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>){
+export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"first">,restart:()=>Promise<void>){
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
-  const reward=h.stage.startsWith("AWARD");
+  const reward=h.stage.startsWith("AWARD")||h.stage==="IMPROVOPT";
+  if(h.stage.startsWith("TACTIC"))await (await import("./tabletop-map-journey")).wardrobe(h);
   const pace=h.stage.startsWith("PACE");
   const sentry=h.stage.startsWith("SENTRY");
   const automation=sentry||pace||h.stage.startsWith("AUTO");
   const swing=h.stage.startsWith("SWING");
   const injury=h.stage.startsWith("ARMOR");
   const claim=h.stage.startsWith("CLAIM");
-  const mapped=sentry||claim||injury||swing||h.stage.startsWith("TACTIC");
+  const pack=h.stage==="PACKOPT";
+  if(pack){
+    const {executeCommand}=await import("../src/features/tabletop-session/service");
+    await executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,request:crypto.randomUUID(),
+      action:{kind:"material",type:"group",title:"Harbor watch",creature:f.templateId,quantity:4}});
+  }
+  const mapped=pack||sentry||claim||injury||swing||h.stage.startsWith("TACTIC");
   if(mapped){
     const {tacticalField}=await import("./tabletop-battle-map");
     const field=await tacticalField(f.godId,h.worldId,f.campaignId,session,first);
@@ -35,6 +42,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       const {executeCommand}=await import("../src/features/tabletop-session/service");
       await executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,playRevision:0,request:crypto.randomUUID(),
         action:{kind:"atlas",operation:{op:"place",...field,expected:1,character:h.peerCharacterId!,at:{x:18,y:12}}}});
+      assert.ok("second" in t);
       await tacticalField(f.godId,h.worldId,f.campaignId,session,t.second);
     }
   }
@@ -157,6 +165,23 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     await panel(god).getByRole("checkbox",{name:"Rowan",exact:true}).check();
     await panel(god).getByRole("checkbox",{name:"Second Voyager",exact:true}).check();
     if(automation||reward)await panel(god).locator('input[value="creature'+f.templateId+'"]').check();
+    if(pack){
+      const menu=panel(god);
+      await click(menu,"Use Harbor watch × 4");
+      const key="creature"+f.templateId;
+      const amount=menu.locator('input[name="'+key+'quantity"]');
+      assert.equal(await amount.inputValue(),"4");
+      await amount.fill("2");
+      assert.equal(await menu.locator('input[name="'+key+'-3-x"]').count(),0);
+      await amount.fill("4");
+      await menu.getByLabel("Find a participant").fill("Rowan");
+      for(let i=0;i<4;i++){
+        const prefix=i?key+"-"+i+"-":key;
+        await menu.locator('input[name="'+prefix+'x"]').fill(String(14+i));
+        await menu.locator('input[name="'+prefix+'y"]').fill("10");
+      }
+      await menu.getByLabel("Find a participant").fill("");
+    }
     if(swing||sentry){
       const key="creature"+f.templateId;
       await panel(god).locator('input[value="'+key+'"]').check();
@@ -165,7 +190,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     }
     await shot(god,"01-start");
     await click(panel(god),"Start combat");
-    const saved=await until(s=>s.actors.length===(swing||automation||reward||mask?3:2));
+    const saved=await until(s=>s.actors.length===(pack?6:swing||automation||reward||mask?3:2));
     const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
@@ -195,6 +220,16 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(pack){
+      const creatures=saved.actors.filter(p=>p.id<0);
+      assert.equal(new Set(creatures.map(p=>p.id)).size,4);
+      assert.deepEqual(creatures.map(p=>p.at?.x).sort(),[14,15,16,17]);
+      assert.ok(creatures.every(p=>p.at?.y===10));
+      assert.doesNotMatch(JSON.stringify(await (await a.request.get(api+"&player="+f.heroId)).json()),/Harbor watch/);
+      await shot(god,"02-group");
+      complete("Four distinct occurrences at four explicit squares from one prepared group. Quantity edits, search and private setup");
+      return;
+    }
     const closeStep=async(title:string,button:string)=>{
       const form=panel(god).locator("details").filter({has:god.locator("summary",{hasText:title})}).first();
       await form.locator("summary").first().click();
@@ -770,6 +805,7 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       return;
     }
     if(claim){
+      assert.ok("characters" in t);
       const other=t.characters.get("extra-3")!;
       const c=await create("extra-3");
       const lighthouse=base+"/api/tabletop/atlas?campaign="+f.campaignId+"&session="+session+"&scene="+t.second+"&player="+other;
@@ -1117,6 +1153,8 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
         await a.mouse.click(box.x+box.width/2-2*size,box.y+box.height/2-2*size);
         await panel(a).getByText(/6 Initiative · 16 left/).waitFor();
       };
+      const motion=await import("./tabletop-motion-journey");
+      await motion.observe(b,peer);
       await diagonal();
       await shot(a,"02-map-preview");
       await click(panel(a),"Cancel");
@@ -1145,6 +1183,11 @@ export async function battleJourney(h:Harness,t:Table,restart:()=>Promise<void>)
       assert.deepEqual(stopped.actors.find(x=>x.id===f.heroId)?.at,{x:16,y:12});
       const live=await (await b.request.get(api+"&player="+peer)).json();
       assert.deepEqual(live.center,{x:17,y:11});
+      await b.locator('.tt-map footer').filter({hasText:"17, 11 ·"}).waitFor();
+      await b.waitForTimeout(350);
+      await motion.result(b,out,"initiative-step");
+      assert.deepEqual(live.tokens.find((person:{id:number})=>person.id===f.heroId).x,16);
+      await a.locator('.tt-token[data-own=true][data-painted]').waitFor();
       await shot(god,"03-interrupted");
       complete("Mapped preview cancellation, two committed paths, real occupancy, diagonal interruption and exact remaining balance");
       await panel(b).getByRole("button",{name:/Rowan.*19/}).waitFor();

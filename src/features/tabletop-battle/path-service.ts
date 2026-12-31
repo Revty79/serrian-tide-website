@@ -12,7 +12,7 @@ import {index,same} from "@/features/tabletop-map/model";
 import {observe} from "@/features/tabletop-environment/memory";
 import {roster} from "@/features/tabletop-session/authority";
 import {store} from "@/features/tabletop-map/records";
-import {facing,stepVector} from "@/features/tabletop-map/travel";
+import {arrive} from "@/features/tabletop-map/motion-path";
 import {site,occupies,type Site} from "./admission";
 import {movement} from "./conditions";
 import {recognized,actor,type Actor,type Battle,type Entry,type Locked} from "./state";
@@ -94,6 +94,7 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
   }
   if(b.conflict)return logs;
   let changed=false,npcs=false,environment=false;
+  const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
   for(const m of due){
     const move=!losers.has(m.id);
     logs.push(land(b,m.work,move));
@@ -111,15 +112,14 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
     if(a.player){
       const p=s.table.locations[a.id];
       ensure(p&&p.owner===a.player&&p.map===s.field.map&&same(p,m.step.from));
-      p.facing=facing(stepVector(p,m.step.to,s.area.width,s.wrap));
-      p.x=m.step.to.x;p.y=m.step.to.y;p.step++;
+      arrive(s.table,p,m.step.to,s.pin.revision,s.area.width,s.wrap,players,s.vision);
       changed=true;
     }else{
       const t=s.scene.targets.find(t=>t.type==="person"&&(t.person?.npc===a.id||t.saved===a.id));
       if(t?.where){Object.assign(t.where,m.step.to);npcs=true;}
     }
   }
-  if(changed||npcs)await observe(tx,c,s.table,s.scene,s,(await roster(tx,c,c.scene)).filter(m=>!m.npc));
+  if(changed||npcs)await observe(tx,c,s.table,s.scene,s,players);
   if(changed)await store(tx,c,"scene",s.revision,s.table);
   if(npcs||environment)await save(tx,c,s.interactionsRevision,s.scene);
   return logs;

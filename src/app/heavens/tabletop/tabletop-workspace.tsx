@@ -660,8 +660,9 @@ export function TabletopWorkspace({
       {direction.lines[0] && <p><b>{direction.lines[0].speaker} · {direction.lines[0].author}</b> {direction.lines[0].content}</p>}
       <div className="ct-actions"><button className="st-button" onClick={()=>select("conversation")}>Open Session Chat</button>
         <button className="st-button" onClick={()=>select("handouts")}>Present handout</button></div></>}
+    partyList={(focus,current)=><><h3>Party</h3><Party prep={initialPrepData} scenes={initialSceneData}
+      focus={focus} current={current} present={direction.present}/></>}
     inspector={<>
-      <h3>Party</h3><Party prep={initialPrepData} scenes={initialSceneData}/>
       <button className="st-button" onClick={() => select("prep")}>Inspect roster</button>
       <hr/><h3>Active Scenes</h3>
       {initialSceneData?.scenes.filter(item => item.status === "active").map(item =>

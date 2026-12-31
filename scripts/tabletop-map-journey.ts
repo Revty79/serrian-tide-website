@@ -72,7 +72,8 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     return;
   }
   const {changePixelMap}=await import("../src/features/worlds/pixel-map-service");
-  const map=randomUUID(),layer=randomUUID(),document=emptyMap(layer,"tactical",32,24);
+  const large=h.stage==="BIGOPT";
+  const map=randomUUID(),layer=randomUUID(),document=emptyMap(layer,"tactical",large?1024:32,large?1024:24);
   const asset=await sheet(h);
   document.artwork.push({id:asset,version:1,framePixels:64,columns:2,rows:1});
   const body=mapChunk.parse({version:1,runs:Array.from({length:768},(_,i)=>{
@@ -85,6 +86,11 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   }),mechanics:{
     "400":{notes:"PRIVATE-DOCK-GOD",classification:"grass"},"367":{wall:true}}});
   const hash=worldContentHash(body);
+  const outer=mapChunk.parse({version:1,runs:[[0,1024,{artwork:"starter",frame:1}]]});
+  const grass=worldContentHash(outer);
+  if(large){
+    for(let x=0;x<32;x++)for(let y=0;y<32;y++)document.chunks[layer+":"+x+":"+y]=grass;
+  }
   document.chunks[layer+":0:0"]=hash;
   document.layers[0].name="PRIVATE-LAYER";
   const {changeWorldTown}=await import("../src/features/worlds/world-town-service");
@@ -103,7 +109,7 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   await make({action:"save-person",geographyId:shop.id,residentId:person,role:"Keeper",note:"PRIVATE-SOURCE-NOTE",primaryContact:true,sortOrder:0});
   const config={name:"Harbor walk",description:"PRIVATE-SOURCE",geographyId:townId,protected:false,mapId:map};
   const save=(revision:number)=>changePixelMap(f.godId,worldId,{...config,action:revision?"save":"create",requestId:randomUUID(),
-    ...(revision?{revision}:{}),document,bodies:revision?{}:{[hash]:body}});
+    ...(revision?{revision}:{}),document,bodies:revision?{}:{[hash]:body,...large?{[grass]:outer}:{}}});
   await save(0);
   const roaming=h.stage!=="A";
   const inn=randomUUID(),link=randomUUID(),smith=randomUUID(),archive=randomUUID();
@@ -139,7 +145,7 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   const shot=async(p:Page,file:string)=>{
     if(!file.startsWith("attempt")&&await p.locator(".tt-viewport").count()){
       await p.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
-      if(await p.locator(".tt-sprite").count())await p.locator(".tt-sprite:visible img").first().waitFor();
+      if(await p.locator(".tt-token[data-loading=true]").count())await p.locator(".tt-token[data-painted]").first().waitFor();
       await p.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       const frame=await p.locator(".tt-viewport").screenshot();
       const stats=await sharp(frame).stats();
@@ -200,8 +206,15 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     await library.locator("select").first().selectOption(map);
     await library.locator("[name=floor]").waitFor();
     assert.equal(await library.locator("[name=label]").inputValue(),"Harbor walk");
-    assert.equal(await library.locator("[name=x]").inputValue(),"16");
-    assert.equal(await library.locator("[name=y]").inputValue(),"12");
+    assert.equal(await library.locator("[name=x]").inputValue(),large?"512":"16");
+    assert.equal(await library.locator("[name=y]").inputValue(),large?"512":"12");
+    if(large){
+      // Center is the suggested entry. Use the same authored harbor as the
+      // smaller map for comparable crowd movement by its fixed landmarks.
+      if(!await library.locator("[name=x]").isVisible())await library.getByText("Entrance, sight and camera",{exact:true}).click();
+      await library.locator("[name=x]").fill("16");
+      await library.locator("[name=y]").fill("12");
+    }
     assert.equal(await library.locator("[name=floor]").inputValue(),"open");
     assert.match(await library.innerText(),/3 × 3 ft per cell/);
     if(roaming){
@@ -250,9 +263,19 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     await table(player,play(f.heroId));
     await player.locator(".tt-token").first().waitFor();
     await player.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
-    if(gear)await player.locator(".tt-sprite:visible img").first().waitFor();
+    if(gear)await player.locator(".tt-token[data-painted]").first().waitFor();
     await shot(player,"03-player");
     const view=await get(player);
+    if(h.stage==="CROWDOPT"||large){
+      if(large)assert.ok(view.terrain.width===1024&&view.terrain.height===1024);
+      const clients=new Map<string,Page>([["player",player],["admin-player",peer]]);
+      for(const key of t.characters.keys())if(!clients.has(key)){
+        const p=await h.contexts.get(key)!.newPage();
+        pages.push(p);clients.set(key,p);
+      }
+      await (await import("./tabletop-crowd-journey")).crowd(h,clients,t.characters,god,async(p,id)=>table(p,play(id)),get);
+      return;
+    }
     assert.equal(view.tokens.length,2);
     assert.equal(view.center.x,16);assert.equal(view.center.y,12);
     assert.ok(view.terrain.known.length<150);
@@ -279,6 +302,12 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     complete("Visible imported frame, zeroed hidden frame, media isolation, private history, window, metadata and file denial");
     assert.deepEqual(await original(),before);
     complete("G.O.D. approval, active Scene binding, two Characters, private fog, source equality, preview and unauthorized requests");
+    if(h.stage.startsWith("WALK")){
+      assert.ok(gear);
+      await table(peer,play(h.peerCharacterId!));
+      await (await import("./tabletop-motion-journey")).walk(h,{player,peer,god,gear,get:()=>get(player)});
+      return;
+    }
     if(h.stage==="MARKET"){
       await (await import("./tabletop-living-journey")).market(h,t,{god,player,peer,api,mine,shot});
       return;
@@ -306,14 +335,20 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
       assert.equal(image.status(),200);
       const pixels=await image.body();
       const meta=await sharp(pixels).metadata();
-      assert.equal(meta.width,meta.height!*3);
+      const outfit=view.tokens.find(t=>t.mine)!.art!;
+      assert.ok(outfit.sheet.clips.south!.move.frames.length>=4);
+      assert.equal(meta.width,outfit.sheet.columns*outfit.sheet.pixels);
+      assert.equal(meta.height,Math.ceil(outfit.sheet.anchors.length/outfit.sheet.columns)*outfit.sheet.pixels);
       await deny(peer,sprite);
       await gear.remove();
-      const empty=await player.request.get(sprite);
+      await deny(player,sprite);
+      const replacement=(await get(player)).tokens.find(t=>t.mine)!;
+      assert.notEqual(replacement.art?.identity,outfit.identity);
+      const empty=await player.request.get(base+replacement.sprite);
       assert.equal(empty.status(),200);
       assert.notDeepEqual(await empty.body(),pixels);
       await gear.equip();
-      await player.locator(".tt-sprite:visible img").first().waitFor();
+      await player.locator(".tt-token[data-painted]").first().waitFor();
       complete("Composited visible directional movement frames, current physical equipment and direct cross-actor refusal");
       await table(peer,play(h.peerCharacterId!));
       await peer.locator(".tt-token").first().waitFor();
@@ -348,7 +383,8 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
       const other=await get(peer,api+"&player="+h.peerCharacterId);
       assert.equal(other.selection.map,map);assert.equal(other.tokens.length,1);
       await deny(player,media);
-      await god.getByLabel("Map focus").selectOption("g"+f.heroId);
+      await god.getByRole("button",{name:"Focus map on Rowan",exact:true}).click();
+      assert.equal(await god.getByLabel("Map focus").inputValue(),"g"+f.heroId);
       await god.locator(".tt-bar strong").filter({hasText:"Lantern Room"}).first().waitFor();
       await shot(god,"05-split");
       await table(player,play(f.heroId));await where(3,3);
@@ -388,7 +424,9 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     await click(library,"Withdraw map access");
     await library.getByText(/Ready to review/).waitFor();
     await deny(player,mine);await deny(player,media);
+    if(gear)await deny(player,base+view.tokens.find(t=>t.mine)!.sprite);
     await click(player,"Refresh map");await player.getByText("Map unavailable").waitFor();
+    assert.equal(await player.locator(".tt-actors,.tt-token").count(),0);
     await player.reload();await deny(player,mine);
     complete("Campaign withdrawal blocks the board, direct requests and reconnect");
     await continuityCase(h,t,god,api,prepare);
@@ -411,7 +449,7 @@ export async function mapJourney(h:Harness,t:Table,restart:()=>Promise<void>){
       await god.waitForURL(url=>url.pathname.endsWith("run-active")&&!!url.searchParams.get("scene"));
       await table(player,play(f.heroId));
       await player.locator(".tt-map footer").filter({hasText:"3, 3 ·"}).waitFor();
-      await player.locator(".tt-sprite:visible img").first().waitFor();
+      await player.locator(".tt-token[data-painted]").first().waitFor();
       await shot(player,"08-quick-player");
       await deny(player,mine);
       complete("Actual completion of both mapped Scenes, Session closeout, mapped Quick Start and new Character scope");
@@ -512,7 +550,7 @@ async function continuityCase(h:Harness,t:Table,god:Page,api:string,prepare:stri
   h.complete("Linked Campaign World uses the original Town association for private Session preparation without duplicating records");
 }
 
-async function wardrobe(h:Harness){
+export async function wardrobe(h:Harness){
   const {fixture:f,pool}=h;
   const {db}=await import("../src/db");
   const {saveAppearance,readAppearance}=await import("../src/features/appearances/appearance-service");
@@ -528,8 +566,33 @@ async function wardrobe(h:Harness){
   await db.transaction(async tx=>{
     await saveAppearance(tx,f.godId,{kind:"race",id:race},0,{version:1,bodyFamily:"humanoid",defaultBody:body,optionalComponents:[],forms:[]});
     await saveAppearance(tx,f.godId,{kind:"item",id:item},0,{version:1,variants:[blade]});
-    await saveAppearance(tx,f.playerId,{kind:"character",id:f.heroId},0,{version:1,primary:{kind:"modular",body,components:[]},forms:[]});
+    if(h.stage!=="WALKOPT")await saveAppearance(tx,f.playerId,{kind:"character",id:f.heroId},0,{version:1,primary:{kind:"modular",body,components:[]},forms:[]});
   });
+  if(h.stage==="WALKOPT"){
+    // Make the synthetic adventurer a completed Character. The Player must
+    // choose, save and reopen the actual appearance in Realms before walking.
+    await pool.query("update campaign_character_profile set creation_completed_at=coalesce(creation_completed_at,now()) where character_id=$1",[f.heroId]);
+    const editor=await h.contexts.get("player")!.newPage();
+    try{
+      await open(editor,h.base+"/realms/characters/"+f.heroId);
+      const appearance=editor.getByRole("tab",{name:"Appearance",exact:true});
+      await appearance.click();
+      await editor.getByRole("button",{name:/^(Choose a body type|Change body type)$/}).click();
+      await editor.getByLabel("Search sprite artwork",{exact:true}).fill("Feminine, athletic");
+      await click(editor,"Search");
+      await click(editor,"Feminine, athletic");
+      await click(editor,"Save appearance");
+      await editor.getByText("Appearance saved.",{exact:true}).waitFor();
+      await editor.reload();
+      await appearance.click();
+      await editor.getByRole("button",{name:"Change body type",exact:true}).waitFor();
+      await editor.screenshot({path:path.join(h.out,"00-realms.png")});
+      h.complete("Realms appearance saved by its Player and reopened before entering the map");
+    }catch(e){
+      await editor.screenshot({path:path.join(h.out,"00-realms-error.png")});
+      throw e;
+    }finally{await editor.close();}
+  }
   const record=await readAppearance(f.playerId,{kind:"character",id:f.heroId});
   assert.ok(record.equipped.some(x=>x.itemId===item&&x.artwork.length>0));
   return {equip,remove:()=>pool.query("delete from campaign_character_item_equipment_state where character_id=$1 and item_id=$2",[f.heroId,item])};
@@ -539,7 +602,7 @@ async function checkThemes(h:Harness,player:Page,peer:Page,reopen:()=>Promise<vo
   const admin=await peer.context().newPage();
   const sample=async(name:string,accent:string)=>{
     await player.locator('.tt-viewport [aria-busy="false"] canvas').waitFor();
-    await player.locator(".tt-sprite:visible img").first().waitFor();
+    await player.locator(".tt-token[data-painted]").first().waitFor();
     const colors=await player.locator(".tt-roam").evaluate(el=>{
       const css=getComputedStyle(el);
       return [css.getPropertyValue("--st-primary").trim(),css.getPropertyValue("--st-surface").trim(),css.getPropertyValue("--st-text").trim()];

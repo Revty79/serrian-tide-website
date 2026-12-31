@@ -134,6 +134,7 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
   await tools.locator('select[name="type"]').selectOption("person");
   await tools.getByLabel("Name",{exact:true}).fill("Suspicious stranger");
   await tools.getByLabel("Opening line (optional)").fill("Keep your voice down.");
+  await shot(god,"06-new-npc");
   await click(tools,"Add to Scene");await tools.waitFor({state:"detached"});
   await click(a.p,"Select Suspicious stranger");
   await click(panel(a.p),"Talk");
@@ -152,6 +153,7 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
     await buy.getByLabel(/Tidal chart/).fill("1");return buy;
   };
   const buy=await checkout(c,"Smith","Quay Market");
+  await shot(c.p,"07-offer");
   await click(buy,"Complete Purchase");
   await c.p.getByText(/Receipt #.*purchase/).first().waitFor();
   await panel(a.p).getByText(/blue lantern/).waitFor();
@@ -338,6 +340,13 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
   assert.equal((await pool.query("select archived_at from shop where id=$1",[t.shop])).rows[0].archived_at,null);
   assert.deepEqual(await records(),items);
   complete("21–22 · Completed Scene and Session, retired temporary merchant, retained original shop, reviewed transactions and private dialogue in Campaign Chronicle");
+  const preserved=await facts();
+  const retained=async()=>({
+    equipment:(await pool.query("select * from campaign_character_item_equipment_state where character_id=any($1) order by character_id,item_id",[chars])).rows,
+    injury:(await pool.query("select character_id,hit_location_number,damage_amount from campaign_character_injury where name='Falling stone' order by character_id")).rows,
+    pins:(await pool.query("select subject,revision,details from tabletop_map_state where campaign_id=$1 and session_id is null and subject not like 'publication:memory:%' order by id",[campaign])).rows
+  });
+  const afterTown=await retained();
   const fresh=await start(false);
   await click(god,"Narrative");await click(god,"NPCs and interactions");
   await click(tools,"Quick Add");
@@ -369,5 +378,37 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
     complete("Active role withdrawn · no response to replay, no markers and no stale dialogue or shop");
   }finally{
     await pool.query("insert into user_role(user_id,role) values($1,'player')",[only.user]);
+  }
+  if(h.stage.startsWith("TOWNLIVE")){
+    await p.goto(play(only.id));
+    await p.locator(".tabletop-live-status--live").first().waitFor();
+    if(await p.getByRole("button",{name:"In Quay Market",exact:true}).count()){
+      await click(p,"In Quay Market");
+      await click(p,"Leave Shop");
+      await p.locator("#player-shop-visit-title").waitFor({state:"detached"});
+    }
+    await god.reload();
+    await god.locator(".tabletop-live-status--live").first().waitFor();
+    await finish("Scenes","Complete Scene");
+    await finish("Session Closeout","Finalize Session");
+    await god.getByText(/Session finalized/).first().waitFor();
+    const third=await start(true);
+    assert.equal(new Set([session,fresh.session,third.session]).size,3);
+    await table(p,play(only.id));
+    const thirdUrl=api.replace("session="+session,"session="+third.session).replace("scene="+scene,"scene="+third.scene);
+    const next:Board=await (await p.request.get(thirdUrl+"&player="+only.id)).json();
+    assert.equal(next.kind,"map");
+    assert.equal(next.selection.map,map);
+    assert.equal(next.selection.pin,1);
+    assert.ok(next.tokens.some(row=>row.mine&&row.id===only.id));
+    assert.doesNotMatch(JSON.stringify(next),/Ferryman|Where are you bound/);
+    assert.equal((await p.request.get(url+"&player="+only.id)).status(),404);
+    assert.deepEqual((await pool.query("select id,status from campaign_session where id=any($1) order by id",[[session,fresh.session,third.session]])).rows,
+      [{id:session,status:"completed"},{id:fresh.session,status:"completed"},{id:third.session,status:"active"}]);
+    assert.deepEqual(await retained(),afterTown);
+    assert.deepEqual(await facts(),preserved);
+    assert.ok(afterTown.injury.length&&afterTown.pins.length);
+    await shot(p,"30-return-town");
+    complete("Third Session returns to the approved town. Stable Characters, balances, stock, inventory, equipment, injury, pins, first Scene records and audiences. Closed Session and temporary ferryman inaccessible.");
   }
 }

@@ -22,7 +22,13 @@ async function setup(tx:Tx,c:Context){
     array(select creature_id from campaign_session_encounter_participant p where p.encounter_id=e.id and p.creature_id is not null) as creatures
     from campaign_session_encounter e where e.campaign_id=${c.campaign} and e.session_id=${c.session}
     and e.scene_id=${c.scene} and e.status='planned' and e.encounter_type='combat' order by e.sequence_number`);
-  return {people,creatures,prepared};
+  // Owner setup only. Saved groups are proposals, never a spawn instruction.
+  const groups=await rows<{id:number;title:string;creature:number;quantity:number}>(tx,sql`
+    select id,title,(details->>'creature')::int as creature,(details->>'quantity')::int as quantity
+    from tabletop_preparation where campaign_id=${c.campaign} and session_id=${c.session}
+      and kind='group' and (scene_id is null or scene_id=${c.scene}) and details->>'creature' is not null
+    order by id desc`);
+  return {people,creatures,prepared,groups:groups.filter(g=>creatures.some(p=>p.id===g.creature))};
 }
 
 export type Sight={map:string;width:number;visible:Set<number>};

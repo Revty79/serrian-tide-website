@@ -1,7 +1,7 @@
 "use client";
 import type { AtTable } from "@/features/tabletop-session/commands";
 import { Task, when } from "@/features/tabletop-session/controls";
-import { policyLabel, type Mode } from "./model";
+import { sheetParts, policyLabel, type Mode } from "./model";
 import { useConnections, useLive } from "./connection";
 import type { LiveData } from "./read";
 
@@ -37,6 +37,11 @@ export function LiveControls({scope}:{scope:AtTable}){
         <label><input name="confirmed" type="checkbox" required value="yes"/> Move this participant and keep my current view</label>
       </Task>}
     </section>
+    <section><h3>Character sheets</h3>
+      <p>{live.sheets.enabled?"Players may choose which details to share. Turning this off ends every share.":"Players’ sheets are private. Allow sharing so each Player can choose who sees their details."}</p>
+      <Task scope={scope} guard={false} action={{kind:"sheetPolicy",revision:live.sheets.policy,enabled:!live.sheets.enabled}}
+        submit={live.sheets.enabled?"Turn off sheet sharing":"Allow sheet sharing"}/>
+    </section>
     <section><h3>Physical rolls</h3>
       <Setting scope={scope} setting={host.base} key={host.base.revision}/>
       <details><summary>Individual permissions</summary>{host.personal.map(item=>
@@ -60,6 +65,33 @@ function Pending({scope}:{scope:AtTable}){
         <Task key={String(accept)} disabled={live.paused} scope={scope} guard={false}
           action={{kind:"review",key:p.key,accept}} submit={accept?"Confirm result":"Decline entry"}/>)}</div>}
     </article>)}
+  </section>;
+}
+
+export function SheetSharing({scope}:{scope:AtTable}){
+  const live=useLive();
+  if(!live?.sheets.enabled||!scope.player)return null;
+  const {sheets,people}=live;
+  const {revision,policy,review,parts,selected}=sheets;
+  return <section className="stt-flow">
+    <details><summary>Share my Character sheet · {selected.length?selected.length+" selected":"Private"}</summary>
+      <p>Only the Players you choose see these live details. They cannot edit your sheet. Your notes stay private. Access ends when the Session closes.</p>
+      <Task key={[policy,revision,review].join("-")} scope={scope} action={d=>({kind:"sheetAccess",revision,policy,review,
+        characters:d.getAll("viewer"),parts:d.getAll("part"),confirmed:"yes"})} submit="Save sheet access">
+        <fieldset className="stt-list"><legend>Who may see it?</legend>
+          {people.filter(p=>p.id!==scope.player).map(p=><label key={p.id}><input type="checkbox" name="viewer" value={p.id}
+            defaultChecked={selected.includes(p.id)}/>{p.name}</label>)}
+        </fieldset>
+        <fieldset className="stt-list"><legend>What can they see?</legend>
+          {sheetParts.map(part=><label key={part}><input type="checkbox" name="part" value={part} defaultChecked={parts.includes(part)}/>{part}</label>)}
+          <button className="st-button" type="button" onClick={e=>e.currentTarget.form?.querySelectorAll<HTMLInputElement>('input[name="part"]').forEach(b=>{if(!b.checked)b.click();})}>Select full sheet</button>
+        </fieldset>
+      </Task>
+      {selected.length>0&&<Task scope={scope} guard={false} action={{kind:"sheetAccess",policy,revision,review,characters:[],parts:[],confirmed:"yes"}} submit="Stop sharing my sheet"/>}
+    </details>
+    {sheets.received.map(sheet=><details key={sheet.id}><summary>Shared with you · {sheet.name}</summary>
+      {sheet.sections.map(s=><section key={s.title}><h3>{s.title}</h3>{s.lines.length?<ul>{s.lines.map((l,i)=><li key={i}>{l}</li>)}</ul>:<p>None recorded.</p>}</section>)}
+    </details>)}
   </section>;
 }
 

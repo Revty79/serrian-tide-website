@@ -14,7 +14,7 @@ export const settings=z.strictObject({
 export type Settings=z.infer<typeof settings>;
 export type Edge={id:string;revision:number;from:Point;to:Point;destination:string;label:string};
 export type Publication=Settings&{edges:Edge[];approval:string;active:boolean;context:string|null;blocked?:number};
-export type Spot=Point&{map:string;facing:import("@/features/appearances/sprite-artwork").SpriteDirection;step:number;owner:string;seen:Record<string,number[]>};
+export type Spot=Point&{trace?:import("./motion-path").Trace;map:string;facing:import("@/features/appearances/sprite-artwork").SpriteDirection;step:number;owner:string;seen:Record<string,number[]>};
 export type Room={entry:string;locations:Record<string,Spot>};
 export type Pin={revision:number;data:Publication};
 export type Stored<T>={revision:number;data:T};
@@ -29,6 +29,6 @@ export const mapOperation=z.discriminatedUnion("op",[
 ]);
 export type MapOperation=z.infer<typeof mapOperation>;
 export const requestScope=z.strictObject({campaign:id,session:id.optional(),scene:id.optional(),player:id.optional(),preview:id.optional(),focus:id.optional()});
-export const same=(a:Point,b:Point)=>a.x===b.x&&a.y===b.y;
+export {same} from "./travel";
 export const index=(a:Point,width:number)=>a.y*width+a.x;
 export const coordinates=(k:number,width:number)=>({x:k%width,y:Math.floor(k/width)});

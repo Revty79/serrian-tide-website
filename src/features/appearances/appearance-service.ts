@@ -160,35 +160,68 @@ export async function visibleArtworkAssignments(userId:string,ref:SpriteReferenc
 }
 
 async function characterEquipmentArtwork(userId: string, characterId: number, base: ResolvedSpriteArtwork) {
-  return db.transaction(async tx => {
-    const active = await readEquippedVisualItemsInTransaction(tx, characterId);
-    if (!active.length) return [];
-    const stored = await tx.select({ itemId: spriteAppearanceTarget.itemId, document: spriteAppearanceVersion.document })
-      .from(spriteAppearanceTarget).innerJoin(spriteAppearanceVersion, and(
-        eq(spriteAppearanceVersion.targetId, spriteAppearanceTarget.id), eq(spriteAppearanceVersion.revision, spriteAppearanceTarget.revision),
-      )).where(inArray(spriteAppearanceTarget.itemId, active.map(entry => entry.itemId)));
-    const definitions = new Map(stored.map(row => [row.itemId, equipmentSpriteAppearance.safeParse(row.document).data?.variants ?? []]));
-    const registration = spriteRegistration(base.sprite, base);
-    const occupied = new Set<string>();
-    const result: { itemId: number; name: string; artwork: ResolvedSpriteArtwork[] }[] = [];
-    for (const { itemId, itemName, states } of active) {
-      const visible: ResolvedSpriteArtwork[] = [];
-      for (const ref of definitions.get(itemId) ?? []) {
-        try {
-          const asset = await resolveSpriteArtwork(tx, userId, ref, "retained-equipment");
-          const equipment = asset.sprite.kind === "layer" ? asset.sprite.equipment : undefined;
-          if (!equipment || occupied.has(equipment.slot) || !states.some(state => stateSatisfiesEquipmentRequirement(state, equipment.state))
-            || spriteRegistration(asset.sprite, asset) !== registration) continue;
-          occupied.add(equipment.slot);
-          visible.push(asset);
-        } catch (error) {
-          if (!(error instanceof WorldError) || ![404, 409].includes(error.status)) throw error;
-        }
+  return db.transaction(tx => equippedLayers(tx, userId, characterId, base));
+}
+
+async function equippedLayers(tx: WorldTransaction, userId: string, characterId: number, base: ResolvedSpriteArtwork) {
+  const active = await readEquippedVisualItemsInTransaction(tx, characterId);
+  if (!active.length) return [];
+  const stored = await tx.select({ itemId: spriteAppearanceTarget.itemId, document: spriteAppearanceVersion.document })
+    .from(spriteAppearanceTarget).innerJoin(spriteAppearanceVersion, and(
+      eq(spriteAppearanceVersion.targetId, spriteAppearanceTarget.id), eq(spriteAppearanceVersion.revision, spriteAppearanceTarget.revision),
+    )).where(inArray(spriteAppearanceTarget.itemId, active.map(entry => entry.itemId)));
+  const definitions = new Map(stored.map(row => [row.itemId, equipmentSpriteAppearance.safeParse(row.document).data?.variants ?? []]));
+  const registration = spriteRegistration(base.sprite, base);
+  const occupied = new Set<string>();
+  const result: { itemId: number; name: string; artwork: ResolvedSpriteArtwork[] }[] = [];
+  for (const { itemId, itemName, states } of active) {
+    const visible: ResolvedSpriteArtwork[] = [];
+    for (const ref of definitions.get(itemId) ?? []) {
+      try {
+        const asset = await resolveSpriteArtwork(tx, userId, ref, "retained-equipment");
+        const equipment = asset.sprite.kind === "layer" ? asset.sprite.equipment : undefined;
+        if (!equipment || occupied.has(equipment.slot) || !states.some(state => stateSatisfiesEquipmentRequirement(state, equipment.state))
+          || spriteRegistration(asset.sprite, asset) !== registration) continue;
+        occupied.add(equipment.slot);
+        visible.push(asset);
+      } catch (error) {
+        if (!(error instanceof WorldError) || ![404, 409].includes(error.status)) throw error;
       }
-      result.push({ itemId, name: itemName, artwork: visible });
     }
-    return result;
-  });
+    result.push({ itemId, name: itemName, artwork: visible });
+  }
+  return result;
+}
+
+// For live play the requesting account and personal sight have already been
+// checked on this transaction. Resolve the subject under the owner's rights,
+// including physical equipment. Never save a default by opening a map.
+export async function liveAppearance(tx: WorldTransaction, owner: string, id: number) {
+  const subject = { kind: "character" as const, id };
+  const access = await targetAccess(tx, owner, subject);
+  if (!access.isPlayerCharacter || !access.canEdit) notAvailable();
+  const saved = await storedAppearance(tx, subject);
+  const custom = saved?.document && "primary" in saved.document ? saved.document.primary : null;
+  const foundation = custom ? undefined : await raceFoundation(tx, access.raceId);
+  const primary = custom ?? raceStartingSprite(foundation);
+  if (!primary) return null;
+  const pins = custom && saved ? await tx.select().from(spriteAppearancePin).where(and(
+    eq(spriteAppearancePin.targetId, saved.targetId), eq(spriteAppearancePin.revision, saved.revision),
+  )) : [];
+  const assets = new Map<string, ResolvedSpriteArtwork>();
+  for (const ref of spriteAppearanceReferences(primary)) {
+    const key = spriteReferenceKey(ref);
+    if (custom && !pins.some(pin => spriteReferenceKey(pin) === key)) notAvailable();
+    assets.set(key, await resolveSpriteArtwork(tx, owner, ref, custom ? "saved-view" : "assign"));
+  }
+  const base = assets.get(spriteReferenceKey(primary.kind === "complete" ? primary.artwork : primary.body))!;
+  const layers = resolveSpriteComposition(primary, assets, foundation ?? undefined);
+  const equipped = await equippedLayers(tx, owner, id, base);
+  layers.push(...equipped.flatMap(item => item.artwork));
+  for (const { ref } of layers) {
+    if (!bundledSpriteAsset(ref)) await assertSourceUse(tx, await assetRightsId(tx, ref.assetId, ref.assetVersion), ["display", "customer-access"]);
+  }
+  return { revision: saved?.revision ?? 0, layers };
 }
 
 async function storedAppearance(tx: WorldConnection, subject: AppearanceTarget, revision?: number) {

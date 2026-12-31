@@ -1,4 +1,5 @@
 "use client";
+import { Favorites, FavoriteOptions, type Choice } from "./favorites";
 import {SceneMap,Nearby} from "@/features/tabletop-map/board";
 import type {AtTable} from "@/features/tabletop-session/commands";
 import type {MapChoice} from "@/features/tabletop-map/publication";
@@ -14,19 +15,23 @@ import { Calculator, Preferences, Reference } from "./utilities";
 
 export type Tool = {id:string; label:string; body:ReactNode; count?:number};
 type TableProps = {
+  favorites?:Choice[];
   scope:AtTable;maps?:MapChoice[];party?:{id:number;name:string;npc:boolean}[];
   role:"god"|"player"; account:string; title:string; campaign:number; tools:Tool[]; rolls:readonly Receipt[];
   live:ReactNode; context:ReactNode; actions:ReactNode; status:ReactNode; notice?:ReactNode;
   story:ReactNode; materials:ReactNode; inspector?:ReactNode; children?:ReactNode;
   selected:string; select:(id:string)=>void;
+  partyList?:(focus:(id:number)=>void,current:string)=>ReactNode;
 };
 
 const extras = ["ledger","chat","reference","calculator","settings"];
 const views = [["Narrative",BookOpen],["Table",Table2],["Map",Map]] as const;
 
-export function PlayTable({scope,maps,party,role,account,title,campaign,tools,rolls,live,context,actions,status,notice,story,materials,inspector,children,selected,select}:TableProps) {
+export function PlayTable({favorites,partyList,scope,maps,party,role,account,title,campaign,tools,rolls,live,context,actions,status,notice,story,materials,inspector,children,selected,select}:TableProps) {
   const key = `serrian.table.layout.1:${encodeURIComponent(account)}:${role}`;
   const [layout,set] = useState(()=>defaultLayout(role));
+  const [lookAt,focusOn]=useState("");
+  const look=party?.some(p=>!p.npc&&(lookAt==="p"+p.id||lookAt==="g"+p.id))?lookAt:"";
   const [ready,start] = useState(false);
   const [message,tell] = useState("");
   const [menu,show] = useState<"tools"|"quick"|null>(null);
@@ -35,7 +40,8 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
   const area = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLButtonElement>(null);
   const lastSelected = useRef("");
-  const names = [...tools.map(tool=>tool.id),...extras];
+  const owner=favorites&&scope.player?{account,character:scope.player}:undefined;
+  const names = [...tools.map(tool=>tool.id),...extras,...owner?["shortcuts"]:[]];
   const ids = names.join(",");
   const current = names.includes(selected) ? selected : "";
   const focus = useCallback((id:string) => requestAnimationFrame(()=>{
@@ -101,16 +107,17 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
     }
     toolbar.current?.focus({preventScroll:true});
   }
-  function popOut() {
+  function popOut(companion:"ledger"|"sheet") {
     const url = new URL(location.href);
-    url.searchParams.set("companion","ledger");
+    url.searchParams.set("companion",companion);
     const popup = window.open(url.href,"_blank","popup,width=520,height=690");
     if (popup) { popup.opener=null; popup.focus(); }
-    else { tell("Pop-out blocked. Roll history opened here."); open("ledger"); }
+    else { tell("Your browser blocked the pop-out. Keep using this panel or allow pop-ups for this site."); open(companion==="sheet"?"status":"ledger"); }
   }
 
   const available: Tool[] = [
     ...tools,
+    ...owner&&favorites?[{id:"shortcuts",label:"Character favorites",body:<FavoriteOptions owner={owner} options={favorites}/>}]:[],
     {id:"ledger", label:"Roll history", body:<Recent rolls={rolls} motion={layout.motion}/>},
     {id:"reference", label:"Rules reference", body:<Reference/>},
     {id:"chat", label:"Campaign Chat", body:<>
@@ -147,9 +154,10 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
                 <span className="ct-kicker">At the table</span>{materials}
                 <button className="st-button" onClick={()=>open("conversation")}>Session Chat</button>
                 <button className="st-button" onClick={()=>open("chat")}>Campaign Chat</button>
-              </div> : <SceneMap key={[scope.campaign,scope.session,scope.scene,scope.player].join(":")} scope={scope} maps={maps} party={party} back={()=>update({view:"Narrative"})}/>}
+              </div> : <SceneMap look={look} change={focusOn} key={[scope.campaign,scope.session,scope.scene,scope.player].join(":")} scope={scope} maps={maps} party={party} back={()=>update({view:"Narrative"})}/>}
           </section>
-          {inspector && <aside className="ct-inspect ct-glass">{inspector}</aside>}
+          {inspector && <aside className="ct-inspect ct-glass">
+            {partyList?.(id=>{focusOn("g"+id);update({view:"Map"});},layout.view==="Map"?look:"")}{inspector}</aside>}
         </div>
         {all.map(tool=>{
           const {id,label,body} = tool;
@@ -162,8 +170,10 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
             activate={()=>{if(top!==id) set(old=>raise(old,id,false));}}
             patch={delta=>set(old=>({...old,boxes:{...old.boxes,[id]:{...old.boxes[id]??box,...delta}}}))}
             remove={minimize=>dismiss(id,minimize)}>
+            {id==="status"&&role==="player"&&<button className="st-button" onClick={()=>popOut("sheet")}>
+              <SquareArrowOutUpRight size={15}/>Pop out Character sheet</button>}
             {(id==="rolls" || id==="ledger") && <div className="ct-actions">
-              <button className="st-button" onClick={popOut}><SquareArrowOutUpRight size={15}/>Pop out results</button>
+              <button className="st-button" onClick={()=>popOut("ledger")}><SquareArrowOutUpRight size={15}/>Pop out results</button>
               <button className="st-button" onClick={()=>open("settings")}>{layout.motion} · settings</button>
             </div>}
             {id==="rolls" && <Percentile roll={rolls[0]} motion={layout.motion}/>}
@@ -177,7 +187,9 @@ export function PlayTable({scope,maps,party,role,account,title,campaign,tools,ro
       </div>
       <nav className="ct-bar ct-glass" aria-label="Table tools">
         <button ref={toolbar} className="st-button is-secondary" aria-expanded={menu==="tools"} onClick={()=>show(menu==="tools"?null:"tools")}><PanelsTopLeft size={16}/>Tools</button>
+        {owner&&<button className="st-button" aria-label="Manage Character favorites" title="Character favorites" onClick={()=>open("shortcuts")}>☆</button>}
         <div className="ct-strip">
+          {owner&&favorites&&!layout.collapsed&&<Favorites owner={owner} options={favorites} open={open}/>}
           {layout.minimized.map(id=><button key={id} className="st-button" onClick={()=>open(id)}>Restore {all.find(t=>t.id===id)?.label}</button>)}
           {!layout.collapsed && layout.shortcuts.map(id=>all.find(t=>t.id===id)).map(tool=>tool && shortcut(tool))}
         </div>

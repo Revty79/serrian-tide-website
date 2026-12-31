@@ -947,6 +947,7 @@
 }
 
 .shopCommerceDialog {
+  margin: auto;
   width: min(48rem, calc(100% - 1rem));
   max-height: calc(100dvh - 1rem);
   overflow: auto;

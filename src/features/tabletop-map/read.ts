@@ -1,6 +1,6 @@
 import "server-only";
 import {viewBattle,type BattleView} from "@/features/tabletop-battle/read";
-import {sql} from "drizzle-orm";
+import {journey} from "./motion-path";
 import {interactions,access} from "@/features/tabletop-interaction/records";
 import {recall} from "@/features/tabletop-environment/memory";
 import {conditions,perspective,restriction,veiled} from "@/features/tabletop-environment/sight";
@@ -8,11 +8,11 @@ import {personal} from "@/features/tabletop-environment/model";
 import {activity,type Activity} from "@/features/tabletop-interaction/projection";
 import {canSee,cells} from "@/features/tabletop-interaction/model";
 import {doors as runtimeDoors,defaultEntrance} from "@/features/tabletop-interaction/access";
-import {renderPose} from "./costume";
+import {costume,renderPose} from "./costume";
 import {db} from "@/db";
 import {and,eq,gt} from "drizzle-orm";
 import {session as authSession} from "@/db/auth-schema";
-import {authorize,ensure,roster,rows,type Tx} from "@/features/tabletop-session/authority";
+import {authorize,ensure,roster,type Tx} from "@/features/tabletop-session/authority";
 import {pauseState} from "@/features/tabletop-multiplayer/state";
 import {index,requestScope,same} from "./model";
 import {room,loadPin,mapsReady} from "./records";
@@ -84,21 +84,25 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
     const bytes=await safeImage(source,result,image.resource,image.edge);
     return {kind:"image" as const,bytes};
   }
-  const appearances=await rows<{id:number;revision:number}>(tx,sql`select character_id id,revision from sprite_appearance_target
-    where character_id=any(${sql.param(party.map(m=>m.id))}::int[])`);
-  const tokens=party.flatMap(m=>{
+  const visible=party.filter(m=>{
     const p=positions[m.id];
-    if(!p||p.map!==map||p.owner!==m.owner||!current.has(index(p,area.width)))return [];
-    const rev=appearances.find(a=>a.id===m.id)?.revision;
-    const resource=rev?"pose-"+m.id+"-"+p.facing+"-"+rev:undefined;
-    const sprite=resource?"/api/tabletop/atlas?"+query+"&proof="+result.digest+"&resource="+resource:undefined;
-    return [{id:m.id,name:m.name,x:p.x,y:p.y,facing:p.facing,mine:viewer===m.id,sprite}];
+    return p&&p.map===map&&p.owner===m.owner&&current.has(index(p,area.width));
   });
   if(image){
-    const actor=tokens.find(t=>t.sprite?.endsWith("&resource="+image.resource));
+    const actor=visible.find(m=>image.resource.startsWith("pose-"+m.id+"-"));
     ensure(actor&&image.edge===null);
-    return {kind:"pose" as const,pose:{id:actor.id,owner:positions[actor.id].owner,facing:actor.facing,
-      revision:appearances.find(a=>a.id===actor.id)!.revision}};
+    const pose=await costume(tx,actor.id,positions[actor.id],scopeKey);
+    ensure(pose&&image.resource==="pose-"+actor.id+"-"+pose.key);
+    return {kind:"pose" as const,pose,id:actor.id};
+  }
+  const tokens:import("./sprite-token").TableToken[]=[];
+  for(const m of visible){
+    const p=positions[m.id];
+    const pose=await costume(tx,m.id,p,scopeKey);
+    const sprite=pose?"/api/tabletop/atlas?"+query+"&proof="+result.digest+"&resource=pose-"+m.id+"-"+pose.key:undefined;
+    tokens.push({id:m.id,name:m.name,x:p.x,y:p.y,facing:p.facing,mine:viewer===m.id,sprite,
+      path:journey(p,m.id,scopeKey,pin.revision,area.width,!!source.document.wrapEastWest,who,current,at=>area.cell(at).clear),
+      denied:pose===false||undefined,art:pose?{key:pose.key,identity:pose.identity,bundled:pose.bundled,sheet:pose.sheet}:undefined});
   }
   const battle=await viewBattle(tx,battleScope,viewer,{map,width:area.width,visible:current},fighting);
   const readable=explore();
@@ -173,8 +177,15 @@ export async function mapRequest(user:string,login:string,params:URLSearchParams
       const [current]=await tx.select({id:authSession.id}).from(authSession)
         .where(and(eq(authSession.userId,user),eq(authSession.id,login),gt(authSession.expiresAt,new Date())));
       ensure(current);
-      const fresh=await read(tx,user,login,input);ensure(fresh.kind==="map"&&fresh.terrain.revision===media.proof);
-      if(response.kind==="pose")ensure(fresh.tokens.some(t=>t.id===response.pose.id&&t.sprite?.endsWith("&resource="+media.resource)));
+      if(response.kind==="pose"){
+        // Reauthorize the exact actor and composition, including the fresh
+        // personal sight proof. No need to load every other outfit again.
+        const fresh=await read(tx,user,login,input,media);
+        ensure(fresh.kind==="pose"&&fresh.id===response.id&&fresh.pose.key===response.pose.key);
+      }else{
+        const fresh=await read(tx,user,login,input);
+        ensure(fresh.kind==="map"&&fresh.terrain.revision===media.proof);
+      }
     },{isolationLevel:"repeatable read",accessMode:"read only"});
     return {kind:"image" as const,bytes};
   }

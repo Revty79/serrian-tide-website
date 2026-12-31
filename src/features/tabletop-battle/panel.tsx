@@ -33,27 +33,38 @@ function Action({ctx,order,label,disabled}:{ctx:Controls;order:Order;label:strin
 function Explanation(){return <Prompt label="Reason for the record" name="reason" limit={600} required/>;}
 type Row={id:number;kind:"player"|"npc"|"creature";name:string};
 function key(row:Row){return row.kind+row.id;}
-function admission(row:Row,data:FormData):Entrant{
-  const id=key(row);
+function admission(row:Row,data:FormData,index:number):Entrant{
+  const id=key(row),cell=index?id+"-"+index+"-":id;
   return {character:row.kind==="creature"?undefined:row.id,creature:row.kind==="creature"?row.id:undefined,
     side:value(data,id+"side") as Entrant["side"],hidden:data.has(id+"hidden"),
     width:number(data,id+"width"),height:number(data,id+"height"),mode:value(data,id+"mode")||undefined,
-    at:data.has(id+"x")&&value(data,id+"x")&&value(data,id+"y")?{x:number(data,id+"x"),y:number(data,id+"y")}:undefined,
+    at:data.has(cell+"x")&&value(data,cell+"x")&&value(data,cell+"y")?{x:number(data,cell+"x"),y:number(data,cell+"y")}:undefined,
     ruling:value(data,id+"why")?{dexterity:number(data,id+"dex"),movement:number(data,id+"move"),reason:value(data,id+"why")}:undefined};
 }
-function Choice({row,mapped,checked}:{row:Row;mapped:boolean;checked:boolean}){
+function Choice({row,mapped,count,groups,matched}:{matched:boolean;row:Row;mapped:boolean;count:number;groups?:Setup["groups"]}){
   const id=key(row);
-  const [chosen,choose]=useState(checked);
-  return <div className="tb-person">
+  const [chosen,choose]=useState(count>0);
+  const [amount,setAmount]=useState(String(count||1));
+  const copies=groups&&chosen?Math.min(100,Math.max(1,Math.floor(Number(amount)||1))):1;
+  return <div className="tb-person" hidden={!chosen&&!matched} style={!chosen&&!matched?{display:"none"}:undefined}>
     <label><input type="checkbox" value={id} name="members" checked={chosen} onChange={e=>choose(e.target.checked)}/> {row.name}</label>
+    {groups?.map(g=><button type="button" key={g.id} className="st-button" onClick={()=>{choose(true);setAmount(String(g.quantity));}}>
+      Use {g.title} × {g.quantity}
+    </button>)}
     {chosen&&<>
+      {groups&&<label className="st-field">Quantity of {row.name}
+        <input className="st-control" type="number" min={1} max={100} step={1} required name={id+"quantity"} value={amount} onChange={e=>setAmount(e.target.value)}/>
+      </label>}
       <div className="tb-line">
         <select aria-label={row.name+" side"} className="st-control" name={id+"side"} defaultValue={row.kind==="player"?"ally":row.kind==="creature"?"enemy":"neutral"}>
           <option value="ally">Ally</option><option value="enemy">Enemy</option><option value="neutral">Neutral</option></select>
         {row.kind!=="player"&&<label><input type="checkbox" name={id+"hidden"}/> Hidden</label>}
       </div>
-      {mapped&&row.kind!=="player"&&<div className="tb-line">{["x","y"].map(k=>
-        <label className="st-field" key={k}>{k.toUpperCase()}<input className="st-control" type="number" name={id+k} min={0}/></label>)}</div>}
+      {mapped&&row.kind!=="player"&&Array.from({length:copies},(_,i)=>
+        <div className="tb-line" key={i}>{["x","y"].map(k=>
+          <label className="st-field" key={k}>{copies>1?"#"+(i+1)+" ":""}{k.toUpperCase()}
+            <input className="st-control" type="number" name={(i?id+"-"+i+"-":id)+k} required={row.kind==="creature"} min={0}/>
+          </label>)}</div>)}
       <details><summary>Size, movement or missing statistics</summary>
         <div className="tb-line">{["width","height"].map(k=><label className="st-field" key={k}>{k}<input name={id+k} type="number" min={1} max={32} defaultValue={1} className="st-control"/></label>)}</div>
         <label className="st-field">Movement mode<input name={id+"mode"} className="st-control" placeholder="First available"/></label>
@@ -77,17 +88,20 @@ function Roster({data,setup,ctx,b}:{data:Table;setup:Setup;ctx:Controls;b?:Activ
     {!b&&setup.prepared.length>0&&<label className="st-field">Start from<select className="st-control" value={draft} onChange={e=>select(+e.target.value)}>
       <option value={0}>Improvise</option>{setup.prepared.map(e=><option key={e.id} value={e.id}>{e.title}</option>)}</select></label>}
     <Task key={draft} scope={ctx.scope} after={ctx.refresh} submit={b?"Bring in participant":"Start combat"} action={f=>{
-      const people=rows.filter(p=>f.getAll("members").includes(key(p))).map(p=>admission(p,f));
+      const people=rows.filter(p=>f.getAll("members").includes(key(p))).flatMap(p=>
+        Array.from({length:Math.min(100,number(f,key(p)+"quantity")||1)},(_,i)=>admission(p,f,i)));
       if(b)return {kind:"battle",token:ctx.token,order:{op:"join",person:people.length===1?people[0]:undefined,nextRound:f.has("next"),reason:value(f,"reason")}};
       return command(ctx.token,{op:"start",title:value(f,"title"),people,prepared:prepared?.id,
         ...mapped?data.selection:{},feet:number(f,"feet")||undefined,scaleReason:value(f,"why")||undefined});
     }}>
       {!b&&<Prompt label="Encounter name" initial={prepared?.title??"Unexpected encounter"} required limit={120}/>}
       <p>{b?"Choose one arrival.":"Choose who’s involved. Everyone else keeps their place while exploration waits."}</p>
-      {mapped&&<p>Players keep their positions. Enter the starting cell for new opponents.</p>}
+      {mapped&&<p>Players keep their positions. Give each new opponent a clear starting square.</p>}
+      {!b&&<p>Choose a Creature to set its quantity. A prepared group fills in the number. Review up to 100 participants in total.</p>}
       <label className="st-field">Find a participant<input type="search" className="st-control" value={search} onChange={e=>filter(e.target.value)}/></label>
-      <div className="tb-roster">{rows.map(row=><div key={key(row)} hidden={!row.name.toLowerCase().includes(search.trim().toLowerCase())}>
-        <Choice row={row} mapped={mapped} checked={!!prepared&&(row.kind==="creature"?prepared.creatures:prepared.characters).includes(row.id)}/>
+      <div className="tb-roster">{rows.map(row=><div key={key(row)}>
+        <Choice row={row} mapped={mapped} matched={row.name.toLowerCase().includes(search.trim().toLowerCase())} count={prepared?(row.kind==="creature"?prepared.creatures:prepared.characters).filter(id=>id===row.id).length:0}
+          groups={!b&&row.kind==="creature"?setup.groups.filter(g=>g.creature===row.id):undefined}/>
       </div>)}</div>
       {mapped&&!b&&<details><summary>Set or correct map scale</summary>
         <label className="st-field">Feet per square<input name="feet" type="number" step="any" min="0" className="st-control"/></label>

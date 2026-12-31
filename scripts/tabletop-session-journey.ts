@@ -16,7 +16,7 @@ const open=async(p:Page,url:string)=>{
   await p.goto(url);
   await p.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>Object.keys(b).some(k=>k.startsWith("__reactProps$"))));
 };
-export async function sessionJourney(h:RestorationHarness){
+export async function sessionJourney(h:RestorationHarness,restart:()=>Promise<void>){
   const {pool,base,fixture:f,out}=h;
   const [god,player,peer,guest]=await Promise.all(["god","player","admin-player","god-player"].map(key=>h.contexts.get(key)!.newPage()));
   const pages=[god,player,peer,guest];
@@ -247,6 +247,13 @@ export async function sessionJourney(h:RestorationHarness){
     await shared.getByText("One sealed letter body",{exact:true}).waitFor({state:"hidden"});
     h.complete("private check during mapless play, three handouts, upload, reuse, reviewed party and individual audiences, reconnection, payload, asset and withdrawal denials");
 
+    if(h.stage==="IMPROVOPT"){
+      // Same Campaign, authenticated accounts, admitted Characters, Session
+      // and opening Scene as the preceding handout and check.
+      const battleOut=path.join(out,"encounter");
+      await (await import("node:fs/promises")).mkdir(battleOut,{recursive:true});
+      await (await import("./tabletop-battle-journey")).battleJourney({...h,out:battleOut},{session,first:scene},restart);
+    }
     async function close(url:string,name:string){
       await open(god,url);await click(god,name);
       const modal=god.getByRole("dialog");await modal.waitFor();

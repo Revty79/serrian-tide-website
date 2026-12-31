@@ -13,7 +13,8 @@ import {loadPin,room,store,mapsReady,mapUpdate} from "./records";
 import {readPublished} from "./source";
 import {terrain,type Terrain} from "./terrain";
 import {entrances} from "./source";
-import {clearStep,facing,stepVector} from "./travel";
+import {clearStep} from "./travel";
+import {arrive} from "./motion-path";
 import {interactions,access,logEvent,save} from "@/features/tabletop-interaction/records";
 import {doors} from "@/features/tabletop-interaction/access";
 import {canSee,needsReview,type Scene} from "@/features/tabletop-interaction/model";
@@ -154,8 +155,7 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
       const free=(p:Point)=>area.cell(p).clear&&unoccupied(data,op.map,p,member.id);
       ensure(clearStep(here,op.to,area.width,wrap,free)&&vision(here,member).has(index(op.to,area.width)),
         "Movement stopped. Choose another route or ask your G.O.D.");
-      here.facing=facing(stepVector(here,op.to,area.width,wrap));
-      here.x=op.to.x;here.y=op.to.y;here.step++;
+      arrive(data,here,op.to,pin.revision,area.width,wrap,players,vision);
       await enter();
       const automatic=!stop&&runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&
         !t.locked&&canSee(t,member)&&same(t.where,here));

@@ -57,6 +57,10 @@ body:has(.ct-frame) :is(.ct-website,aside[aria-label="Page guidance"]){display:n
 .ct-frame .ct-list {padding:0;margin:.3rem 0;list-style:none}
 .ct-list>li,.ct-row {border-top:1px solid var(--st-border);padding:.7rem .2rem;display:flex;align-items:center;gap:.6rem;min-width:0}
 .ct-list small {display:block}
+.ct-list>li>div {min-width:0}
+.ct-list>li>:is(.ct-avatar,button,small) {flex:none}
+.ct-list>li>button[aria-pressed=true]{outline:2px solid var(--st-primary)}
+.ct-strip button {max-width:16rem;overflow:hidden;text-overflow:ellipsis}
 .ct-list>li>:last-child:not(:first-child):not(div) {margin-left:auto}
 .ct-avatar {display:grid;place-content:center;flex:0 0 2.3rem;height:2.3rem;border-radius:.7rem;background:var(--st-primary-soft);border:1px solid var(--st-primary-border);color:var(--st-primary-bright)}
 .ct-preview {white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}

@@ -16,7 +16,9 @@ export type ResponseInput = {
 export type Submission = {
   player:number; scene?:number; encounter:number|null; input:ResponseInput; fingerprint:string;
 };
-export type Audience = {people: {id:number; owner:string}[]};
+export const sheetParts=["Health and Mana","Attributes","Skills","Inventory and equipment","Spells and abilities"] as const;
+export type Part=typeof sheetParts[number];
+export type Audience = {people:{id:number;owner:string;since?:string}[];since?:string;enabled?:boolean;policy?:number;parts?:Part[]};
 export type Policy = {mode: Mode};
 export type Review = {accepted:boolean; roll?:number};
 export type Channels = {

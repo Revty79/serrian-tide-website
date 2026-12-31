@@ -170,7 +170,7 @@ export async function tableJourney(h:RestorationHarness, god:Page, player:Page, 
   await player.emulateMedia({reducedMotion:"no-preference"});
   await player.evaluate(()=>{window.open=()=>null;});
   await button(tray,"Pop out results").click();
-  await player.getByText(/Pop-out blocked/).first().waitFor();
+  await player.getByRole("status").filter({hasText:"Your browser blocked the pop-out. Keep using this panel or allow pop-ups for this site."}).getByRole("button",{name:"Dismiss",exact:true}).waitFor();
   await panel(player,"ledger").locator(".ct-dice").getByText(witness).waitFor();
   await button(player,"Close Roll history").click();
   await button(tray,"Close Dice tray").click();

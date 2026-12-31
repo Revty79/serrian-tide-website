@@ -112,5 +112,26 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
     id:skill.id, name:skill.skillName, points:skill.points,
   }));
 
+  if(query.companion==="sheet")return <Companion campaign={view.identity.campaignId} character={characterId}
+    title={view.identity.characterName} rolls={[]}>
+    <section><h2>Health and Mana</h2>
+      {view.health.tracks.map(t=><p key={t.key}>{t.name} · {t.remainingHp??"—"} / {t.maximumHp??"—"} HP · {t.damage} damage</p>)}
+      {view.mana.pools.map(m=><p key={m.system}>{m.system} · {m.currentMana} / {m.maximumMana} Mana</p>)}
+    </section>
+    <section><h2>Skills</h2>
+      {skills.map(s=><p key={s.id}>{s.name} · {s.points} points</p>)}
+      {!skills.length&&<p>No points assigned.</p>}
+    </section>
+    <section><h2>Inventory</h2>
+      {view.items.map(i=><p key={i.ownershipKey}>{i.name} × {i.quantity} · {i.equipmentState}</p>)}
+      {!view.items.length&&<p>No items carried.</p>}
+    </section>
+    <section><h2>Spells and abilities</h2>
+      {view.spells.map(s=><p key={s.key}>{s.name} · {s.available?s.activationLabel:"Unavailable"}</p>)}
+      {view.derivedAbilities.map(a=><p key={a.id}>{a.name} · {a.availability}</p>)}
+      {!view.spells.length&&!view.derivedAbilities.length&&<p>None recorded.</p>}
+    </section>
+  </Companion>;
+
   return <LiveProvider character={characterId} campaign={view.identity.campaignId} live={reader.live}><ConvergenceTabletopProvider mode="player"><PlayerTabletopWorkspace reader={reader} key={characterId} account={access.user.id} skills={skills} campaigns={foundation.campaigns.map(({id,name})=>({id,name}))} characters={characters} view={view} specialAbilityMechanics={aggregate.specialAbilityMechanics} equipmentState={runtime.equipment} shopVisit={shopVisit} shopCommerce={shopCommerce} combatEncounters={combatEncounters} combatUnavailable={runtime.hierarchy.encounter?.encounterType === "combat"} sourceUses={sourceUses} closeoutAwards={closeoutAwards} /></ConvergenceTabletopProvider></LiveProvider>;
 }

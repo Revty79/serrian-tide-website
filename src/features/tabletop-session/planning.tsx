@@ -90,7 +90,7 @@ export function Staging({data,scope,rewards=false}:HostProps & {rewards?:boolean
       {rewards && <p>{p.details.item?data.items.find(i=>i.id===p.details.item)?.name+" × "+p.details.quantity+" · ":""}
         {p.details.credits} credits · {p.details.experience} XP · {p.details.fame} Fame · {p.details.quintessence} Quintessence</p>}
       {p.details.creature && (data.creatures.some(x=>x.id===p.details.creature)
-        ? <p>{data.creatures.find(x=>x.id===p.details.creature)?.name} × {p.details.quantity} · add the definition from Encounters when ready.</p>
+        ? <p>{data.creatures.find(x=>x.id===p.details.creature)?.name} × {p.details.quantity} · {p.kind==="group"?"In play, start a fight in this Scene and choose Use "+p.title+" under this Creature.":"During a fight, use Quick Add participant for each arrival."}</p>
         : <p>Saved Creature × {p.details.quantity} · unavailable for new use. Existing individuals stay in play.</p>)}
       {!rewards && scope.scene && data.sceneStatus==="planned" && editable && p.details.characters.length>0 &&
         <Task scope={scope} action={{kind:"admit",characters:p.details.characters}} submit="Add group to selected Scene"/>}

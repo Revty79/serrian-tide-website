@@ -1,11 +1,12 @@
 "use client";
 import { visibleReceipts } from "@/features/tabletop-multiplayer/receipts";
-import { PlayerResults } from "@/features/tabletop-multiplayer/panel";
+import { PlayerResults, SheetSharing } from "@/features/tabletop-multiplayer/panel";
 import { CombatComingSoon } from "@/features/convergence/combat-coming-soon";
 import { useConvergenceTabletop } from "@/features/convergence/tabletop-navigation";
 import type { Reader } from "@/features/tabletop-session/read";
 import { Conversation, Hand, PastConversations } from "@/features/tabletop-session/story";
 import { ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
+import { savedSkills, type Choice } from "@/features/convergence/workspace/favorites";
 import { PlayTable, type Tool } from "@/features/convergence/workspace/play-table";
 import { Scratchpad } from "@/features/convergence/workspace/utilities";
 import Link from "next/link";
@@ -116,6 +117,17 @@ export function PlayerTabletopWorkspace({
   const waiting = alerts.filter(item=>item.requiresInput).length;
   const scope={campaign:campaignId,player:characterId,session:sourceSessionId??undefined,scene:view.scene?.id};
   const hands=<div className="stt-flow">{reader.hands.length ? reader.hands.map(card=><Hand card={card} key={card.id} scope={scope}/>):<p>No shared handouts yet.</p>}</div>;
+  const favorites:Choice[]=[
+    {key:"roll",group:"Checks",name:"Percentile roll",tool:"rolls"},
+    {key:"requests",group:"Checks",name:"Pending checks",tool:"rolls"},
+    {key:"speak",group:"Common actions",name:"Send a message",tool:"conversation"},
+    {key:"review",group:"Common actions",name:"Review injuries",tool:"status"},
+    {key:"write",group:"Common actions",name:"Take notes",tool:"notes"},
+    ...savedSkills(skills),
+    ...view.items.map(item=>({key:"item:"+item.ownershipKey,group:"Equipment",name:item.name,tool:"equipment"})),
+    ...view.spells.filter(s=>s.available).map(s=>({key:"spell:"+s.key,group:"Spells",name:s.name,tool:"spells"})),
+    ...view.derivedAbilities.map(a=>({key:"ability:"+a.id,group:"Abilities",name:a.name,tool:"abilities"})),
+  ];
   const tools: Tool[] = [
     {id:"conversation",label:"Session Chat",body:<Conversation key={view.scene?.id} lines={reader.lines} scope={scope}/>},
     {id:"handouts",label:"Handouts",count:reader.hands.length,body:hands},
@@ -124,7 +136,7 @@ export function PlayerTabletopWorkspace({
         sourceRequests={openUses.length ? <SourceUseQueue requests={openUses} role="player" combatActive={!view.presence.noncombatSourceUseAllowed}/> : null}/>},
     {id:"notes",label:"Notes",body:<Scratchpad/>},
     {id:"skills",label:"Skills",body:<><h3>Assigned skills</h3><p>Saved allocations · see your sheet for applied modifiers.</p>
-      <ul className="ct-list">{skills.length ? skills.map(item=><li key={item.id}>{item.name}<b>{item.points} points</b></li>) : <li>No saved allocations.</li>}</ul>
+      <ul className="ct-list">{skills.length ? skills.map(item=><li id={"action-skill:"+item.id} tabIndex={-1} key={item.id}>{item.name}<b>{item.points} points</b></li>) : <li>No saved allocations.</li>}</ul>
       <Link className="st-button" href={`/realms/characters/${characterId}`}>View Character Sheet</Link></>},
     {id:"table",label:"Table",body:<>
 
@@ -170,9 +182,10 @@ export function PlayerTabletopWorkspace({
         <PlayerTabletopDice characterId={view.identity.characterId} enabled={view.presence.liveActionsAllowed && !reader.live?.paused} />
       </Section></div>
       <PlayerResults scope={scope}/>
-      {view.calledChecks ? <PlayerCalledCheckPanel view={view.calledChecks} /> : null}
+      {view.calledChecks ? <div id="action-requests" tabIndex={-1}><PlayerCalledCheckPanel view={view.calledChecks} /></div> : null}
     </>},
     {id:"status",label:"Status",body:<>
+      <SheetSharing scope={scope}/>
         <Section id="tabletop-state" eyebrow="ACTIVE STATE" title="Health, Mana & effects">
           <div className={styles.resourceList}>
             {view.health.tracks.map((track) => <article key={track.key}><h3>{track.name}</h3><strong>{track.remainingHp ?? "—"} / {track.maximumHp ?? "—"} HP</strong><span>{track.damage} damage{track.overDamage ? ` · ${track.overDamage} over-damage` : ""}</span></article>)}
@@ -188,7 +201,7 @@ export function PlayerTabletopWorkspace({
     {id:"equipment",label:"Equipment",body:<>
       <Section id="tabletop-items" eyebrow="OWNED SOURCES" title="Items & equipment">
         <PlayerTabletopEquipment initial={equipmentState} combatId={null} />
-        {view.items.length ? <div className={styles.cardGrid}>{view.items.map((item) => <article className={styles.sourceCard} key={item.ownershipKey}>
+        {view.items.length ? <div className={styles.cardGrid}>{view.items.map((item) => <article className={styles.sourceCard} tabIndex={-1} id={"action-item:"+item.ownershipKey} key={item.ownershipKey}>
           <header><div><span>{item.category}</span><h3>{item.name}</h3></div><strong>{item.quantity > 1 ? `×${item.quantity}` : item.equipmentState}</strong></header>
           {item.description ? <p>{item.description}</p> : null}
           <dl><div><dt>Equipment</dt><dd>{item.equipmentState}</dd></div>{item.maximumCharges !== null ? <div><dt>Charges</dt><dd>{item.currentCharges ?? "—"} / {item.maximumCharges}</dd></div> : null}</dl>
@@ -200,7 +213,7 @@ export function PlayerTabletopWorkspace({
     </>},
     {id:"spells",label:"Spells",body:<>
       <Section id="tabletop-spells" eyebrow="KNOWN MAGIC" title="Spells">
-        {view.spells.length ? <div className={styles.cardGrid}>{view.spells.map((spell) => <article className={styles.sourceCard} key={spell.key}>
+        {view.spells.length ? <div className={styles.cardGrid}>{view.spells.map((spell) => <article className={styles.sourceCard} tabIndex={-1} id={"action-spell:"+spell.key} key={spell.key}>
           <header><div><span>{spell.sourceLabel} · {spell.tradition}</span><h3>{spell.name}</h3></div><strong>{spell.manaCost === null ? "Review" : `${spell.manaCost} Mana`}</strong></header>
           {spell.lineageLabel ? <p className={styles.lineage}>{spell.lineageLabel}</p> : null}
           <p>{spell.activationLabel}</p>
@@ -215,7 +228,7 @@ export function PlayerTabletopWorkspace({
     {id:"abilities",label:"Abilities",body:<>
       {specialAbilityMechanics && <Section id="tabletop-special-abilities" eyebrow="SAVED CHARACTER REFERENCE" title="Special Abilities"><CharacterSpecialAbilityReference view={specialAbilityMechanics} /></Section>}
       <Section id="tabletop-abilities" eyebrow="DERIVED ABILITIES" title="Possessed abilities">
-        {view.derivedAbilities.length ? <div className={styles.cardGrid}>{view.derivedAbilities.map((ability) => <article className={styles.sourceCard} key={ability.id}>
+        {view.derivedAbilities.length ? <div className={styles.cardGrid}>{view.derivedAbilities.map((ability) => <article className={styles.sourceCard} tabIndex={-1} id={"action-ability:"+ability.id} key={ability.id}>
           <header><div><span>{titleCase(ability.activation)}</span><h3>{ability.name}</h3></div><strong>{ability.availability}</strong></header>
           <p>{ability.description}</p>
           {[...ability.requirements, ...ability.costs, ...ability.limits, ...ability.effects].length ? <ul>{[...ability.requirements, ...ability.costs, ...ability.limits, ...ability.effects].map((detail, index) => <li key={index}>{detail}</li>)}</ul> : null}
@@ -250,7 +263,7 @@ export function PlayerTabletopWorkspace({
     </>},
   ];
   if (shopVisit) tools.push({id:"shop",label:"Shop",body:<PlayerShopVisit characterId={view.identity.characterId} visit={shopVisit} commerce={shopCommerce!}/>});
-  return <PlayTable role="player" scope={scope} account={account} campaign={campaignId} title={characterName} tools={tools} rolls={visibleReceipts(view.rolls,reader.live?.cards)} selected={selected} select={select}
+  return <PlayTable role="player" favorites={favorites} scope={scope} account={account} campaign={campaignId} title={characterName} tools={tools} rolls={visibleReceipts(view.rolls,reader.live?.cards)} selected={selected} select={select}
     context={<>
       {campaigns.length>0 && <ContextPicker label="Campaign" id={campaignId} options={campaigns} href={id=>`${playerPath}?campaign=${id}`}/>}
       <ContextPicker label="Campaign Character" id={characterId} options={characters.map(item=>({id:item.characterId,name:item.characterName}))}

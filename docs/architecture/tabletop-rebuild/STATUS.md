@@ -4,9 +4,13 @@
 
 ## Current work
 
-- [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed. Stop before 10.
-- **Current gate** Passes 8 and 9 qualified at [48f6fe33](battle.md#qualified-release--december-30-2026). Signed image, installed rehearsal and independent first selection verified. Ledger 196 unchanged.
-- **One next action** Owner playtest. Tabletop stops before Pass 10. The separate dashboard preview leaves Tabletop alone.
+[Run a playtest](pass-10-playtest.md) · [Functional reference](pass-10-reference.md) · [Mechanical matrix](pass-10-mechanics.md) · [Database catalog](pass-10-database.md) · [Rendering](pass-10-rendering.md) · [Screens](pass-10-gallery.md) · [Verification](pass-10-qualification.md)
+
+- **Pass 10 and both 10A supplements implemented** [Live register](pass-10-register.md) · [Complete assignment](pass-10.md) · [Required sprite correction](pass-10a-sprites.md) · [PixiJS integration](pass-10a-pixi.md). The [local verification matrix](pass-10-qualification.md) and [live register](pass-10-register.md) distinguish 180 passing browser groups over three builds from the exact-source signed release and installed updater gates. Retain the qualified visual release `61add47a`, ledger 196 and earlier decisions. No shared environment transitions. Stop before 11.
+
+- [Live combat and environment](pass-08-09.md) · [Plan and evidence](battle.md) · [Release 7](living-world.md#qualified-release--december-29-2026) · [Rulings](../../rules/tabletop-continuation.md). Pass 7 qualified on 694f31a7. Under §25, 8 combines tactical play with automation and 9 covers perception and environment. Only the rebuilt Tabletop may run new combat. Keep all retired routes and historical actions closed.
+- **Previous gate** Passes 8 and 9 qualified at [48f6fe33](battle.md#qualified-release--december-30-2026). Signed image, installed rehearsal and independent first selection verified. Ledger 196 unchanged.
+- **Next action** Follow the latest Pass 10 checkpoint. The website rollout and subsequent navigation corrections are qualified.
 - Historical Pass 4 baseline c43226aeb11cc84b78eb766d32ec4a1096c355cd. Ledger 194. All four hosted checks and installed rehearsal 52513294855 passed, verified signed image and updater first selection. See local tabletop-p4/release.md. On restart check actual Git, diff, jobs, latest section below and artifacts/phase0-convergence/tabletop-p6/local.md before resuming.
 - **Changed paths** Continuation, audit links, master plan §26 and docs/rules. Original brief SHA-256 434a4e60c79ff3b02dcaf49ffd4f0c2708cc8e6550dfc446f115c2889146de11.
 - Historical pass numbers through the first three deliveries remain valid. Later historical labels are by subject under the §25 crosswalk.
@@ -21,8 +25,8 @@
 | 6 | Conditional 6A preview, later equipment, map travel and movement | Delivered with 5 at b09122aa, Maps and Creatures at 59408b2a. |
 | 7 | Live interactions, merchants and improvisation | Qualified 694f31a7. See living-world.md. |
 | 8 | Tactical play and automation | 8A–D implemented. All 24 functional cases checked, 40 groups in the optimized combat rerun. See battle.md. |
-| 9 | Visibility and environment | 9A–D implemented. Integrated adventure, 22 environmental checks and mapless weather exercised. See battle.md. Stop before 10. |
-| 10 | Traditional tabletop qualification | Not authorized. Verify favorites, pop-outs and all retained journeys here. |
+| 9 | Visibility and environment | 9A–D implemented. Integrated adventure, 22 environmental checks and mapless weather exercised. See battle.md. |
+| 10 | Traditional tabletop qualification | Authorized, including the live sprite correction. Follow the implementation register. |
 | 11 | Blueprints and authored progression | Not authorized. |
 | 12 | Unattended and publication qualification | Not authorized. Store stays outside. |
 

@@ -16,6 +16,7 @@ import {Placement,ruler,useTravel,type Board,type Member} from "./roaming";
 import {index,type Point} from "./model";
 import {InteractionPanel,interactionLabel} from "@/features/tabletop-interaction/controls";
 import {MapSelection} from "./prepare";
+import { SpriteLayer } from "./sprite-layer";
 import "./board.css";
 
 function asReader(v:SurfaceView):MapRenderReader{
@@ -23,24 +24,6 @@ function asReader(v:SurfaceView):MapRenderReader{
   return {...v,wrapEastWest:v.wrap,tileAt:(id,x,y)=>lookup.get(id)?.[y*v.width+x]??null};
 }
 
-function Portrait({token:t}:{token:Board["tokens"][number]}){
-  const [usable,show]=useState(false);
-  const [generation,recheck]=useState(0);
-  // Even without movement, revalidate a changed outfit or a revoked sheet.
-  // The endpoint rechecks sight, membership and rights before and after render.
-  useEffect(()=>{
-    if(!t.sprite)return;
-    const check=()=>{if(!document.hidden)recheck(n=>n+1);};
-    const timer=window.setInterval(check,15000);
-    window.addEventListener("focus",check);
-    window.addEventListener("tabletop-outfit",check);
-    return ()=>{clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("tabletop-outfit",check);};
-  },[t.sprite]);
-  return <>{!usable&&<b>{t.name.slice(0,1)}</b>}{t.sprite&&<div className="tt-sprite" hidden={!usable}>
-    <Image key={generation} src={t.sprite} alt="" width={192} height={64} unoptimized loading="eager" draggable={false}
-      onLoad={()=>show(true)} onError={()=>show(false)} />
-  </div>}</>;
-}
 function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:AtTable;refresh:()=>void;party?:Member[]}){
   const {terrain:v,center,activity}=data;
   const [opened,select]=useState("");
@@ -63,10 +46,16 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
   const showGrid=lines??data.battle?.kind==="battle";
   const cell=camera.zoom*64;
   const labels=useMemo(()=>namePositions(data.tokens,cell),[data.tokens,cell]);
+  const focus=useRef(center);
+  const [noStage,fallback]=useState(false);
+  function follow(p:Point){
+    focus.current=p;
+    surface.current?.center({x:p.x+.5,y:p.y+.5});
+  }
   const {x,y}=center;
   useEffect(()=>{
-    if(scope.player||data.camera==="follow")surface.current?.center({x:x+.5,y:y+.5});
-  },[x,y,data.camera,scope.player]);
+    if(noStage&&(scope.player||data.camera==="follow"))follow({x,y});
+  },[x,y,noStage,data.camera,scope.player]);
   function pick(p:Point){
     if(p.x<0||p.y<0||p.x>=v.width||p.y>=v.height||!v.known.includes(index(p,v.width)))return;
     if(plan.actor){plan.pick(p);return;}
@@ -134,8 +123,9 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       onReady={map=>{surface.current=map;ready(!!map);if(map){error(false);home(map);}}}
       onCamera={value=>{
         update(value);
-        if(data.camera==="follow"&&(Math.abs(value.x-center.x-.5)>.025||Math.abs(value.y-center.y-.5)>.025))
-          surface.current?.center({x:center.x+.5,y:center.y+.5});
+        const p=focus.current;
+        if(data.camera==="follow"&&(Math.abs(value.x-p.x-.5)>.025||Math.abs(value.y-p.y-.5)>.025))
+          surface.current?.center({x:p.x+.5,y:p.y+.5});
       }}/>
     {!failed&&<><canvas aria-hidden className="tt-fog" ref={fog}/>
     {plan.path.map((p,i)=><div key={"route"+i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
@@ -145,10 +135,14 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
     {data.lastSeen.map((m,i)=><div key={"old"+i} className="tt-last"
       style={{left:`calc(50% + ${(m.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(m.y+.5-camera.y)*cell}px)`}}>
       {m.label} · last seen <time dateTime={m.observed}>{new Date(m.observed).toLocaleString()}</time></div>)}
-    {data.tokens.map((t,i)=><div className="tt-token" key={t.id} title={t.name} data-own={t.mine}
+    <SpriteLayer key={JSON.stringify([scope.campaign,scope.session,scope.scene,scope.player])}
+      tokens={data.tokens} camera={camera} stopped={data.stopped}
+      visible={v.personal} columns={v.width} wrap={v.wrap} follow={scope.player||data.camera==="follow"?follow:undefined}
+      failed={()=>fallback(true)}/>
+    {data.tokens.map((t,i)=><div className="tt-token" data-loading={!!t.sprite&&!noStage} data-actor={t.id} key={t.id} title={t.name} data-own={t.mine}
       style={{left:`calc(50% + ${(t.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(t.y+.5-camera.y)*cell}px)`,
       width:Math.min(108,cell*.95),height:Math.min(108,cell*.95)}}>
-      <Portrait key={t.sprite??"marker"} token={t}/><span style={{transform:`translate(${labels[i].left}px,${labels[i].top}px)`}}>{t.name}</span>
+      <b>{t.name.slice(0,1)}</b><span style={{transform:`translate(${labels[i].left}px,${labels[i].top}px)`}}>{t.name}</span>
     </div>)}</>}
     {mode==="walk"&&choices.map(t=>t.x!==undefined&&t.y!==undefined&&
       <button type="button" className="tt-action-dot" key={t.id} aria-label={"Select "+t.name} title={t.name} data-near={t.near}
@@ -222,19 +216,21 @@ function useBoard(path:string,refresh:number){
     let closed=false;
     window.addEventListener("pagehide",clear);
     window.addEventListener("tabletop-access",clear);
+    window.addEventListener("tabletop-outfit",focus);
     window.addEventListener("focus",focus);window.addEventListener("pageshow",focus);window.addEventListener("offline",clear);
     document.addEventListener("visibilitychange",focus);
     void tick();
     return ()=>{closed=true;++seq;current?.abort();clearTimeout(timer);
       window.removeEventListener("pagehide",clear);window.removeEventListener("tabletop-access",clear);
+      window.removeEventListener("tabletop-outfit",focus);
       window.removeEventListener("focus",focus);window.removeEventListener("pageshow",focus);window.removeEventListener("offline",clear);
       document.removeEventListener("visibilitychange",focus);};
   },[path,refresh]);
   return !path?null:result?.path===path?result.value:undefined;
 }
-export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[];party?:Member[];back:()=>void}){
+export function SceneMap({scope,maps,party,back,look,change}:{look:string;change:(look:string)=>void;scope:AtTable;maps?:MapChoice[];party?:Member[];back:()=>void}){
   const [panel,open]=useState("");
-  const [look,change]=useState(""),[map,choose]=useState("");
+  const [map,choose]=useState("");
   const [epoch,refresh]=useState(0);
   const preview=look.startsWith("p");
   const path=scope.session&&scope.scene?"/api/tabletop/atlas?"+new URLSearchParams({
@@ -257,7 +253,7 @@ export function SceneMap({scope,maps,party,back}:{scope:AtTable;maps?:MapChoice[
       {(data?.kind==="mapless"||data?.kind==="map")&&<BattlePanel plan={plan} key={look} scope={scope} data={data} refresh={again} preview={preview} follow={id=>change("g"+id)}/>}
       <button className="st-button" onClick={again}>Refresh map</button>
     </nav>
-    {data?.kind==="map"?<Field plan={plan} key={look+data.selection.map+":"+data.selection.pin} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
+    {data?.kind==="map"?<Field plan={plan} key={JSON.stringify([path,data.selection.map,data.selection.pin])} data={data} scope={scope} refresh={again} party={preview?undefined:party}/>:<div className="ct-story">
       <h2>{data===undefined?"Checking the map…":data?.kind==="waiting"?"Waiting for entry":data?.kind==="mapless"&&data.battle?.kind==="battle"?"Mapless combat":data?.kind==="mapless"&&data.activity?"Playing without a map":"Map unavailable"}</h2>
       {data?.kind==="mapless"&&data.activity&&!preview&&<>
         <button className="st-button" onClick={()=>open("list")}>Scene interactions · {interactionLabel(data.activity)}</button>

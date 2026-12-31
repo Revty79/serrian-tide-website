@@ -317,6 +317,9 @@ export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
   await click(player,"Buy");
   const buy=player.getByRole("dialog").filter({hasText:"Buy from Seafarer"});
   await buy.getByLabel(/Tidal chart/).fill("1");
+  const bounds=await buy.boundingBox(),viewport=player.viewportSize();
+  assert.ok(bounds&&viewport&&Math.abs(2*bounds.x+bounds.width-viewport.width)<3&&
+    Math.abs(2*bounds.y+bounds.height-viewport.height)<3,"Center the open shop dialog within the viewport");
   await player.screenshot({path:(await import("node:path")).join(h.out,"05-checkout.png")});
   await click(buy,"Complete Purchase");
   await player.getByText(/Receipt #.*purchase|Purchase completed. Receipt/).first().waitFor();

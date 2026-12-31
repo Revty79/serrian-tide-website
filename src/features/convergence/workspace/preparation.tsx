@@ -15,11 +15,14 @@ const sections = [
   ["handouts","Handouts",BookOpen], ["chronicle","Chronicle",Library], ["automation","Automation",Settings2], ["notes","Notes",NotebookPen],
 ] as const;
 
-export function Party({ prep, scenes }: {prep: SessionPrepWorkspaceData | null; scenes: SceneWorkspaceData | null}) {
+export function Party({ prep, scenes, focus, current, present }: {focus?:(id:number)=>void; current?:string; present?:{id:number;npc:boolean}[];prep: SessionPrepWorkspaceData | null; scenes: SceneWorkspaceData | null}) {
   return <ul className="ct-list">{prep?.roster.length ? prep.roster.map(entry =>
     <li key={entry.characterId}><b className="ct-avatar" aria-hidden="true">{entry.name.slice(0,1)}</b>
       <div><strong>{entry.name}</strong><small>{entry.playerName || entry.kindLabel}</small></div>
-      {scenes?.selectedScene?.members.some(member => member.characterId === entry.characterId) && <small>In focus</small>}
+      {focus&&present?.some(m=>m.id===entry.characterId&&!m.npc)?
+        <button className="st-button" aria-label={"Focus map on "+entry.name} aria-pressed={current==="g"+entry.characterId}
+          onClick={()=>focus(entry.characterId)}>Focus</button>:
+        scenes?.selectedScene?.members.some(member => member.characterId === entry.characterId) && <small>Here</small>}
     </li>) : <li>No one on the roster yet.</li>}</ul>;
 }
 
