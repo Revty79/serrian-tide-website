@@ -13,20 +13,24 @@ export type Actor={
   frozen?:{reason:string;aware:boolean;action?:number};
   disposition?:number;
   heldBy?:number;
+  dice?:{mode:"public"|"private"|"selected";people:RollReader[]};
+  enforced?:"enforce-public"|"enforce-private";
+  load?:{key:string;percent:number};
   grappling?:{value:number;reason:string};
   hands?:"one-handed"|"two-handed";
 };
 export type Field=Selection&{feet:number;scaleReason?:string};
 export type Route=ReturnType<typeof measurePath>&{through:number};
 export type Contest={kind:"Grapple"|"Strength"|"Grappling";target:number;cost:number;cell?:Point;
-  attempt?:number;resistance?:number};
+  unopposed?:boolean;attempt?:number;resistance?:number};
 export type Measure={key:string;name:string;actor:number;target:number;distance:number;unit:string;firingMode?:number};
 export type Distance=Measure&{id:number;accepted?:boolean;reason?:string;modifier?:number};
 export type TargetGroup={id:string;label:string;range:string|null;area:boolean;self:boolean;capacity:number|null};
-export type Review={position?:string;areas?:TargetGroup[];targets?:number[];approval?:number;range?:string;key:string;name:string;target:number;melee?:boolean;distance?:number;cost:number;modifiers:{label:string;value:number}[];
+export type Review={castingLevel?:string;position?:string;areas?:TargetGroup[];targets?:number[];approval?:number;range?:string;key:string;name:string;target:number;melee?:boolean;distance?:number;cost:number;modifiers:{label:string;value:number}[];
   resources:{name:string;amount:number|null}[];targetNumber:number|null;effects:string[];review:string};
 export type Locked={actor:number;pick:PickAction;route?:Route;contest?:Contest;review?:Review};
-export type Entry={summary:string;actors:number[];evidence?:unknown;private?:boolean;personal?:boolean};
+export type RollReader={id:number;owner:string};
+export type Entry={receipt?:{readers:RollReader[];roll:number};summary:string;actors:number[];evidence?:unknown;private?:boolean;personal?:boolean};
 export type Work={id:number;actor:number;source:string;label:string;reason?:string;route?:Route;contest?:Contest;settled?:boolean;declaration?:number;review?:Review;cell?:Point;gear?:boolean;equipment?:number;shot?:number;portion?:boolean;aim?:boolean;suspended?:boolean;contact?:number|null;defense?:number[];plan?:number};
 export type Battle={
   control?:import("./policy").Control;
@@ -36,6 +40,7 @@ export type Battle={
   costs?:{key:string;actor:number;id:number;name:string;quantity:number;approved?:boolean;reason?:string}[];
   distances?:Distance[];
   aware?:number[];
+  castingChecks?:Record<number,{cast:number;target:number;face:number;roll:number}>;
   oppose?:Record<number,number>;
   reach?:Record<string,{actor:number;foe:number;from?:Point;to?:Point}>;
   interventions?:Record<number,{actor:number;input:import("@/features/tabletop-operations/defense-intervention-service").DefenseDeclarationInput}>;
@@ -158,7 +163,8 @@ export function adjust(b:Battle,cmd:Extract<Order,{op:"leave"|"return"|"balance"
     case "recover":{
       const f=a.frozen;
       requireRule(f&&!a.unable,"Resolve the other conditions before recovering from paralysis.");
-      const point={round:b.engine.runtime.roundNumber,parts:cmd.parts,remaining:cmd.remaining};
+      requireRule((cmd.parts===undefined)===(cmd.remaining===undefined),"Incomplete Round point.");
+      const point={round:b.engine.runtime.roundNumber,parts:cmd.parts??b.point.parts,remaining:cmd.remaining??b.point.remaining};
       requireRule(!later(b.point,point),"The shared Round cannot rewind.");
       const recovered=recoverBalance(b.engine,id,point,b.allocated,b.grants);
       b.point=point;

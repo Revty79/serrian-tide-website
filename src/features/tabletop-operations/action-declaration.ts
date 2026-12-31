@@ -1,6 +1,7 @@
+import {blocksResponse} from "./casting-defense";
 import { decimalSubtract } from "@/lib/decimal";
 import type { InitiativeParticipantState, PendingInitiativeActionState } from "./initiative-runtime";
-import { hasUnfinishedInitiativeAction } from "./initiative-runtime";
+
 import type { FrozenActionSourceSnapshot } from "./action-effect-bridge";
 
 export const ACTION_DECLARATION_STATUSES = [
@@ -450,7 +451,7 @@ export function deriveResponderCandidates(
         requiresGodConfirmation: false,
       };
     }
-    if (hasUnfinishedInitiativeAction(pendingActions, participant.characterId)) {
+    if (blocksResponse(pendingActions, participant.characterId)) {
       return {
         characterId: participant.characterId,
         initiativePosition: participant.currentInitiative,

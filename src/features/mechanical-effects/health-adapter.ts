@@ -51,7 +51,7 @@ export function resolveHealthMechanicalEffect(
 
   if (effect.kind === "health.heal") {
     if (effect.scope === "full-body") {
-      nextState = applyFullBodyHealing(state, effect.amount);
+      nextState = applyFullBodyHealing(state, effect.amount, anatomy);
     } else {
       nextState = applyAreaHealing(state, anatomy, application.poolKey?.trim() ?? "", effect.amount);
     }

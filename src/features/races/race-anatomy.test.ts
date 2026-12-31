@@ -32,12 +32,12 @@ test("tail hit results share one pool and use existing damage and healing", () =
   assert.deepEqual(state.pools, [{ poolKey: "tail", poolNameSnapshot: "Tail", damage: 7 }]);
   state = applyAreaHealing(state, anatomy, "tail", 2);
   assert.equal(state.pools[0].damage, 5);
-  assert.equal(state.totalDamage, 7, "area healing preserves existing total-healing semantics");
+  assert.equal(state.totalDamage, 5, "local healing restores Total by the actual amount");
   const renamed = tailedRace(); renamed.hpPools.find((pool) => pool.canonicalId === "tail")!.poolName = "Serpentine Tail";
   assert.equal(resolveActiveHealthView(resolveRaceHealthAnatomy(35, 0, renamed), state).tracks.find((pool) => pool.key === "tail")?.damage, 5);
   const reverted = resolveActiveHealthView(resolveHumanoidHealthAnatomy(35, 0), state);
   assert.equal(reverted.tracks.find((pool) => pool.key === "tail")?.orphaned, true);
-  assert.equal(reverted.totalDamage, 7);
+  assert.equal(reverted.totalDamage, 5);
 });
 
 test("race authoring rejects duplicate results, broken pool references and invalid percentages", () => {

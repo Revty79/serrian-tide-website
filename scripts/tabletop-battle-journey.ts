@@ -21,7 +21,10 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
   const {pool,fixture:f,base,out,complete}=h;
   const {session,first}=t;
   const reward=h.stage.startsWith("AWARD")||h.stage==="IMPROVOPT";
-  if(h.stage.startsWith("TACTIC"))await (await import("./tabletop-map-journey")).wardrobe(h);
+  if(h.stage.startsWith("TACTIC")){
+    await (await import("./tabletop-map-journey")).wardrobe(h);
+    await pool.query("update items set weight=1,weight_unit='lb' where canonical_id='MAP-SWORD'");
+  }
   const pace=h.stage.startsWith("PACE");
   const sentry=h.stage.startsWith("SENTRY");
   const automation=sentry||pace||h.stage.startsWith("AUTO");
@@ -109,7 +112,7 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
         {kind:"health.heal",amount:1,scope:"full-body",timing:{mode:"over-time",frequency:"combat-rounds",applications:2,firstApplication:"next-interval"}}:
         {kind:"condition.apply",name:"Marked",description:"Marked by smoke",duration:{kind:"scene"}}});
   }
-  const circle=h.stage.startsWith("CIRCLE");
+  const circle=h.stage.includes("CIRCLE");
   const adjustments=h.stage.startsWith("ADJUST");
   const magic=adjustments||suspend||circle||h.stage.startsWith("SPELL");
   if(magic){
@@ -153,6 +156,40 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
   };
   try{
     const god=await create("god"),a=await create("player"),b=await create("admin-player");
+    if(h.stage.startsWith("RULINGS")){
+      await pool.query("insert into campaign_race(campaign_id,race_id,sort_order) select campaign_id,race_id,sort_order from campaign_allowed_race where campaign_id=$1 on conflict do nothing",[f.campaignId]);
+      await pool.query("update campaign_character_profile set creation_completed_at=null,fate_points=null where character_id=$1",[f.heroId]);
+      const settings=base+"/heavens/campaigns?campaign="+f.campaignId;
+      const setPolicy=async (policy:string)=>{
+        await god.goto(settings);
+        const rules=god.locator(".campaign-editor");
+        await rules.locator("select").filter({has:god.locator('option[value=Rolled],option:text-is("Rolled")')}).selectOption({label:"Rolled"});
+        await rules.locator("select").filter({has:god.locator('option[value=half-up]')}).selectOption(policy);
+        await click(god,"Save Campaign");
+        await god.getByText(/was saved\./).first().waitFor();
+        const receipt=await pool.query("select policy from campaign_fate_policy where campaign_id=$1",[f.campaignId]);
+        assert.equal(receipt.rows[0].policy,policy);
+      };
+      await setPolicy("half-up");
+      const character=base+"/realms/characters/"+f.heroId;
+      await a.goto(character);
+      await click(a,"Roll 1d10");
+      await a.getByText(/on 1d10\. Saved/).first().waitFor();
+      const readFate=async()=>(await pool.query("select r.face,r.award,r.policy,p.fate_points from character_fate_roll r join campaign_character_profile p using(character_id) where character_id=$1",[f.heroId])).rows;
+      const result=await readFate();
+      assert.equal(result.length,1);
+      assert.equal(result[0].policy,"half-up");
+      assert.equal(result[0].award,Math.ceil(result[0].face/2));
+      assert.equal(result[0].fate_points,result[0].award);
+      await setPolicy("full");
+      await a.reload();
+      await a.locator(".character-editor input").first().waitFor();
+      assert.equal(await a.getByRole("button",{name:"Roll 1d10"}).count(),0);
+      assert.deepEqual(await readFate(),result);
+      complete("Campaign owner changed the award policy. Actual player d10, points and original policy survived reload.");
+      await pool.query("update campaign_character_profile set creation_completed_at=now() where character_id=$1",[f.heroId]);
+      await pool.query("insert into campaign_character_active_health(character_id,total_damage) values($1,9999) on conflict(character_id) do update set total_damage=9999",[peer]);
+    }
     await enter(god,run);
     await click(god,"Start a fight");
     if(mask){
@@ -192,6 +229,13 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
     await click(panel(god),"Start combat");
     const saved=await until(s=>s.actors.length===(pack?6:swing||automation||reward||mask?3:2));
     const [r1,r2]=saved.engine.participants.filter(p=>p.characterId>0);
+    if(h.stage.startsWith("RULINGS")){
+      assert.equal(saved.actors.find(p=>p.id===peer)?.unable,"dead");
+      assert.equal(saved.engine.participants.find(p=>p.characterId===peer)?.participationStatus,"suspended");
+      assert.equal((await pool.query("select total_damage from campaign_character_active_health where character_id=$1",[peer])).rows[0].total_damage,9999);
+      complete("Existing lethal damage blocks combat at entry without deducting it again");
+      return;
+    }
     assert.equal(r1.currentInitiative,r2.currentInitiative);
     assert.equal(r1.currentInitiative,r1.normalTotalInitiative);
     const {assertCharacterCombatWritableInTransaction}=await import("../src/features/tabletop-operations/combat-freeze-service");
@@ -216,10 +260,43 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
     await enter(a,play(f.heroId));await enter(b,play(peer));
     assert.equal((await a.request.get(api+"&player="+peer)).status(),404);
     assert.equal((await a.request.get(api)).status(),404);
-    const view=await (await a.request.get(api+"&player="+f.heroId)).json();
+    const response=await a.request.get(api+"&player="+f.heroId);
+    if(response.status()!==200){
+      // Repeat the same authorized read against this isolated fixture so
+      // failures surface with the underlying error instead of a blank 404.
+      const {mapRequest}=await import("../src/features/tabletop-map/read");
+      const login=await pool.query("select id from session where user_id=$1 order by created_at desc limit 1",[f.playerId]);
+      await mapRequest(f.playerId,login.rows[0].id,new URL(api+"&player="+f.heroId).searchParams);
+    }
+    assert.equal(response.status(),200);
+    const view=await response.json();
     assert.equal(view.battle.setup,undefined);
     assert.equal(view.battle.participants.find((p:{id:number})=>p.id===peer).detail,undefined);
     complete((mapped?"Mapped":"Mapless")+" fight and authenticated participant isolation");
+    if(h.stage.startsWith("EXPOSURE")){
+      const pg=panel(god);
+      const participant=pg.getByRole("button",{name:/Second Voyager/}).first();
+      await participant.click();
+      await pg.getByText("Manage participant",{exact:true}).click();
+      await pg.locator('select').filter({has:god.locator('option[value="exposure"]')}).selectOption("exposure");
+      const dose=pg.locator('form').filter({has:god.locator('select[name=substance]')});
+      for(const [field,value] of Object.entries({source:String(f.heroId),substance:"venom",interval:"combat-rounds"}))
+        await dose.locator('select[name="'+field+'"]').selectOption(value);
+      for(const [field,value] of Object.entries({name:"Owned test dose",damage:"1",count:"3",reason:"Synthetic venom ruling"}))
+        await dose.locator('[name="'+field+'"]').fill(value);
+      await dose.locator('[name="immediate"]').check();
+      await click(dose,"Record change");
+      await until(s=>s.token!==saved.token);
+      const after=await pool.query("select * from campaign_session_periodic_health_effect where encounter_id=$1",[saved.encounter]);
+      assert.equal(after.rowCount,1);
+      assert.equal(after.rows[0].source_kind,"venom");
+      assert.equal(after.rows[0].remaining_applications,2);
+      await enter(b,play(peer));
+      const exposed=await (await b.request.get(api+"&player="+peer)).json();
+      assert.doesNotMatch(JSON.stringify(exposed),/Owned test dose|Synthetic venom ruling/);
+      complete("G.O.D. venom ruling for an exact participant, remaining applications and private player reconnect");
+      return;
+    }
     if(pack){
       const creatures=saved.actors.filter(p=>p.id<0);
       assert.equal(new Set(creatures.map(p=>p.id)).size,4);
@@ -605,8 +682,6 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       if(sustain&&op==="freeze")await detail.getByLabel("Conscious and aware").check();
       if(op==="recover"){
         if(sustain)await detail.getByLabel("Physically able to stop").check();
-        await detail.getByLabel("Round parts left").fill("1");
-        await detail.getByLabel("Total parts").fill("2");
       }
       if(op==="condition"){
         await detail.locator("select[name=condition]").selectOption(status);
@@ -741,6 +816,16 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       const {readActiveManaInTransaction}=await import("../src/features/active-state/active-mana-service");
       const mana=()=>db.transaction(async tx=>(await readActiveManaInTransaction(tx,f.heroId)).pools[0].currentMana);
       const pa=panel(a),pg=panel(god),amount=await mana(),cost=circle?7:3;
+      let beforePreview=saved;
+      if(circle&&mapped){
+        await pa.getByText("Combat roll visibility",{exact:true}).click();
+        const share=pa.locator("form").filter({has:a.locator('input[name="reader"]')});
+        await share.locator("select[name=mode]").selectOption("selected");
+        await share.locator("input[value='"+peer+"']").check();
+        await click(share,"Save roll visibility");
+        beforePreview=await until(s=>!!s.actors.find(member=>member.id===f.heroId)?.dice?.people.some(reader=>reader.id===peer));
+        await enter(a,play(f.heroId));
+      }
       const preview=async()=>{
         await click(pa,"Weapons, items & powers");
         await pa.getByRole("combobox",{name:"Action source"}).selectOption({label:"Screen Arc Bolt"});
@@ -751,7 +836,7 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       };
       await preview();
       await shot(a,"02-spell");
-      await click(pa,"Cancel");assert.deepEqual(await state(),saved);
+      await click(pa,"Cancel");assert.deepEqual(await state(),beforePreview);
       await preview();
       await click(pa,"Commit action");
       await pa.getByText(/Locked\. Waiting/).waitFor();
@@ -788,7 +873,12 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       }
       await click(pg,"Advance Initiative");
       await pg.getByRole("button",{name:"Resolve actions"}).waitFor();
-      if(circle){
+      if(circle&&mapped){
+        const at=saved.actors.find(actor=>actor.id===peer)!.at!;
+        for(const [field,value] of [["Left X",at.x],["Top Y",at.y],["Right X",at.x],["Bottom Y",at.y]] as const)
+          await pg.getByLabel(field,{exact:true}).fill(String(value));
+        await shot(god,"03-mapped-area");
+      }else if(circle){
         const area=pg.locator("fieldset").filter({hasText:"I confirm the selection"});
         await area.getByRole("checkbox",{name:"Second Voyager"}).check();
         await area.getByRole("checkbox",{name:/I confirm/}).check();
@@ -800,6 +890,13 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       assert.equal((await pool.query("select id from campaign_session_encounter_effect where plan_id=$1 and target_participant_id<>$2",[final.work[0].plan,peer])).rowCount,0);
       await enter(a,play(f.heroId));
       assert.equal(await mana(),amount-cost);
+      if(circle&&mapped){
+        await enter(b,play(peer));
+        const fresh=await (await b.request.get(api+"&player="+peer)).json();
+        assert.equal(fresh.battle.events.filter((e:{summary:string})=>/^Rowan rolled \d+\.$/.test(e.summary)).length,1);
+        assert.doesNotMatch(JSON.stringify(fresh.battle.events),/readers|roller_character_id|originalTarget/);
+        complete("Selected player received one spell roll on reconnect with no audience or raw targeting data");
+      }
       assert.deepEqual(await state(),final);
       complete("Private "+(circle?"area":"targeted")+" spell preview and cancel, sealed choice, one Mana charge, one Roll, exact recipients and reload");
       return;
@@ -1061,8 +1158,6 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
           if(!await detail.locator("select").first().isVisible())await detail.locator("summary").first().click();
           await detail.getByRole("combobox",{name:/Change/}).selectOption(option);
           if(option==="recover"){
-            await detail.getByLabel("Round parts left").fill("1");
-            await detail.getByLabel("Total parts").fill("2");
             await detail.getByLabel("Physically able to stop").check();
           }
           await detail.getByLabel("Reason for the record").fill("At the river crossing");
@@ -1139,6 +1234,20 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       return;
     }
     if(mapped){
+      await panel(a).getByText(/missing weights or partial increments/).waitFor();
+      assert.equal(await panel(a).getByRole("button",{name:"Move",exact:true}).count(),0);
+      await panel(god).getByRole("button",{name:/Rowan/}).first().click();
+      await panel(god).getByText("Manage participant",{exact:true}).click();
+      await panel(god).getByText(/Use Manage participant → Review uncertain carried weight/).waitFor();
+      const loadPanel=panel(god).locator("details").filter({has:god.locator('option[value="load"]')}).last();
+      await loadPanel.locator("select").filter({has:god.locator('option[value="load"]')}).selectOption("load");
+      await loadPanel.locator('[name="value"]').fill("100");
+      await loadPanel.locator('[name="reason"]').fill("Checked the complete synthetic load at the table");
+      await click(loadPanel,"Record change");
+      const permitted=await until(s=>s.actors.find(member=>member.id===f.heroId)?.load?.percent===100);
+      await enter(a,play(f.heroId));
+      await panel(a).getByText(/100% Movement/).waitFor();
+      complete("Missing weights require an explicit G.O.D. ruling and the reviewed rate survives reconnect");
       const field=a.locator(".tt-viewport");
       await field.locator('[aria-busy="false"] canvas').waitFor();
       assert.doesNotMatch(JSON.stringify(view),/PRIVATE-TABLETOP|mechanics/);
@@ -1158,7 +1267,7 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
       await diagonal();
       await shot(a,"02-map-preview");
       await click(panel(a),"Cancel");
-      assert.deepEqual(await state(),saved);
+      assert.deepEqual(await state(),permitted);
       await diagonal();
       await click(panel(a),"Confirm move");
       await panel(a).getByText(/Locked\. Waiting/).waitFor();

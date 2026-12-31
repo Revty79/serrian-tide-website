@@ -1,4 +1,6 @@
 "use server";
+import {campaignFatePolicy} from "@/db/game-ruling-schema";
+import {fatePolicy} from "@/features/characters/fate-rules";
 import { assertNewCatalogReferences } from "@/features/catalog-visibility/catalog-access";
 import { loadCampaignCatalogReferences, loadCampaignItemChoices } from "@/features/catalog-visibility/campaign-catalog-service";
 import type { CampaignSkillExclusion } from "@/features/campaigns/campaign-skill-access";
@@ -93,6 +95,7 @@ export type CampaignAdminDraft = {
   currencySystem: "Credits" | "Derived Currency";
   fatePointMethod: "Assigned" | "Rolled";
   assignedFatePoints: number | null;
+  fatePolicy?: string | null;
   allowedSystems: CampaignSystem[];
   skillExclusions: CampaignSkillExclusion[];
   skillConflicts: CampaignSkillConflict[];
@@ -221,6 +224,7 @@ export async function getCampaignAdmin(campaignId: number): Promise<CampaignAdmi
   await requireOwner(campaignId);
   const [core] = await db.select().from(campaign).where(eq(campaign.id, campaignId)).limit(1);
   if (!core) throw new Error("Campaign not found.");
+  const [setting] = await db.select().from(campaignFatePolicy).where(eq(campaignFatePolicy.campaignId,campaignId));
   const [systems, currencies, campaignRaceRows, playableRaceRows, tags, items, legacyDerivedAbilities] = await Promise.all([
     db.select({ system: campaignAllowedSystem.system }).from(campaignAllowedSystem).where(eq(campaignAllowedSystem.campaignId, campaignId)).orderBy(asc(campaignAllowedSystem.sortOrder)),
     db.select().from(campaignDerivedCurrency).where(eq(campaignDerivedCurrency.campaignId, campaignId)).orderBy(asc(campaignDerivedCurrency.sortOrder), asc(campaignDerivedCurrency.id)),
@@ -248,6 +252,7 @@ export async function getCampaignAdmin(campaignId: number): Promise<CampaignAdmi
     startingCreditAmount: core.startingCreditAmount,
     currencySystem: core.currencySystem,
     fatePointMethod: core.fatePointMethod,
+    fatePolicy: setting?.policy ?? null,
     assignedFatePoints: core.assignedFatePoints,
     allowedSystems: getEffectiveCampaignSystems(
       systems.map(({ system }) => system),
@@ -458,6 +463,11 @@ export async function saveCampaignAdmin(input: CampaignAdminDraft): Promise<Camp
       updatedAt: new Date(),
     }).where(eq(campaign.id, input.id));
 
+    if (input.fatePointMethod === "Rolled") {
+      const policy = fatePolicy(input.fatePolicy);
+      await tx.insert(campaignFatePolicy).values({campaignId:input.id,policy})
+        .onConflictDoUpdate({target:campaignFatePolicy.campaignId,set:{policy}});
+    }
     await synchronizeCampaignGeneralChatRoomInTransaction(tx, {
       campaignId: input.id,
       campaignName: name,

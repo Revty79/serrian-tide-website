@@ -1,3 +1,4 @@
+import {blocksResponse} from "./casting-defense";
 import { readEffectiveFormInTransaction, readActiveFormDefinitionInTransaction } from '@/features/forms/effective-form-service';
 import { assertFormEquipmentUseInTransaction, readFormEquipmentApprovalInTransaction } from '@/features/forms/form-capability-service';
 import { assertFormOrdinaryActionAllowedInTransaction } from '@/features/forms/form-lifecycle-service';
@@ -58,7 +59,6 @@ import {
   extendPendingInitiativeActionCost,
   interruptPendingInitiativeAction,
   getNextInitiativeTimelineEvent,
-  hasUnfinishedInitiativeAction,
   restartPendingInitiativeAction,
   resumePendingInitiativeAction,
   startInitiativeAction,
@@ -1075,7 +1075,7 @@ export async function reconcileActionResponseWindowsInTransaction(
     const opportunities = await tx.select().from(campaignSessionEncounterResponderOpportunity)
       .where(eq(campaignSessionEncounterResponderOpportunity.declarationId, row.id));
     const candidates = after.participants.filter((participant) => participant.characterId !== action.actorCharacterId
-      && !hasUnfinishedInitiativeAction(after.pendingActions, participant.characterId)
+      && !blocksResponse(after.pendingActions, participant.characterId)
       && ["active", "holding"].includes(participant.participationStatus) && participant.currentInitiative > 0
       && (participant.participationStatus === "holding" && participant.currentInitiative >= after.runtime.timelineInitiative
         || participant.currentInitiative <= action.startTimelineInitiative && participant.currentInitiative >= action.expectedCompletionInitiative));
@@ -1121,7 +1121,7 @@ export async function reconcileUnavailableResponderOpportunitiesInTransaction(
   const actions = pendingActions ?? engine.pendingActions;
   const exclusions = new Map<number, { event: string; reason: string }>();
   for (const participant of engine.participants) {
-    if (hasUnfinishedInitiativeAction(actions, participant.characterId)) exclusions.set(participant.characterId, {
+    if (blocksResponse(actions, participant.characterId)) exclusions.set(participant.characterId, {
       event: "busy-responder-excluded", reason: "This combatant is committed to an unfinished action and cannot respond or intervene." });
     else if (!["active", "holding"].includes(participant.participationStatus) || participant.currentInitiative <= 0) exclusions.set(participant.characterId, {
       event: "unavailable-responder-excluded", reason: participant.participationStatus === "passed"
@@ -1243,7 +1243,7 @@ export async function reconcileResponderOpportunityInTransaction(
     throw new Error("This combatant's choice is sealed until the simultaneous checkpoint is complete.");
   }
   const engine = await loadInitiativeEngineInTransaction(tx as RuntimeIntegrationTransaction, context.encounterId);
-  if (input.decision === "allow" && hasUnfinishedInitiativeAction(engine.pendingActions, opportunity.responderCharacterId)) {
+  if (input.decision === "allow" && blocksResponse(engine.pendingActions, opportunity.responderCharacterId)) {
     throw new Error("An unfinished action prevents this combatant from responding or intervening.");
   }
   const responder = engine.participants.find(({ characterId }) => characterId === opportunity.responderCharacterId);
@@ -1304,7 +1304,7 @@ export async function addExceptionalResponderOpportunityInTransaction(
   if (responderId === row.actorCharacterId) throw new Error("The acting Character cannot respond to their own action.");
   await assertParticipants(tx, context, [responderId]);
   const engine = await loadInitiativeEngineInTransaction(tx, context.encounterId);
-  if (hasUnfinishedInitiativeAction(engine.pendingActions, responderId)) {
+  if (blocksResponse(engine.pendingActions, responderId)) {
     throw new Error("An unfinished action prevents this combatant from responding or intervening.");
   }
   const [pending] = row.pendingActionId === null ? [] : await tx.select({

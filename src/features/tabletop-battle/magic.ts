@@ -1,3 +1,4 @@
+import {affectedActors,type SpellArea} from "./spell-area";
 import "server-only";
 import {and,eq} from "drizzle-orm";
 import {itemPower,itemPowerConstruction,itemPowerEffect,itemPowerSource} from "@/db/item-schema";
@@ -59,10 +60,16 @@ export function selectSpell(id:number,groups:TargetGroup[],inputs:number[][]){
     spellSelections:{targetGroups:Object.fromEntries(entries.filter(([key])=>key)),applications:{}}};
 }
 
-export function areas(b:Battle,groups:TargetGroup[],inputs:number[][]){
+export function areas(b:Battle,groups:TargetGroup[],inputs:(number[]|{regions:SpellArea[]})[],board?:{width:number;height:number}){
   ensure(groups.length===inputs.length,"Confirm everyone in each area, even when it is empty.");
   return Object.fromEntries(groups.map((g,i)=>{
-    const ids=inputs[i];
+    const input=inputs[i];
+    if(b.field){
+      ensure(board&&!Array.isArray(input),"Mark the spell area on this map.");
+      return [g.id,affectedActors(b.actors,input.regions,board)];
+    }
+    ensure(Array.isArray(input),"Review the mapless targets.");
+    const ids=input;
     ensure(ids.length===new Set(ids).size&&ids.every(id=>b.actors.some(a=>a.id===id&&!a.absent&&!a.waiting)),
       "Choose each present participant only once per area.");
     return [g.id,ids];

@@ -1,3 +1,4 @@
+import {calculatePerSuccessQuantity,type PercentileResolution} from "@/features/tabletop-operations/percentile-resolution";
 import type { ActiveManaPool } from "@/features/active-state/active-mana";
 import { resolveActiveHealthView } from "@/features/active-state/health-rules";
 import type {
@@ -21,7 +22,7 @@ import {
 } from "@/features/spell-construction/engine/progressiveSpell";
 import { validateSpell } from "@/features/spell-construction/engine/validateSpell";
 import {
-  adaptSpellToMechanicalEffects,
+  adaptSpellToMechanicalEffects, spellConstructionScaling,
 } from "@/features/spell-construction/mechanical-effects-adapter";
 import { analyzeSpellTargetGroups } from "@/features/spell-construction/spell-target-groups";
 import type { PractitionerLevel } from "@/features/spell-construction/models/rules";
@@ -308,6 +309,7 @@ function emptyPlan(input: {
 }
 
 export function planSpellCast(input: {
+  castingRoll?: PercentileResolution;
   source: LoadedSpellCastSource;
   caster: SpellCasterContext;
   selections?: SpellCastRuntimeSelections;
@@ -447,8 +449,11 @@ export function planSpellCast(input: {
         workingStates.set(targetCharacterId, target.state);
       }
       const currentState = workingStates.get(targetCharacterId) ?? target.state;
+      const effect=adapted.definition.effect;
+      const scaled=input.castingRoll && spellConstructionScaling(effectiveSpell)==="per-success" && "amount" in effect && typeof effect.amount==="number"
+        ? {...effect,amount:calculatePerSuccessQuantity(input.castingRoll,effect.amount).appliedQuantity}:effect;
       const plan = planMechanicalEffect({
-        effect: adapted.definition.effect,
+        effect: scaled,
         source: adapted.definition.source,
         application,
         health: { anatomy: target.anatomy, state: currentState },
@@ -527,6 +532,7 @@ export function planSpellCast(input: {
 }
 
 export type SpellCastExecutionResult = {
+  castingRoll?: PercentileResolution;
   success: true;
   spell: SpellCastPlan["spell"];
   caster: SpellCastPlan["caster"];
@@ -546,6 +552,7 @@ export type SpellCastExecutionResult = {
 };
 
 export type SpellCastExecutionOperations = {
+  castingCheck?: (plan:SpellCastPlan)=>Promise<{roll:PercentileResolution;plan:SpellCastPlan}|undefined>;
   loadAndPlan: () => Promise<SpellCastPlan>;
   spendMana: (plan: SpellCastPlan) => Promise<ActiveManaPool>;
   applyAutomaticEffect: (
@@ -575,9 +582,13 @@ export async function executeSpellCastInTransaction(
             : "The Spell cast is invalid."
       ));
     }
+    const outcome=await operations.castingCheck?.(plan);
+    const resolved=outcome?.plan??plan;
+    if(!resolved.ready||resolved.finalManaCost!==plan.finalManaCost)throw new Error("Recheck the spell and its costs before confirming.");
+    const succeeded=outcome?.roll.succeeded??true;
     const finalMana = await operations.spendMana(plan);
     const automaticEffects: SpellCastExecutionResult["automaticEffects"] = [];
-    for (const application of plan.automaticApplications) {
+    for (const application of succeeded ? resolved.automaticApplications : []) {
       if (application.plan.status !== "ready") {
         throw new Error(
           `Automatic Spell application ${application.applicationKey} is no longer ready.`,
@@ -601,8 +612,9 @@ export async function executeSpellCastInTransaction(
       finalManaCost: plan.finalManaCost,
       finalMana,
       automaticEffects,
-      manualEffects: plan.manualEffects,
-      targetResults: plan.targetResults,
+      ...(outcome?{castingRoll:outcome.roll}:{}),
+      manualEffects: succeeded ? resolved.manualEffects : [],
+      targetResults: succeeded ? resolved.targetResults : [],
     };
   });
 }

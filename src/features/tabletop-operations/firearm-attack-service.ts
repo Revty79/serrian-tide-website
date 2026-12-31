@@ -1,3 +1,4 @@
+import {combinedArmor,distinctLayers} from "@/features/items/armor-layers";
 import { assertFormEquipmentUseInTransaction, readFormEquipmentApprovalInTransaction } from '@/features/forms/form-capability-service';
 import { effectiveAttributeInTransaction } from '@/features/forms/effective-form-service';
 import { assertExactInventoryAvailable } from "@/features/items/inventory-access-service";
@@ -1143,13 +1144,13 @@ async function persistentCharacterProtection(
   const itemIds = [...new Set(relevantArmor.map(({ itemId }) => itemId))];
   const damageModifiers = itemIds.length ? await tx.select().from(itemArmorDamageModifier)
     .where(inArray(itemArmorDamageModifier.itemId, itemIds)).orderBy(asc(itemArmorDamageModifier.itemId), asc(itemArmorDamageModifier.sortOrder), asc(itemArmorDamageModifier.id)) : [];
-  if (relevantArmor.length > 1) reasons.push("Multiple worn armor sources cover this Hit Location; no stacking rule was invented.");
+  if (!distinctLayers(relevantArmor)) reasons.push("Choose distinct armor layers for overlapping pieces.");
   if (relevantArmor.some(({ baseSoak }) => baseSoak === null)) reasons.push("Location-relevant armor has no authored numeric base soak.");
   if (damageModifiers.length) reasons.push("Authored free-text armor damage-type modifiers require a G.O.D. ruling.");
   const activeEffects = await readActiveEffectsInTransaction(tx, preview.target.participantId);
   const activeSoak = getActiveModifierTotal(activeEffects.modifiers, "soak", "self");
   if (activeSoak < 0) reasons.push("A negative active soak modifier requires a G.O.D. ruling for firearm protection.");
-  const armor = relevantArmor.length === 0 ? 0 : relevantArmor.length === 1 ? relevantArmor[0]!.baseSoak : null;
+  const armor = combinedArmor(relevantArmor);
   return {
     armor,
     soak: activeSoak >= 0 ? activeSoak : null,

@@ -1,4 +1,5 @@
 "use server";
+import {itemArmorLayer} from "@/db/game-ruling-schema";
 import { catalogReadWhere, assertAuthoredCatalogReferences, assertCatalogRootReadable, assertNewCatalogReferences } from "@/features/catalog-visibility/catalog-access";
 import { normalizeWeaponDamageType, normalizeArmorDamageTypes } from "@/features/items/item-damage-types";
 import type { AdminCatalogBrowse } from "@/features/catalog-visibility/admin-catalog-browse";
@@ -294,6 +295,7 @@ export type ItemDraft = {
     rulesText: string;
   };
   armorProfile: null | {
+    layer?: string;
     armorType: string;
     coverage: string;
     baseSoak: number | null;
@@ -447,6 +449,7 @@ function normalize(input: ItemDraft, allowUnreviewedNewModes = false, allowLegac
   if (weapon) validateStructuredWeaponRange({ mode: weapon.rangeMode, unit: weapon.distanceUnit, reach: weapon.reachDistance, short: weapon.shortRangeDistance, medium: weapon.mediumRangeDistance, long: weapon.longRangeDistance });
 
   const armor = input.armorProfile ? {
+    layer: clean(input.armorProfile.layer ?? "").normalize("NFC").replace(/\s+/g," "),
     armorType: clean(input.armorProfile.armorType),
     coverage: clean(input.armorProfile.coverage),
     baseSoak: nonNegative(input.armorProfile.baseSoak, "Base Soak"),
@@ -786,6 +789,7 @@ export async function getItem(id: number): Promise<ItemAggregate | null> {
   const creatureNames = new Map(relatedCreatures.map((candidate) => [candidate.canonicalId, candidate.name]));
   const weapon = weaponRows[0];
   const armor = armorRows[0];
+  const [layer] = await db.select().from(itemArmorLayer).where(eq(itemArmorLayer.itemId,id));
   let ammunitionItemName: string | null = null;
   let referencedAmmunition: NonNullable<ItemDraft["weaponProfile"]>["referencedAmmunition"] = null;
   if (weapon?.ammunitionItemId) {
@@ -912,7 +916,7 @@ export async function getItem(id: number): Promise<ItemAggregate | null> {
       rulesText: weapon.rulesText,
     } : null,
     armorProfile: armor ? {
-      armorType: armor.armorType, coverage: armor.coverage, baseSoak: armor.baseSoak,
+      layer: layer?.layer ?? "", armorType: armor.armorType, coverage: armor.coverage, baseSoak: armor.baseSoak,
       damageModifiersSourceText: armor.damageModifiersSourceText,
       damageModifiers: modifiers.map(({ modifierText, damageType, modifier, notes, sortOrder }) => ({ modifierText, damageType, modifier, notes, sortOrder })),
       coveredBodyLocationKeys: locations.map(({ key, label }) => armorCoverageDraftKey(key, label)), rulesText: armor.rulesText,
@@ -1145,6 +1149,7 @@ async function saveItemDefinition(input: ItemDraft, allowUnreviewedNewModes: boo
       }
       await tx.delete(weaponProfile).where(eq(weaponProfile.itemId, id));
     }
+    await tx.delete(itemArmorLayer).where(eq(itemArmorLayer.itemId, id));
     await tx.delete(armorProfile).where(eq(armorProfile.itemId, id));
     await tx.delete(itemEffect).where(eq(itemEffect.itemId, id));
     await tx.delete(itemRuntimeProfile).where(eq(itemRuntimeProfile.itemId, id));
@@ -1396,6 +1401,8 @@ async function saveItemDefinition(input: ItemDraft, allowUnreviewedNewModes: boo
       }
     }
     if (normalized.armor) {
+      if (normalized.armor.layer.length > 80) throw new Error("Use up to 80 characters for the armor layer.");
+      if (normalized.armor.layer) await tx.insert(itemArmorLayer).values({itemId:id!,layer:normalized.armor.layer});
       await tx.insert(armorProfile).values({ itemId: id!, armorType: normalized.armor.armorType, coverage: normalized.armor.coverage, baseSoak: normalized.armor.baseSoak, damageModifiersSourceText: normalized.armor.damageModifiersSourceText, rulesText: normalized.armor.rulesText });
       if (normalized.armor.damageModifiers.length) await tx.insert(itemArmorDamageModifier).values(normalized.armor.damageModifiers.map((modifier) => ({ itemId: id!, ...modifier })));
       const coverageKeys = await saveArmorCoverageReferences(tx, normalized.armor.coveredBodyLocationKeys);

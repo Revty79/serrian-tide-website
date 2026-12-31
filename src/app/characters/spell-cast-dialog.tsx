@@ -180,6 +180,7 @@ export function SpellCastDialog({
         {result ? (
           <section className="spell-cast-dialog__result" aria-live="polite">
             <p>CAST RESOLVED</p>
+            {result.castingRoll&&<p role="status">Rolled {result.castingRoll.resultTotal} · {result.castingRoll.succeeded?result.castingRoll.totalSuccesses+" successes":"Failed. No effects applied."}{result.castingRoll.requiresGodRuling?" Review this critical roll with the G.O.D.":""}</p>}
             <h3>{result.finalManaCost} {result.caster.system} Mana spent</h3>
             <dl className="spell-cast-dialog__facts">
               <div><dt>Current Mana</dt><dd>{result.finalMana.currentMana} / {result.finalMana.maximumMana}</dd></div>
@@ -222,7 +223,7 @@ export function SpellCastDialog({
               <div><dt>Current Mana</dt><dd>{plan.currentMana} / {plan.maximumMana}</dd></div>
               <div><dt>Final Mana Cost</dt><dd>{plan.finalManaCost}</dd></div>
               <div><dt>Mana After Cast</dt><dd>{plan.manaAfterCast}</dd></div>
-              <div><dt>Initiative Cost</dt><dd>{plan.finalInitiativeCost}</dd></div>
+              <div><dt>Casting check</dt><dd>{plan.source.kind==="catalog"?"Roll on confirmation. Mana is spent even on failure.":"Confirm the casting check with the G.O.D."}</dd></div>
               <div><dt>Out-of-Combat Time</dt><dd>{plan.finalOutOfCombatCastingTimeSeconds}s</dd></div>
               {plan.activeProgressiveTier ? <div><dt>Active Progressive Tier</dt><dd>{plan.activeProgressiveTier}</dd></div> : null}
             </dl>

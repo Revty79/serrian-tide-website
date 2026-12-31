@@ -7,6 +7,10 @@ export type CombatConditionState = {
 export const combatObject = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export type CombatBlocker = { key: string; status: "dead" | "incapacitated" | "defeated"; reason: string;
   conditionId?: number; evidence?: Record<string, unknown>; resolvedAt?: string; resolution?: string };
+export function isUnconsciousBlocker(b:CombatBlocker) {
+  return b.status==="incapacitated" && (b.evidence?.unconscious===true ||
+    ["head-hp-zero","total-hp-exhausted","whole-body-hp-zero","recovery-roll"].includes(String(b.evidence?.rule)));
+}
 export function combatBlockers(local: unknown): CombatBlocker[] {
   const record = combatObject(local), condition = combatObject(record.combatCondition);
   if (Array.isArray(condition.blockers)) return condition.blockers as CombatBlocker[];
@@ -43,13 +47,13 @@ export function headDamageCondition(input: {
   poolDamage: number; poolKey: string | null; poolName: string; maximumHp: number | null;
   location: AnatomyLocation | undefined; locations: AnatomyLocation[];
 }): "unconscious" | "dead" | null {
-  const isHead = (name: string) => name.trim().toLowerCase() === "head";
+  const vital = (name: string) => /^(head|neck|cephalothorax)$/i.test(name.trim());
+  const mapped = input.locations.filter(location => location.poolKey === input.poolKey);
   const supported = input.poolKey !== null && input.maximumHp !== null && Number.isFinite(input.maximumHp) && input.maximumHp > 0
-    && Number.isFinite(input.poolDamage) && input.poolDamage >= 0 && isHead(input.poolName)
-    && input.location !== undefined && isHead(input.location.name) && !input.location.specialEffect
-    && input.locations.filter(({ name }) => /head/i.test(name)).length === 1
-    && input.locations.filter(({ name }) => /head/i.test(name)).every((location) => isHead(location.name) && location.poolKey === input.poolKey && !location.specialEffect)
-    && input.locations.filter(({ poolKey }) => poolKey === input.poolKey).every(({ name }) => isHead(name));
+    && Number.isFinite(input.poolDamage) && input.poolDamage >= 0 && vital(input.poolName)
+    && (!input.location || (input.location.poolKey === input.poolKey && vital(input.location.name) && !input.location.specialEffect))
+    && mapped.length > 0 && mapped.every(location => vital(location.name) && !location.specialEffect)
+    && !input.locations.some(loc => loc.poolKey !== input.poolKey && loc.name.trim().toLowerCase() === input.poolName.trim().toLowerCase());
   if (!supported) return null;
   const remaining = input.maximumHp! - input.poolDamage;
   return remaining <= -1 ? "dead" : remaining <= 0 ? "unconscious" : null;
@@ -66,4 +70,10 @@ export function wholeBodyDamageCondition(input: {
     || !input.locations.length || !input.locations.every((entry) => entry.poolKey === input.poolKey && !entry.specialEffect)) return null;
   const remaining = input.maximumHp - input.poolDamage;
   return remaining <= -1 ? "dead" : remaining <= 0 ? "incapacitated" : null;
+}
+
+export function blockedPools(evidence?: Record<string,unknown>): string[] {
+  const keys = evidence?.vitalKeys;
+  return Array.isArray(keys) && keys.length && keys.every(key => typeof key === "string")
+    ? keys : [String(evidence?.poolKey)];
 }

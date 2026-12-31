@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resolvePercentileCheck } from "@/features/tabletop-operations/percentile-resolution";
 
 import type { ActiveManaPool } from "@/features/active-state/active-mana";
 import type {
@@ -334,12 +335,12 @@ test("Full Body Healing changes Total and all damaged Pools", () => {
   });
   assert.equal(plan.status, "ready");
   const after = plan.automaticApplications[0]!.plan.healthResult!.after;
-  assert.equal(after.totalDamage, 5);
+  assert.equal(after.totalDamage, 0);
   assert.equal(after.tracks.find(({ key }) => key === "head")?.damage, 3);
   assert.equal(after.tracks.find(({ key }) => key === "torso")?.damage, 1);
 });
 
-test("Area Healing changes only the selected actual Pool and not Total Damage", () => {
+test("Area Healing restores actual damage to the selected Pool and Total", () => {
   const damaged = target(2, "Target", {
     totalDamage: 10,
     pools: [
@@ -357,7 +358,7 @@ test("Area Healing changes only the selected actual Pool and not Total Damage", 
   });
   assert.equal(plan.status, "ready");
   const after = plan.automaticApplications[0]!.plan.healthResult!.after;
-  assert.equal(after.totalDamage, 10);
+  assert.equal(after.totalDamage, 5);
   assert.equal(after.tracks.find(({ key }) => key === "head")?.damage, 3);
   assert.equal(after.tracks.find(({ key }) => key === "torso")?.damage, 6);
 });
@@ -546,6 +547,7 @@ function fakeAtomicRunner(options: {
   plan: SpellCastPlan;
   state: { manaSpent: number; applied: string[] };
   failApplication?: number;
+  castingCheck?: SpellCastExecutionOperations["castingCheck"];
 }) {
   return async (
     execute: (operations: SpellCastExecutionOperations) => Promise<unknown>,
@@ -555,6 +557,7 @@ function fakeAtomicRunner(options: {
     try {
       return await execute({
         loadAndPlan: async () => options.plan,
+        castingCheck: options.castingCheck,
         spendMana: async (plan) => {
           options.state.manaSpent += plan.finalManaCost;
           return mana({
@@ -577,6 +580,30 @@ function fakeAtomicRunner(options: {
     }
   };
 }
+
+test("out of combat one confirmed check spends Mana on a miss and applies effects only on success", async () => {
+  for (const resultTotal of [12,87]) {
+    const plan = readyDamagePlan();
+    const state = { manaSpent: 0, applied: [] as string[] };
+    let checks = 0;
+    const roll = resolvePercentileCheck({originalTarget:55, resultTotal});
+    const result = await executeSpellCastInTransaction(
+      fakeAtomicRunner({plan,state,castingCheck: async confirmed => {
+        checks++;
+        assert.equal(confirmed, plan);
+        return {roll,plan};
+      }}) as never, true,
+    );
+    assert.equal(checks,1);
+    assert.equal(result.castingRoll?.succeeded,resultTotal===87);
+    assert.equal(state.manaSpent,plan.finalManaCost);
+    assert.deepEqual(state.applied,resultTotal===87?["damage:2"]:[]);
+    if (resultTotal===12) {
+      assert.deepEqual(result.targetResults,[]);
+      assert.deepEqual(result.manualEffects,[]);
+    }
+  }
+});
 
 test("Mana and one Health effect commit together", async () => {
   const plan = readyDamagePlan();

@@ -33,7 +33,8 @@ test("health mutations lock the entity and use atomic arithmetic", () => {
   assert.match(service, /\.for\("update", \{ of: campaignCharacter \}\)/);
   assert.match(service, /totalDamage: sql`\$\{campaignCharacterActiveHealth\.totalDamage\} \+ \$\{target\.amount\}`/);
   assert.match(service, /damage: sql`\$\{campaignCharacterActiveHealthPool\.damage\} \+ \$\{target\.amount\}`/);
-  assert.match(service, /greatest\(0, \$\{campaignCharacterActiveHealth\.totalDamage\} - \$\{amount\}\)/);
+  assert.match(service, /healFullBodyInTransaction[\s\S]*?await lockActiveHealthInTransaction[\s\S]*?persistActiveHealthStateInTransaction\(tx, anatomy, applyFullBodyHealing\(state, amountInput, anatomy\)\)/);
+  assert.match(service, /healAreaInTransaction[\s\S]*?await lockActiveHealthInTransaction[\s\S]*?persistActiveHealthStateInTransaction\(tx, anatomy, applyAreaHealing\(state, anatomy, poolKey, amountInput\)\)/);
   assert.match(service, /export async function addInjuryInTransaction/);
   assert.match(service, /await tx\.insert\(campaignCharacterInjury\)/);
 });

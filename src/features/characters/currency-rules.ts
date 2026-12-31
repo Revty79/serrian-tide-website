@@ -14,6 +14,7 @@ export type CampaignMoneyEntry = CurrencyDefinition & {
 export type CampaignMoneyBreakdown = {
   entries: CampaignMoneyEntry[];
   fullyRepresented: boolean;
+  remainderCredits?: number;
   formatted: string;
 };
 
@@ -119,15 +120,17 @@ export function getCampaignMoneyBreakdown(
   return {
     entries,
     fullyRepresented,
+    remainderCredits: remaining / scale,
     formatted: fullyRepresented
       ? formatEntries(entries)
-      : `${formatEntries(entries)} · denomination gap`,
+      : `${formatEntries(entries)} · ${numberLabel(remaining / scale)} Credits left over`,
   };
 }
 
 export function getCanonicalCreditsFromHoldings(
   currencies: readonly CurrencyDefinition[],
   holdings: readonly CampaignCurrencyHolding[],
+  remainderCredits = 0,
 ): number {
   const values = new Map(
     currencies.map((currency) => [currency.id, currency.creditsPerUnit]),
@@ -138,7 +141,7 @@ export function getCanonicalCreditsFromHoldings(
       ? sum
       : sum + holding.quantity * unitValue;
   }, 0);
-  return Math.round(total * 1_000_000) / 1_000_000;
+  return Math.round((total + remainderCredits) * 1_000_000) / 1_000_000;
 }
 
 export function getStoredCampaignMoneyBreakdown(
@@ -190,15 +193,15 @@ export function getStoredCampaignMoneyBreakdown(
     validCurrencies,
     holdings,
   );
-  const matchesCanonicalBalance =
-    Math.abs(heldCreditValue - canonicalCredits) <= 0.000001;
+  const remainderCredits = Math.round((canonicalCredits - heldCreditValue) * 1_000_000) / 1_000_000;
+  if (!valid || !entries.length || !Number.isFinite(remainderCredits) || remainderCredits < 0) {
+    return { entries, fullyRepresented: false, formatted: "Currency holdings need attention" };
+  }
   return {
     entries,
-    fullyRepresented: valid && entries.length > 0 && matchesCanonicalBalance,
-    formatted:
-      valid && entries.length > 0
-        ? formatEntries(entries)
-        : "Currency holdings need attention",
+    remainderCredits,
+    fullyRepresented: remainderCredits === 0,
+    formatted: formatEntries(entries) + (remainderCredits ? " · " + numberLabel(remainderCredits) + " Credits left over" : ""),
   };
 }
 

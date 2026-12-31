@@ -144,7 +144,7 @@ export async function pastFights(input:unknown){
       ensure(selected);
       const {actors}=await one<{actors:Battle["actors"]}>(tx,sql`select details->'actors' as actors from tabletop_map_state
         where campaign_id=${c.campaign} and session_id=${c.session} and subject=${"scene:combat-end:"+encounter}`);
-      const events=entries(await history(tx,c,encounter),actors,c.player);
+      const events=entries(await history(tx,c,encounter),actors,c.player,c.user);
       return {kind:"history" as const,events,title:selected.title};
     },{isolationLevel:"repeatable read",accessMode:"read only"});
   }catch{return {kind:"error" as const,message:"Unable to open this record. Review the selected Scene and Character."};}

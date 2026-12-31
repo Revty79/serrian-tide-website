@@ -2,6 +2,7 @@ import { assertFormEquipmentUseInTransaction, readFormEquipmentApprovalInTransac
 import { assertExactInventoryAvailable, assertLooseStackAvailable } from "@/features/items/inventory-access-service";
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 import "server-only";
+import { readWeaponInjuryTimingInTransaction } from "./combat-injury-timing-service";
 import { decimalMultiply, completedDecimalUnits } from "@/lib/decimal";
 import { assertNoOpenDeclarationCheckpoint } from "./declaration-checkpoint-service";
 
@@ -1474,9 +1475,13 @@ async function prepareHandling(tx: FirearmReadinessTransaction, context: OwnedEn
     godReason: command.godReason,
   });
   if (timing.status === "requires-god-ruling") throw new Error(`${timing.reason} Supply an explicit nonnegative cost and reason.`);
+  const injury = ["draw", "load", "reload"].includes(command.operation)
+    ? await readWeaponInjuryTimingInTransaction(tx, context.encounterId, command.characterId, state.weaponProfileId, timing.initiativeCost)
+    : undefined;
+  const perAction = injury?.initiativeCost ?? timing.initiativeCost;
   const singleLoading = (command.operation === "load" || command.operation === "reload") && profile.reloadType === "Single"
-    ? { costPerRound: timing.initiativeCost, requestedRounds: command.requestedRounds! } : null;
-  const totalInitiativeCost = decimalMultiply(timing.initiativeCost, singleLoading?.requestedRounds ?? 1);
+    ? { costPerRound: perAction, requestedRounds: command.requestedRounds! } : null;
+  const totalInitiativeCost = decimalMultiply(perAction, singleLoading?.requestedRounds ?? 1);
   if (totalInitiativeCost === 0) await assertInstantPreparationOpportunity(tx, context, command.characterId);
   if (totalInitiativeCost > 0) {
     const { loadInitiativeEngineInTransaction } = await import("./runtime-integration-service");
@@ -1517,7 +1522,7 @@ async function prepareHandling(tx: FirearmReadinessTransaction, context: OwnedEn
       partialLoadDisposition: disposition,
       targetFiringModeId: command.targetFiringModeId ?? null,
     },
-    timing: { initiativeCost: totalInitiativeCost, source: timing.source, reason },
+    timing: { initiativeCost: totalInitiativeCost, source: timing.source, reason, injury },
   };
 
   return { state, currentMode, targetMode, totalInitiativeCost, singleLoading, frozenSnapshot, disposition, reason, timing, ammunition };

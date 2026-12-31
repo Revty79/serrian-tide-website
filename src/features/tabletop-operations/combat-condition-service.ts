@@ -1,10 +1,12 @@
 import "server-only";
+import { blockedPools } from "./combat-condition-state";
 import { and, eq } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { campaignCharacter, campaignCharacterActiveCondition } from "@/db/realm-schema";
 import { campaignSessionEncounterParticipant as participant, campaignSessionEncounterInitiative as initiative } from "@/db/tabletop-operations-schema";
 import { readActiveHealthInTransaction } from "@/features/active-state/active-health-service";
-import { combatConditionState, combatConditionMessage, combatBlockers, combatObject as object } from "./combat-condition-state";
+import { wakeBalance } from "./round-continuity";
+import { isUnconsciousBlocker, combatConditionState, combatConditionMessage, combatBlockers, combatObject as object } from "./combat-condition-state";
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 import { suspendCombatantInTransaction } from "./combat-participation-service";
 import { loadInitiativeEngineInTransaction, lockOwnedEncounterRuntimeInTransaction, persistInitiativeEngineInTransaction,
@@ -109,11 +111,12 @@ export async function ruleCombatConditionInTransaction(tx: Tx, encounterId: numb
       const damage = health?.view.totalDamage ?? object(local.health).totalDamage ?? 0;
       if (typeof maximum === "number" && Number(damage) >= maximum) throw new Error("Restore the combatant's Health through the existing Health service before resolving its condition.");
       for (const blocker of combatBlockers(local).filter((entry) => !entry.resolvedAt && ["head-hp-zero", "whole-body-hp-zero", "fatal-head", "fatal-whole-body"].includes(String(entry.evidence?.rule)))) {
-        const key = String(blocker.evidence?.poolKey);
+        for (const key of blockedPools(blocker.evidence)) {
         const poolMaximum = health ? health.anatomy.pools.find((entry) => entry.key === key)?.maximumHp
           : (Array.isArray(object(member.snapshot).hpPools) ? object(member.snapshot).hpPools as unknown[] : []).map(object).find((entry) => entry.canonicalId === key)?.maximumHp;
         const poolDamage = health?.state.pools.find((entry) => entry.poolKey === key)?.damage ?? object(object(local.health).poolDamage)[key] ?? 0;
         if (typeof poolMaximum !== "number" || Number(poolDamage) >= poolMaximum) throw new Error(`Restore the exact ${blocker.evidence?.rule === "whole-body-hp-zero" ? "whole-body" : "head"} HP above 0 before resolving incapacity or returning to combat.`);
+        }
       }
     } else if (state.status === "dead" && input.status === "incapacitated") {
       throw new Error("Resolve the recorded death explicitly before applying a nonfatal condition.");
@@ -127,6 +130,13 @@ export async function ruleCombatConditionInTransaction(tx: Tx, encounterId: numb
     if (input.status === "dead" && !local.defeat) await changeTx.update(participant).set({ localStateJson: { ...local, defeat: {
       reason: input.reason, recordedByUserId: actor.userId, recordedAt: new Date().toISOString(), defeatValueXp: null, credit: null, distribution: null, awards: [] } } })
       .where(and(eq(participant.encounterId, encounterId), eq(participant.characterId, input.participantId)));
-    return { ...await recordCombatConditionInTransaction(changeTx, context, request), reused: false };
+    const wakes = input.status === "able" && combatBlockers(local).some(b => !b.resolvedAt && isUnconsciousBlocker(b));
+    const result = await recordCombatConditionInTransaction(changeTx, context, request);
+    if (wakes && context.encounterStatus === "active") {
+      const before = await loadInitiativeEngineInTransaction(changeTx, encounterId, true);
+      const next = wakeBalance(before, input.participantId);
+      if (next !== before) await persistInitiativeEngineInTransaction(changeTx, context, before, next, "correction");
+    }
+    return { ...result, reused: false };
   });
 }

@@ -122,6 +122,7 @@ export type RuntimeIntegrationTransaction = Parameters<Parameters<typeof db.tran
 export type OwnedEncounterRuntimeContext = {
   /** Server-derived interruptions that still have a legal return path in the rebuilt Tabletop. */
   tabletopSuspensions?: ReadonlySet<number>;
+  castingOpportunity?:number;
   encounterId: number;
   sceneId: number;
   sessionId: number;
@@ -554,7 +555,7 @@ async function persistInitiativeEngineInternal(
       .where(eq(campaignSessionEncounterActionDeclaration.pendingActionId, action.id));
     if (draw) await completeMeleeDraw(tx, draw.id, context.ownerUserId);
   }
-  await applyInitiativeDurationTransitionInTransaction(tx, context, before.runtime, after.runtime, durationPassage);
+  await applyInitiativeDurationTransitionInTransaction(tx, context, before.runtime, after.runtime, durationPassage, context);
   if (before.runtime.stepNumber !== after.runtime.stepNumber || before.runtime.roundNumber !== after.runtime.roundNumber || before.runtime.status !== after.runtime.status) {
     const { reconcileCombatRecoveryInTransaction } = await import("./combat-spell-recovery-service");
     await reconcileCombatRecoveryInTransaction(tx, context);
@@ -1661,6 +1662,7 @@ export async function executeImmediateEncounterSpellInTransaction(
     actingUserId,
     true,
     (effect) => bindPersistedEffectDurationInTransaction(tx, context, effect).then(() => undefined),
+    undefined,true,
   );
 }
 

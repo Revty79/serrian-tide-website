@@ -1,3 +1,6 @@
+import {recordCombatDamageOutcomeInTransaction} from "@/features/tabletop-operations/combat-damage-outcome-service";
+import {runtime} from "./clock";
+import {loadReview} from "./load";
 import "server-only";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
@@ -29,10 +32,28 @@ export async function syncConditions(tx:Tx,b:Battle){
   return facts;
 }
 
-export async function movement(tx:Tx,c:Context,a:Actor,b:Battle){
-  if(a.ruling||a.waiting)return a.capacity;
-  const p=initiative(b,a.id);
-  return resolveInitiativeCapacityInTransaction(tx,a.id,c.campaign,p.movementMode);
+// Read persisted injuries when a participant first receives a clock row,
+// including delayed reinforcements. Never apply damage or award credit here.
+export async function checkEntryHealth(tx:Tx,c:Context,b:Battle,previous:readonly number[]) {
+  const arrivals=b.engine.participants.map(p=>p.characterId).filter(id=>id>0&&!previous.includes(id));
+  if(!arrivals.length)return;
+  const injured=await rows<{id:number}>(tx,sql`select h.character_id id from campaign_character_active_health h
+    where h.character_id in (${sql.join(arrivals.map(id=>sql`${id}`),sql`, `)})
+      and (h.total_damage>0 or exists(select 1 from campaign_character_active_health_pool p
+        where p.character_id=h.character_id and p.damage>0)) order by h.character_id for update`);
+  if(!injured.length)return;
+  const context=await runtime(tx,c,b.encounter);
+  for(const {id} of injured)await recordCombatDamageOutcomeInTransaction(tx,context,{
+    id:`admission:${id}`,targetParticipantId:id,finalValueJson:{effect:{kind:"health.damage",amount:0}},
+  },{});
+  b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
+  await syncConditions(tx,b);
+}
+
+export async function movement(tx:Tx,c:Context,a:Actor,b:Battle,mode:"locked"|"snapshot"="locked"){
+  const normal=a.ruling||a.waiting?a.capacity:await resolveInitiativeCapacityInTransaction(tx,a.id,c.campaign,initiative(b,a.id).movementMode);
+  const load=await loadReview(tx,c,a,b,mode);
+  return {...normal,baseMovement:normal.baseMovement*(load.percent??0)/100,load};
 }
 
 export async function ruleCondition(tx:Tx,c:Context,b:Battle,o:Extract<Order,{op:"condition"}>):Promise<Entry[]>{

@@ -140,6 +140,7 @@ function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
   if(plan.actor===p.id)return <Movement ctx={ctx} p={p} plan={plan}/>;
   return <div className="tb-inspect">
     <h3>{p.name} · {p.state}{p.held?" · Grappled":""}</h3>
+    {p.detail?.loadNotice&&<small>{p.detail.loadNotice}</small>}
     {p.detail&&<p>{p.detail.movement} · {p.detail.speed} ft per point · +{p.detail.allocation} per Round</p>}
     {p.detail?.pending&&<p>{p.detail.pending.label} · {p.detail.pending.spent} spent · {p.detail.pending.left} left</p>}
     {p.detail?.locked&&<p>Locked. Waiting for the other choices.</p>}
@@ -162,11 +163,12 @@ function Inspect({ctx,p,b,plan}:{ctx:Controls;p:Person;b:Active;plan:Planner}){
     {b.setup&&p.detail?.pending?.moving&&<details><summary>Interrupt movement</summary>
       <Task scope={ctx.scope} submit="Stop movement" after={ctx.refresh} action={f=>command(ctx.token,{op:"stop",actor:p.id,reason:value(f,"reason")})}>
         <p>Charge the current step. Keep the last reached square.</p><Explanation/></Task></details>}
-    {b.setup&&!b.paused&&(!b.ended||p.state==="Paralyzed"||p.held)&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p}/>}
+    {b.setup&&!b.paused&&(!b.ended||p.state==="Paralyzed"||p.held)&&p.state!=="Arriving"&&<Ruling ctx={ctx} p={p} table={b}/>}
   </div>;
 }
 
-function Ruling({ctx,p}:{ctx:Controls;p:Person}){
+function Ruling({ctx,p,table}:{ctx:Controls;p:Person;table:Extract<BattleView,{kind:"battle"}>}){
+  const active=table.exposures?.filter(e=>e.character===p.id)??[];
   const [option,choose]=useState("");
   const [sent,mark]=useState<string>();
   const waiting=!!sent&&sent===ctx.token;
@@ -177,6 +179,9 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
       <option value="">Choose a change</option><option value="offer">Offer a ruled action</option>
       <option value="sourceRule">Set missing costs or checks</option>
       <option value="grappling">Supply missing Grappling target</option>
+      <option value="exposure">Apply poison or venom</option>
+      {!!active.length&&<option value="antidote">End a poison or venom effect</option>}
+      <option value="load">Review uncertain carried weight</option>
       <option value="hands">Review grappling hands</option>
       {p.held&&<option value="release">Release hold</option>}
       {p.state!=="Away"&&<option value="condition">Record incapacity, death or recovery</option>}
@@ -185,8 +190,10 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
       <option value="recover">Recover from paralysis</option><option value="leave">Confirm departure</option>
       <option value="return">Return to combat</option></select></label>
     {option==="correct"?<Corrections key={ctx.token} {...ctx} actor={p.id} refresh={saved}/>:option==="sourceRule"?<SourceRules key={ctx.token} {...ctx} actor={p.id}/>:option&&<Task key={option} scope={ctx.scope} after={saved} submit="Record change" action={f=>({kind:"battle",token:ctx.token,order:{actor:p.id,op:option,reason:value(f,"reason"),
-      ...option==="condition"?{status:value(f,"condition"),treatment:value(f,"condition")==="incapacitated"?value(f,"treatment"):undefined}:option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{remaining:number(f,"remaining"),parts:number(f,"parts"),mayStop:f.has("stop")}:
-        option==="balance"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
+      ...option==="exposure"?{source:number(f,"source"),kind:value(f,"substance"),name:value(f,"name"),damage:number(f,"damage"),
+        location:value(f,"location")===""?undefined:number(f,"location"),interval:value(f,"interval"),count:number(f,"count"),
+        immediate:f.has("immediate"),overlap:f.has("overlap")}:option==="antidote"?{effect:number(f,"effect")}:option==="condition"?{status:value(f,"condition"),treatment:value(f,"condition")==="incapacitated"?value(f,"treatment"):undefined}:option==="hands"?{hands:value(f,"hands")}:option==="freeze"?{aware:f.has("aware")}:option==="recover"?{mayStop:f.has("stop")}:
+        option==="balance"||option==="load"||option==="grappling"?{value:number(f,"value")}:option==="offer"?{label:value(f,"label"),cost:number(f,"cost")}:{}}})}>
       {option==="offer"&&<><Prompt label="What can they do?" name="label" required/><label className="st-field">Initiative cost<input className="st-control" type="number" min="0" step="any" name="cost" required/></label></>}
       {option==="condition"&&<>
         <label className="st-field">Condition<select name="condition" required defaultValue="" className="st-control">
@@ -196,14 +203,31 @@ function Ruling({ctx,p}:{ctx:Controls;p:Person}){
           <option value="">Choose how to treat Initiative</option>
           <option value="preserve">Keep current balance</option><option value="zero">Clear positive Initiative and retain debt</option>
         </select></label>
-        <small>Incapacity ends unfinished work. Use Paralyze for work that can resume. Death requires a revival effect to reverse.</small>
+        <small>Incapacity ends unfinished work. Use Paralyze to suspend it. When the causes of unconsciousness clear, resolve the recovery roll or record your ruling. Waking grants half normal Initiative. Death requires revival.</small>
       </>}
       {option==="hands"&&<label className="st-field">Hands required<select name="hands" className="st-control" required defaultValue="">
         <option value="">Choose</option><option value="one-handed">One</option><option value="two-handed">Two</option></select></label>}
+      {option==="exposure"&&<>
+        <p>Review resistance, immunity and the effect wording first. The Rattlesnake has no preset dose. Supply the final damage only after a ruling.</p>
+        <label className="st-field">Source<select className="st-control" name="source" required defaultValue=""><option value="">Choose participant</option>
+          {table.participants.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <label className="st-field">Type<select name="substance" className="st-control"><option value="poison">Poison</option><option value="venom">Venom</option></select></label>
+        <Prompt label="Effect name" name="name" required/>
+        <label className="st-field">Final damage per part<input className="st-control" name="damage" type="number" min="1" required/></label>
+        <label className="st-field">Hit location (0–9, blank for every part)<input className="st-control" name="location" type="number" min="0" max="9"/></label>
+        <label className="st-field">Apply once per<select className="st-control" name="interval" required defaultValue=""><option value="">Choose interval</option>
+          <option value="combat-steps">Step</option><option value="combat-rounds">Round</option></select></label>
+        <label className="st-field">Total applications<input className="st-control" name="count" type="number" min="1" required/></label>
+        <label><input type="checkbox" name="immediate"/> Apply the first dose now</label>
+        {!!active.length&&<label><input type="checkbox" name="overlap" required/> Allow this alongside {active.length} existing exposure(s)</label>}
+      </>}
+      {option==="antidote"&&<label className="st-field">End effect<select className="st-control" name="effect" required defaultValue="">
+        <option value="">Choose exposure</option>{active.map(t=><option key={t.id} value={t.id}>#{t.id} · {t.source} · {t.kind} · {t.remaining} remaining</option>)}</select></label>}
+      {option==="load"&&<label className="st-field">Movement remaining this Round (%)<input name="value" type="number" min="0" max="100" step="any" className="st-control" required/><small>Only for missing weights, unavailable capacity or a partial increment. Review again if the load changes.</small></label>}
       {option==="grappling"&&<label className="st-field">Grappling roll target<input name="value" type="number" step="any" className="st-control" required/></label>}
       {option==="balance"&&<label className="st-field">New balance<input className="st-control" name="value" type="number" step="any" required/></label>}
       {option==="freeze"&&<label><input type="checkbox" name="aware"/> Conscious and aware</label>}
-      {option==="recover"&&<><div className="tb-line">{["remaining","parts"].map(k=><label key={k} className="st-field">{k==="remaining"?"Round parts left":"Total parts"}<input className="st-control" type="number" min={0} name={k} required/></label>)}</div>
+      {option==="recover"&&<><small>Resume the frozen balance. A new Round grants half normal Initiative once.</small>
         <label><input type="checkbox" name="stop"/> Physically able to stop</label></>}
       <Explanation/>
     </Task>}
@@ -236,6 +260,24 @@ export function BattlePanel({scope,data,refresh,preview,plan,follow}:{follow:(id
           {b.setup&&<Action ctx={ctx} order={{op:"pause",paused:!b.paused}} label={b.paused?"Resume fight":"Pause fight"}/>}</div>
         <div className="tb-list">{b.participants.map(a=><button className="st-button" key={a.id} onClick={()=>{plan.cancel();inspect(a.id);}} aria-pressed={p?.id===a.id}>
           <span>{a.current?"▶ ":""}{a.name}{a.hidden?" · hidden":""}</span><strong>{a.initiative??a.state}</strong></button>)}</div>
+        {!preview&&!b.ended&&b.dice.length>0&&<details><summary>Combat roll visibility</summary>
+          <p>The G.O.D. sees every roll. Changes apply to future results in this fight.</p>
+          {b.dice.map(d=><Task key={b.token+d.id+"roll"} scope={scope} after={refresh} submit="Save roll visibility"
+            disabled={!b.setup&&!!d.enforced} action={f=>({kind:"battle",token:b.token,order:{op:"rollAudience",actor:d.id,
+              mode:f.get("mode"),people:f.get("mode")==="selected"?f.getAll("reader").map(Number):[]}})}>
+            <label className="st-field">{d.name}
+              {b.setup?<select name="mode" className="st-control" defaultValue={d.enforced??"player-choice"}>
+                <option value="player-choice">Player chooses</option><option value="enforce-public">Require public</option><option value="enforce-private">Require private</option>
+              </select>:d.enforced?<span>{d.enforced==="enforce-public"?"Public":"Private"} by G.O.D. rule</span>:
+              <select name="mode" className="st-control" defaultValue={d.mode}>
+                <option value="private">Private</option><option value="public">Public to participating players</option><option value="selected">Selected players below</option>
+              </select>}
+            </label>
+            {!b.setup&&!d.enforced&&b.participants.filter(p=>p.player&&!p.own).map(p=><label key={p.id}>
+              <input type="checkbox" name="reader" value={p.id} defaultChecked={d.selected.includes(p.id)}/> {p.name}
+            </label>)}
+          </Task>)}
+        </details>}
         {!preview&&!b.ended&&<Automation table={b} refresh={refresh} scope={scope}/>}
         {!preview&&!b.paused&&b.responses.map(r=><Response key={b.token+r.id} table={b} request={r} scope={scope} refresh={refresh}/>)}
         {b.setup&&!b.paused&&<CostDecisions scope={scope} table={b} refresh={refresh}/>}

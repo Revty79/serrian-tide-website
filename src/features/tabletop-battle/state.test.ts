@@ -1,3 +1,7 @@
+import {affectedActors} from "./spell-area";
+import {battleOccupants} from "@/features/tabletop-environment/hazard-policy";
+import {rollPreference,rollReaders} from "./roll-audience";
+import {entries} from "./timeline";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {calculateNormalTotalInitiative} from "@/features/tabletop-operations/initiative-runtime";
@@ -46,7 +50,7 @@ test("a faster actor can spend repeatedly, the slower opportunity interrupts wor
   assert.equal(initiative(b,1).currentInitiative,5);
   assert.equal(initiative(b,2).currentInitiative,5);
 });
-test("preserve signed debt through departure, re-entry and paralysis, then grant a common fraction only once",()=>{
+test("preserve signed debt through departure, re-entry and paralysis, then grant half normal Initiative only once",()=>{
   const b=setup(member(1),member(2));
   const actor=1;
   adjust(b,{op:"balance",actor,value:-2,reason});
@@ -79,7 +83,7 @@ test("incomplete commitment keeps its original cost, elapsed work and controller
   assert.equal(b.engine.pendingActions[0].remainingInitiativeCost,5);
   adjust(b,{op:"disposition",actor:1,resume:false});
   assert.equal(b.engine.pendingActions[0].initiativeSpent,4);
-  assert.equal(initiative(b,1).currentInitiative,12);
+  assert.equal(initiative(b,1).currentInitiative,14);
 });
 
 test("late participant does not displace an earlier opportunity or accrue a second allocation",()=>{
@@ -195,4 +199,80 @@ test("a discovered combatant remains unknown to other observers and explicit con
   adjust(field,{op:"reveal",actor:3,visible:true});
   adjust(field,{op:"reveal",actor:3,visible:false});
   assert.equal(recognized(field.actors[2],a),false);
+});
+
+test("same-Round paralysis freezes eight remaining, a later Round gives half once",()=>{
+  const b=setup(member(1),member(2));
+  const freeze={op:"freeze" as const,actor:1,aware:false,reason};
+  const recover={op:"recover" as const,actor:1,parts:3,remaining:1,mayStop:false,reason};
+  adjust(b,{op:"balance",actor:1,value:8,reason});
+  adjust(b,freeze);adjust(b,recover);
+  assert.equal(initiative(b,1).currentInitiative,8);
+  adjust(b,freeze);choice(b,2,"pass");boundary(b);
+  adjust(b,recover);
+  assert.equal(initiative(b,1).currentInitiative,14);
+  adjust(b,freeze);adjust(b,recover);
+  assert.equal(initiative(b,1).currentInitiative,14);
+});
+
+test("escape ties favor the holder except a lone escape 00, and waking credits signed debt once",async()=>{
+  const {grappleResult,wakeBalance,suspend}=await import("@/features/tabletop-operations/round-continuity");
+  const {resolvePercentileCheck}=await import("@/features/tabletop-operations/percentile-resolution");
+  const roll=(resultTotal:number)=>resolvePercentileCheck({originalTarget:60,resultTotal});
+  const perfect=roll(100);
+  const tie=resolvePercentileCheck({originalTarget:59,resultTotal:99});
+  assert.equal(tie.totalSuccesses,perfect.totalSuccesses);
+  assert.equal(grappleResult(perfect,tie),"won");
+  assert.equal(grappleResult(perfect,perfect),"held");
+  assert.equal(grappleResult(tie,tie),"held");
+  const b=setup(member(1));
+  adjust(b,{op:"balance",actor:1,value:-2,reason});
+  b.engine=wakeBalance(suspend(b.engine,1).engine,1);
+  assert.equal(initiative(b,1).currentInitiative,4);
+  assert.equal(wakeBalance(b.engine,1),b.engine);
+});
+
+test("interruption before the first movement increment is free",()=>{
+  const b=square();
+  walk(b,1,{x:4,y:3});
+  walk(b,2,{x:6,y:2});
+  const before=initiative(b,1).currentInitiative;
+  interrupt(b,1,"Stopped before spending");
+  assert.equal(initiative(b,1).currentInitiative,before);
+});
+
+test("selective combat results pin the audience across reload, policy changes and reassignment",()=>{
+  const [one,two,three]=[1,2,3].map(id=>({...member(id),player:"owner"+id}));
+  const b=setup(one,two,three);
+  const source=b.actors[0];
+  const order={op:"rollAudience" as const,actor:1,mode:"selected" as const,people:[2]};
+  assert.throws(()=>rollPreference(b,2,two.player,order));
+  rollPreference(b,1,one.player,order);
+  const readers=rollReaders(source,b.actors);
+  assert.deepEqual(readers.map(p=>p.id),[1,2]);
+  const logs=[{round:1,point:7,by:"G.O.D.",at:"now",events:[{summary:"Result 47",actors:[1],private:true,
+    receipt:{roll:12,readers},evidence:{secret:"Never serialize"}}]}];
+  rollPreference(b,undefined,"god",{...order,mode:"enforce-public",people:[]});
+  assert.equal(rollReaders(source,b.actors).length,3);
+  assert.throws(()=>rollPreference(b,1,one.player,order));
+  rollPreference(b,undefined,"god",{...order,mode:"enforce-private",people:[]});
+  assert.equal(rollReaders(source,b.actors).length,1);
+  assert.equal(entries(logs,b.actors).length,1);
+  const receipt=entries(JSON.parse(JSON.stringify(logs)),b.actors,2,two.player);
+  assert.equal(receipt[0]?.summary,"Result 47");
+  assert.doesNotMatch(JSON.stringify(receipt),/secret|Never serialize|owner2/);
+  assert.equal(entries(logs,b.actors,2,"another-account").length,0);
+  assert.equal(entries(logs,b.actors,3,three.player).length,0);
+});
+
+test("mapped spells and traps include intersecting hidden creatures, NPCs and players once",()=>{
+  const region={from:{x:3,y:2},to:{x:4,y:5}};
+  const actors=[{...member(1),player:"p",at:region.from},{...member(2),at:region.to},
+    {...member(-3),hidden:true,width:2,at:{x:2,y:3}},{...member(4),at:{x:2,y:3}},
+    {...member(5),waiting:true,at:region.from},{...member(6),absent:true,at:region.to}];
+  assert.deepEqual(affectedActors(actors,[region,region],board),[1,2,-3]);
+  assert.throws(()=>affectedActors(actors,[region],{width:4,height:5}));
+  const field={map:"world",pin:1,feet:3};
+  const trap={field:{...field,...region}};
+  assert.deepEqual(battleOccupants(trap,{actors,field}).map(p=>p.id),[1,2,-3]);
 });

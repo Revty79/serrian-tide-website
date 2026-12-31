@@ -35,9 +35,14 @@ function describe(e:Entry,names:Names,personal:boolean){
 
 // Use the recorded participants and audience. Never infer historical
 // visibility from who happens to be on the map when a log is opened.
-export function entries(records:Log[],actors:Pick<Battle["actors"][number],"id"|"name">[],viewer?:number){
+export function entries(records:Log[],actors:Pick<Battle["actors"][number],"id"|"name">[],viewer?:number,owner?:string){
   const names=new Map(actors.map(a=>[a.id,a.name]));
   return records.flatMap(r=>r.events.flatMap(e=>{
+    if(viewer&&e.receipt){
+      if(!owner||!e.receipt.readers.some(p=>p.id===viewer&&p.owner===owner))return [];
+      return [{round:r.round,point:r.point,summary:e.summary,labels:[],at:r.at,lines:[],
+        by:undefined,detail:undefined,restricted:undefined}];
+    }
     if(viewer&&(e.private||!e.actors.includes(viewer)||e.actors.some(id=>id!==viewer)))return [];
     const labels=e.actors.flatMap(id=>names.has(id)?[names.get(id)!]:[]);
     return [{round:r.round,point:r.point,summary:e.summary,labels,at:r.at,lines:describe(e,names,!!viewer),

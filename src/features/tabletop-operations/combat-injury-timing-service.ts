@@ -9,7 +9,7 @@ import { combatLimbConditions } from "./combat-limb-state";
 import { weaponInjuryTiming, type TimingLimb } from "./combat-injury-timing";
 import type { RuntimeIntegrationTransaction as Tx } from "./runtime-integration-service";
 
-export async function readTimingLimbsInTransaction(tx: Tx, encounterId: number, participantId: number): Promise<TimingLimb[]> {
+export async function readTimingLimbsInTransaction(tx: Tx, encounterId: number, participantId: number, includeHealthy = false): Promise<TimingLimb[]> {
   const [row] = await tx.select({ local: member.localStateJson, snapshot: member.creatureSnapshotJson, npcKind: campaignCharacter.npcKind })
     .from(member).leftJoin(campaignCharacter, eq(campaignCharacter.id, member.characterId))
     .where(and(eq(member.encounterId, encounterId), eq(member.characterId, participantId)));
@@ -18,7 +18,7 @@ export async function readTimingLimbsInTransaction(tx: Tx, encounterId: number, 
   if (participantId > 0) {
     const localized = await tx.select({ damage: campaignCharacterActiveHealthPool.damage }).from(campaignCharacterActiveHealthPool)
       .where(eq(campaignCharacterActiveHealthPool.characterId, participantId));
-    if (!conditions.length && !localized.some((entry) => entry.damage > 0)) return [];
+    if (!includeHealthy && !conditions.length && !localized.some((entry) => entry.damage > 0)) return [];
     const health = await readActiveHealthInTransaction(tx, participantId, row.npcKind ?? "race");
     return health.anatomy.pools.map((pool) => ({ key: pool.key, name: pool.name,
       disabled: conditions.some((entry) => entry.poolKey === pool.key) || pool.maximumHp !== null && pool.maximumHp > 0

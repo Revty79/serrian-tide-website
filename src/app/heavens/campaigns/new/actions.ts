@@ -1,4 +1,6 @@
 "use server";
+import {campaignFatePolicy} from "@/db/game-ruling-schema";
+import {fatePolicy} from "@/features/characters/fate-rules";
 import {readCreatureSelection,saveCreatureSelection} from "@/features/campaigns/campaign-creature-service";
 import { assertNewCatalogReferences } from "@/features/catalog-visibility/catalog-access";
 import { saveCampaignSkillExclusionsInTransaction } from "@/features/campaigns/campaign-skill-access-service";
@@ -455,6 +457,9 @@ export async function createCampaign(formData: FormData) {
       throw new Error(
         "Campaign could not be created.",
       );
+    }
+    if (fatePointMethod === "Rolled") {
+      await tx.insert(campaignFatePolicy).values({campaignId:createdCampaign.id,policy:fatePolicy(readText(formData,"fatePolicy"))});
     }
 
     const supplied=formData.get("campaignCreatureIds");

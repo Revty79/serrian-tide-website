@@ -14,7 +14,7 @@ import { resolveInventoryAvailability } from "./inventory-access";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Caller locks the Character. Shared catalog locks keep measurements stable through a move. */
-export async function readInventoryPhysicsInTransaction(tx: Transaction, characterId: number) {
+export async function readInventoryPhysicsInTransaction(tx: Transaction, characterId: number, mode: "locked" | "snapshot" = "locked") {
   const availability = await readInventoryAccessInTransaction(tx, characterId);
   const copies = await tx.select().from(campaignCharacterItemInstance).where(and(eq(campaignCharacterItemInstance.characterId, characterId), isNull(campaignCharacterItemInstance.retiredAt)));
   const locations = await tx.select().from(inventoryInstanceLocation).where(eq(inventoryInstanceLocation.characterId, characterId));
@@ -26,8 +26,11 @@ export async function readInventoryPhysicsInTransaction(tx: Transaction, charact
   const ids = [...new Set([...copies.map(copy => copy.itemId), ...stacks.map(stack => stack.itemId),
     ...copies.flatMap(copy => copy.loadedAmmunitionItemId === null ? [] : [copy.loadedAmmunitionItemId]),
     ...firearms.flatMap(firearm => firearm.loadedAmmunitionItemId === null ? [] : [firearm.loadedAmmunitionItemId])])].sort((a, b) => a - b);
-  const models = ids.length ? await tx.select({ item, container: containerProfile }).from(item)
-    .leftJoin(containerProfile, eq(containerProfile.itemId, item.id)).where(inArray(item.id, ids)).orderBy(asc(item.id)).for("share", { of: item }) : [];
+  const query = tx.select({ item, container: containerProfile }).from(item)
+    .leftJoin(containerProfile, eq(containerProfile.itemId, item.id)).where(inArray(item.id, ids)).orderBy(asc(item.id));
+  // Read-only map projections already have a repeatable snapshot. Re-lock
+  // the underlying item definitions on every authoritative movement request.
+  const models = ids.length ? await (mode==="snapshot" ? query : query.for("share", { of: item })) : [];
   const definitions = models.map(({ item: model, container }) => ({ itemId: model.id, name: model.name, weightLb: weightInLb(model.weight, model.weightUnit),
     isMagical: model.isMagical, physicalForm: model.physicalForm as "solid" | "liquid" | null, category: model.category, recordType: model.recordType,
     volumeL: model.volumeL, longestDimensionCm: model.longestDimensionCm, container: container as ContainerPhysicalProfile | null }));

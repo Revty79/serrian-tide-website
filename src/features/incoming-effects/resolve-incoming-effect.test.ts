@@ -1,3 +1,4 @@
+import {checkWornLayers} from "@/features/items/armor-layers";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { InteractionCondition, InteractionRule } from "@/features/interaction-rules/interaction-rules";
@@ -417,4 +418,20 @@ test("failed Requirement cannot hide invalid source data or unknown harmfulness"
   const result = resolveIncomingEffect(value);
   assert.equal(result.status, "requires-god-ruling"); assert.equal(result.finalEffect, null);
   assert.equal(result.issues[0].code, "unknown-harmfulness");
+});
+
+test("different mechanical layers stack fully before resistance and final rounding",()=>{
+  const hit=input([rule("resistance",25)],14);
+  const padding={...worn(2),layer:"Padding"};
+  const plate={...worn(6),ownershipKey:"stack:2",itemId:2,layer:"Plate"};
+  hit.target.protection.worn.push(padding,plate);
+  checkWornLayers([padding,plate],plate.ownershipKey);
+  const result=resolveIncomingEffect(hit);
+  assert.equal(result.finalEffect?.damageBeforeRounding,4.5);
+  assert.equal(result.finalEffect?.damage,5);
+  plate.layer=" padding ";
+  assert.throws(()=>checkWornLayers([padding,plate],plate.ownershipKey),/different protection layers/);
+  assert.ok(resolveIncomingEffect(hit).issues.some(issue=>issue.code==="multiple-worn"));
+  checkWornLayers([padding,{...plate,coveredLocationKeys:["2"]}],plate.ownershipKey);
+  assert.throws(()=>checkWornLayers([{...plate,activeQuantity:2}],plate.ownershipKey));
 });

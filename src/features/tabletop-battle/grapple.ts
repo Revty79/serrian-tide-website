@@ -46,10 +46,12 @@ export async function prepareContests(tx:Tx,c:Context,b:Battle,group:Locked[]){
         const s=await site(tx,c,b.field);
         ensure(s&&a.at&&other.at&&(!a.player||s.vision(a.at,{id:a.id,owner:a.player}).has(index(other.at,s.area.width))),"Choose a visible target.");
       }
-    }else ensure(ready(other),"Ask the G.O.D. to review the hold.");
-    const cost=grappleCost(a.hands??"",await readTimingLimbsInTransaction(tx,b.encounter,a.id));
+    }else ensure(ready(other)||other.frozen&&!other.unable,"Ask the G.O.D. to review the hold.");
+    const unopposed=!initiating&&!!other.frozen;
+    const cost=unopposed?1:grappleCost(a.hands??"",await readTimingLimbsInTransaction(tx,b.encounter,a.id));
     const contest:Contest={kind:method,target,cost,cell:other.at};
-    if(!initiating){
+    if(unopposed)contest.unopposed=true;
+    else if(!initiating){
       contest.attempt=await gripTarget(tx,b,a,method);
       contest.resistance=await gripTarget(tx,b,other,method);
       ensure(contest.attempt!==undefined&&contest.resistance!==undefined,"A matching check is missing. Ask the G.O.D. to review both participants. Nothing was spent.");
@@ -100,6 +102,10 @@ export async function settleContests(tx:Tx,c:Context,b:Battle){
         "The cost has been paid. Confirm legal contact and resolve the hold at the table.");
       continue;
     }
+    if(test.unopposed){
+      logs.push(...apply(b,w,true,"The holder was paralyzed when escape was declared."));
+      continue;
+    }
     if(test.attempt===undefined||test.resistance===undefined||!ready(other)){
       review("A matching "+test.kind+" check is missing or the grappler is unavailable. Resolve this escape at the table.");
       continue;
@@ -109,7 +115,7 @@ export async function settleContests(tx:Tx,c:Context,b:Battle){
       const record=await roll(tx,c,b,id,"Opposed "+test.kind,target);
       const result=resolvePercentileCheck({originalTarget:target,resultTotal:record.resultTotal});
       checks.push(result);
-      logs.push({actors:[id],summary:actor(b,id).name+" rolled "+result.resultTotal+" for "+test.kind+".",evidence:{record,result}});
+      logs.push({personal:true,actors:[id],summary:actor(b,id).name+" rolled "+result.resultTotal+" for "+test.kind+".",evidence:{record,result}});
     }
     const result=grappleResult(checks[0],checks[1]);
     if(result==="ruling")review("Resolve the exceptional percentile result.");

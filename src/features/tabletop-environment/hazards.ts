@@ -9,8 +9,8 @@ import {includes} from "@/features/tabletop-interaction/model";
 import {catalog} from "@/features/tabletop-interaction/inventory";
 import {selected} from "@/features/tabletop-map/binding";
 import {loadPin,room,mapsReady} from "@/features/tabletop-map/records";
-import {fire} from "./danger";
-import {contact,known,occupants,grant,reset} from "./hazard-policy";
+import {fire,settleHazards} from "./danger";
+import {contact,known,battleOccupants,sceneOccupants,grant,reset} from "./hazard-policy";
 import {handle,apply} from "./handling";
 import type {Order,Hazard} from "./hazard-model";
 
@@ -73,11 +73,15 @@ export async function manageHazards(tx:Tx,c:Context,o:Order){
       else if(d==="Reset")reset(h);
       else if(d==="Trigger"||d==="Tick"){
         ensure(!battle||d!=="Tick","During combat, advance environmental time through Initiative.");
-        const targets=occupants(h,party,roomState?.data).filter(x=>!m||m.id===x.id);
-        if(battle)ensure(targets.every(x=>battle.actors.some(a=>a.id===x.id&&a.player===x.owner&&!a.waiting&&!a.absent)));
-        const execute=()=>fire(tx,c,h,targets,d+" · "+o.reason);
+        const all=battle?battleOccupants(h,battle):sceneOccupants(h,party,data,roomState?.data);
+        const targets=h.field||!m?all:all.filter(x=>x.id===m.id);
+        const execute=async()=>{
+          const result=await fire(tx,c,h,targets,d+" · "+o.reason,battle);
+          if(battle)await settleHazards(tx,c,battle);
+          return result;
+        };
         const hit=battle?await withBattleRules(tx,c,battle,execute):await execute();
-        ensure(hit,"Choose a Character in the area who has not bypassed it.");
+        ensure(hit,"No eligible participants are in this area.");
       }else if(d==="Expose"){
         for(const p of m?[m]:party)grant(h.readers,p);
       }else{

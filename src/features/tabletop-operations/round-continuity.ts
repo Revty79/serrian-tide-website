@@ -33,6 +33,13 @@ export function suspend(engine:clock.InitiativeEngineState,actor:number){
   return {engine:clock.setInitiativeParticipationStatus(work,actor,"suspended"),action:current?.id};
 }
 
+export function wakeBalance(engine:clock.InitiativeEngineState,actor:number){
+  const row=engine.participants.find(p=>p.characterId===actor);
+  if(engine.runtime.status!=="active"||row?.participationStatus!=="suspended")return engine;
+  const active=clock.setInitiativeParticipationStatus(engine,actor,"active");
+  return clock.applyDirectInitiativeDelta(active,actor,roundedDecimalShare(row.normalTotalInitiative,1,2));
+}
+
 export type Grant={actor:number;round:number;amount:number};
 export function recoverBalance(engine:clock.InitiativeEngineState,actor:number,point:Point,
   allocated:readonly number[],granted:readonly Grant[]){
@@ -40,11 +47,11 @@ export function recoverBalance(engine:clock.InitiativeEngineState,actor:number,p
   const row=engine.participants.find(p=>p.characterId===actor);
   ensure(row?.participationStatus==="suspended"&&point.round===engine.runtime.roundNumber,"No current suspension.");
   const active=clock.setInitiativeParticipationStatus(engine,actor,"active");
-  const {round,remaining,parts}=point;
-  if((remaining===parts&&allocated.includes(actor))||granted.some(g=>g.actor===actor&&g.round===round)){
+  const {round}=point;
+  if(allocated.includes(actor)||granted.some(g=>g.actor===actor&&g.round===round)){
     return {engine:active,grant:undefined};
   }
-  const amount=roundedDecimalShare(row.normalTotalInitiative,remaining,parts);
+  const amount=roundedDecimalShare(row.normalTotalInitiative,1,2);
   return {engine:clock.applyDirectInitiativeDelta(active,actor,amount),grant:{actor,round,amount}};
 }
 
@@ -56,9 +63,11 @@ export function grappleCost(hands:string,limbs:TimingLimb[]){
 
 export function grappleResult(...inputs:Parameters<typeof compareAttackAndDefense>){
   const [a,b]=inputs;
+  // Escape has its own explicit tie rule, including a double 00.
+  if(a.totalSuccesses===b.totalSuccesses)return a.doubleOtt&&!b.doubleOtt?"won":"held";
   const result=compareAttackAndDefense(...inputs);
   if(result.outcome==="god-ruling-required")return "ruling";
-  return a.resultTotal!==b.resultTotal&&result.outcome==="attack-wins"?"won":"held";
+  return result.outcome==="attack-wins"?"won":"held";
 }
 
 export function rivalClaim(by:number,against:number,a:number,b:number,defender?:number){

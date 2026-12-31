@@ -334,7 +334,7 @@ test("11.37 Area Healing uses the target's actual selected HP Pool", () => {
   const definition = ability([effect("heal", { kind: "health.heal", amount: 3, scope: "area" })]);
   const prepared = plan({ definition, selections: { [creatureAbilityApplicationKey("heal", 1)]: { poolKey: "arm" } } });
   assert.equal(prepared.ready, true);
-  assert.equal(prepared.targets[0]?.finalHealth.totalDamage, 10);
+  assert.equal(prepared.targets[0]?.finalHealth.totalDamage, 7);
   assert.equal(prepared.targets[0]?.finalHealth.pools.find(({ poolKey }) => poolKey === "arm")?.damage, 1);
 });
 

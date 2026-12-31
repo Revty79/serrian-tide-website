@@ -1,3 +1,4 @@
+import {blocksResponse} from "./casting-defense";
 import "server-only";
 import { assertCombatWritableInTransaction } from "./combat-freeze-service";
 
@@ -37,7 +38,7 @@ export async function readCompletionActionOpportunitiesInTransaction(tx: Transac
   return rows.rows.map((row) => Number(row.id)).filter((id) => {
     const participant = engine.participants.find((entry) => entry.characterId === id);
     return participant?.participationStatus === "active" && participant.currentInitiative > 0
-      && !hasUnfinishedInitiativeAction(engine.pendingActions, id);
+      && !blocksResponse(engine.pendingActions, id);
   });
 }
 
@@ -59,7 +60,7 @@ export async function beginDeclarationCheckpointInTransaction(
   // All choices serialize on the same runtime before capturing membership.
   await tx.select({ id: campaignSessionEncounterInitiative.encounterId }).from(campaignSessionEncounterInitiative)
     .where(eq(campaignSessionEncounterInitiative.encounterId, encounterId)).for("update");
-  if (hasUnfinishedInitiativeAction(engine.pendingActions, participantId)) {
+  if (response ? blocksResponse(engine.pendingActions,participantId) : hasUnfinishedInitiativeAction(engine.pendingActions, participantId)) {
     throw new Error("An unfinished action prevents this combatant from choosing another action, defense or intervention.");
   }
   const existing = await readOpenDeclarationCheckpoint(tx, encounterId);

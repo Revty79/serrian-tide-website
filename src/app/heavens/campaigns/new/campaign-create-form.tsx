@@ -412,6 +412,9 @@ export function CampaignCreateForm({
           </label>
         </div>
 
+        {fateMethod === "Rolled" && <label className="st-field">Player rolls 1d10
+          <select name="fatePolicy" className="st-control" required defaultValue=""><option value="">Choose how to award points</option><option value="full">Full roll (7 gives 7)</option><option value="half-up">Half, rounded up (7 gives 4)</option><option value="half-down">Half, rounded down (7 gives 3)</option></select>
+        </label>}
         {fateMethod === "Assigned" && (
           <div className="mt-5 max-w-md">
             <Field

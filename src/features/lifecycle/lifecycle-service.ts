@@ -68,6 +68,7 @@ type DependencySpecBase = {
   label: string;
   blocking: boolean;
   requiresAdventures?: boolean;
+  requiresRulings?: boolean;
 };
 
 type DependencySpec = DependencySpecBase & (
@@ -229,6 +230,7 @@ async function collectDependencies(
   const dependencies: LifecycleDependency[] = [];
   for (const spec of specs) {
     // Earlier installations can still use ordinary Prep while the additive update is pending.
+    if (spec.requiresRulings && !(await tx.execute(sql`select 1 where to_regclass('public.campaign_fate_policy') is not null`)).rows.length) continue;
     if (spec.requiresAdventures && !(await tx.execute(sql`select 1 where to_regclass('public.tabletop_adventure_instance') is not null`)).rows.length) continue;
     let value: number;
     if ("query" in spec) {
@@ -296,6 +298,7 @@ function campaignDependencySpecs(campaignId: number): DependencySpec[] {
     { label: "campaign invitation records", blocking: false, query: sql`select count(*)::int as value from campaign_invitation where campaign_id = ${campaignId}` },
     { label: "session chat message records", blocking: false, query: sql`select count(*)::int as value from session_chat_message where campaign_id = ${campaignId}` },
     { label: "tabletop moment records", blocking: false, query: sql`select count(*)::int as value from tabletop_moment where campaign_id = ${campaignId}` },
+    { label: "Starting Fate rules and rolls", requiresRulings: true, blocking: false, query: sql`select ((select count(*) from campaign_fate_policy where campaign_id=${campaignId}) + (select count(*) from character_fate_roll r join campaign_character c on c.id=r.character_id where c.campaign_id=${campaignId}))::int as value` },
     { label: "Adventure playthroughs and local facts", requiresAdventures: true, blocking: false, query: sql`select count(*)::int as value from tabletop_adventure_instance where campaign_id = ${campaignId}` },
     { label: "tabletop preparation records", blocking: false, query: sql`select count(*)::int as value from tabletop_preparation where campaign_id = ${campaignId}` },
     { label: "live table decision records", blocking: false, query: sql`select count(*)::int as value from tabletop_live_decision where campaign_id = ${campaignId}` },
@@ -368,6 +371,7 @@ function characterDependencySpecs(characterId: number, campaignId: number): Depe
     { label: "Owned Creatures (reassign or remove ownership before deleting this Character)", blocking: true, query: sql<CountRow>`select count(*)::int as value from campaign_character where owner_character_id = ${characterId} and campaign_id = ${campaignId}` },
     { label: "Scene and Session award history", blocking: true, query: sql<CountRow>`select count(*)::int as value from tabletop_closeout_award where campaign_id = ${campaignId} and character_id = ${characterId}` },
     { label: "Tabletop Spell and Item ruling requests", blocking: true, query: sql<CountRow>`select count(*)::int as value from tabletop_source_use_request where campaign_id = ${campaignId} and character_id = ${characterId}` },
+    { label: "Starting Fate roll", requiresRulings: true, blocking: false, query: sql`select count(*)::int as value from character_fate_roll where character_id=${characterId}` },
     { label: "Character profile", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_character_profile where character_id = ${characterId}` },
     { label: "Attributes", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_character_attribute where character_id = ${characterId}` },
     { label: "Skills", blocking: false, query: sql<CountRow>`select count(*)::int as value from campaign_character_skill_allocation where character_id = ${characterId}` },
@@ -499,6 +503,7 @@ function itemDependencySpecs(id: number): DependencySpec[] {
   const itemActionSourceRef = `item:${id}`;
   return [
     { label: "Creature Vessel bindings (unbind through Animals & Companions)", blocking: true, query: sql<CountRow>`select count(*)::int as value from owned_creature_disposition where vessel_item_id = ${id}` },
+    { label: "Mechanical armor layer", requiresRulings: true, blocking: false, query: sql`select count(*)::int as value from item_armor_layer where item_id=${id}` },
     { label: "Owned Item definition rows", blocking: false, query: sql<CountRow>`select ((select count(*) from item_runtime_profiles where item_id = ${id}) + (select count(*) from item_effects where item_id = ${id}) + (select count(*) from item_passive_effects where item_id = ${id}) + (select count(*) from weapon_profiles where item_id = ${id}) + (select count(*) from armor_profiles where item_id = ${id}) + (select count(*) from item_armor_damage_modifiers where item_id = ${id}) + (select count(*) from armor_locations where item_id = ${id}) + (select count(*) from item_properties where item_id = ${id}) + (select count(*) from item_tag_links where item_id = ${id}))::int as value` },
     { label: "Child Item variants", blocking: true, query: sql<CountRow>`select count(*)::int as value from items where parent_item_id = ${id}` },
     { label: "Weapons using this ammunition", blocking: true, query: sql<CountRow>`select count(*)::int as value from weapon_profiles where ammunition_item_id = ${id}` },
@@ -828,9 +833,11 @@ async function deleteCampaignGraph(
     `);
   }
 
+  const hasRulings = (await tx.execute(sql`select 1 where to_regclass('public.campaign_fate_policy') is not null`)).rows.length>0;
   const [sprites] = (await tx.execute<{ available: boolean }>(sql`select to_regclass('public.sprite_appearance_target') is not null available`)).rows;
   const choices = await hasCreatureChoices(tx);
   for (const step of CAMPAIGN_GRAPH_DELETE_STEPS) {
+    if (!hasRulings && (step.tableName === "campaign_fate_policy" || step.tableName === "character_fate_roll")) continue;
     if (!choices && (step.tableName === "campaign_creature" || step.tableName === "campaign_creature_selection")) continue;
     if (!sprites.available && (step.tableName === "sprite_appearance_target" || step.scope === "character-appearance")) continue;
     await tx.execute(sql`

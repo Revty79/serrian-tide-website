@@ -123,6 +123,8 @@ export const CAMPAIGN_GRAPH_DELETE_STEPS = [
   { tableName: "campaign_session_periodic_health_effect", scope: "campaign" },
   { tableName: "campaign_session_encounter_reward", scope: "campaign" },
   { tableName: "campaign_session_encounter_reward_decision", scope: "campaign" },
+  { tableName: "character_fate_roll", scope: "character" },
+  { tableName: "campaign_fate_policy", scope: "campaign" },
   { tableName: "campaign_character_profile", scope: "character" },
   { tableName: "campaign_session_high_low_event", scope: "campaign" },
   { tableName: "campaign_session_high_low_request", scope: "campaign" },

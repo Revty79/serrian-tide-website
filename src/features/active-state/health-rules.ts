@@ -113,16 +113,30 @@ export function applyAreaDamage(
   };
 }
 
+export function distinctParts<T extends {key: string}>(pools: readonly T[]): T[] {
+  const distinct = new Map<string, T>();
+  for (const part of pools) {
+    if (!part.key?.trim() || distinct.has(part.key)) {
+      throw new Error("Review missing or duplicate Health pool IDs before applying this effect.");
+    }
+    distinct.set(part.key, part);
+  }
+  if (!distinct.size) throw new Error("This anatomy needs a Health pool before whole-body effects can apply.");
+  return [...distinct.values()];
+}
+
 export function applyFullBodyDamage(
   state: ActiveHealthState,
   anatomy: ActiveHealthAnatomy,
   amountInput: number,
 ): ActiveHealthState {
   const amount = requirePositiveAmount(amountInput, "Damage");
+  // Resolve the authored part list once. Hit table entries can repeat a part.
+  const parts = distinctParts(anatomy.pools);
   return {
     ...state,
-    totalDamage: state.totalDamage + amount,
-    pools: anatomy.pools.reduce((pools, pool) => {
+    totalDamage: state.totalDamage + amount * parts.length,
+    pools: parts.reduce((pools, pool) => {
       const currentDamage = poolDamageMap(state.pools).get(pool.key)?.damage ?? 0;
       return setPoolDamage(pools, pool.key, pool.name, currentDamage + amount);
     }, [...state.pools] as ActiveHealthPoolState[]),
@@ -132,16 +146,18 @@ export function applyFullBodyDamage(
 export function applyFullBodyHealing(
   state: ActiveHealthState,
   amountInput: number,
+  anatomy?: ActiveHealthAnatomy,
 ): ActiveHealthState {
   const amount = requirePositiveAmount(amountInput, "Healing");
-  return {
-    ...state,
-    totalDamage: Math.max(0, state.totalDamage - amount),
-    pools: state.pools.map((pool) => ({
-      ...pool,
-      damage: Math.max(0, pool.damage - amount),
-    })),
-  };
+  const active = anatomy && new Set(distinctParts(anatomy.pools).map(p => p.key));
+  let restored = 0;
+  const pools = state.pools.map(pool => {
+    if (active && !active.has(pool.poolKey)) return pool;
+    const actual = Math.min(pool.damage, amount);
+    restored += actual;
+    return { ...pool, damage: pool.damage - actual };
+  });
+  return { ...state, totalDamage: Math.max(0, state.totalDamage - restored), pools };
 }
 
 export function applyAreaHealing(
@@ -156,6 +172,7 @@ export function applyAreaHealing(
   const currentDamage = poolDamageMap(state.pools).get(poolKey)?.damage ?? 0;
   return {
     ...state,
+    totalDamage: Math.max(0, state.totalDamage - Math.min(currentDamage, amount)),
     pools: setPoolDamage(
       state.pools,
       pool.key,

@@ -48,6 +48,7 @@ export type WornArmorRuntimeContext = {
   baseSoak: number | null;
   coverage: string;
   coveredLocationKeys: string[];
+  layer?: string;
   armorType: string;
   rulesText: string;
 };

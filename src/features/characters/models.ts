@@ -166,6 +166,7 @@ export type CharacterCampaignRules = {
   startingCreditAmount: number;
   currencySystem: "Credits" | "Derived Currency";
   fatePointMethod: "Assigned" | "Rolled";
+  fatePolicy?: string | null;
   assignedFatePoints: number | null;
   allowedSystems: CampaignSystem[];
   skillExclusions?: import("@/features/campaigns/campaign-skill-access").CampaignSkillExclusion[];

@@ -1,4 +1,7 @@
 "use server";
+import {randomInt} from "node:crypto";
+import {campaignFatePolicy,characterFateRoll} from "@/db/game-ruling-schema";
+import {fatePolicy,fateAward} from "@/features/characters/fate-rules";
 import { readAuthorizedCharacterAppearance, readAuthorizedRaceSpriteFoundation, saveAppearance, saveRaceStartingAppearance } from "@/features/appearances/appearance-service";
 import { appearanceDraftCommand } from "@/features/appearances/sprite-appearance";
 import { campaignSkillWhere, campaignDerivedAbilityWhere } from "@/features/catalog-visibility/campaign-catalog-access";
@@ -14,7 +17,7 @@ import { isRetainedHistoricalRace } from "@/features/evolutions/retained-histori
 import { readRaceFormPreviewInTransaction } from "@/features/races/race-form-preview-service";
 
 import { canManageCharacterSheet, characterTrackingPatch } from "@/features/characters/character-sheet-access";
-import { assertCharacterCombatWritableInTransaction } from "@/features/tabletop-operations/combat-freeze-service";
+import { assertCharacterCombatWritableInTransaction, assertOutsideCombatForAdvancement } from "@/features/tabletop-operations/combat-freeze-service";
 
 import {
   and,
@@ -110,6 +113,7 @@ import { assertOwnedRootManager } from "@/features/lifecycle/policy";
 import {
   getCampaignMoneyBreakdown,
   getCanonicalCreditsFromHoldings,
+  getStoredCampaignMoneyBreakdown,
 } from "@/features/characters/currency-rules";
 import {
   getBaseMagicStepsAfterPurchase,
@@ -847,11 +851,13 @@ export async function getCharacter(characterId: number, godMode = false): Promis
       currencySystem: campaign.currencySystem,
       fatePointMethod: campaign.fatePointMethod,
       assignedFatePoints: campaign.assignedFatePoints,
+      fatePolicy: campaignFatePolicy.policy,
       legacyDerivedAbilityCompatibilityResolved:
         campaign.legacyDerivedAbilityCompatibilityResolved,
     }).from(campaignCharacter)
       .innerJoin(campaign, eq(campaign.id, campaignCharacter.campaignId))
       .innerJoin(user, eq(user.id, campaignCharacter.playerUserId))
+      .leftJoin(campaignFatePolicy,eq(campaignFatePolicy.campaignId,campaign.id))
       .where(eq(campaignCharacter.id, characterId))
       .limit(1),
   ]);
@@ -1069,6 +1075,7 @@ export async function getCharacter(characterId: number, godMode = false): Promis
       startingCreditAmount: core.startingCreditAmount,
       currencySystem: core.currencySystem,
       fatePointMethod: core.fatePointMethod,
+      fatePolicy: core.fatePolicy,
       assignedFatePoints: core.assignedFatePoints,
       allowedSystems,
       skillExclusions: await readCampaignSkillExclusions(db, core.campaignId),
@@ -1331,13 +1338,45 @@ function normalizeDraft(aggregate: CharacterAggregate, draft: CharacterDraft, go
     baseMagicSteps: godMode
       ? optionalWholeNonNegative(draft.profile.baseMagicSteps, "Base Magic steps") ?? 0
       : aggregate.profile.baseMagicSteps,
-    fatePoints: godMode || aggregate.campaign.fatePointMethod === "Rolled"
+    fatePoints: godMode
       ? optionalWholeNonNegative(draft.profile.fatePoints, "Fate Points")
-      : aggregate.campaign.assignedFatePoints ?? 0,
+      : aggregate.profile.fatePoints ?? (aggregate.campaign.fatePointMethod === "Assigned" ? aggregate.campaign.assignedFatePoints ?? 0 : null),
     creditsRemaining: nonNegative(draft.profile.creditsRemaining, "Current funds"),
   };
 
   return { name, npcRoleLabel, profile, attributes, items, itemInstances, currencyHoldings };
+}
+
+export async function rollStartingFate(characterId:number, expectedPolicy:string) {
+  const {row,session} = await requireCharacterAccess(characterId,false);
+  const result = await db.transaction(async tx => {
+    const [character] = await tx.select().from(campaignCharacter).where(and(
+      eq(campaignCharacter.id,characterId),eq(campaignCharacter.playerUserId,session.user.id),
+      eq(campaignCharacter.campaignId,row.campaignId),eq(campaignCharacter.isNpc,false),isNull(campaignCharacter.archivedAt)
+    )).for("update");
+    if(!character) throw new Error("Reload your Character before rolling.");
+    const [profile] = await tx.select().from(campaignCharacterProfile)
+      .where(eq(campaignCharacterProfile.characterId,characterId)).for("update");
+    const [rules] = await tx.select({policy:campaignFatePolicy.policy}).from(campaign)
+      .innerJoin(campaignPlayer,and(eq(campaignPlayer.campaignId,campaign.id),eq(campaignPlayer.userId,session.user.id)))
+      .innerJoin(campaignFatePolicy,eq(campaignFatePolicy.campaignId,campaign.id))
+      .where(and(eq(campaign.id,row.campaignId),isNull(campaign.archivedAt),eq(campaign.fatePointMethod,"Rolled"))).for("share");
+    if(!profile || profile.creationCompletedAt || !rules || rules.policy!==expectedPolicy) {
+      throw new Error("Check the current Campaign Fate settings and reload before rolling.");
+    }
+    const [saved] = await tx.select().from(characterFateRoll).where(eq(characterFateRoll.characterId,characterId));
+    if(saved && saved.award===profile.fatePoints) return {face:saved.face,award:saved.award};
+    if(saved || profile.fatePoints!==null) throw new Error("Starting Fate Points have already been recorded.");
+    const policy = fatePolicy(rules.policy);
+    const face = randomInt(1,11);
+    const award = fateAward(face,policy);
+    await tx.insert(characterFateRoll).values({characterId,face,policy,award});
+    await tx.update(campaignCharacterProfile).set({fatePoints:award,updatedAt:new Date()})
+      .where(eq(campaignCharacterProfile.characterId,characterId));
+    return {face,award};
+  });
+  revalidateCharacterAdvancementPaths(characterId);
+  return result;
 }
 
 export async function saveCharacter(
@@ -1377,7 +1416,7 @@ export async function saveCharacter(
     throw new Error("Use the Equipment tab's owner Add Item and Remove controls to adjust completed inventory.");
   }
   const selectedRace = draft.profile.raceId === null ? null : await readRaceAggregate(draft.profile.raceId);
-  const readiness = evaluateCharacterReadiness(draft, aggregate, selectedRace);
+  const readiness = evaluateCharacterReadiness({...draft, profile:{...draft.profile,fatePoints:normalized.profile.fatePoints}}, aggregate, selectedRace);
   if (!godMode) {
     if (getOwnedItemPurchaseCost({ stacks: normalized.items, instances: normalized.itemInstances }) > getCreationPurchaseBudget(aggregate) + 0.000001) {
       throw new Error("There are not enough starting funds for these purchases.");
@@ -1422,9 +1461,18 @@ export async function saveCharacter(
       throw new Error("Derived Currency requires at least one saved denomination.");
     }
     if (godMode) {
+      const savedPurse = getStoredCampaignMoneyBreakdown(
+        aggregate.profile.creditsRemaining, "Derived Currency",
+        aggregate.campaign.derivedCurrencies, aggregate.currencyHoldings,
+      );
+      if (savedPurse.remainderCredits === undefined) throw new Error("Review the saved currency holdings before changing this purse.");
+      if (!currencyHoldings.length && !aggregate.currencyHoldings.length && normalized.profile.creditsRemaining === aggregate.profile.creditsRemaining) {
+        currencyHoldings = savedPurse.entries.filter(entry => entry.quantity > 0).map(entry => ({currencyId: entry.id, quantity: entry.quantity}));
+      }
       creditsRemaining = getCanonicalCreditsFromHoldings(
         aggregate.campaign.derivedCurrencies,
         currencyHoldings,
+        savedPurse.remainderCredits,
       );
     } else {
       currencyHoldings = getCampaignMoneyBreakdown(
@@ -1464,6 +1512,7 @@ export async function saveCharacter(
         : "Archived Characters are read-only. Restore this Character before you save it.");
     }
     const [lockedProfile] = await tx.select({
+      fatePoints: campaignCharacterProfile.fatePoints,
       raceId: campaignCharacterProfile.raceId,
       creationCompletedAt: campaignCharacterProfile.creationCompletedAt,
       commerceVersion: campaignCharacterProfile.commerceVersion,
@@ -1477,6 +1526,7 @@ export async function saveCharacter(
       .limit(1)
       .for("update");
     if (!lockedProfile) throw new Error("Character profile not found.");
+    if (lockedProfile.fatePoints !== aggregate.profile.fatePoints) throw new Error("Fate Points changed during this save. Reload to see the current award.");
     if (draft.profile.raceId !== lockedProfile.raceId) {
       const { permanentTransitionFormBlockers } = await import("@/features/forms/form-runtime-service");
       if ((await permanentTransitionFormBlockers(tx, characterId)).length) {
@@ -1752,6 +1802,7 @@ export async function advanceCharacterSkills(
     ) {
       throw new Error("A Player may only advance their own Character.");
     }
+    await assertOutsideCombatForAdvancement(tx, characterId);
 
     const [profile] = await tx
       .select({
@@ -2225,6 +2276,7 @@ export async function spendCharacterQuintessence(
     ) {
       throw new Error("A Player may only spend Quintessence for their own Character.");
     }
+    if (purchaseType !== "fatePoints") await assertOutsideCombatForAdvancement(tx, characterId);
 
     const [profile] = await tx
       .select({

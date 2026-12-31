@@ -1,3 +1,4 @@
+import {blocksResponse} from "./casting-defense";
 import { readActiveFormDefinitionInTransaction, effectiveCreatureSnapshotInTransaction } from '@/features/forms/effective-form-service';
 import { assertFormEquipmentUseInTransaction, readFormEquipmentApprovalInTransaction } from '@/features/forms/form-capability-service';
 import { creatureAttackRuntime } from "./creature-attack-runtime";
@@ -331,7 +332,9 @@ async function loadResponseContext(
     throw new Error("This combatant's choice is sealed until the simultaneous checkpoint is complete.");
   }
   const engine = await loadInitiativeEngineInTransaction(tx, context.encounterId);
-  if (hasUnfinishedInitiativeAction(engine.pendingActions, opportunity.responderCharacterId)) {
+  if (blocksResponse(engine.pendingActions, opportunity.responderCharacterId) ||
+    hasUnfinishedInitiativeAction(engine.pendingActions, opportunity.responderCharacterId) &&
+    context.castingOpportunity!==opportunity.id) {
     throw new Error("An unfinished action prevents this combatant from responding or intervening.");
   }
   const { assertCombatantCanChooseInTransaction } = await import("./combat-condition-service");

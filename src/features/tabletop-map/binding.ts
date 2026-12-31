@@ -78,9 +78,10 @@ export async function bind(tx:Tx,c:Context,choice:Selection){
   const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
   for(const m of players)add(area,data,pin,m);
   let changed=false;
+  const triggered=new Set<string>();
   for(const m of players){
     ensure(allowed(scene,choice.map,m,data.locations[m.id]),"Keep the entrance clear of blocking hazards.");
-    if((await enterHazards(tx,c,scene,m,choice.map,data.locations[m.id])).changed)changed=true;
+    if((await enterHazards(tx,c,scene,m,choice.map,data.locations[m.id],undefined,undefined,undefined,{party:players,room:data},triggered)).changed)changed=true;
   }
   if(changed)await save(tx,c,revision,scene);
   await observe(tx,c,data,scene,field,players);
@@ -126,7 +127,7 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
   async function enter(){
     const position=data.locations[member!.id];
     ensure(allowed(runtime,position.map,member!,position),"Movement stopped. Ask the G.O.D. to review this area.");
-    const trip=await enterHazards(tx,c,runtime,member!,position.map,position,priorSpot?.map===position.map?priorSpot:undefined);
+    const trip=await enterHazards(tx,c,runtime,member!,position.map,position,priorSpot?.map===position.map?priorSpot:undefined,undefined,undefined,{party:players,room:data});
     changed||=trip.changed;stop||=trip.stop;
   }
   if(op.op==="place"){

@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { blockedPools } from "./combat-condition-state";
+import { and, eq, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { campaignCharacter, campaignCharacterActiveCondition } from "@/db/realm-schema";
 import { campaign } from "@/db/campaign-schema";
@@ -11,7 +12,9 @@ import { bindPersistedEffectDurationInTransaction, closeDurationBindingForEffect
 import { resolveManualActionEffectInTransaction } from "./action-effect-plan-service";
 import { assertFrozenActionSourceSnapshot } from "./action-effect-bridge";
 import { combatRecoverySpellAuthority } from "./combat-recovery-spells";
-import { combatBlockers, combatConditionState, combatObject as object } from "./combat-condition-state";
+import { effective, initial, type Control } from "@/features/tabletop-battle/policy";
+import { wakeBalance } from "./round-continuity";
+import { isUnconsciousBlocker, combatBlockers, combatConditionState, combatObject as object } from "./combat-condition-state";
 import { combatParticipationState } from "./combat-participation-service";
 import { combatLimbConditions } from "./combat-limb-state";
 import { recordCombatConditionInTransaction } from "./combat-condition-service";
@@ -67,6 +70,7 @@ export async function reconcileCombatRecoveryInTransaction(tx: Tx, context: Owne
       row = await targetRow(tx, context.encounterId, id); local = object(row.local);
     }
     const previous = combatConditionState(local), condition = object(local.combatCondition), blockers = combatBlockers(local);
+    const unconscious = blockers.some(b => !b.resolvedAt && isUnconsciousBlocker(b));
     const limbs = combatLimbConditions(local);
     const health = id > 0 && (limbs.some((limb) => !limb.recoveredAt) || blockers.some((blocker) => !blocker.resolvedAt && ["total-hp-exhausted", "head-hp-zero", "whole-body-hp-zero"].includes(String(blocker.evidence?.rule))))
       ? await readActiveHealthInTransaction(tx, id, row.npcKind ?? "race") : null;
@@ -89,14 +93,27 @@ export async function reconcileCombatRecoveryInTransaction(tx: Tx, context: Owne
     for (const blocker of blockers.filter((entry) => !entry.resolvedAt && entry.status === "incapacitated")) {
       const ended = blocker.conditionId !== undefined && await conditionEnded(tx, id, blocker.conditionId, local);
       const totalRestored = typeof maximum === "number" && typeof damage === "number" && damage < maximum;
-      const key = String(blocker.evidence?.poolKey);
+      const restored = blockedPools(blocker.evidence).every(key => {
       const poolMaximum = health ? health.anatomy.pools.find((entry) => entry.key === key)?.maximumHp
         : records(object(row.snapshot).hpPools).find((entry) => entry.canonicalId === key)?.maximumHp;
       const poolDamage = health?.state.pools.find((entry) => entry.poolKey === key)?.damage ?? object(object(local.health).poolDamage)[key] ?? 0;
-      const poolRestored = ["head-hp-zero", "whole-body-hp-zero"].includes(String(blocker.evidence?.rule)) && typeof poolMaximum === "number" && Number(poolDamage) < poolMaximum
+      return typeof poolMaximum === "number" && Number(poolDamage) < poolMaximum;
+      });
+      const poolRestored = ["head-hp-zero", "whole-body-hp-zero"].includes(String(blocker.evidence?.rule)) && restored
         && (typeof maximum !== "number" || totalRestored);
       const healed = blocker.evidence?.rule === "total-hp-exhausted" && totalRestored || poolRestored;
       if (ended || healed) { blocker.resolvedAt = new Date().toISOString(); blocker.resolution = "The owning effect/Health service resolved this blocker."; changed = true; }
+    }
+    if (unconscious && changed && blockers.every(entry => !!entry.resolvedAt)) {
+      const policies = await tx.execute(sql`select details->'control' as policy from tabletop_map_state
+        where campaign_id=${context.campaignId} and session_id=${context.sessionId}
+        and subject='scene:battle:'||cast(${context.sessionId} as text) and details->>'encounter'=cast(${context.encounterId} as text)`);
+      const control = policies.rows[0]?.policy as Control | null;
+      if (effective(control?.settings ?? initial, ["conditions"], control?.actors?.[id]) !== "automatic") {
+        blockers.push({ key: "wake:" + previous.revision, status: "incapacitated",
+          reason: "Health restored. The G.O.D. can resolve a recovery roll or rule the participant awake.",
+          evidence: { rule: "recovery-roll", unconscious: true } });
+      }
     }
     const active = blockers.filter((entry) => !entry.resolvedAt);
     const status = active.some((entry) => entry.status === "dead") ? "dead" : active.some((entry) => entry.status === "defeated") ? "defeated" : active.length ? "incapacitated" : "able";
@@ -108,7 +125,7 @@ export async function reconcileCombatRecoveryInTransaction(tx: Tx, context: Owne
     if (previous.status !== "able" && status === "able" && !combatParticipationState(local).departed && context.encounterStatus === "active") {
       const before = await loadInitiativeEngineInTransaction(tx, context.encounterId, true);
       if (before.runtime.status === "active" && before.participants.some((entry) => entry.characterId === id && entry.participationStatus === "suspended")) {
-        await persistInitiativeEngineInTransaction(tx, context, before, { ...before,
+        await persistInitiativeEngineInTransaction(tx, context, before, unconscious ? wakeBalance(before,id) : { ...before,
           participants: before.participants.map((entry) => entry.characterId === id ? { ...entry, participationStatus: "active" as const } : entry) }, "correction");
       }
     }

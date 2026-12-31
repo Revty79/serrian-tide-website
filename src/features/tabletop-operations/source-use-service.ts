@@ -207,7 +207,7 @@ async function executeSource(tx: Transaction, actor: Actor, source: TabletopSour
     }
   }
   const result: SourceUseResult = source.kind === "spell"
-    ? { kind: "spell", result: await executeCharacterSpellCastInCallerTransaction(tx, source.request, actor.userId, true, bindDuration, (plan) => verify(spellUseSnapshot(plan))) }
+    ? { kind: "spell", result: await executeCharacterSpellCastInCallerTransaction(tx, source.request, actor.userId, true, bindDuration, (plan) => verify(spellUseSnapshot(plan)),true) }
     : { kind: "item", result: await executeCharacterItemUseInCallerTransaction(tx, source.request, actor.userId, bindDuration, (plan) => verify(itemUseSnapshot(plan))) };
   for (const id of new Set([characterId, ...targets])) await publishCharacterStateInvalidationInTransaction(tx, id);
   return result;

@@ -27,6 +27,9 @@ import {
 import { canReadActiveState } from "./authorization";
 import { canManageCharacterSheet } from "@/features/characters/character-sheet-access";
 import {
+  applyAreaHealing,
+  applyFullBodyDamage,
+  applyFullBodyHealing,
   createEmptyActiveHealthState,
   resolveActiveHealthView,
   resolveLocalizedDamageTarget,
@@ -531,18 +534,8 @@ export async function healFullBodyInTransaction(
   amountInput: number,
 ): Promise<ActiveHealthView> {
   await assertCharacterCombatWritableInTransaction(tx, characterId);
-  const amount = positiveAmount(amountInput, "Healing");
-  await lockActiveHealthInTransaction(tx, characterId, npcKind);
-  const now = new Date();
-  await tx.update(campaignCharacterActiveHealth).set({
-    totalDamage: sql`greatest(0, ${campaignCharacterActiveHealth.totalDamage} - ${amount})`,
-    updatedAt: now,
-  }).where(eq(campaignCharacterActiveHealth.characterId, characterId));
-  await tx.update(campaignCharacterActiveHealthPool).set({
-    damage: sql`greatest(0, ${campaignCharacterActiveHealthPool.damage} - ${amount})`,
-    updatedAt: now,
-  }).where(eq(campaignCharacterActiveHealthPool.characterId, characterId));
-  return (await readActiveHealthInTransaction(tx, characterId, npcKind)).view;
+  const { anatomy, state } = await lockActiveHealthInTransaction(tx, characterId, npcKind);
+  return persistActiveHealthStateInTransaction(tx, anatomy, applyFullBodyHealing(state, amountInput, anatomy));
 }
 
 export async function healAreaInTransaction(
@@ -553,19 +546,8 @@ export async function healAreaInTransaction(
   amountInput: number,
 ): Promise<ActiveHealthView> {
   await assertCharacterCombatWritableInTransaction(tx, characterId);
-  const amount = positiveAmount(amountInput, "Healing");
-  const context = await lockActiveHealthInTransaction(tx, characterId, npcKind);
-  const pool = context.anatomy.pools.find((entry) => entry.key === poolKey);
-  if (!pool) throw new Error(`HP Pool ${JSON.stringify(poolKey)} is not part of the current anatomy.`);
-  await tx.update(campaignCharacterActiveHealthPool).set({
-    poolNameSnapshot: pool.name,
-    damage: sql`greatest(0, ${campaignCharacterActiveHealthPool.damage} - ${amount})`,
-    updatedAt: new Date(),
-  }).where(and(
-    eq(campaignCharacterActiveHealthPool.characterId, characterId),
-    eq(campaignCharacterActiveHealthPool.poolKey, pool.key),
-  ));
-  return (await readActiveHealthInTransaction(tx, characterId, npcKind)).view;
+  const { anatomy, state } = await lockActiveHealthInTransaction(tx, characterId, npcKind);
+  return persistActiveHealthStateInTransaction(tx, anatomy, applyAreaHealing(state, anatomy, poolKey, amountInput));
 }
 
 export async function damageFullBodyInTransaction(
@@ -575,14 +557,8 @@ export async function damageFullBodyInTransaction(
   amountInput: number,
 ): Promise<ActiveHealthView> {
   await assertCharacterCombatWritableInTransaction(tx, characterId);
-  const amount = positiveAmount(amountInput, "Damage");
-  const context = await lockActiveHealthInTransaction(tx, characterId, npcKind);
-  const now = new Date();
-  await tx.update(campaignCharacterActiveHealth).set({ totalDamage: sql`${campaignCharacterActiveHealth.totalDamage} + ${amount}`, updatedAt: now }).where(eq(campaignCharacterActiveHealth.characterId, characterId));
-  for (const pool of context.anatomy.pools) {
-    await tx.insert(campaignCharacterActiveHealthPool).values({ characterId, poolKey: pool.key, poolNameSnapshot: pool.name, damage: amount, updatedAt: now }).onConflictDoUpdate({ target: [campaignCharacterActiveHealthPool.characterId, campaignCharacterActiveHealthPool.poolKey], set: { poolNameSnapshot: pool.name, damage: sql`${campaignCharacterActiveHealthPool.damage} + ${amount}`, updatedAt: now } });
-  }
-  return (await readActiveHealthInTransaction(tx, characterId, npcKind)).view;
+  const { anatomy, state } = await lockActiveHealthInTransaction(tx, characterId, npcKind);
+  return persistActiveHealthStateInTransaction(tx, anatomy, applyFullBodyDamage(state, anatomy, amountInput));
 }
 
 export async function damageAreaInTransaction(

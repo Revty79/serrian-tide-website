@@ -4,6 +4,7 @@ import { readRaceNaturalAttacksInTransaction } from "@/features/races/race-natur
 import { readRaceNaturalProtectionInTransaction } from "@/features/races/race-natural-protection-service";
 import { appliedRaceEvolutionAdjustments, applyRaceEvolutionTransition, normalizeRaceEvolutionTransition, removeRaceEvolutionAdjustments } from "@/features/races/race-evolution-transition";
 import "server-only";
+import {raceTransitionCapBlockers} from "@/features/characters/character-rules";
 import { permanentTransitionFormBlockers } from "@/features/forms/form-runtime-service";
 import { assertCampaignRaceGrantsInTransaction, assertCampaignSkillGrantsInTransaction } from "@/features/campaigns/campaign-skill-access-service";
 import { createHash } from "node:crypto";
@@ -108,6 +109,7 @@ async function readPreparation(tx: Tx, kind: EvolutionOwner, characterId: number
   let snapshots: EvolutionHistoryEntry["snapshots"];
   let definitionChanges: EvolutionExecutionPreview["definitionChanges"];
   let definitionEvidence: unknown;
+  let capBlockers:string[]=[];
   let raceTransition: EvolutionExecutionPreview["raceTransition"];
   if (kind === "race") {
     // Match the Character sheet's Campaign Race authority, including the stricter PC list.
@@ -128,6 +130,7 @@ async function readPreparation(tx: Tx, kind: EvolutionOwner, characterId: number
     const authored = normalizeRaceEvolutionTransition(authoredPath.transition);
     const beforeMechanics = { attributes, hpMultiplierSteps: profile.hpMultiplierSteps, baseMovementSteps: profile.baseMovementSteps, baseMagicSteps: profile.baseMagicSteps };
     const after = applyRaceEvolutionTransition(authored, beforeMechanics);
+    capBlockers=raceTransitionCapBlockers(after.attributes,destinationDefinition.caps);
     raceTransition = { authored, before: beforeMechanics, after, appliedAdjustments: appliedRaceEvolutionAdjustments(beforeMechanics, after) };
     afterHealth = resolveActiveHealthView(resolveRaceHealthAnatomy(after.attributes.find(row => row.attributeKey === "CON")!.value, after.hpMultiplierSteps, destination.anatomy), before.state);
   } else {
@@ -155,6 +158,7 @@ async function readPreparation(tx: Tx, kind: EvolutionOwner, characterId: number
   const boundary = await readEvolutionEncounterBoundary(tx, characterId, character.campaignId);
   boundary.blockers.push(...await permanentTransitionFormBlockers(tx, characterId));
   const { blockers } = boundary;
+  blockers.push(...capBlockers);
   const warnings = evolutionHealthWarnings(before.view, afterHealth);
   warnings.push("Equipment and custody remain unchanged. Review worn and wielded gear against the destination anatomy; Evolution does not reconcile equipment fit.");
   if (hasIndividualOverrides) warnings.push("This Creature has individual mechanical edits. Evolution replaces those mechanics with the destination definition. The prior snapshots remain in Evolution history.");
@@ -376,6 +380,7 @@ async function readReturnPreparation(tx: Tx, kind: EvolutionOwner, characterId: 
   const before = await readActiveHealthInTransaction(tx, characterId, character.npcKind);
   let afterHealth = before.view, hasIndividualOverrides = false, definitionEvidence: unknown;
   let definitionChanges: EvolutionExecutionPreview["definitionChanges"], snapshots: EvolutionHistoryEntry["snapshots"];
+  let capBlockers:string[]=[];
   const returning: EvolutionReturnPreview["returning"] = { eventId: original.id, executedAt: original.executedAt.toISOString() };
   const warnings: string[] = [];
   if (kind === "race") {
@@ -398,6 +403,7 @@ async function readReturnPreparation(tx: Tx, kind: EvolutionOwner, characterId: 
     const removed = recorded.appliedAdjustments ?? appliedRaceEvolutionAdjustments(recorded.before, recorded.after);
     const beforeMechanics = { attributes, hpMultiplierSteps: profile.hpMultiplierSteps, baseMovementSteps: profile.baseMovementSteps, baseMagicSteps: profile.baseMagicSteps };
     const after = removeRaceEvolutionAdjustments(beforeMechanics, removed);
+    capBlockers=raceTransitionCapBlockers(after.attributes,definition.caps);
     returning.raceAdjustments = { removed, before: beforeMechanics, after };
     afterHealth = resolveActiveHealthView(resolveRaceHealthAnatomy(after.attributes.find(row => row.attributeKey === "CON")!.value, after.hpMultiplierSteps, destination.anatomy), before.state);
   } else {
@@ -431,7 +437,7 @@ async function readReturnPreparation(tx: Tx, kind: EvolutionOwner, characterId: 
     sourceId: current.id, sourceName: current.name!, destinationId, destinationName: original.evidence.sourceName,
     pathId: original.pathId, pathName: original.evidence.pathName, pathVersion: original.pathVersion,
     returning, definitionChanges, beforeHealth: before.view, afterHealth, hasIndividualOverrides, warnings,
-    blockers: boundary.blockers, ...(boundary.contexts.length ? { encounterContexts: boundary.contexts } : {}), reviewToken: "",
+    blockers: [...boundary.blockers,...capBlockers], ...(boundary.contexts.length ? { encounterContexts: boundary.contexts } : {}), reviewToken: "",
     requirements: { mode: "unrestricted", requirements: [] },
     evaluation: { status: "eligible", explanation: "Return uses this individual's immutable Evolution history; it does not re-evaluate an authored path.", groups: [] } };
   preview.reviewToken = digest({ preview, definitionEvidence, snapshots, ownerCharacterId: character.ownerCharacterId });

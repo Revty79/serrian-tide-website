@@ -1,3 +1,4 @@
+import {site} from "./admission";
 import "server-only";
 import {sql} from "drizzle-orm";
 import {ensure,rows,type Context,type Tx} from "@/features/tabletop-session/authority";
@@ -117,6 +118,7 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
       logs.push(await report(tx,b,w,await confirmActionEffectRulingInTransaction(tx,ctx,god,w.plan,order.reason),order.reason));
     }
   }else{
+    const board=b.field&&order.areas?.length?await site(tx,c,b.field):undefined;
     const selected=new Map(order.areas?.map(s=>[s.work,s.groups]));
     ensure(selected.size===(order.areas?.length??0)&&[...selected.keys()].every(id=>due.some(w=>w.id===id&&!w.plan&&w.review?.areas?.length)));
     ensure(due.some(w=>!w.plan&&!w.defense?.length),"Resolve the outstanding rulings first.");
@@ -158,7 +160,7 @@ export async function resolve(tx:Tx,c:Context,b:Battle,order:Extract<Order,{op:"
             w.plan=await finalizeFirearmAttackConsequencesInTransaction(tx,ctx,c.user,w.shot);
           logs.push({summary:w.label+" · "+result.roundsConsumed+" fired",actors:[w.actor],evidence:result});
         }else w.plan=await generateActionEffectPlanInTransaction(tx,ctx,god,w.declaration!,undefined,
-          areas(b,w.review?.areas??[],selected.get(w.id)??[]));
+          areas(b,w.review?.areas??[],selected.get(w.id)??[],board?.area));
       }
       for(const w of pending){
         if(!w.plan)continue;

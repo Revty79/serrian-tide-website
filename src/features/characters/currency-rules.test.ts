@@ -58,8 +58,7 @@ test("a denomination gap is reported instead of inventing fractional coins", () 
     currencies.slice(1),
   );
   assert.equal(result.fullyRepresented, false);
-  assert.match(result.formatted, /denomination gap/);
-  assert.doesNotMatch(result.formatted, /Credits/);
+  assert.match(result.formatted, /0\.03 Credits left over/);
 });
 
 test("saved denomination quantities are preserved", () => {
@@ -76,4 +75,15 @@ test("saved denomination quantities are preserved", () => {
     0,
   );
   assert.equal(getCanonicalCreditsFromHoldings(currencies, holdings), 10);
+});
+
+test("fractional change survives payment, display, and saving coin holdings", () => {
+  const coins = currencies.filter(currency => currency.creditsPerUnit >= 1);
+  const payment = getCampaignMoneyBreakdown(1 - 0.15, "Derived Currency", coins);
+  assert.equal(payment.remainderCredits, 0.85);
+  assert.match(payment.formatted, /0\.85 Credits left over/);
+  const held = [{ currencyId: 5, quantity: 1 }];
+  const stored = getStoredCampaignMoneyBreakdown(1.85, "Derived Currency", coins, held);
+  assert.equal(getCanonicalCreditsFromHoldings(coins, held, stored.remainderCredits), 1.85);
+  assert.equal(getStoredCampaignMoneyBreakdown(0.99, "Derived Currency", coins, held).remainderCredits, undefined);
 });

@@ -26,6 +26,17 @@ export async function assertCombatWritableInTransaction(tx: Transaction, encount
   if (encounter.frozenAt !== null) throw new CombatPausedError();
 }
 
+/** Check active membership under the same lock as the advancement ledger. */
+export async function assertOutsideCombatForAdvancement(tx: Transaction, characterId: number) {
+  const [active] = await tx.select({ id: campaignSessionEncounter.id })
+    .from(campaignSessionEncounter).innerJoin(campaignSessionEncounterParticipant,
+      eq(campaignSessionEncounterParticipant.encounterId, campaignSessionEncounter.id))
+    .where(and(eq(campaignSessionEncounterParticipant.characterId, characterId),
+      eq(campaignSessionEncounter.status, "active"), eq(campaignSessionEncounter.encounterType, "combat")))
+    .limit(1).for("update", { of: campaignSessionEncounter });
+  if (active) throw new Error("Finish combat before spending Experience or advancing. You can still use Quintessence for rerolls and Fate Points.");
+}
+
 /** Character sheets and retained resource APIs share the same live combat resources. */
 export async function assertCharacterCombatWritableInTransaction(tx: Transaction, characterId: number): Promise<void> {
   const encounters = await tx.select({ frozenAt: campaignSessionEncounter.frozenAt })

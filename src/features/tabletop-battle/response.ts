@@ -5,7 +5,11 @@ import {readAbilityResponseChoicesInTransaction} from "@/features/tabletop-opera
 import {readOpenDeclarationCheckpoint} from "@/features/tabletop-operations/declaration-checkpoint-service";
 import {reconcileResponderOpportunityInTransaction} from "@/features/tabletop-operations/action-declaration-service";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
-import {hasUnfinishedInitiativeAction} from "@/features/tabletop-operations/initiative-runtime";
+import {blocksResponse,castingDefense} from "@/features/tabletop-operations/casting-defense";
+import {recordRollInTransaction} from "@/features/tabletop-operations/roll-runtime-service";
+import {abandonActionDeclarationInTransaction} from "@/features/tabletop-operations/action-declaration-service";
+import {loadCharacterSkillLineageInputInTransaction} from "@/features/items/character-weapon-governance-service";
+import {resolveCharacterSkillLineageSelection} from "@/features/items/character-weapon-governance";
 import {readCharacterEquipmentStateInTransaction} from "@/features/items/equipment-state-service";
 import {ensure,rows,type Tx,type Context} from "@/features/tabletop-session/authority";
 import {recognized,actor,initiative,ready,type Battle,type Entry} from "./state";
@@ -31,7 +35,7 @@ export async function windows(tx:Tx,b:Battle,c:Context){
     if(p.currentInitiative<b.engine.runtime.timelineInitiative&&span.status!=="completed")return [];
     const a=actor(b,o.responder),w=b.work.find(w=>w.id===o.work);
     if(!w?.review)return [];
-    const blocked=hasUnfinishedInitiativeAction(b.engine.pendingActions,a.id)||!ready(a)||
+    const blocked=blocksResponse(b.engine.pendingActions,a.id)||!ready(a)||
       !["active","holding"].includes(p.participationStatus)||p.currentInitiative<=0;
     const target=w.contact??w.review.target;
     const attacker=actor(b,w.actor);
@@ -73,8 +77,24 @@ async function alternatives(tx:Tx,b:Battle,response:Window){
 }
 
 export async function prepareResponses(tx:Tx,c:Context,b:Battle,response:Window){
-  const context=await runtime(tx,c,b.encounter);
-  const who=controller(actor(b,response.responder),context.ownerUserId);
+  const id=response.responder;
+  const spell=b.engine.pendingActions.find(p=>p.actorCharacterId===id&&p.status==="active"&&p.actionKind==="spell-cast");
+  const work=spell&&b.work.find(w=>w.id===spell.id&&w.actor===id&&w.declaration);
+  const level=work?.review?.castingLevel;
+  const context={...await runtime(tx,c,b.encounter),castingOpportunity:spell?response.id:undefined};
+  const who=controller(actor(b,id),context.ownerUserId);
+  let casting;
+  if(spell&&work&&level){
+    const saved=b.castingChecks?.[response.id];
+    let target=saved?.target;
+    if(!saved){
+      const input=await loadCharacterSkillLineageInputInTransaction(tx,id);
+      const matches=input.allocations.filter(x=>input.skillCatalog.some(s=>s.id===x.skillId&&s.name.trim().toLowerCase()==="combat casting"));
+      ensure(matches.length<=1,"Review duplicate Combat Casting skills before defending.");
+      if(matches.length)target=resolveCharacterSkillLineageSelection(input,{kind:"skill",allocationId:matches[0].id})?.source.originalTarget;
+    }else ensure(saved.cast===spell.id);
+    casting={...castingDefense(level,target,saved?.face),work,target};
+  }
   const choices=[];
   const candidates=await alternatives(tx,b,response);
   const abilities=response.opposes?[]:await readAbilityResponseChoicesInTransaction(tx,context,who,response.responder,response.id);
@@ -84,7 +104,18 @@ export async function prepareResponses(tx:Tx,c:Context,b:Battle,response:Window)
       protectedTargetCharacterId:response.target,reactionType:"intervention",intendedMechanicalPurpose:ability.name,
       sourceKind:ability.kind,sourceRef:ability.ref,derivedAbilityId:ability.kind==="derived-ability"?Number(ability.ref.split(":")[1]):undefined}});
   }
+  if(spell){
+    const decline=candidates[0];
+    decline.label="Continue casting without defending";
+    if(!casting?.allowed)candidates.splice(1);
+    if(casting?.needsCheck)choices.push({...decline,key:"casting-roll",label:"Roll Combat Casting · "+casting.target+" or higher",cost:0});
+    if(casting?.canAbandon)choices.push({...decline,key:"abandon-cast",label:"Abandon the spell to choose a defense",cost:0});
+  }
   for(const item of candidates){
+    if(casting?.bonus&&["dodge","block","parry"].includes(item.input.reactionType)){
+      item.input={...item.input,explicitModifiers:[...(item.input.explicitModifiers??[]),{kind:"bonus",label:"Combat Casting",magnitude:casting.bonus}]};
+      item.label+=" · Combat Casting +"+casting.bonus+"%";
+    }
     try{
       const checked=await previewDefenseInterventionInTransaction(tx,context,who,item.input);
       choices.push({...item,cost:checked.initiativeCost});
@@ -93,7 +124,7 @@ export async function prepareResponses(tx:Tx,c:Context,b:Battle,response:Window)
       // An incomplete or unavailable defense is never a free roll.
     }
   }
-  return {context,who,choices};
+  return {context,who,choices,casting};
 }
 
 export async function answer(tx:Tx,c:Context,b:Battle,pending:Window[],o:Extract<Order,{op:"awareness"|"respond"}>):Promise<Entry[]>{
@@ -109,9 +140,25 @@ export async function answer(tx:Tx,c:Context,b:Battle,pending:Window[],o:Extract
     return [{summary:a.name+(o.allow?" can respond.":" is ineligible to respond."),actors:[a.id],evidence:o,private:true}];
   }
   ensure(a.id===o.actor&&!window.requiresReview&&(a.player?c.player===a.id&&a.player===c.user:!c.player));
-  const {context,who,choices}=await prepareResponses(tx,c,b,window);
+  const {context,who,choices,casting}=await prepareResponses(tx,c,b,window);
   const choice=choices.find(item=>item.key===o.choice);
   ensure(choice,"That response is no longer available.");
+  if(o.choice==="casting-roll"){
+    ensure(casting?.needsCheck&&casting.target!==undefined&&c.session&&!b.castingChecks?.[window.id]);
+    const saved=await recordRollInTransaction(tx,{campaignId:c.campaign,userId:c.user,readAs:c.player?"player":"god-owner",
+      characterId:c.player,canRecordGodOnly:!c.player},{sessionId:c.session,sceneId:b.scene,encounterId:b.encounter,
+      rollerCharacterId:a.id,method:"random",purposeKind:"other",visibility:a.player?"private":"god-only",label:"Combat Casting",targetNumber:casting.target});
+    (b.castingChecks??={})[window.id]={cast:casting.work.id,target:casting.target,face:saved.resultTotal,roll:saved.id};
+    return [{actors:[a.id],personal:true,summary:a.name+" attempted Combat Casting.",evidence:{roll:saved.id}}];
+  }
+  if(o.choice==="abandon-cast"){
+    ensure(casting?.canAbandon&&casting.work.declaration);
+    await abandonActionDeclarationInTransaction(tx,context,{authority:"god-owner",userId:context.ownerUserId},
+      casting.work.declaration,"Abandoned by the caster to defend.");
+    casting.work.settled=true;
+    b.engine=await loadInitiativeEngineInTransaction(tx,b.encounter);
+    return [{actors:[a.id],summary:a.name+" abandoned the spell to defend.",evidence:{declaration:casting.work.declaration}}];
+  }
   const before=initiative(b,a.id).currentInitiative;
   const reaction=await declareDefenseInterventionInTransaction(tx,context,who,choice.input,
     {method:"random",visibility:a.player?"private":"god-only"});

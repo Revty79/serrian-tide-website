@@ -601,3 +601,13 @@ test("the Quintessence UI applies both the selected Race cap and Q affordability
   assert.match(source, /maximum={maximumAttributeQuantity}/);
   assert.match(source, /Racial maximum .* reached\./);
 });
+
+test("Evolution and Return check permanent values against long and short destination caps", async () => {
+  const {raceTransitionCapBlockers}=await import("./character-rules");
+  const caps=[{attributeKey:"Strength",maxValue:30},{attributeKey:"DEX",maxValue:40}];
+  assert.deepEqual(raceTransitionCapBlockers([{attributeKey:"STR",value:30},{attributeKey:"INT",value:50}],caps),[]);
+  const issues=raceTransitionCapBlockers([{attributeKey:"STR",value:31},{attributeKey:"DEX",value:41}],caps);
+  assert.equal(issues.length,2);
+  assert.match(issues[0],/STR.*31.*30/);
+  assert.match(issues[1],/DEX.*41.*40/);
+});

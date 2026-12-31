@@ -1,3 +1,4 @@
+import {distinctLayers} from "@/features/items/armor-layers";
 import { INTERACTION_EFFECT_LABELS, INTERACTION_SOURCE_KINDS, normalizeInteractionRuleProfile } from "@/features/interaction-rules/interaction-rules";
 import { armorCoversLocation } from "@/features/items/armor-coverage";
 import { resolveWornArmorSoak } from "@/features/items/armor-damage-modifiers";
@@ -105,7 +106,7 @@ export function resolveIncomingEffect(supplied: IncomingEffectInput): IncomingEf
     }
     const unknownCoverage = layers.worn.filter(({ coveredLocationKeys }) => !coveredLocationKeys.length);
     if (unknownCoverage.length) issue("worn", "worn-coverage", "Worn coverage cannot be determined.", unknownCoverage.map(({ ownershipKey }) => ownershipKey));
-    if (worn.length > 1) issue("worn", "multiple-worn", "Multiple worn sources cover this location; no stacking or selection rule is approved.", worn.map(({ ownershipKey }) => ownershipKey));
+    if (!distinctLayers(worn)) issue("worn", "multiple-worn", "Overlapping armor needs distinct protection layers.", worn.map(({ ownershipKey }) => ownershipKey));
     const effective = worn.map(armor => resolveWornArmorSoak(armor, source.damageType));
     for (const [index, armor] of worn.entries()) {
       entry(current, `${armor.itemName}: authored Base Soak ${armor.baseSoak ?? "unknown"}.`, { operation: "worn-source", sourceId: armor.ownershipKey, value: armor.baseSoak });
@@ -115,11 +116,11 @@ export function resolveIncomingEffect(supplied: IncomingEffectInput): IncomingEf
     }
     if (result.issues.length) return block(current);
     if (!worn.length) entry(current, "No applicable worn protection.");
-    else {
+    else for (const [index,piece] of worn.entries()) {
       const before = damage!;
-      const soak = effective[0].soak!;
-      exactDamage = exactDamage!.subtract(effective[0].exactSoak!).floorZero(); damage = exactDamage.toNumber();
-      entry(current, `${worn[0].itemName}: ${before} - effective Soak ${soak} = ${damage}.`, { operation: "subtract-worn-soak", sourceId: worn[0].ownershipKey, before, after: damage, value: soak });
+      const soak = effective[index].soak!;
+      exactDamage = exactDamage!.subtract(effective[index].exactSoak!).floorZero(); damage = exactDamage.toNumber();
+      entry(current, piece.itemName + ": " + before + " - effective Soak " + soak + " = " + damage + ".", { operation: "subtract-worn-soak", sourceId: piece.ownershipKey, before, after: damage, value: soak });
     }
   });
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { distinctParts } from "@/features/active-state/health-rules";
 
 import { and, eq } from "drizzle-orm";
 import type { db } from "@/db";
@@ -68,18 +69,27 @@ export async function applyDirectCreatureHealthInTransaction(
   const health = object(next.health);
   const totalDamage = typeof health.totalDamage === "number" && Number.isFinite(health.totalDamage) && health.totalDamage >= 0 ? health.totalDamage : 0;
   const rawPoolDamage = object(health.poolDamage);
-  const poolDamage: Record<string, number> = {};
+  const poolDamage: Record<string, number> = Object.create(null);
   for (const [key, value] of Object.entries(rawPoolDamage)) if (typeof value === "number" && Number.isFinite(value) && value >= 0) poolDamage[key] = value;
 
   let result: Record<string, unknown>;
   if (input.application === "full-body") {
     const before = totalDamage;
-    const after = input.effectKind === "health.damage" ? before + input.amount : Math.max(0, before - input.amount);
-    health.totalDamage = after;
-    if (input.effectKind === "health.heal") {
-      health.poolDamage = Object.fromEntries(Object.entries(poolDamage).map(([key, damage]) => [key, Math.max(0, damage - input.amount)]));
+    const parts = distinctParts((Array.isArray(snapshot.hpPools) ? snapshot.hpPools : []).map(entry => {
+      const id = object(entry).canonicalId;
+      return { key: typeof id === "string" ? id : "" };
+    }));
+    let delta = 0;
+    for (const { key } of parts) {
+      const current = Object.hasOwn(poolDamage, key) ? poolDamage[key] : 0;
+      const change = input.effectKind === "health.damage" ? input.amount : -Math.min(current, input.amount);
+      poolDamage[key] = current + change;
+      delta += change;
     }
-    result = { kind: input.effectKind, scope: "full-body", before, after };
+    const after = Math.max(0, before + delta);
+    health.totalDamage = after;
+    health.poolDamage = poolDamage;
+    result = { kind: input.effectKind, scope: "full-body", before, after, parts: parts.length };
   } else {
     const key = poolKeyForSelection(snapshot, input.poolKey, input.hitLocationNumber);
     assertPool(snapshot, key);

@@ -48,12 +48,12 @@ test("full-body healing bridge uses Active Health to reduce Total and every dama
   const result = requireHealthResult(plan.healthResult);
 
   assert.equal(plan.status, "ready");
-  assert.equal(result.nextState.totalDamage, 15);
+  assert.equal(result.nextState.totalDamage, 7);
   assert.deepEqual(result.nextState.pools.map(({ damage }) => damage), [0, 3, 6]);
-  assert.deepEqual(result.totalDamage, { before: 20, after: 15 });
+  assert.deepEqual(result.totalDamage, { before: 20, after: 7 });
 });
 
-test("area-healing bridge changes one Pool while Total Damage remains independent", () => {
+test("area-healing bridge changes one Pool and restores the same amount of Total Health", () => {
   const state: ActiveHealthState = {
     characterId: 13,
     totalDamage: 15,
@@ -68,7 +68,7 @@ test("area-healing bridge changes one Pool while Total Damage remains independen
   const result = requireHealthResult(plan.healthResult);
 
   assert.equal(plan.status, "ready");
-  assert.equal(result.nextState.totalDamage, 15);
+  assert.equal(result.nextState.totalDamage, 10);
   assert.equal(result.nextState.pools[0]?.damage, 3);
   assert.deepEqual(result.poolDamage, [{
     poolKey: "rightArm",
@@ -122,14 +122,14 @@ test("area damage adds the authored amount to the selected Pool and Total", () =
   assert.equal(result.nextState.pools[0]?.damage, 4);
 });
 
-test("full-body damage adds the authored amount to Total and every active Pool", () => {
+test("full-body damage sums one dose per distinct active pool", () => {
   const plan = planMechanicalEffect({
     effect: { kind: "health.damage", amount: 3, application: "full-body" },
     application: { targetCharacterId: 15 },
     health: { anatomy: bridgeAnatomy(), state: { characterId: 15, totalDamage: 2, pools: [{ poolKey: "head", poolNameSnapshot: "Head", damage: 1 }], injuries: [] } },
   });
   const result = requireHealthResult(plan.healthResult);
-  assert.equal(result.nextState.totalDamage, 5);
+  assert.equal(result.nextState.totalDamage, 11);
   assert.deepEqual(result.nextState.pools.map(({ poolKey, damage }) => ({ poolKey, damage })), [
     { poolKey: "head", damage: 4 },
     { poolKey: "rightArm", damage: 3 },

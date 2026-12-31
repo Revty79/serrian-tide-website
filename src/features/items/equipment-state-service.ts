@@ -1,3 +1,5 @@
+import {itemArmorLayer} from "@/db/game-ruling-schema";
+import {checkWornLayers} from "./armor-layers";
 import type { LiveStamp } from "@/features/tabletop-multiplayer/model";
 import { assertFormEquipmentUseInTransaction } from '@/features/forms/form-capability-service';
 import { effectiveAttributeInTransaction } from '@/features/forms/effective-form-service';
@@ -367,6 +369,8 @@ export async function readCharacterEquipmentStateInTransaction(
   const locationRows = activeItemIds.length ? await tx.select({ itemId: armorLocation.itemId, locationCode: armorLocation.locationCode, label: armorLocationReference.locationName }).from(armorLocation)
     .leftJoin(armorLocationReference, eq(armorLocationReference.locationCode, armorLocation.locationCode))
     .where(inArray(armorLocation.itemId, activeItemIds)).orderBy(asc(armorLocation.itemId), asc(armorLocation.sortOrder)) : [];
+  const layers = activeItemIds.length ? await tx.select().from(itemArmorLayer).where(inArray(itemArmorLayer.itemId,activeItemIds)) : [];
+  const layerByItem = new Map(layers.map(row=>[row.itemId,row.layer]));
   const armorByItem = new Map(armorRows.map((row) => [row.itemId, row]));
   const weaponByItem = new Map(weaponRows.map((row) => [row.itemId, row]));
   const ammunitionByItem = new Map(ammunitionRows.map((row) => [row.itemId, row]));
@@ -473,6 +477,7 @@ export async function readCharacterEquipmentStateInTransaction(
         baseSoak: profile.baseSoak,
         coverage: profile.coverage,
         coveredLocationKeys: locationsByItem.get(entry.itemId) ?? [],
+        layer: layerByItem.get(entry.itemId),
         armorType: profile.armorType,
         rulesText: profile.rulesText,
       }] : [];
@@ -488,6 +493,7 @@ export async function readCharacterEquipmentStateInTransaction(
         baseSoak: profile.baseSoak,
         coverage: profile.coverage,
         coveredLocationKeys: locationsByItem.get(entry.itemId) ?? [],
+        layer: layerByItem.get(entry.itemId),
         armorType: profile.armorType,
         rulesText: profile.rulesText,
       }] : [];
@@ -884,6 +890,7 @@ export async function setStackEquipmentStateInTransaction(
   }
   await reconcileItemPassiveEffectsInTransaction(tx, command.characterId, [command.itemId]);
   const equipmentState = await readCharacterEquipmentStateInTransaction(tx, command.characterId);
+  if(command.state==="worn"&&command.quantity>0)checkWornLayers(equipmentState.wornArmor,"stack:"+command.itemId);
   const activeEffects = await readActiveEffectsInTransaction(tx, command.characterId, command.includeEffectHistory ?? false);
   return { equipmentState, activeEffects };
 }
@@ -964,6 +971,7 @@ export async function setInstanceEquipmentStateInTransaction(
   ));
   await reconcileItemPassiveEffectsInTransaction(tx, command.characterId, [owned.itemId]);
   const equipmentState = await readCharacterEquipmentStateInTransaction(tx, command.characterId);
+  if(state==="worn")checkWornLayers(equipmentState.wornArmor,"instance:"+command.instanceId);
   const activeEffects = await readActiveEffectsInTransaction(tx, command.characterId, command.includeEffectHistory ?? false);
   return { equipmentState, activeEffects };
 }

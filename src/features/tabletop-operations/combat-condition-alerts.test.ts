@@ -11,10 +11,10 @@ test("limb incapacity starts at 0 HP, persists below 0, and excludes non-limbs a
   assert.equal(limbDamageIncapacitates({ ...input, poolDamage: 4 }), false);
   assert.equal(limbDamageIncapacitates({ ...input, poolDamage: 12 }), true);
   assert.equal(limbDamageIncapacitates({ ...input, maximumHp: null }), false);
-  for (const name of ["Head", "Body", "Torso", "Neck", "Tail"]) assert.equal(limbDamageIncapacitates({ ...input, poolName: name, locations: [{ ...arm, name }] }), false);
+  for (const name of ["Head", "Body", "Torso", "Neck"]) assert.equal(limbDamageIncapacitates({ ...input, poolName: name, locations: [{ ...arm, name }] }), false);
   assert.equal(limbDamageIncapacitates({ ...input, locations: [{ ...arm, specialEffect: "Special limb restoration" }] }), false);
   assert.equal(limbDamageIncapacitates({ ...input, locations: [arm, { name: "Torso", poolKey: arm.poolKey }] }), false);
-  for (const name of ["Left Leg", "Right Foreleg", "Left Hindleg", "Wing", "Tentacle"]) assert.equal(limbDamageIncapacitates({ ...input, poolName: name, locations: [{ ...arm, name }] }), true);
+  for (const name of ["Left Leg", "Right Foreleg", "Left Hindleg", "Wing", "Tentacle", "Tail", "Claw", "Foot", "Fin", "Fin Skirt"]) assert.equal(limbDamageIncapacitates({ ...input, poolName: name, locations: [{ ...arm, name }] }), true);
 });
 
 test("all ten Slime hit locations share one Body: 0 HP incapacitates and -1 kills", () => {

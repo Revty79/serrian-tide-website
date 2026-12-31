@@ -359,6 +359,7 @@ async function advancePeriodicHealthEffectsInTransaction(
   encounterId: number,
   transition: InitiativeDurationTransition,
   after: InitiativeDurationPosition,
+  combat?: import("./runtime-integration-service").OwnedEncounterRuntimeContext,
 ): Promise<void> {
   const rows = await tx.select().from(campaignSessionPeriodicHealthEffect).where(and(eq(campaignSessionPeriodicHealthEffect.encounterId, encounterId), eq(campaignSessionPeriodicHealthEffect.status, "active"))).for("update");
   for (const row of rows) {
@@ -393,6 +394,13 @@ async function advancePeriodicHealthEffectsInTransaction(
         else await healFullBodyInTransaction(tx, row.characterId, participant.npcKind ?? "race", row.amount);
       } else if (row.application === "area") await damageAreaInTransaction(tx, row.characterId, participant.npcKind ?? "race", row.poolKey!, row.amount);
       else await damageFullBodyInTransaction(tx, row.characterId, participant.npcKind ?? "race", row.amount);
+      if (combat && row.effectKind==="health.damage") {
+        const {recordCombatDamageOutcomeInTransaction}=await import("./combat-damage-outcome-service");
+        await recordCombatDamageOutcomeInTransaction(tx,combat,{
+          id:`hazard:periodic:${row.id}:${remaining}`,targetParticipantId:row.characterId,
+          finalValueJson:{effect:{kind:row.effectKind,amount:row.amount},application:{poolKey:row.poolKey}},
+        },{});
+      }
       remaining -= 1;
       nextStep += row.frequency === "combat-steps" ? 1 : 0;
       nextRound += row.frequency === "combat-rounds" ? 1 : 0;
@@ -409,10 +417,11 @@ export async function applyInitiativeDurationTransitionInTransaction(
   before: InitiativeDurationPosition,
   after: InitiativeDurationPosition,
   passage: "elapsed" | "correction" = "elapsed",
+  combat?: import("./runtime-integration-service").OwnedEncounterRuntimeContext,
 ): Promise<void> {
   if (context.encounterId != null) await assertCombatWritableInTransaction(tx, context.encounterId);
   const transition = getInitiativeDurationTransition(before, after, passage);
-  await advancePeriodicHealthEffectsInTransaction(tx, context.encounterId, transition, after);
+  await advancePeriodicHealthEffectsInTransaction(tx, context.encounterId, transition, after, combat);
   if (transition.initiativeClosed) {
     await tx.update(campaignSessionPeriodicHealthEffect).set({ status: "closed", completedAt: new Date(), closeReason: "Combat ended when Initiative Runtime closed.", updatedAt: new Date() }).where(and(eq(campaignSessionPeriodicHealthEffect.encounterId, context.encounterId), eq(campaignSessionPeriodicHealthEffect.status, "active")));
   }

@@ -116,7 +116,7 @@ export function ActiveHealthPanel({ health, onHealthChange, context = "character
     try {
       return resolveActiveHealthView(
         health.anatomy,
-        applyFullBodyHealing(health, numericInput(fullHealAmount)),
+        applyFullBodyHealing(health, numericInput(fullHealAmount), health.anatomy),
       );
     } catch {
       return null;
@@ -258,11 +258,11 @@ export function ActiveHealthPanel({ health, onHealthChange, context = "character
               <button disabled={busy || !fullHealPreview} type="submit">{busy ? "Saving…" : "Confirm Full Body Heal"}</button>
             </form>
 
-            <form onSubmit={(event) => { event.preventDefault(); void run("Area healing was applied without changing Total Damage.", () => healAreaAction(health.characterId, areaHealPool, numericInput(areaHealAmount))); }}>
+            <form onSubmit={(event) => { event.preventDefault(); void run("Restored local and total Health by the amount actually healed.", () => healAreaAction(health.characterId, areaHealPool, numericInput(areaHealAmount))); }}>
               <header><p>HEALING · AREA</p><h4>Heal One HP Pool</h4></header>
               <label><span>HP Pool / Area</span><select required value={areaHealPool} onChange={(event) => setAreaHealPool(event.target.value)}>{health.anatomy.pools.map((pool) => <option key={pool.key} value={pool.key}>{pool.name}</option>)}</select></label>
               <label><span>Healing Amount</span><input required type="number" min="0.01" step="any" value={areaHealAmount} onChange={(event) => setAreaHealAmount(event.target.value)} /></label>
-              <div className="active-health__preview"><span>Preview</span><strong>Total Damage remains {displayNumber(health.totalDamage)}</strong><small>{areaCurrent && areaPreview ? `${areaCurrent.name}: ${displayNumber(areaCurrent.damage)} → ${displayNumber(areaPreview.damage)} damage` : "Select an HP Pool."}</small></div>
+              <div className="active-health__preview"><span>Preview</span><strong>Total Damage {displayNumber(health.totalDamage)} → {areaHealPreview ? displayNumber(areaHealPreview.totalDamage) : "—"}</strong><small>{areaCurrent && areaPreview ? `${areaCurrent.name}: ${displayNumber(areaCurrent.damage)} → ${displayNumber(areaPreview.damage)} damage` : "Select an HP Pool."}</small></div>
               <button disabled={busy || !areaHealPreview} type="submit">{busy ? "Saving…" : "Confirm Area Heal"}</button>
             </form>
           </div>

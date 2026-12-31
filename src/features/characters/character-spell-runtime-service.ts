@@ -1,3 +1,7 @@
+import {randomInt} from "node:crypto";
+import {resolvePercentileCheck,type PercentileResolution} from "@/features/tabletop-operations/percentile-resolution";
+import {loadCharacterSkillLineageInputInTransaction} from "@/features/items/character-weapon-governance-service";
+import {resolveCharacterSkillLineageSelection} from "@/features/items/character-weapon-governance";
 import "server-only";
 import { assertMechanicalWrite } from "@/features/tabletop-battle/authority";
 import { resolveRuntimeMechanicalPlansInTransaction } from "@/features/incoming-effects/runtime-plan-service";
@@ -451,6 +455,7 @@ async function loadAuthoritativePlan(
   subject: SpellCastAccessSubject,
   lock: boolean,
   projectSealedResources = false,
+  castingRoll?:PercentileResolution,
 ): Promise<LoadedRuntimePlan> {
   const casterEntity = await loadAccessEntity(
     tx,
@@ -512,6 +517,7 @@ async function loadAuthoritativePlan(
   );
   await assertMechanicalWrite(tx, targetIds);
   const plan = planSpellCast({
+    castingRoll,
     source,
     caster,
     selections: request.selections,
@@ -623,6 +629,7 @@ export async function executeCharacterSpellCastInCallerTransaction(
   confirmed: boolean,
   onPersistedEffect?: PersistedMechanicalEffectObserver,
   verifyPlan?: (plan: SpellCastPreparation["plan"]) => void | Promise<void>,
+  outsideCombat = false,
 ): Promise<SpellCastExecutionResult> {
   const request = validateRequest(input);
   const subject = await loadSubject(tx, actingUserId);
@@ -633,6 +640,16 @@ export async function executeCharacterSpellCastInCallerTransaction(
         loaded = await loadAuthoritativePlan(tx, request, subject, true);
         await verifyPlan?.(loaded.plan);
         return loaded.plan;
+      },
+      castingCheck: async plan=>{
+        if(!outsideCombat||request.source.kind!=="catalog")return;
+        const lineage=await loadCharacterSkillLineageInputInTransaction(tx,request.casterCharacterId);
+        const skill=resolveCharacterSkillLineageSelection(lineage,{kind:"skill",allocationId:request.source.allocationId});
+        if(!skill)throw new Error("Review the spell’s owned Skill before casting.");
+        const roll=resolvePercentileCheck({originalTarget:skill.source.originalTarget,resultTotal:randomInt(1,101)});
+        if(!roll.succeeded)return {roll,plan};
+        loaded=await loadAuthoritativePlan(tx,request,subject,true,false,roll);
+        return {roll,plan:loaded.plan};
       },
       spendMana: (plan) => spendActiveManaInTransaction(tx, {
         characterId: plan.caster.characterId,
@@ -668,7 +685,7 @@ export async function executeCharacterSpellCast(
   return db.transaction(async tx=>{
     const {assertFormOrdinaryActionAllowedInTransaction}=await import('@/features/forms/form-lifecycle-service');
     await assertFormOrdinaryActionAllowedInTransaction(tx,request.casterCharacterId);
-    const result=await executeCharacterSpellCastInCallerTransaction(tx,request,session.user.id,confirmed);
+    const result=await executeCharacterSpellCastInCallerTransaction(tx,request,session.user.id,confirmed,undefined,undefined,true);
     const {reconcileFormLifecycleInTransaction}=await import('@/features/forms/form-runtime-service');
     await reconcileFormLifecycleInTransaction(tx,{characterIds:[request.casterCharacterId,...result.targetResults.map(t=>t.characterId)],cause:'Completed sheet Spell effects'});
     return result;

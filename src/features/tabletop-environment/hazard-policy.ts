@@ -24,7 +24,7 @@ export function allowed(data:Scene,map:string,who:Audience,p:Point){
 }
 
 
-export function overlap(h:Hazard,p:Point,footprint:{width:number;height:number}){
+export function overlap(h:Pick<Hazard,"field">,p:Point,footprint:{width:number;height:number}){
   return h.field&&p.x<=h.field.to.x&&p.y<=h.field.to.y&&p.x+footprint.width>h.field.from.x&&p.y+footprint.height>h.field.from.y;
 }
 export function occupants(h:Hazard,party:Audience[],room?:Room){
@@ -33,6 +33,22 @@ export function occupants(h:Hazard,party:Audience[],room?:Room){
     const p=room?.locations[m.id];
     return p&&p.owner===m.owner&&p.map===h.field.map&&inside(h,p);
   });
+}
+
+export function battleOccupants(h: Pick<Hazard,"field">, battle: Pick<import("@/features/tabletop-battle/state").Battle,"actors"|"field">) {
+  if (h.field?.map !== battle.field?.map) return [];
+  return battle.actors.filter(a => !a.absent && !a.waiting && (!h.field || a.at && overlap(h, a.at, a)))
+    .map(a => ({id:a.id, owner:a.player ?? ""}));
+}
+
+export function sceneOccupants(h: Hazard, party: Audience[], data: Scene, room?: Room) {
+  const targets = new Map(occupants(h,party,room).map(m => [m.id, identity(m)]));
+  for (const t of data.targets) {
+    const id = t.person?.npc ?? t.saved;
+    if (!id || t.type !== "person" || t.where?.map !== h.field?.map) continue;
+    if (!h.field || t.where && overlap(h,t.where,t)) targets.set(id,{id,owner:""});
+  }
+  return [...targets.values()];
 }
 
 export function canHandle(h:Hazard,m:Audience,verb:Action){

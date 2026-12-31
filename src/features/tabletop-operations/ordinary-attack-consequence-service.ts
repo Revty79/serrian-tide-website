@@ -1,3 +1,4 @@
+import {combinedArmor,distinctLayers} from "@/features/items/armor-layers";
 import "server-only";
 import { calculateOrdinaryAttackDamage } from "./ordinary-damage";
 export { calculateOrdinaryAttackDamage } from "./ordinary-damage";
@@ -107,11 +108,11 @@ export async function buildOrdinaryAttackConsequenceProposalInTransaction(
       if (sharedIncoming) { armor = 0; soak = 0; } else {
       const equipment = await readCharacterEquipmentStateInTransaction(tx, targetParticipantId);
       const protection = equipment.wornArmor.filter(({ coveredLocationKeys }) => armorCoversLocation(coveredLocationKeys, { key: String(hitLocationNumber), name: locationName }));
-      armor = protection.length === 0 ? 0 : protection.length === 1 ? protection[0].baseSoak : null;
+      armor = combinedArmor(protection);
       const armorIds = protection.map(({ itemId }) => itemId);
       const modifiers = armorIds.length ? await tx.select().from(itemArmorDamageModifier).where(inArray(itemArmorDamageModifier.itemId, armorIds)).orderBy(asc(itemArmorDamageModifier.id)) : [];
       if (modifiers.length) issues.push("Armor damage-type rules require a specific ruling; free text was not converted to numbers.");
-      if (protection.length > 1) issues.push("Multiple covering armor items require a stacking ruling.");
+      if (!distinctLayers(protection)) issues.push("Choose distinct armor layers for overlapping pieces.");
       soak = getActiveModifierTotal((await readActiveEffectsInTransaction(tx, targetParticipantId)).modifiers, "soak", "self");
       }
     }

@@ -385,8 +385,8 @@ async function writeCharacterMoneyEvent(
     input.currency.currencySystem,
     input.currency.derivedCurrencies,
   );
-  if (input.currency.currencySystem === "Derived Currency" && !breakdown.fullyRepresented) {
-    throw new Error("This amount cannot be represented by the Campaign's configured denominations. Adjust the amount or Currency setup before continuing.");
+  if (input.currency.currencySystem === "Derived Currency" && (breakdown.remainderCredits === undefined || breakdown.entries.length !== input.currency.derivedCurrencies.length)) {
+    throw new Error("Review the Campaign currency setup before continuing.");
   }
   await tx.update(campaignCharacterProfile).set({
     creditsRemaining: normalizedAfter,

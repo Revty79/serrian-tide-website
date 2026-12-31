@@ -360,7 +360,7 @@ export function getCreationPurchaseBudget(aggregate: CharacterAggregate): number
 }
 
 export function getRaceAttributeCap(
-  race: CharacterRaceAggregate | null,
+  race: Pick<CharacterRaceAggregate, "attributeCaps"> | null,
   key: CharacterAttributeKey,
 ) {
   const longName: Record<CharacterAttributeKey, string> = {
@@ -378,6 +378,18 @@ export function getRaceAttributeCap(
         cap.attributeKey.toLowerCase() === longName[key].toLowerCase(),
     )?.maxValue ?? null
   );
+}
+
+// Check only permanent values. Active magic modifies the effective profile.
+export function raceTransitionCapBlockers(attributes: readonly {attributeKey:string;value:number}[],
+  attributeCaps: CharacterRaceAggregate["attributeCaps"]) {
+  return CHARACTER_ATTRIBUTE_KEYS.flatMap(key=>{
+    const maximum=getRaceAttributeCap({attributeCaps},key);
+    const record=attributes.find(a=>a.attributeKey===key);
+    return maximum!==null && record && record.value>maximum
+      ? [`${key} would be ${record.value}, above the destination Race maximum of ${maximum}. Review the permanent values before changing Race.`]
+      : [];
+  });
 }
 
 export function getRecordedSpellLevel(

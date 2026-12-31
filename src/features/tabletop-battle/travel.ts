@@ -11,15 +11,19 @@ export function interrupt(b:Battle,id:number,reason:string):Entry{
   const span=b.engine.pendingActions.find(x=>x.status==="active"&&x.actorCharacterId===id);
   const stop=span&&checkpoints(b).get(span.id);
   requireRule(span&&stop,"Choose a participant who is moving.");
-  const due=decimalSubtract(stop,span.initiativeSpent);
+  const route=b.work.find(w=>w.id===span.id)?.route;
+  requireRule(route,"The movement route is unavailable.");
+  const lastCompleted=route.steps.slice(0,route.through).reduce((sum,step)=>sum+step.cost,0);
+  const chargedThrough=span.initiativeSpent>lastCompleted?stop:span.initiativeSpent;
+  const due=decimalSubtract(chargedThrough,span.initiativeSpent);
   requireRule(due>=0&&due<=span.remainingInitiativeCost,"Check the movement cost.");
   b.engine=clock.applyDirectInitiativeDelta(b.engine,id,-due);
   b.engine=clock.endPendingInitiativeAction(b.engine,span.id);
-  b.engine.pendingActions=b.engine.pendingActions.map(p=>p.id===span.id?{...p,initiativeSpent:stop,
+  b.engine.pendingActions=b.engine.pendingActions.map(p=>p.id===span.id?{...p,initiativeSpent:chargedThrough,
     remainingInitiativeCost:decimalSubtract(p.remainingInitiativeCost,due)}:p);
   settleFreeParticipants(b);
   const a=actor(b,id);
-  return {summary:a.name+" stopped moving.",actors:[id],evidence:{reason,at:a.at,charged:due,spent:stop,after:initiative(b,id).currentInitiative}};
+  return {summary:a.name+" stopped moving.",actors:[id],evidence:{reason,at:a.at,charged:due,spent:chargedThrough,after:initiative(b,id).currentInitiative}};
 }
 
 export function arrivals(b:Battle){

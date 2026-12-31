@@ -79,6 +79,12 @@ export async function environmentJourney(h:Harness,t:Table){
       await add(14,"Hot stone",true);
       const hp=async()=>Number((await h.pool.query("select total_damage from campaign_character_active_health where character_id=$1",[f.heroId])).rows[0].total_damage);
       const initial=await hp();
+      const {db}=await import("../src/db");
+      const {readActiveHealthInTransaction}=await import("../src/features/active-state/active-health-service");
+      const anatomy=await db.transaction(tx=>readActiveHealthInTransaction(tx,f.heroId,"race"));
+      const keys=[...new Set(anatomy.anatomy.pools.map(p=>p.key))];
+      assert.ok(keys.length>1);
+      const damage=3*keys.length;
       const health=Number((await a.locator(".ct-hp").first().innerText()).match(/\d+/)?.[0]);
       assert.ok(!JSON.stringify(await read(a,f.heroId)).match(/Secret Grate|retaining pin|Hot stone/));
       await a.getByRole("button",{name:/^Nearby/}).click();
@@ -97,16 +103,58 @@ export async function environmentJourney(h:Harness,t:Table){
         await a.getByText(new RegExp(x+", 12 ·")).waitFor();
       };
       await move(15);assert.equal(await hp(),initial);
-      await move(14);assert.equal(await hp(),initial+3);
-      await a.locator(".ct-hp").filter({hasText:"HP "+(health-3)+" /"}).first().waitFor();
+      await move(14);assert.equal(await hp(),initial+damage);
+      await a.locator(".ct-hp").filter({hasText:"HP "+Math.max(0,health-damage)+" /"}).first().waitFor();
+      const actual=(await db.transaction(tx=>readActiveHealthInTransaction(tx,f.heroId,"race"))).state;
+      for(const key of keys)assert.equal(actual.pools.find(p=>p.poolKey===key)?.damage,(anatomy.state.pools.find(p=>p.poolKey===key)?.damage??0)+3);
       await shot(a,"02-stopped");
-      await enter(a,play(f.heroId));assert.equal(await hp(),initial+3);
+      await enter(a,play(f.heroId));assert.equal(await hp(),initial+damage);
       const records=await h.pool.query("select body from tabletop_moment where session_id=$1 and caption='Trap · Secret Hot stone'",[session]);
       assert.equal(records.rowCount,1);
       assert.match(records.rows[0].body,/3 damage/);
       assert.ok(!JSON.stringify(await read(b,peer)).includes("Secret Hot stone"));
       await shot(god,"03-traps");
-      complete("Entering an armed area once causes three final damage with source in the private Chronicle. The disarmed trap stays inert");
+      const {room}=await import("../src/features/tabletop-map/records");
+      const {interactions}=await import("../src/features/tabletop-interaction/records");
+      const {enterHazards}=await import("../src/features/tabletop-environment/danger");
+      await db.transaction(async tx=>{
+        const c={user:f.godId,campaign:f.campaignId,scene:first,session};
+        const board=(await room(tx,c))!.data;
+        const scene=(await interactions(tx,c)).data;
+        const trap=scene.hazards!.find(item=>item.name==="Secret Hot stone")!;
+        const party=[f.heroId,peer].map(id=>({id,owner:board.locations[id].owner}));
+        const location=board.locations[f.heroId];
+        const source=trap.field!;
+        // Exercise a repeatable area with two simultaneous entrants and one
+        // large NPC whose footprint overlaps the edge. No browser bypasses.
+        trap.field={...source,from:{x:location.x,y:0},to:{x:31,y:23}};
+        Object.assign(trap,{state:"Armed",hits:0,once:false,damage:1});
+        scene.hazards=[trap];
+        scene.targets.push({type:"person",id:crypto.randomUUID(),version:1,name:"Sentry",saved:f.defenderId,
+          description:"",contents:"",notes:"",visibility:"public",control:"default",width:2,height:1,
+          where:{map:source.map,pin:source.pin,x:location.x-1,y:location.y},automatic:false,locked:false,open:false,
+          deposit:false,take:false,readers:[],inspected:[],learned:[],lots:[]});
+        const ids=[f.heroId,peer,f.defenderId];
+        const totals=async()=>{
+          const result=[];
+          for(const id of ids){
+            const hp=await readActiveHealthInTransaction(tx,id,"race");
+            result.push({damage:hp.state.totalDamage,parts:new Set(hp.anatomy.pools.map(pool=>pool.key)).size});
+          }
+          return result;
+        };
+        const before=await totals(),triggered=new Set<string>();
+        for(const member of party){
+          const arrived=await enterHazards(tx,c,scene,member,source.map,board.locations[member.id],
+            undefined,undefined,undefined,{party,room:board},triggered);
+          assert.equal(arrived.stop,true);
+        }
+        assert.equal(trap.hits,1);
+        const after=await totals();
+        before.forEach((prev,i)=>assert.equal(after[i].damage,prev.damage+prev.parts));
+      });
+      complete("One repeatable area activation for two simultaneous entries plus a placed two-cell NPC, one application per body part");
+      complete("Entering an armed area once causes three damage per part with source in the private Chronicle. The disarmed trap stays inert");
       return;
     }
     if(h.stage.startsWith("VEIL")){

@@ -55,6 +55,17 @@ export async function candidate(tx:Tx,c:Context,b:Battle,id:number,selection:Sel
   if(source.position)ensure(!a.player&&selection.position,"Confirm melee reach for this older attack.");
   else ensure(!selection.position);
   const attack=!source.preparation&&["weapon","creature-attack","race-natural-attack"].includes(source.kind);
+  const captives=b.actors.filter(p=>p.heldBy===a.id&&!p.absent);
+  if(source.kind==="weapon"&&attack&&captives.length&&target.heldBy!==a.id){
+    const {readTimingLimbsInTransaction}=await import("@/features/tabletop-operations/combat-injury-timing-service");
+    const limbs=await readTimingLimbsInTransaction(tx,b.encounter,a.id,true);
+    const free=limbs.filter(l=>/\b(?:arms?|hands?)\b/i.test(l.name)&&!l.disabled).length;
+    ensure(a.hands,"Ask the G.O.D. to review the hands used to hold the captive.");
+    const occupied=captives.length*(a.hands==="two-handed"?2:1);
+    const authored=source.handedness?.toLowerCase().replace(/[\s-]+/g,"");
+    const required=authored==="twohanded"||authored==="2h"?2:authored==="onehanded"||authored==="1h"?1:selection.hands;
+    ensure(required&&free-occupied>=required,"This weapon needs a free hand. Release the hold or use a suitable ability.");
+  }
   ensure(!attack||target.id!==a.id,"Choose another target.");
   const choice:CombatChoice={participantId:id,targetIds:[target.id],source,weaponHands:selection.hands};
   const s=b.field&&await site(tx,c,b.field);
@@ -143,7 +154,9 @@ export async function inspectSource(tx:Tx,c:Context,b:Battle,id:number,selection
   const targetNumber=snap.governing?.rollOverTarget;
   const areas=Array.isArray(frozen.authoredData.targetGroups)?frozen.authoredData.targetGroups.flatMap(g=>
     g?.kind==="aoe"&&typeof g.id==="string"?[{id:g.id,label:String(g.label??"Area"),range:[g.rangeLabel,g.shapeLabel].filter(Boolean).join(" · ")||null,area:true,self:false,capacity:null}]:[]):[];
+  const casting=frozen.authoredData.casting as {caster?:{practitionerLevel?:string}}|undefined;
   const data={
+    ...(source.kind==="spell"?{castingLevel:casting?.caster?.practitionerLevel}:{}),
     ...(source.position?{position:selection.position}:{}),...(areas.length?{areas}:{}),...(choice.spellSelections?{targets:choice.targetIds}:{}),
     approval:approval?.id,range,key:source.key,name:source.name,target:target.id,melee:choice.range?.attackMode==="melee",distance,cost:snap.initiativeCost,modifiers,
     resources:frozen.resourceCosts.map(r=>({name:r.kind==="mana"?(r.resourceKey?r.resourceKey+" mana":"Mana"):r.resourceKey??r.kind,amount:r.amount})),

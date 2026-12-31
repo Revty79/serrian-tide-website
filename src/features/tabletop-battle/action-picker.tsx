@@ -7,6 +7,24 @@ import type {Review} from "./state";
 import type {Selection} from "./model";
 import {reviewAction} from "./actions";
 
+function SpellFootprint({name}:{name:string}){
+  const [count,setCount]=useState(1);
+  return <>
+    <p>Mark the affected squares. Include extra rows or rectangles for irregular shapes. All overlapping participants are affected once.</p>
+    {Array.from({length:count},(_,i)=><div className="tb-line" key={i}>
+      {["Left X","Top Y","Right X","Bottom Y"].map((field,n)=><label className="st-field" key={field}>{field}
+        <input className="st-control" type="number" min={0} step={1} name={name+n} required/>
+      </label>)}
+    </div>)}
+    <button className="st-button" type="button" disabled={count>=100} onClick={()=>setCount(count+1)}>Add rectangle</button>
+    {count>1&&<button className="st-button" type="button" onClick={()=>setCount(count-1)}>Remove last rectangle</button>}
+  </>;
+}
+function marked(f:FormData,name:string){
+  const [left,top,right,bottom]=[0,1,2,3].map(n=>f.getAll(name+n).map(Number));
+  return {regions:left.map((x,i)=>({from:{x,y:top[i]},to:{x:right[i],y:bottom[i]}}))};
+}
+
 type Table=Extract<BattleView,{kind:"battle"}>;
 type Result=Awaited<ReturnType<typeof reviewAction>>;
 const groupLabel=(g:{label:string})=>g.label==="AoE container"?"Affected area":g.label==="Target container"?"Choose a target":g.label;
@@ -226,12 +244,12 @@ export function Outcomes({scope,refresh,table}:Controls){
   return <div ref={results}>
     {!!pending.length&&!table.outcomes.some(o=>o.defense?.length)&&<Task scope={scope} submit="Resolve actions" after={refresh}
       action={f=>({kind:"battle",token:table.token,order:{op:"resolve",areas:pending.flatMap(o=>o.areas?[{work:o.work,
-        groups:o.areas.map((_,i)=>f.getAll("area"+o.work+"-"+i).map(Number))}]:[])}})}>
+        groups:o.areas.map((_,i)=>table.feet?marked(f,"area"+o.work+"-"+i):f.getAll("area"+o.work+"-"+i).map(Number))}]:[])}})}>
       {pending.map(o=>o.areas?.map((g,i)=><fieldset key={o.work+"-"+i}>
         <legend>{o.label} · {groupLabel(g)} {g.range}</legend>
-        {table.participants.filter(t=>t.state&&t.state!=="Away"&&t.state!=="Arriving").map(t=>
+        {table.feet?<SpellFootprint name={"area"+o.work+"-"+i}/>:<>{table.participants.filter(t=>t.state&&t.state!=="Away"&&t.state!=="Arriving").map(t=>
           <label key={t.id}><input type="checkbox" name={"area"+o.work+"-"+i} value={t.id}/> {t.name} </label>)}
-        <label><input type="checkbox" required/> I confirm the selection. No names means the area is empty.</label>
+        <label><input type="checkbox" required/> I confirm the selection. No names means the area is empty.</label></>}
       </fieldset>))}
       <p>{pending.map(o=>o.label).join(", ")}</p>
       <small>Check defenses, then apply confirmed costs and supported effects together.</small>

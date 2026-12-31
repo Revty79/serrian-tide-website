@@ -48,7 +48,8 @@ function Configure({item:h,context:p}:{item:Hazard;context:Props}){
         {["Expose","Trigger","Approve","Decline","Allow retry","Disarm","Reset","Destroy","Retire","Tick"].map(k=>
           <option key={k} value={k}>{k==="Tick"?"Advance one effect in exploration":k==="Expose"?"Reveal":k==="Retire"?"Remove from play":k}</option>)}
       </select></label>
-      {(single||mode==="Expose"||mode==="Trigger")&&<label className="st-field">Character<select className="st-control" name="who" required={single}>
+      {mode==="Trigger"&&h.field&&<p>Everyone in the area will be affected, including NPCs and creatures. Bypasses still apply.</p>}
+      {(single||mode==="Expose"||mode==="Trigger"&&!h.field)&&<label className="st-field">Character<select className="st-control" name="who" required={single}>
         <option value="">{single?"Choose a Character":mode==="Trigger"?"Everyone in the area":"Everyone in the Scene"}</option>
         {names.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
       </select></label>}

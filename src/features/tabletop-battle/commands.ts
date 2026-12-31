@@ -1,4 +1,9 @@
+import {adjudicateExposure} from "./exposure";
+import {lastRoll,rollReceipts} from "./rolls";
+import {rollPreference} from "./roll-audience";
+import {loadReview} from "./load";
 import "server-only";
+import {settleHazards} from "@/features/tabletop-environment/danger";
 import {roundWeather} from "@/features/tabletop-environment/weather";
 import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
@@ -28,6 +33,7 @@ import {settlePaths} from "./path-service";
 import {advance} from "./flow";
 import {withBattleRules} from "./authority";
 import {loadInitiativeEngineInTransaction} from "@/features/tabletop-operations/runtime-integration-service";
+import {checkEntryHealth} from "./conditions";
 import {persistClock} from "./clock";
 import {current,persist,recordEvents} from "./records";
 
@@ -42,6 +48,7 @@ async function close(tx:Tx,c:Context,b:Battle){
 }
 
 async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"}>):Promise<Entry[]>{
+  if(o.op==="rollAudience")return rollPreference(b,c.player,c.user,o);
   if(o.op==="policy"||o.op==="standing"||o.op==="assign"||o.op==="take")return configure(b,c,o);
   if(c.player){
     ensure((o.op==="choose"||o.op==="range"||o.op==="askCost"||o.op==="disposition"||o.op==="respond")&&o.actor===c.player);
@@ -83,6 +90,13 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"
     case "sourceRule":return ruleSource(tx,c,b,o);
     case "choose":return choose(tx,c,b,{actor:o.actor,pick:o.pick});
     case "step":return [...advance(b),...await settlePaths(tx,c,b),...await settleContests(tx,c,b)];
+    case "exposure":case "antidote":return adjudicateExposure(tx,c,b,o);
+    case "load":{
+      const a=actor(b,o.actor),load=await loadReview(tx,c,a,b);
+      ensure(load.manual,"The recorded load already gives an exact movement rate.");
+      a.load={key:load.key,percent:o.value};
+      return [{summary:"Reviewed "+a.name+"’s carried weight.",actors:[a.id],evidence:{...o,load},private:true}];
+    }
     case "grappling":{
       const a=actor(b,o.actor);
       ensure(await gripTarget(tx,b,{...a,grappling:undefined},"Grappling")===undefined,"A saved Grappling check is available.");
@@ -158,6 +172,7 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
       ensure(b.actors.every(a=>!a.player||a.absent||present.some(m=>m.id===a.id&&m.owner===a.player&&!m.npc)),
         "The roster changed. Ask the G.O.D. to review control.");
     }
+    const previousRoll=await lastRoll(tx,b.encounter);
     const request=o;
     const result=await withBattleRules(tx,c,b,async()=>{
       const applied=request.op==="assist"?await approved(tx,c,b,saved.revision,request):{order:request,context:c};
@@ -166,15 +181,19 @@ export async function runBattle(tx:Tx,c:Context,command:Command){
       if("record" in applied)entries.push(applied.record);
       return {entries,order:applied.order};
     });
-    events=result.entries;
+    events=[...result.entries,...await rollReceipts(tx,c,b,previousRoll)];
     o=result.order;
-    if(o.op==="correct"||o.op==="condition"||o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="incoming"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
+    if(o.op==="exposure"||o.op==="correct"||o.op==="condition"||o.op==="step"||o.op==="award"||o.op==="disposition"||o.op==="leave"||o.op==="choose"||o.op==="respond"||o.op==="resolve"||o.op==="incoming"||o.op==="ruleHit"||o.op==="ruleEffect"||o.op==="ruleDefense")before=await loadInitiativeEngineInTransaction(tx,b.encounter);
     // Other tied clients can commit against the same opportunity. Every
     // other state change invalidates outstanding forms in all windows.
     if(o.op!=="askCost"&&o.op!=="ruleCost"&&o.op!=="range"&&o.op!=="distance"&&(o.op!=="choose"||!b.sealed.length))b.token=randomUUID();
   }
   await persist(tx,c,saved?.revision??0,b);
-  await withBattleRules(tx,c,b,()=>persistClock(tx,c,b,before));
+  await withBattleRules(tx,c,b,async()=>{
+    await persistClock(tx,c,b,before);
+    await checkEntryHealth(tx,c,b,previous?.participants.map(p=>p.characterId)??[]);
+    await settleHazards(tx,c,b);
+  });
   balances(b,previous,events);
   await recordEvents(tx,c,saved?.revision??0,b,events);
   if(b.reconciled)await conclude(tx,c,b);

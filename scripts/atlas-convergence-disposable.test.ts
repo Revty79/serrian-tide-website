@@ -22,7 +22,7 @@ const sessionOnly=stage==="S"||stage==="IMPROVOPT";
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
 const scenes=["QUEST","TRAP","VEIL","CLUE","LIGHT","FOG"];
-const fights=[...scenes,"PACK","BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
+const fights=[...scenes,"PACK","BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","TACTICCIRCLE","RULINGS","EXPOSURE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT","TOWNLIVE","TOWNLIVEOPT"].includes(stage);
 const mapped=living||pass6&&["MERCHANT","MERCHANTOPT","A","B","WALK","WALKOPT","BIGOPT","CROWDOPT","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
