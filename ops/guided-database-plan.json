@@ -169,6 +169,12 @@
       "tag": "0195_campaign_creatures",
       "when": 1798570156767,
       "sha256": "473a6b6682c7d8d60583e38a8d5d1d298a4eed5f9350503799c19a6e426da180"
+    },
+    {
+      "idx": 196,
+      "when": 1798732701910,
+      "tag": "0196_private_adventures",
+      "sha256": "edec83794efd779a595fd614a9cfca52330a66b3beefa46e85d11f8beb2f1619"
     }
   ]
 }

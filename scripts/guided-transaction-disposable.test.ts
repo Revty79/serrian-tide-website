@@ -14,9 +14,10 @@ import {withGuidedPostgres} from "../ops/guided-postgres";
 import {migrationPlan,type JournalEntry,type ReviewedMigration} from "../ops/guided-migration-plan";
 import type {GuidedWitness} from "../ops/guided-transaction";
 
-async function main(){const groups:string[]=[],older=process.argv.includes("--older-prefix"),prefix=older?168:process.argv.includes("--pass-two")?192:process.argv.includes("--pass-three")?193:process.argv.includes("--pass-four")?194:process.argv.includes("--pass-six")?195:173;await withAtlasV2Database(async fixture=>{
+async function main(){const groups:string[]=[],older=process.argv.includes("--older-prefix"),prefix=older?168:process.argv.includes("--pass-ten")?196:process.argv.includes("--pass-two")?192:process.argv.includes("--pass-three")?193:process.argv.includes("--pass-four")?194:process.argv.includes("--pass-six")?195:173;await withAtlasV2Database(async fixture=>{
  const {pool,root,databaseUrl,port}=fixture,{databaseState,noOtherClients}=await import("./environment/database"),{backupEnvironment}=await import("./environment/snapshot"),{restoreEnvironment}=await import("./environment/restore"),{applyReviewedTransaction,guidedWitnessHash,guidedApprovalHash}=await import("../ops/guided-transaction");
  await pool.query('insert into "user"(id,name,email,username)values(\'guided-owner\',\'Guided owner\',\'guided@example.invalid\',\'guidedowner\')');await pool.query("insert into user_role(user_id,role)values('guided-owner','admin')");await pool.query("insert into session(id,token,user_id,expires_at,updated_at)values('guided-session','guided-session','guided-owner',(clock_timestamp()at time zone 'UTC')+interval '2 hours',now())");
+ if(prefix===196)await pool.query(`with a as (insert into campaign(name,attribute_points,skill_points,max_starting_skill,points_to_unlock_next_tier,max_points_in_skill,starting_credit_amount,currency_system,fate_point_method,created_by_user_id) values ('Existing',10,10,5,1,10,0,'Credits','Rolled','guided-owner') returning id) insert into campaign_session(campaign_id,sequence_number,title) select id,1,'Unchanged preparation' from a`);
  if(prefix===195){
   await pool.query(`insert into "user"(id,name,email,username) values('other-author','Other author','other@example.invalid','otherauthor');
     insert into campaign(name,attribute_points,skill_points,max_starting_skill,points_to_unlock_next_tier,max_points_in_skill,
@@ -45,13 +46,14 @@ async function main(){const groups:string[]=[],older=process.argv.includes("--ol
    assert.equal((await restoreEnvironment(target,snapshot,keyFile,`${target.environmentId}/${target.database.expectedName}`)).restored,true);
    const rehearsalPool=new pg.Pool({connectionString:cluster.url("serrian_guided_rehearsal"),max:1}),rehearsalClient=await rehearsalPool.connect();let after:GuidedWitness;
    try{assert.equal(guidedWitnessHash(await observe(rehearsalClient,target)),guidedWitnessHash(before));await migrate(drizzle(rehearsalClient),{migrationsFolder:"drizzle"});after=await observe(rehearsalClient,target);}finally{rehearsalClient.release();await rehearsalPool.end();}
-   assert.equal(after.database.migrations.length,196);
+   assert.equal(after.database.migrations.length,197);
    const binding={commit:"a".repeat(40),digest:"sha256:"+"b".repeat(64),snapshotId:captured.snapshotId,applicationProofHash:createHash("sha256").update("OWNED DATA-LAYER FIXTURE ONLY; NO APPLICATION STARTUP CLAIM").digest("hex")},approval=guidedApprovalHash(plan,before,after,binding),options={client,profile:source,plan,files,before,after,binding,approval};
    await assert.rejects(applyReviewedTransaction({...options,approval:"0".repeat(64)}),/LIVE_MIGRATION_APPROVAL_REQUIRED/);
    const outsider=new pg.Pool({connectionString:databaseUrl,max:1});try{await outsider.query("select 1");await assert.rejects(applyReviewedTransaction(options),error=>(error as {code?:string}).code==="WRITERS_ACTIVE");}finally{await outsider.end();}
    const finalSQL=files.get(plan.steps.at(-1)!.tag)!.toString("utf8"),failing=new Proxy(client,{get(target,key){if(key==="query")return(...args:unknown[])=>{if(args[0]===finalSQL)throw Error("OWNED_INJECTED_TRANSACTION_FAILURE");return Reflect.apply(target.query,target,args);};const value=Reflect.get(target,key);return typeof value==="function"?value.bind(target):value;}});
    await assert.rejects(applyReviewedTransaction({...options,client:failing}),/OWNED_INJECTED_TRANSACTION_FAILURE/);assert.equal(guidedWitnessHash(await observe(client,source)),guidedWitnessHash(before),"Failed DDL preserves all original data, ledger rows, exact sequence state and private files");
    const applied=await applyReviewedTransaction(options);assert.equal(applied.alreadyApplied,false);assert.equal(guidedWitnessHash(await observe(client,source)),guidedWitnessHash(after));
+   if(prefix===196){assert.equal((await client.query("select title from campaign_session")).rows[0].title,"Unchanged preparation");assert.equal((await client.query("select * from tabletop_adventure")).rowCount,0);}
    if(prefix===195){
     const seeded=await client.query(`select a.name,c.canonical_id from campaign_creature x join campaign a on x.campaign_id=a.id
       join creatures c on c.id=x.creature_id order by a.name,c.canonical_id`);
@@ -59,10 +61,10 @@ async function main(){const groups:string[]=[],older=process.argv.includes("--ol
     assert.equal((await client.query("select count(*)::int n from campaign_creature_selection where revision=1")).rows[0].n,2);
     groups.push("Existing Campaigns retain only active official and own Creature definitions across migration");
    }
-   const repeated=await applyReviewedTransaction(options);assert.equal(repeated.alreadyApplied,true);assert.equal((await client.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n,196);assert.equal((await client.query("select count(*)::int n from session where id='guided-session'")).rows[0].n,1);assert.equal((await client.query("select name from world where id=$1",[worldId])).rows[0].name,"Preserved owned guided World");
+   const repeated=await applyReviewedTransaction(options);assert.equal(repeated.alreadyApplied,true);assert.equal((await client.query("select count(*)::int n from drizzle.__drizzle_migrations")).rows[0].n,197);assert.equal((await client.query("select count(*)::int n from session where id='guided-session'")).rows[0].n,1);assert.equal((await client.query("select name from world where id=$1",[worldId])).rows[0].name,"Preserved owned guided World");
    const changed=new Map(files);changed.set(plan.steps[0].tag,Buffer.from("select 1;\n"));assert.equal((await applyReviewedTransaction({...options,files:changed})).alreadyApplied,true,"A completed exact state does not reexecute any SQL, including changed input buffers");
   });
  }finally{await client.query("select pg_advisory_unlock(19372026,175)").catch(()=>{});client.release();await sourcePool.end();}
- groups.push(`actual populated ${prefix}-to-196 paired restore/rehearsal and exact transactional source comparison; no live owner environment accessed`,"bad approval and other-client refusals; failed final migration rolls back all DDL/ledger/sequence/data/files; exact retry after committed/lost response performs no SQL","synthetic image binding used only for data-layer testing; actual signed-image/application and installed-command qualification remain required");
+ groups.push(`actual populated ${prefix}-to-197 paired restore/rehearsal and exact transactional source comparison; no live owner environment accessed`,"bad approval and other-client refusals; failed final migration rolls back all DDL/ledger/sequence/data/files; exact retry after committed/lost response performs no SQL","synthetic image binding used only for data-layer testing; actual signed-image/application and installed-command qualification remain required");
  },prefix-1);await writeFile(`artifacts/atlas-v2/guided-transaction-${prefix}-results.json`,JSON.stringify({passed:true,groups},null,2));console.log(JSON.stringify({passed:true,groups},null,2));}
 main().catch(error=>{console.error(error);process.exitCode=1;});

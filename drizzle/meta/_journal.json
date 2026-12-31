@@ -1373,6 +1373,13 @@
       "when": 1798570156767,
       "tag": "0195_campaign_creatures",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798732701910,
+      "tag": "0196_private_adventures",
+      "breakpoints": true
     }
   ]
 }

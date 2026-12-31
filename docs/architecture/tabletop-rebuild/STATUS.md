@@ -4,6 +4,8 @@
 
 ## Current work
 
+- [Phase 11A · Private adventures](phase-11-register.md) follows the qualified Pass 10 source. Later phases remain closed.
+
 [Run a playtest](pass-10-playtest.md) · [Functional reference](pass-10-reference.md) · [Mechanical matrix](pass-10-mechanics.md) · [Database catalog](pass-10-database.md) · [Rendering](pass-10-rendering.md) · [Screens](pass-10-gallery.md) · [Verification](pass-10-qualification.md)
 
 - **Pass 10 and both 10A supplements implemented** [Live register](pass-10-register.md) · [Complete assignment](pass-10.md) · [Required sprite correction](pass-10a-sprites.md) · [PixiJS integration](pass-10a-pixi.md). The [local verification matrix](pass-10-qualification.md) and [live register](pass-10-register.md) distinguish 180 passing browser groups over three builds from the exact-source signed release and installed updater gates. Retain the qualified visual release `61add47a`, ledger 196 and earlier decisions. No shared environment transitions. Stop before 11.
