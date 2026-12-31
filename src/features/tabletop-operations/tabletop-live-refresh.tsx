@@ -2,7 +2,7 @@
 
 import { useSharedPlayer } from "@/features/tabletop-multiplayer/connection";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 type TabletopLiveRefreshProps =
   | { mode: "god"; campaignId: number }
@@ -48,9 +48,10 @@ export function TabletopLiveRefresh(props: TabletopLiveRefreshProps & { onRefres
       }));
     };
     const refresh = () => {
-      if (refreshTimer.current) return;
+      if (!navigator.onLine || refreshTimer.current) return;
       refreshTimer.current = setTimeout(() => {
         refreshTimer.current = null;
+        if (!navigator.onLine) return;
         broadcast("refresh");
         if (callbacks.current.onRefresh) callbacks.current.onRefresh();
         else router.refresh();
@@ -61,10 +62,23 @@ export function TabletopLiveRefresh(props: TabletopLiveRefreshProps & { onRefres
       last = Date.now();
       source = new EventSource(`/api/tabletop/live?${query}`);
       source.addEventListener("ready", () => {
+        if (!navigator.onLine) return;
         broadcast("live");
-        setStatus("live");
         callbacks.current.onStatus?.("live");
-        refresh();
+        if (callbacks.current.onRefresh) {
+          setStatus("live");
+          refresh();
+        } else {
+          // Commit Live with the initial server reconciliation. Announcing
+          // Live before a delayed route refresh could replace a newly edited
+          // chat form with a browser error when the connection dropped.
+          if (refreshTimer.current) { clearTimeout(refreshTimer.current); refreshTimer.current = null; }
+          broadcast("refresh");
+          startTransition(() => {
+            router.refresh();
+            setStatus("live");
+          });
+        }
       });
       source.addEventListener("invalidation", () => {
         window.dispatchEvent(new Event("tabletop-outfit"));

@@ -1,5 +1,6 @@
 import "server-only";
 import {allowed} from "@/features/tabletop-environment/hazard-policy";
+import {warnBeforeEntry} from "@/features/tabletop-environment/adjudication";
 import {enterHazards} from "@/features/tabletop-environment/danger";
 import {detect} from "@/features/tabletop-environment/detection";
 import {illumination} from "@/features/tabletop-environment/light";
@@ -7,7 +8,7 @@ import {observe} from "@/features/tabletop-environment/memory";
 import {conditions,sight} from "@/features/tabletop-environment/sight";
 import {sql} from "drizzle-orm";
 import {notify,ensure,roster,rows,type Tx,type Context,type Member} from "@/features/tabletop-session/authority";
-import {guardPlay} from "@/features/tabletop-multiplayer/state";
+import {guardPlay,held,heldMessage} from "@/features/tabletop-multiplayer/state";
 import {type Room,type Spot,type Pin,type Point,type Selection,type MapOperation,same,index} from "./model";
 import {loadPin,room,store,mapsReady,mapUpdate} from "./records";
 import {readPublished} from "./source";
@@ -121,13 +122,15 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
   const players=(await roster(tx,c,c.scene)).filter(m=>!m.npc);
   const member=players.find(m=>m.id===(op.op==="place"?op.character:c.player));
   ensure(member);
+  ensure(c.session&&!await held(tx,c.session,member.id),heldMessage);
+  ensure(!runtime.requests.some(r=>r.actor.id===member.id&&r.actor.owner===member.owner&&r.intent.action!=="Examine")||!!reviewedGate,"Finish the current interaction first.");
   await freeToGo(tx,c,member.id);
   const priorSpot=data.locations[member.id]&&{...data.locations[member.id]};
   let changed=false,stop=false;
   async function enter(){
     const position=data.locations[member!.id];
     ensure(allowed(runtime,position.map,member!,position),"Movement stopped. Ask the G.O.D. to review this area.");
-    const trip=await enterHazards(tx,c,runtime,member!,position.map,position,priorSpot?.map===position.map?priorSpot:undefined,undefined,undefined,{party:players,room:data});
+    const trip=await enterHazards(tx,c,runtime,member!,position.map,position,priorSpot?.map===position.map?priorSpot:undefined,undefined,undefined,{party:players,room:data},undefined,op.op==="move"?op.destination:undefined);
     changed||=trip.changed;stop||=trip.stop;
   }
   if(op.op==="place"){
@@ -156,6 +159,12 @@ export async function changeBoard(tx:Tx,c:Context,op:MapOperation,reviewedGate?:
       const free=(p:Point)=>area.cell(p).clear&&unoccupied(data,op.map,p,member.id);
       ensure(clearStep(here,op.to,area.width,wrap,free)&&vision(here,member).has(index(op.to,area.width)),
         "Movement stopped. Choose another route or ask your G.O.D.");
+      const warning=await warnBeforeEntry(tx,c,runtime,member,op.map,here,op.to,op.destination);
+      if(warning.stop){
+        await save(tx,c,prior.revision,runtime);
+        return {interrupted:true,message:"Movement stopped. Check with your G.O.D."};
+      }
+      changed||=warning.checked;
       arrive(data,here,op.to,pin.revision,area.width,wrap,players,vision);
       await enter();
       const automatic=!stop&&runtime.targets.find(t=>t.where?.map===op.map&&t.where.pin===op.pin&&t.type==="entrance"&&t.automatic&&

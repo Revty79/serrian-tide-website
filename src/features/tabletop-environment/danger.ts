@@ -1,4 +1,6 @@
 import "server-only";
+import {access} from "@/features/tabletop-interaction/records";
+import {queue} from "./adjudication";
 import {sql} from "drizzle-orm";
 import {applyDirectCreatureHealthInTransaction} from "@/features/tabletop-operations/direct-creature-health-service";
 import {applyLocalizedDamageInTransaction,damageFullBodyInTransaction} from "@/features/active-state/active-health-service";
@@ -80,7 +82,7 @@ export async function fire(tx:Tx,c:Context,h:Hazard,people:Audience[],cause:stri
   return true;
 }
 
-export async function enterHazards(tx:Tx,c:Context,data:Scene,who:Audience,map:string,to:Point,from?:Point,battle?:Battle,footprint={width:1,height:1},exploration?:{party:Audience[];room:import("@/features/tabletop-map/model").Room},triggered?:Set<string>){
+export async function enterHazards(tx:Tx,c:Context,data:Scene,who:Audience,map:string,to:Point,from?:Point,battle?:Battle,footprint={width:1,height:1},exploration?:{party:Audience[];room:import("@/features/tabletop-map/model").Room},triggered?:Set<string>,destination?:Point){
   let changed=false,stop=false;
   for(const h of data.hazards??[]){
     if(h.field?.map!==map||h.trigger!=="entry")continue;
@@ -88,15 +90,30 @@ export async function enterHazards(tx:Tx,c:Context,data:Scene,who:Audience,map:s
     if(!inArea(to)||from&&inArea(from))continue;
     if(includes(h.bypassed,who))continue;
     if(triggered?.has(h.id)){
-      if(h.stop)stop=true;
+      if(h.stop){
+        await queue(tx,c,data,h,who,to,"applied",{destination,encounter:battle?.encounter});
+        changed=true;stop=true;
+      }
       continue;
     }
     if(h.state!=="Armed")continue;
+    const mode=h.control&&h.control!=="default"?h.control:(await access(tx,c)).mode;
+    if(mode==="manual")continue;
+    if(mode==="review"){
+      await queue(tx,c,data,h,who,to,"entry",{destination,encounter:battle?.encounter});
+      changed=true;stop=true;
+      continue;
+    }
     const targets=battle?battleOccupants(h,battle):exploration?sceneOccupants(h,exploration.party,data,exploration.room):[who];
     if(await fire(tx,c,h,targets,"Entered at "+to.x+", "+to.y,battle)){
       triggered?.add(h.id);
       changed=true;
-      if(h.stop)stop=true;
+      if(h.stop){
+        // The effect has already been charged. A second click cannot
+        // continue the route until the facilitator releases this actor.
+        await queue(tx,c,data,h,who,to,"applied",{destination,encounter:battle?.encounter});
+        stop=true;
+      }
     }
   }
   return {changed,stop};

@@ -1,4 +1,5 @@
 "use client";
+import {Sources,skillSource} from "@/features/tabletop-environment/discovery";
 import {Hazards,Risks} from "@/features/tabletop-environment/hazard-controls";
 import {Discoveries} from "@/features/tabletop-environment/discovery";
 import {useRouter} from "next/navigation";
@@ -130,7 +131,7 @@ function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
         {!exit&&<div className="tt-pair">{(["width","height"] as const).map(k=><label key={k} className="st-field">{k==="width"?"Width":"Height"}
           <input className="st-control" name={k} type="number" min="1" max="12" defaultValue={t?.[k]??1}/></label>)}</div>}
         <label className="st-field">Interaction control<select className="st-control" name="control" defaultValue={t?.control}>
-          <option value="default">Use Session setting</option><option value="review">Ask the G.O.D.</option><option value="automatic">Automatic</option>
+          <option value="default">Use Session setting</option><option value="review">Assisted</option><option value="manual">Manual</option><option value="automatic">Automatic</option>
         </select></label>{field("notes","G.O.D. only",t?.notes)}
       </details>
     </Action>
@@ -142,7 +143,7 @@ function Edit({ctx:p,m,t}:{ctx:Props;m:Manager;t?:Target}){
 function Requests({p,m}:{p:Props;m:Manager}){
   return <>{m.requests.map(r=><section key={r.id}>
     <h3>{p.party?.find(a=>a.id===r.character)?.name??"Former participant"} · {r.action} {r.amount} {r.name}</h3>
-    <Action ctx={p} submit="Approve" command={{op:"rule",request:r.id,result:"allow",note:""}}/>
+    {r.manual?<p>Resolve verbally and use Send ruling to record it.</p>:<Action ctx={p} submit="Approve" command={{op:"rule",request:r.id,result:"allow",note:""}}/>}
     {!r.check?<details><summary>Request a check</summary>
       <Action ctx={p} submit="Request private check" command={f=>{
         const key=String(f.get("path")),path=key.split(":").map(Number);
@@ -156,7 +157,7 @@ function Requests({p,m}:{p:Props;m:Manager}){
         </select>
       </Action></details>:<p>Review the private result in Checks before deciding.</p>}
     <details><summary>Deny or resolve by hand</summary>
-      <Action ctx={p} submit="Send ruling" command={f=>({op:"rule",request:r.id,result:f.get("result"),note:f.get("note")})}>
+      <Action ctx={{...p,disabled:false}} submit="Send ruling" command={f=>({op:"rule",request:r.id,result:f.get("result"),note:f.get("note")})}>
         <select className="st-control" aria-label="Decision" name="result"><option value="deny">Deny</option><option value="manual">Resolve verbally</option></select>
         {field("note","Message for this Player")}
       </Action>
@@ -165,6 +166,63 @@ function Requests({p,m}:{p:Props;m:Manager}){
 function Amount({max}:{max:number}){
   return <label className="st-field">Quantity<input name="quantity" className="st-control" type="number" min="1" max={Math.min(max,1000)} defaultValue="1" required/></label>;
 }
+function Decisions({p,m}:{p:Props;m:Manager}){
+  return <>{m.events.map((event,index)=>{
+    const h=event.source;
+    const canApply=event.trigger==="entry"||event.trigger==="activate";
+    const participant=p.party?.find(member=>member.id===event.actor.id)?.name??"Participant "+event.actor.id;
+    return <section className="stt-entry stt-flow" key={event.id}>
+      <strong>{index+1}. {participant} · {h?.name??"Review event"}</strong>
+      <small>{event.trigger==="applied"?"Stopped · effect already applied":event.trigger==="warning"?"Before entering":event.trigger==="activate"?"Activation requested":"Entered"} · {event.at.x}, {event.at.y} · {h?.kind}</small>
+      <p>{h?.reason}</p>
+      <small>{h?.damage?h.damage+" final damage":"Narrate the consequence"}{event.roll?" · Private roll "+event.roll:""}{event.batch?" · Check requested":""}</small>
+      <p>Use Campaign Chat to narrate or invite a reaction. Review rolls in Called Checks.</p>
+      <Task scope={p.scope} guard={false} after={p.refresh} submit="Record decision" action={f=>({kind:"hazard",order:{
+        op:"adjudicate",event:event.id,choice:f.get("choice"),reason:f.get("reason"),damage:Number(f.get("damage"))||undefined
+      }})}>
+        <label className="st-field">Decision<select className="st-control" name="choice">
+          {canApply?<option value="resolve">Apply prepared effect and release</option>:<option value="resume">Release the hold</option>}
+          <option value="reaction">Invite a reaction in chat</option>
+          <option value="reveal">Reveal to this Character</option>
+          {canApply&&<option value="modify">Change final damage or narrate</option>}
+          {canApply&&<option value="resume">Allow continuation without effect</option>}
+          <option value="cancel">Cancel the route</option>
+          <option value="dismiss">Dismiss</option>
+        </select></label>
+        <label className="st-field">Ruling or message · shared only on Reveal or Invite<input name="reason" className="st-control" maxLength={500} required/></label>
+        {canApply&&<label className="st-field">Changed damage after defenses (optional)<input className="st-control" name="damage" type="number" min={0}/></label>}
+      </Task>
+      {!event.batch&&<details><summary>Request a private roll</summary>
+        <Task scope={p.scope} after={p.refresh} submit="Request check" action={f=>({kind:"hazard",order:{op:"adjudicate",event:event.id,choice:"roll",check:skillSource(f),reason:f.get("purpose")}})}>
+          <Sources scope={p.scope}/>{field("purpose","Player-safe purpose","Check your surroundings",500)}
+        </Task>
+      </details>}
+    </section>;
+  })}</>;
+}
+
+function Search({p,target}:{p:Props;target?:string}){
+  const [kind,set]=useState("tile");
+  const position={pin:p.selection?.pin??0,step:p.step??0};
+  if(!p.selection)return null;
+  if(target)return <Action ctx={p} submit="Check for traps" command={{op:"discovery",order:{act:"search",...position,target}}}/>;
+  return <details><summary>Search for traps or proceed cautiously</summary>
+    <Action ctx={p} submit="Search before moving" command={f=>{
+      const at=(prefix:string)=>({x:Number(f.get(prefix+"x")),y:Number(f.get(prefix+"y"))});
+      const from=at("a");
+      return {op:"discovery",order:{act:"search",...position,...(kind==="path"?{ahead:from}:{area:{from,to:kind==="tile"?from:at("b")}})}};
+    }}>
+      <label className="st-field">Search<select className="st-control" value={kind} onChange={event=>set(event.target.value)}>
+        <option value="tile">One square</option><option value="area">Visible area</option><option value="path">Path ahead</option>
+      </select></label>
+      {(kind==="area"?["a","b"]:["a"]).map(k=><div key={k} className="tt-pair">{["x","y"].map(axis=><label className="st-field" key={axis}>
+        {kind==="area"?(k==="a"?"Top left ":"Bottom right "):"Target "}{axis}<input name={k+axis} type="number" required min={0} className="st-control"/>
+      </label>)}</div>)}
+      <small>Check visible squares first. Move separately when ready. No finding guarantees safety.</small>
+    </Action>
+  </details>;
+}
+
 function Player({p}:{p:Props}){
   const router=useRouter();
   const {bag,markers,pending}=p.activity;
@@ -178,12 +236,14 @@ function Player({p}:{p:Props}){
   const ask=t?.review?"Request ":"";
   return <>
     {!t&&<><Action ctx={ctx} submit="Search the area" command={{op:"discovery",order:{act:"search",...position}}}/>
+      <Search p={ctx}/>
       <Risks {...ctx} step={p.step} selection={p.selection} risks={p.activity.risks}/>
       {p.activity.clues.map((clue,i)=><p key={i}>Discovery · {clue}</p>)}</>}
     {p.activity.reply&&<p role="status">{p.activity.reply}</p>}
     {pending&&<small>{pending.action} · {pending.check?"Check requested":"Awaiting a ruling"}</small>}
     {!t?markers.filter(o=>o.near).map(o=><button key={o.id} className="st-button" onClick={()=>p.select(o.id)}>{o.name}</button>):
       <><h3>{t.name} {t.state&&"· "+t.state}</h3>
+        <Search p={ctx} target={t.id}/>
         {t.role&&<small>{t.role}</small>}
         {t.talk&&<>
           <p>Private conversation · {t.talk.manual?"The G.O.D. is speaking":"Speak aloud or write a reply"}</p>
@@ -222,8 +282,18 @@ export function InteractionPanel(p:Props){
     <div className="tt-bar"><strong>{m?"In this Scene":"Nearby"}</strong>
       <button type="button" className="st-button" onClick={()=>p.select("")}>Close panel</button></div>
     {m?t||p.selected==="add"?<Edit key={t?.id??"new"} ctx={p} m={m} t={t}/>:<>
-      <Action ctx={p} command={{op:"mode",mode:m.control.mode==="review"?"automatic":"review",expected:m.control.version}}
-        submit={m.control.mode==="review"?"Switch to automatic":"Require G.O.D. approval"}/>
+      <Decisions p={p} m={m}/>
+      <details><summary>Interaction settings · {m.control.mode==="review"?"Assisted":m.control.mode}</summary>
+        <Action ctx={p} submit="Save interaction settings" command={f=>({op:"mode",mode:f.get("mode"),campaign:f.has("campaign"),passive:f.has("passive"),expected:m.control.version,policy:m.control.policy})}>
+          <label className="st-field">Handle important actions<select className="st-control" name="mode" defaultValue={m.control.mode}>
+            <option value="review">Assisted · pause for my decision</option>
+            <option value="automatic">Automatic · use configured rules</option>
+            <option value="manual">Manual · I narrate outcomes</option>
+          </select></label>
+          <label><input type="checkbox" name="passive" defaultChecked={m.control.passive}/> Check for danger before entry</label>
+          <label><input type="checkbox" name="campaign"/> Make this the Campaign default</label>
+        </Action>
+      </details>
       <Requests p={p} m={m}/>
       <Discoveries {...p}/>
       <Hazards {...p} disabled={p.stopped??p.disabled} items={m.catalog} hazards={p.activity.hazards??[]}/>
@@ -233,7 +303,8 @@ export function InteractionPanel(p:Props){
   </aside>;
 }
 export function interactionLabel(a:Activity){
-  return a.manager?(a.manager.control.mode==="review"?"G.O.D. control":"Automatic")+" · "+a.manager.requests.length+(a.manager.requests.length===1?" request":" requests"):
+  const count=a.manager?a.manager.events.length+a.manager.requests.length:0;
+  return a.manager?({review:"Assisted",manual:"Manual",automatic:"Automatic"}[a.manager.control.mode])+" · "+count+(count===1?" request":" requests"):
     a.pending?"Waiting · "+a.pending.action:"Nearby · "+(a.markers.filter(t=>t.near).length+a.risks.length)+" (E)";
 }
 

@@ -13,7 +13,7 @@ const add=z.strictObject({act:z.literal("set"),label:name,clue,trigger:z.enum(["
   check:method.optional(),policy:z.enum(["rule","check","grant"]),share:z.boolean(),
   target:z.uuid().optional(),field:selection.extend({at:point,radius:z.int().min(0).max(32)}).strict().optional(),
   room:z.strictObject({from:point,to:point}).optional()});
-const search=z.strictObject({act:z.literal("search"),step:z.int().nonnegative(),pin:z.int().nonnegative()});
+const search=z.strictObject({act:z.literal("search"),target:z.uuid().optional(),area:z.strictObject({from:point,to:point}).optional(),ahead:point.optional(),step:z.int().nonnegative(),pin:z.int().nonnegative()});
 const decision=z.strictObject({act:z.literal("decide"),id:z.uuid(),version:id,character:id,reason:name,
   choice:z.enum(["grant","miss","retry","roll","share","remove"]),check:method.optional()});
 export const discovery=z.strictObject({op:z.literal("discovery"),order:z.discriminatedUnion("act",[add,search,decision])});

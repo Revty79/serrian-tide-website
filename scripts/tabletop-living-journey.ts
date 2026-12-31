@@ -25,7 +25,8 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
     description:"Iron",contents:"",visibility:"public",notes:"Keeper only",readers:[],width:1,height:1,control:"default",
     locked:false,open:false,automatic:false,take:false,deposit:false};
   const panel=god.locator(".tt-actions");
-  await god.getByRole("button",{name:/^Automatic ·/}).click();
+  await god.getByRole("button",{name:/^Assisted ·/}).click();
+  await configureInteractions(god,"automatic");
   await panel.getByRole("button",{name:"Quick Add"}).click();
   await panel.getByLabel("Name",{exact:true}).fill("Tide marker");
   await panel.getByLabel("Text to read").fill("One bell before dawn.");
@@ -63,11 +64,11 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   await owner({...config,type:"entrance",name:"Moon stair",edge:edge.id,where:{...selection,x:edge.x,y:edge.y},
     visibility:"discoverable",discoverAt:search.id});
   assert.doesNotMatch(JSON.stringify(await get()),/Moon stair|Keeper only|Lantern arch/);
-  await owner({op:"mode",expected:0,mode:"review"});
+  await owner({op:"mode",expected:1,mode:"review"});
   const intent={...common,action:"Search" as const,id:search.id,version:search.version},request=randomUUID();
   await act(intent,request);await act(intent,request);
   assert.equal((await get(god,api)).activity.manager!.requests.length,1);
-  await god.getByRole("button",{name:/^G.O.D. control · 1/}).click();
+  await god.getByRole("button",{name:/^Assisted · 1/}).click();
   await shot(god,"06-pending");
   await panel.getByText("Request a check",{exact:true}).click();
   await panel.getByLabel("Check source").selectOption("WIS");
@@ -86,12 +87,12 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   assert.doesNotMatch(JSON.stringify(await get()),/Moon stair/);
   complete("Private WIS percentile check requested through live controls. No early approval or automatic discovery. Retry returned the original roll");
   await panel.getByRole("button",{name:"Approve",exact:true}).click();
-  await god.getByRole("button",{name:/^G.O.D. control · 0/}).waitFor();
+  await god.getByRole("button",{name:/^Assisted · 0/}).waitFor();
   assert.match(JSON.stringify(await get()),/Moon stair/);
   assert.doesNotMatch(JSON.stringify(await other()),/Moon stair|Keeper only/);
   assert.doesNotMatch(JSON.stringify(await get(god,api+"&preview="+h.peerCharacterId)),/Moon stair|Keeper only/);
   complete("Approved discovery, repeated request consumed once, hidden from peer and preview");
-  await owner({op:"mode",expected:1,mode:"automatic"});
+  await owner({op:"mode",expected:2,mode:"automatic"});
   const id=(await pool.query("select id from items where canonical_id='MAP-SWORD'")).rows[0].id;
   await pool.query("update campaign_character_item set quantity=4 where character_id=$1 and item_id=$2",[f.heroId,id]);
   const drop={op:"drop" as const,inventory:(await get()).activity.bag!.version,step:me.step!,pin:selection.pin,item:id,instance:null,amount:2};
@@ -132,7 +133,7 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
   assert.deepEqual((await pool.query("select id,current_charges,character_id from campaign_character_item_instance where item_id=$1",[unique])).rows,
     [{id:instance,current_charges:3,character_id:h.peerCharacterId}]);
   complete("Two simultaneous claims on a unique charged item preserve one copy, its identity, its charges and exactly one new owner");
-  await owner({op:"mode",mode:"review",expected:2});
+  await owner({op:"mode",mode:"review",expected:3});
   await act(intent);
   const pending=(await get(god,api)).activity.manager!.requests[0];
   const walk=async(x:number,y:number)=>{
@@ -140,11 +141,14 @@ export async function doors(h:Harness,t:Table,{god,player,peer,api,mine,shot}:Ga
     return executeCommand(f.playerId,{...scope,player:f.heroId,request:randomUUID(),
       action:{kind:"atlas",operation:{...now.selection,op:"move",from:now.center,to:{x,y},step:now.step}}});
   };
-  await walk(15,12);
-  await assert.rejects(owner({op:"rule",request:pending.id,result:"allow",note:""}),/Position changed/);
+  const beforeRuling=await get();
+  await assert.rejects(walk(15,12),/Finish the current interaction first/);
+  assert.deepEqual((await get()).center,beforeRuling.center);
   await owner({op:"rule",request:pending.id,result:"deny",note:"Too far away."});
   assert.match((await get()).activity.reply!,/Too far/);
-  await owner({op:"mode",mode:"automatic",expected:3});
+  await walk(15,12);
+  await assert.rejects(owner({op:"rule",request:pending.id,result:"allow",note:""}));
+  await owner({op:"mode",mode:"automatic",expected:4});
   const gate=(await get(god,api)).activity.manager!.targets.find(o=>o.type==="entrance")!;
   await owner({...config,type:"entrance",where:gate.where,edge:gate.edge,name:gate.name,locked:true,key:id,visibility:"selected",readers:[f.heroId],
     prior:{id:gate.id,version:gate.version},automatic:true});
@@ -181,7 +185,8 @@ export async function people(h:Harness,t:Table,{god,player,peer,api,mine,shot}:G
   const other=()=>get(peer,api+"&player="+h.peerCharacterId);
   const panel=god.locator(".tt-actions"),tools=player.locator(".tt-actions");
   const click=async(p:typeof panel,name:string)=>p.getByRole("button",{name,exact:true}).click();
-  await god.getByRole("button",{name:/^Automatic ·/}).click();
+  await god.getByRole("button",{name:/^Assisted ·/}).click();
+  await configureInteractions(god,"automatic");
   await click(panel,"Quick Add");
   await panel.locator("select[name=type]").selectOption("person");
   await panel.locator("select[name=source]").selectOption({label:"Iona · Pier Supply"});
@@ -279,7 +284,8 @@ export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
   const owner=(operation:Command)=>executeCommand(f.godId,{...scope,request:randomUUID(),action:{kind:"interact",operation}});
   const panel=god.locator(".tt-actions"),tools=player.locator(".tt-actions");
   const click=async(p:typeof panel|Page,name:string)=>p.getByRole("button",{name,exact:true}).first().click();
-  await god.getByRole("button",{name:/^Automatic ·/}).click();
+  await god.getByRole("button",{name:/^Assisted ·/}).click();
+  await configureInteractions(god,"automatic");
   await click(panel,"Quick Add");
   await panel.locator("select[name=type]").selectOption("person");
   await panel.locator("input[name=title]").fill("Seafarer");
@@ -331,7 +337,7 @@ export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
   const listing=store.stock[0];
   await assert.rejects(owner({op:"stock",id:merchant.id,version:merchant.version,item:t.item,offering:listing.id,expected:listing.version,
     count:99,sell:1,buy:1,enabled:true,reason:"Stale window"}),/Stock or terms changed/);
-  await owner({op:"mode",expected:0,mode:"review"});
+  await owner({op:"mode",expected:1,mode:"review"});
   const {db}=await import("../src/db");
   const {submitPlayerPurchaseInTransaction}=await import("../src/features/tabletop-operations/shop-commerce-service");
   const visitId=(await pool.query("select id from campaign_session_scene_shop_visit where shop_id=$1 and status='active'",[store.id])).rows[0].id;
@@ -346,4 +352,13 @@ export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
   assert.equal((await pool.query("select status from shop_transaction_request where id=$1",[pending.requestId])).rows[0].status,"cancelled");
   await assert.rejects(purchase());
   complete("Stale stock refused, G.O.D. control during purchase, same request repeated once, suspension cancels pending purchase and preserves first receipt");
+}
+
+export async function configureInteractions(god:Page,mode:"automatic"|"review",passive=false){
+  const settings=god.locator(".tt-actions details").filter({has:god.locator("form [name=mode]")}).last();
+  if(!await settings.locator("select[name=mode]").isVisible())await settings.locator("summary").first().click();
+  await settings.locator("select[name=mode]").selectOption(mode);
+  await settings.locator("[name=passive]").setChecked(passive);
+  await settings.getByRole("button",{name:"Save interaction settings"}).click();
+  await god.getByRole("button",{name:mode==="review"?/^Assisted ·/:/^Automatic ·/}).waitFor();
 }

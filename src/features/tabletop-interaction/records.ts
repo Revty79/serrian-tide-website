@@ -14,10 +14,27 @@ export function interactions(tx:Tx,c:Scope){
   return read<Scene>(tx,c,"scene:"+c.scene+":interactions",{targets:[],requests:[]});
 }
 export async function access(tx:Tx,c:Context):Promise<Access>{
-  const {revision,data}=await read<{mode:Mode}>(tx,c,"scene:control:"+c.session,{mode:"automatic"});
-  return {mode:data.mode,version:revision};
+  const {revision,data}=await read<Partial<Settings>>(tx,c,"scene:control:"+c.session,{});
+  // A campaign preference is recorded on the session that established it.
+  // Older session overrides remain authoritative. A plain mode edit must
+  // preserve the last explicitly saved campaign choice on that record.
+  const [recent]=await rows<{preference:Preference}>(tx,sql`select details->'preference' as preference from tabletop_map_state
+    where campaign_id=${c.campaign} and subject like 'scene:control:%' and details ? 'preference'
+    order by (details->'preference'->>'policy')::bigint desc limit 1`);
+  const base=recent?.preference;
+  return {mode:data.mode??base?.mode??"review",passive:data.passive??base?.passive??false,version:revision,policy:base?.policy??0};
 }
-export async function save(tx:Tx,c:Context,expected:number,data:Scene|{mode:Mode}){
+type Preference={mode:Mode;passive:boolean;policy:number};
+type Settings={mode:Mode;passive?:boolean;preference?:Preference};
+export async function configureAccess(tx:Tx,c:Context,command:Extract<import("./model").Command,{op:"mode"}>){
+  const current=await access(tx,c);
+  ensure(current.version===command.expected&&(!command.campaign||command.policy===current.policy),"Refresh the interaction settings before saving.");
+  const {data}=await read<Partial<Settings>>(tx,c,"scene:control:"+c.session,{});
+  const mode=command.mode,passive=command.passive??current.passive;
+  const preference=command.campaign?{mode,passive,policy:current.policy+1}:data.preference;
+  await save(tx,c,current.version,{mode,passive,preference});
+}
+export async function save(tx:Tx,c:Context,expected:number,data:Scene|Settings){
   const subject="mode" in data?"scene:control:"+c.session:"scene:"+c.scene+":interactions";
   const value=JSON.stringify(data);
   ensure(Buffer.byteLength(value)<=2097152,"This Scene is full. Finish pending requests or use another Scene.");

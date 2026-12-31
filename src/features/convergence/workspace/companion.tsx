@@ -16,7 +16,7 @@ export function Companion({campaign,character,rolls,title,shared,children}:{
   const router = useRouter();
   const page=useRef<HTMLElement>(null);
   useEffect(()=>{
-    const refresh = ()=>router.refresh();
+    const refresh = ()=>{if(navigator.onLine)router.refresh();};
     const timer = setInterval(refresh,30000);
     const clear=()=>{ if(page.current)page.current.hidden=true; };
     window.addEventListener("tabletop-access",clear);
@@ -29,7 +29,7 @@ export function Companion({campaign,character,rolls,title,shared,children}:{
       <span className="font-evanescent st-brand ct-mark">SERRIAN TIDE</span>
       <h1>{children?"Character sheet":"Roll history"} · {title}</h1>
       <TabletopLiveRefresh {...(character ? {mode:"player" as const,characterId:character,scope:"console" as const} :
-        {mode:"god" as const,campaignId:campaign})} onStatus={status=>{if(status==="reconnecting") router.refresh();}}/>
+        {mode:"god" as const,campaignId:campaign})} onStatus={status=>{if(status==="reconnecting"&&navigator.onLine) router.refresh();}}/>
       <p>{children?"Read only · Make changes at your main table.":"Read only · Roll from your main table."}</p>
       <button className="st-button" onClick={()=>router.refresh()}>{children?"Refresh sheet":"Refresh results"}</button>
       <button className="st-button" onClick={()=>window.close()}>Close window</button>

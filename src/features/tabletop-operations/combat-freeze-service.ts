@@ -1,4 +1,5 @@
 import "server-only";
+import {guardCharacter} from "@/features/tabletop-multiplayer/state";
 import { assertMechanicalWrite } from "@/features/tabletop-battle/authority";
 
 import { and, asc, eq } from "drizzle-orm";
@@ -28,6 +29,7 @@ export async function assertCombatWritableInTransaction(tx: Transaction, encount
 
 /** Check active membership under the same lock as the advancement ledger. */
 export async function assertOutsideCombatForAdvancement(tx: Transaction, characterId: number) {
+  await guardCharacter(tx,characterId);
   const [active] = await tx.select({ id: campaignSessionEncounter.id })
     .from(campaignSessionEncounter).innerJoin(campaignSessionEncounterParticipant,
       eq(campaignSessionEncounterParticipant.encounterId, campaignSessionEncounter.id))

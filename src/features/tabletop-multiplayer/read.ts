@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { roster, rows, type Context, type Tx } from "@/features/tabletop-session/authority";
 import {sharedSheets} from "./sheets";
 import { results } from "./audience";
-import { latest, pauseState, physical } from "./state";
+import { latest, pauseState, physical, restrictions } from "./state";
 import type { Submission } from "./model";
 
 async function policy(tx:Tx,session:number,owner?:string){
@@ -15,7 +15,7 @@ export async function readLive(tx:Tx,c:Context) {
   const {session,player,scene}=c;
   if(!session || c.status!=="active")return null;
   const people=(await roster(tx,c)).filter(m=>!m.npc);
-  const {paused,revision}=await pauseState(tx,session);
+  const {paused,revision}=await pauseState(tx,session,player,false);
   const responses=await rows<{subject:string;details:Submission;at:string;accepted:boolean|null}>(tx,sql`
     select d.subject,d.details,d.created_at::text as at,(r.details->>'accepted')::boolean as accepted
     from tabletop_live_decision d left join tabletop_live_decision r on r.session_id=d.session_id
@@ -36,7 +36,7 @@ export async function readLive(tx:Tx,c:Context) {
   const owners=[...new Map(people.map(m=>[m.owner,m])).values()];
   const personal=[];
   for(const p of owners)personal.push({character:p.id,name:p.account,...await policy(tx,session,p.owner)});
-  const host={base:await policy(tx,session),personal,
+  const host={limits:await restrictions(tx,session),base:await policy(tx,session),personal,
     scenes:await rows<{id:number;title:string}>(tx,sql`select id,title from campaign_session_scene
       where session_id=${session} and status='active' and id<>${scene??0} order by sequence_number`),
     present:scene && c.sceneStatus==="active"?(await roster(tx,c,scene)).filter(m=>!m.npc).map(({id,name})=>({id,name})):[],

@@ -24,7 +24,7 @@ export const mapOperation=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("bind"),...selection.shape,expected:version}),
   z.strictObject({op:z.literal("arrive"),...selection.shape}),
   z.strictObject({op:z.literal("place"),...selection.shape,expected:version,character:id,at:point}),
-  z.strictObject({op:z.literal("move"),...selection.shape,step:version,from:point,to:point}),
+  z.strictObject({op:z.literal("move"),...selection.shape,step:version,from:point,to:point,destination:point.optional()}),
   z.strictObject({op:z.literal("cross"),...selection.shape,step:version,from:point,edge:z.uuid(),targetPin:id}),
 ]);
 export type MapOperation=z.infer<typeof mapOperation>;

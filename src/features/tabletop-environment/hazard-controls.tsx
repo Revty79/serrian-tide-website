@@ -1,4 +1,5 @@
 "use client";
+import {useLive} from "@/features/tabletop-multiplayer/connection";
 import {useState} from "react";
 import {Task} from "@/features/tabletop-session/controls";
 import type {AtTable} from "@/features/tabletop-session/commands";
@@ -15,10 +16,18 @@ type Props=Common&{maps?:MapChoice[];party?:{id:number;name:string;npc:boolean}[
 const command=(order:object)=>({kind:"hazard",order});
 
 export function Risks({scope,selection,step,disabled,refresh,risks}:Common&{step?:number;risks:Activity["risks"]}){
+  const others=useLive()?.people.filter(p=>p.id!==scope.player)??[];
   return <>{risks.map(h=><section key={h.id}>
     <strong>{h.name} · {h.state}</strong>
     {h.safe?<small>You have safe passage.</small>:h.blocked&&<small>Blocks movement</small>}
     {h.detail&&<p>{h.detail}</p>}
+    {selection&&<Task scope={scope} after={refresh} disabled={disabled} submit={h.marked?"Remove my mark":"Mark danger on my map"} action={command({op:"share",id:h.id,version:h.version,activate:false,mark:!h.marked})}/>}
+    {selection&&<details><summary>Warn someone or activate</summary>
+      {others.length>0&&<Task scope={scope} after={refresh} disabled={disabled} submit="Warn Character" action={f=>command({op:"share",id:h.id,version:h.version,with:Number(f.get("who")),activate:false})}>
+        <label className="st-field">Tell only<select className="st-control" required name="who">{others.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+      </Task>}
+      {h.state==="Armed"&&<Task scope={scope} after={refresh} disabled={disabled} submit="Ask to activate" action={command({op:"share",id:h.id,version:h.version,activate:true})}/>}
+    </details>}
     {h.decisions.map(d=><small key={d.verb}>{d.verb} · {d.status==="Review"?"Awaiting ruling":d.status}</small>)}
     <div className="tt-verbs">{h.actions.map(verb=><Task key={verb} scope={scope} after={refresh} disabled={disabled}
       submit={verb} action={command({op:"attempt",id:h.id,version:h.version,step:step??0,pin:selection?.pin??0,verb})}/>)}</div>
@@ -75,7 +84,7 @@ export function Hazards(p:Props){
     {hazards.map(h=><Configure key={h.id} item={h} context={p}/>)}
     <details key={nonce}><summary>Add a hazard</summary>
       <Task scope={scope} disabled={disabled} after={refresh?()=>{reset(n=>n+1);refresh();}:undefined}
-        submit={maps?"Prepare hazard":"Place hazard"} action={f=>command({op:"add",name:f.get("name"),kind:f.get("kind"),
+        submit={maps?"Prepare hazard":"Place hazard"} action={f=>command({op:"add",name:f.get("name"),kind:f.get("kind"),control:f.get("control"),
           publicName:f.get("publicName"),detail:f.get("detail"),reason:f.get("reason"),trigger:f.get("trigger"),
           hidden:f.has("hidden"),stop:f.has("stop"),blocked:f.has("blocked"),once:f.has("once"),reveal:f.has("reveal"),
           automatic:f.getAll("automatic"),check:roll?skillSource(f):undefined,tool:Number(f.get("tool"))||undefined,
@@ -83,6 +92,7 @@ export function Hazards(p:Props){
           limit:Number(f.get("limit"))||undefined,field:field&&{...field,from:pos(f,"a"),to:pos(f,area?"b":"a")}})}>
         <>
         <label className="st-field">Type<select className="st-control" name="kind">{categories.map(k=><option key={k}>{k}</option>)}</select></label>
+        <label className="st-field">On entry<select className="st-control" name="control"><option value="default">Use table setting</option><option value="review">Assisted</option><option value="manual">Manual</option><option value="automatic">Automatic</option></select></label>
         <label className="st-field">Private source<input className="st-control" name="name" maxLength={100} required/></label>
         <label className="st-field">Name after discovery<input className="st-control" name="publicName" maxLength={100} required/></label>
         <label className="st-field">What examination reveals<textarea className="st-control" name="detail" maxLength={500} required/></label>

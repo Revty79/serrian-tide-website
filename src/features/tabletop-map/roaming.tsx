@@ -41,7 +41,7 @@ export function useTravel(data:Board,scope:AtTable,refresh:()=>void,ready:boolea
     try{
       for(const [i,p] of steps.entries()){
         if(epoch.current!==id)break;
-        const motion=door?{op:"cross",edge:door.id,targetPin:door.targetPin}:{op:"move",to:p};
+        const motion=door?{op:"cross",edge:door.id,targetPin:door.targetPin}:{op:"move",to:p,destination:to};
         const answer=await actAtTable({...scope,playRevision:play.revision,request:newRequest(),action:{kind:"atlas",
           operation:{...selection,step:step+i,from,...motion}}});
         if(answer.error){report(answer.message);break;}

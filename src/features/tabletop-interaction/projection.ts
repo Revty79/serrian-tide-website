@@ -45,19 +45,25 @@ export async function activity(tx:Tx,c:Context,data:Scene,who?:Audience,field?:F
     const inventory=t.person?.npc&&(t.take||t.lots.length)?await pack(tx,t.person.npc):undefined;
     active.push({...t,portrait:portrait(t),inventory});
   }
-  const manager=who?undefined:{control,targets:active,markets:await markets(tx,c,data),people:await people(tx,c,field),requests:data.requests.map(r=>({id:r.id,character:r.actor.id,action:r.intent.action,
+  const manager=who?undefined:{control,events:(data.events??[]).map(event=>({...event,source:data.hazards?.find(h=>h.id===event.hazard)})),targets:active,markets:await markets(tx,c,data),people:await people(tx,c,field),requests:data.requests.map(r=>({id:r.id,manual:r.manual,character:r.actor.id,action:r.intent.action,
     name:r.drop?"On the ground":data.targets.find(t=>t.id===r.intent.id)?.name??"Removed object",check:r.check,amount:r.intent.amount??r.intent.cargo?.amount})),
     paths,catalog:await catalog(tx,c),edges:field?.pin.data.edges.map(e=>({id:e.id,label:e.label,...e.from}))??[]};
   const clues=who?data.secrets?.filter(s=>s.attempts.some(a=>a.status==="Found"&&includes([a.actor],who))).map(s=>s.clue):undefined;
   const secrets=!who?data.secrets?.filter(s=>s.field?.map===map):undefined;
   const here=(data.hazards??[]).filter(h=>h.field?.map===map);
+  const warnings=who&&field?here.flatMap(h=>{
+    const at=h.field?.from;
+    return at&&known(h,who)&&includes(h.marked??[],who)&&field.current.has(index(at,field.area.width))
+      ?[{...at,id:h.id,name:h.publicName}]:[];
+  }):[];
   const risks=who?here.filter(h=>known(h,who)&&contact(h,field?.pos,field?.area,field?.current)).map(h=>{
     const events=h.attempts.filter(e=>includes([e.actor],who));
     const examined=events.some(e=>e.verb==="Examine"&&e.status==="Allowed");
-    return {id:h.id,version:h.version,name:h.publicName,state:h.state,detail:examined?h.detail:undefined,
+    return {id:h.id,version:h.version,marked:includes(h.marked??[],who),name:h.publicName,state:h.state,detail:examined?h.detail:undefined,
       blocked:h.blocked&&h.state==="Armed",safe:includes(h.bypassed,who),actions:options.filter(v=>canHandle(h,who,v)),
       decisions:events.map(e=>({verb:e.verb,status:e.status}))};
   }):[];
-  return {risks,hazards:who?undefined:here,clues:clues??[],secrets,markers,manager,bag,pending,reply,review:control.mode==="review"};
+  const resume=who&&data.resume?.find(r=>includes([r.actor],who)&&r.map===map&&r.step===field?.pos?.step)?.to;
+  return {resume,warnings,risks,hazards:who?undefined:here,clues:clues??[],secrets,markers,manager,bag,pending,reply,review:control.mode!=="automatic"};
 }
 export type Activity=Awaited<ReturnType<typeof activity>>;

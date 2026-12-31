@@ -1,5 +1,6 @@
 import "server-only";
 import {allowed} from "@/features/tabletop-environment/hazard-policy";
+import {warnBeforeEntry} from "@/features/tabletop-environment/adjudication";
 import {enterHazards} from "@/features/tabletop-environment/danger";
 import {endPendingInitiativeAction} from "@/features/tabletop-operations/initiative-runtime";
 import {roll} from "./rolls";
@@ -125,6 +126,15 @@ export async function settlePaths(tx:Tx,c:Context,b:Battle,ruling?:{actor:number
   // Finish every simultaneous landing before enumerating the affected
   // footprints. One activation can stop several paths but damages each once.
   for(const m of due){
+    const walker=actor(b,m.id);
+    if(!losers.has(m.id)&&walker.player){
+      // The clock already spent this step. A warning ends the current
+      // action on the last clear square, leaving later steps uncharged.
+      const warning=await warnBeforeEntry(tx,c,s.scene,{id:m.id,owner:walker.player},s.field.map,
+        m.step.from,m.step.to,undefined,b.encounter,walker);
+      if(warning.checked)environment=true;
+      if(warning.stop)losers.add(m.id);
+    }
     const move=!losers.has(m.id);
     logs.push(land(b,m.work,move));
     if(move)for(const p of plans.get(m.id)??[])p.passenger.at=p.to;

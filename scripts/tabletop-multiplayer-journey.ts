@@ -348,7 +348,9 @@ async function exerciseRecovery(h:Harness,t:Table,{a,b,god,play,godUrl,restart,p
   const digital=action(b,'"method":"random"');
   await click(pending,"Roll Percentile");
   const peerAction=await digital;
-  await god.locator(".called-check-batch").filter({hasText:group}).getByText("RESOLVED",{exact:true}).nth(1).waitFor();
+  const attempts=god.locator(".called-check-batch").filter({hasText:group}).locator(".called-check-attempt.is-resolved");
+  await attempts.nth(1).waitFor();
+  assert.equal(await attempts.count(),2);
   assert.equal(await receipt(),2);
   assert.equal((await pool.query(unresolved,[session])).rowCount,0);
   h.complete("pending second response and first receipt survive isolated server replacement, no invented result");

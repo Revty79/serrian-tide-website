@@ -95,6 +95,14 @@ export async function walk(h:Harness,{player,peer,god,get,gear}:Visit){
   while(Date.now()-start<30500||moves%8){
     const [dx,dy]=circuit[moves%8];
     const node=player.locator(".tt-viewport [data-map-camera]");
+    // Position commits before the sprite's camera has finished following it.
+    // Aim at the square shown on the settled map, including after zoom.
+    await player.waitForFunction(({x,y})=>{
+      const camera=document.querySelector<HTMLElement>(".tt-viewport [data-map-camera]")?.dataset.mapCamera;
+      if(!camera)return false;
+      const at=JSON.parse(camera);
+      return Math.abs(at.x-x-.5)<.025&&Math.abs(at.y-y-.5)<.025;
+    },{x,y},{timeout:6000});
     const box=await node.boundingBox();assert.ok(box);
     const camera=JSON.parse((await node.getAttribute("data-map-camera"))!);
     x+=dx;y+=dy;
@@ -167,6 +175,7 @@ export async function walk(h:Harness,{player,peer,god,get,gear}:Visit){
     await consent.getByLabel("Health and Mana",{exact:true}).check();
     const update=()=>consent.getByRole("button",{name:"Save sheet access"}).click();
     await update();
+    await consent.locator("summary").filter({hasText:"1 selected"}).waitFor();
     await open(peer,"Status");
     const received=peer.locator('[data-tool="status"] details').filter({hasText:"Shared with you · Rowan"});
     await received.locator("summary").first().click();

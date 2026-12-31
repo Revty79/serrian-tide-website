@@ -1,4 +1,6 @@
 import "server-only";
+import {guardRuling} from "@/features/tabletop-multiplayer/state";
+import {configureAccess} from "./records";
 import {detectHazards} from "@/features/tabletop-environment/handling";
 import {discover,detect} from "@/features/tabletop-environment/detection";
 import {observe} from "@/features/tabletop-environment/memory";
@@ -102,8 +104,9 @@ async function perform(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
   const prior=data.requests.find(r=>includes([r.actor],actor));
   if(!approve){
     ensure(!prior,"Your earlier request still needs a ruling.");
-    if(needsReview(t,(await access(tx,c)).mode)){
-      data.requests.push({id:randomUUID(),actor,intent:a});
+    const mode=(await access(tx,c)).mode;
+    if(needsReview(t,mode)&&!(t.control==="default"&&["Read","Examine"].includes(a.action))){
+      data.requests.push({id:randomUUID(),actor,intent:a,manual:(t.control==="default"?mode:t.control)==="manual"});
       return "Waiting for the G.O.D.";
     }
   }
@@ -145,8 +148,9 @@ async function drop(tx:Tx,c:Context,data:Scene,a:Intent,approve:boolean){
   if(!approve){
     const {actor,pos}=await current(tx,c,a.step,a.pin,data);
     ensure(pos&&!data.requests.some(r=>includes([r.actor],actor)),"Resolve the current request first.");
-    if((await access(tx,c)).mode==="review"){
-      data.requests.push({id:randomUUID(),actor,intent:a,drop:true});
+    const mode=(await access(tx,c)).mode;
+    if(mode!=="automatic"){
+      data.requests.push({id:randomUUID(),actor,intent:a,drop:true,manual:mode==="manual"});
       return "Waiting for the G.O.D.";
     }
   }
@@ -162,6 +166,11 @@ async function resolve(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"check"|
   const r=data.requests.find(p=>p.id===a.request);
   ensure(r&&c.session&&c.scene);
   const {actor,intent}=r;
+  if(a.op==="check"||a.result==="allow"){
+    const {held,heldMessage}=await import("@/features/tabletop-multiplayer/state");
+    ensure(!await held(tx,c.session,actor.id),heldMessage);
+  }
+  ensure(!r.manual||a.op==="check"||a.result!=="allow","Narrate the outcome or send a manual ruling.");
   if(a.op==="rule"&&a.result!=="allow"){
     ensure(a.result==="deny"||a.note,"Describe the ruling.");
   }else{
@@ -190,7 +199,10 @@ async function resolve(tx:Tx,c:Context,data:Scene,a:Extract<Command,{op:"check"|
 }
 export async function interact(tx:Tx,c:Context,a:Command){
   ensure(await mapsReady(tx),mapUpdate);
-  await playable(tx,c);
+  if(!c.player&&a.op==="rule"&&a.result!=="allow"){
+    ensure(c.scene&&c.sceneStatus==="active");
+    await guardRuling(tx,c);
+  }else await playable(tx,c);
   const state=await interactions(tx,c),{data}=state;
   const prior=new Map(data.targets.map(t=>[t.id,{where:t.where,version:t.version}]));
   let message="Saved.";
@@ -207,7 +219,7 @@ export async function interact(tx:Tx,c:Context,a:Command){
     message=await discover(tx,c,data,o,{room:board?.data,party,field});
     if(o.act==="search"&&c.player){
       const me={id:c.player,owner:c.user},pos=board?.data.locations[c.player];
-      await detectHazards(tx,c,data,me,pos,field?.area,pos&&field?.vision(pos,me));
+      await detectHazards(tx,c,data,me,pos,field?.area,pos&&field?.vision(pos,me),o);
     }
     if(field&&board)await observe(tx,c,board.data,data,field,party);
     await save(tx,c,state.revision,data);
@@ -222,7 +234,7 @@ export async function interact(tx:Tx,c:Context,a:Command){
         cargo:{item:a.item,amount:a.amount,inventory:a.inventory,instance:a.instance}},false);
     }
   }else if(a.op==="mode"){
-    await save(tx,c,a.expected,{mode:a.mode});
+    await configureAccess(tx,c,a);
     await logEvent(tx,c,"Interaction control",a.mode);
     return {message:"Interaction control updated."};
   }else if(a.op==="configure")await configure(tx,c,data,a);

@@ -8,7 +8,7 @@ const version=z.int().nonnegative().max(2147483647);
 const text=z.string().trim().max(1000);
 export const objectTypes=["door","entrance","chest","container","ground","sign","book","letter","furniture","lever","switch","search","object","person"] as const;
 export const actions=["Examine","Read","Search","Open","Close","Unlock","Lock","Enter","Activate","Deactivate","Use","Take","Place","Talk","Trade"] as const;
-export const modes=["automatic","review"] as const;
+export const modes=["automatic","review","manual"] as const;
 const audience=z.enum(["public","hidden","discoverable","selected","private"]);
 const subject={id:uid,version:id};
 const location={where:selection.extend(point.shape).strict().optional()};
@@ -43,7 +43,7 @@ export const interaction=z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("receive"),...subject,lot:uid,inventory:version,amount}),
   z.strictObject({op:z.literal("keep"),...subject}),
   z.strictObject({op:z.literal("speak"),...subject,listener:id,say:text,returnToScript:z.boolean()}),
-  z.strictObject({op:z.literal("mode"),expected:version,mode:z.enum(modes)}),
+  z.strictObject({op:z.literal("mode"),expected:version,mode:z.enum(modes),passive:z.boolean().optional(),campaign:z.boolean().optional(),policy:version.optional()}),
   z.strictObject({op:z.literal("remove"),...subject}),
   z.strictObject({op:z.literal("rule"),request:uid,result:z.enum(["allow","deny","manual"]),note:text}),
   z.strictObject({op:z.literal("check"),request:uid,source,purpose:text.min(1).max(500)}),
@@ -59,10 +59,11 @@ export type Talk={actor:Audience;manual:boolean;last?:string;reply?:string};
 export type Target=Omit<z.infer<typeof configure>,"op"|"prior"|"readers">&{
   id:string;version:number;readers:Audience[];inspected:Audience[];learned:Audience[];lots:Lot[];talks?:Talk[];saved?:number;merchant?:{id:number;temporary:boolean;visitors:(Audience&{visit:number})[]};
 };
-export type Request={id:string;actor:Audience;intent:Intent;drop?:boolean;check?:number};
-export type Scene={hazards?:import("@/features/tabletop-environment/hazard-model").Hazard[];secrets?:Secret[];environment?:Record<string,import("@/features/tabletop-environment/model").Conditions>;targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};
+export type Request={id:string;manual?:boolean;actor:Audience;intent:Intent;drop?:boolean;check?:number};
+export type PendingEvent={id:string;hazard:string;actor:Audience;at:Point;map:string;trigger:"entry"|"warning"|"activate"|"applied";destination?:Point;roll?:number;batch?:number;reaction?:boolean;encounter?:number;};
+export type Scene={events?:PendingEvent[];resume?:{actor:Audience;map:string;to:Point;step:number}[];hazards?:import("@/features/tabletop-environment/hazard-model").Hazard[];secrets?:Secret[];environment?:Record<string,import("@/features/tabletop-environment/model").Conditions>;targets:Target[];requests:Request[];replies?:{actor:Audience;note:string}[]};
 export type Mode=typeof modes[number];
-export type Access={mode:Mode;version:number};
+export type Access={mode:Mode;version:number;passive:boolean;policy:number};
 export const canSee=(t:Target,who:Audience)=>t.visibility==="public"||(t.visibility!=="private"&&includes(t.readers,who));
 export const includes=(list:Audience[],who:Audience)=>list.some(a=>a.id===who.id&&a.owner===who.owner);
 export function covers(target:Target,p:Point){
@@ -75,4 +76,4 @@ export function cells(t:Target){
 }
 export const closable=(t:Target)=>["door","chest","container"].includes(t.type);
 export const holds=(t:Target)=>["chest","container","ground","person"].includes(t.type);
-export const needsReview=(t:Target,mode:Mode)=>(t.control==="default"?mode:t.control)==="review";
+export const needsReview=(t:Target,mode:Mode)=>(t.control==="default"?mode:t.control)!=="automatic";

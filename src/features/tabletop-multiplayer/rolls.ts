@@ -76,7 +76,7 @@ export async function submitResponse(tx:Tx,user:string,player:number,stamp:LiveS
       and roller_character_id=${player} and visibility<>'god-only'`);
     return {status:"recorded",rollId:roll.id,resultTotal:roll.total};
   }
-  await guardPlay(tx,stamp.session,stamp);
+  await guardPlay(tx,stamp.session,stamp,player,input.kind!=="general");
   const mode=await physical(tx,stamp.session,user);
   ensure(input.method!=="entered" || mode!=="website","Physical rolls are disabled. Use the website roll.");
   if(input.kind!=="general"){

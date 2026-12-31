@@ -22,7 +22,7 @@ export type Audience = {people:{id:number;owner:string;since?:string}[];since?:s
 export type Policy = {mode: Mode};
 export type Review = {accepted:boolean; roll?:number};
 export type Channels = {
-  pause: {paused:boolean}; physical: Policy; audience: Audience; submission: Submission; review: Review;
+  pause: {paused:boolean;scenes?:number[];characters?:number[]}; physical: Policy; audience: Audience; submission: Submission; review: Review;
 };
 export type Channel = keyof Channels;
 export type Decision<K extends Channel> = {

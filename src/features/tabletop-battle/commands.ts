@@ -9,7 +9,7 @@ import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
 import {ensure,notify,one,roster,type Tx,type Context} from "@/features/tabletop-session/authority";
 import {grant,conclude} from "./rewards";
-import {guardPlay} from "@/features/tabletop-multiplayer/state";
+import {restrictions,guardPlay,guardRuling,heldMessage} from "@/features/tabletop-multiplayer/state";
 import {mapsReady,mapUpdate} from "@/features/tabletop-map/records";
 import {prepareTabletopLifecycleMutationInTransaction} from "@/features/lifecycle/tabletop-lifecycle-service";
 import * as clock from "@/features/tabletop-operations/initiative-runtime";
@@ -150,9 +150,20 @@ async function act(tx:Tx,c:Context,b:Battle,o:Exclude<Order,{op:"start"|"assist"
 
 export async function runBattle(tx:Tx,c:Context,command:Command){
   ensure(c.session&&c.scene&&c.sceneStatus==="active"&&c.status==="active","Choose an active Scene.");
-  await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
+  const correction=!c.player&&["pause","correct","condition","balance","hands","load","release","stop","recover"].includes(command.order.op);
+  if(correction)await guardRuling(tx,c);
+  else await guardPlay(tx,c.session,{session:c.session,revision:c.playRevision??0});
   ensure(await mapsReady(tx),mapUpdate);
   const saved=await current(tx,c,true);
+  const limits=await restrictions(tx,c.session);
+  const holds=await tx.execute(sql`select 1 from tabletop_map_state where session_id=${c.session}
+    and subject=${"scene:"+c.scene+":interactions"} and jsonb_array_length(coalesce(details->'events','[]'::jsonb))>0`);
+  const chosen="actor" in command.order?command.order.actor:undefined;
+  const personal=["choose","respond","disposition","askCost","range"].includes(command.order.op);
+  const affected=limits.characters.some(id=>saved?.data.actors.some(a=>a.id===id&&!a.absent));
+  if(holds.rows.length||limits.scenes.includes(c.scene)||affected&&(!personal||!chosen||limits.characters.includes(chosen)))
+    ensure(correction,heldMessage);
+  if(command.order.op==="start")ensure(!(await roster(tx,c,c.scene)).some(m=>limits.characters.includes(m.id)),heldMessage);
   let o=command.order;
   ensure(saved?.data.token===command.token,"The encounter changed. Review the table before acting.");
   let before=saved&&o.op!=="start"?structuredClone(saved.data.engine):undefined;

@@ -31,6 +31,7 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
   const swing=h.stage.startsWith("SWING");
   const injury=h.stage.startsWith("ARMOR");
   const claim=h.stage.startsWith("CLAIM");
+  if(claim||injury)await pool.query("update items set weight=1,weight_unit='lb' where id=$1",[f.weaponId]);
   const pack=h.stage==="PACKOPT";
   if(pack){
     const {executeCommand}=await import("../src/features/tabletop-session/service");
@@ -88,7 +89,7 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
     const characterId=h.peerCharacterId!;
     const {armorLocation,armorLocationReference,armorProfile,item}=await import("../src/db/item-schema");
     const {campaignCharacterItem,campaignCharacterItemEquipmentState}=await import("../src/db/realm-schema");
-    const [armor]=await tx.insert(item).values({canonicalId:"GREAVE-"+crypto.randomUUID().toUpperCase(),name:"Brass greave",catalogScope:"equipment",
+    const [armor]=await tx.insert(item).values({canonicalId:"GREAVE-"+crypto.randomUUID().toUpperCase(),name:"Brass greave",catalogScope:"equipment",weight:1,weightUnit:"lb",
       equipmentGroup:"armor",recordType:"Armor",family:"Armor",category:"Armor",priceBasis:"unit"}).returning();
     const itemId=armor.id;
     await tx.insert(armorProfile).values({itemId,baseSoak:3,coverage:"Left Lower Leg"});
@@ -787,6 +788,8 @@ export async function battleJourney(h:Harness,t:Table|Pick<Table,"session"|"firs
         await check(1);
         for(const round of [2,3]){
           await choose(b,"Pass");
+          await until(s=>s.engine.participants.some(p=>p.characterId===peer&&p.participationStatus==="passed"));
+          await enter(god,run);
           await click(pg,"Next Round");
           await pg.getByText(new RegExp("^Round "+round+" · Initiative")).waitFor();
           const current=await until(s=>s.engine.runtime.roundNumber===round);

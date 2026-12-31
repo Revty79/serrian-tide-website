@@ -128,6 +128,8 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
           surface.current?.center({x:p.x+.5,y:p.y+.5});
       }}/>
     {!failed&&<><canvas aria-hidden className="tt-fog" ref={fog}/>
+    {activity.warnings.map(p=><div key={"danger"+p.id} className="tt-marker" title={p.name} aria-label={"Danger · "+p.name}
+      style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>!</div>)}
     {plan.path.map((p,i)=><div key={"route"+i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
       top:`calc(50% + ${(p.y+.5-camera.y)*cell}px)`}}>{i+1}</div>)}
     {points.map((p,i)=><div key={i} className="tt-marker" style={{left:`calc(50% + ${(p.x+.5-camera.x)*cell}px)`,
@@ -175,9 +177,11 @@ function Field({data,scope,refresh,party,plan}:{plan:Planner;data:Board;scope:At
       onClick={()=>{mark([]);tool(mode==="place"?"walk":"place");}}>Place</button>}
     {party&&<button className="st-button" aria-pressed={mode==="add"} disabled={data.play.paused}
       onClick={()=>{open("");tool(mode==="add"?"walk":"add");}}>Quick Add</button>}
-    {(party||scope.player)&&<button className="st-button" onClick={()=>open("list")}>{interactionLabel(activity)}</button>}
+    {(party||scope.player)&&<button className="st-button" onClick={()=>open("list")} aria-live={activity.manager?"polite":undefined} aria-atomic="true">{interactionLabel(activity)}
+      {!!activity.manager?.events.length&&<strong> · Movement on hold</strong>}</button>}
     {scope.player&&mode==="walk"&&data.doors.map(d=><button className="st-button is-primary" key={d.id}
       disabled={travel.busy||!travel.available} onClick={()=>void travel.go(center,d)}>Enter · {d.label}</button>)}
+    {activity.resume&&travel.available&&!travel.busy&&<button className="st-button" onClick={()=>void travel.go(activity.resume!)}>Continue route</button>}
     {travel.busy&&<button className="st-button" onClick={travel.cancel}>Stop</button>}
     <small role="status">{mode==="measure"?(points.length?ruler(points,target,data):"Choose two known cell centers for distance, area and range."):
       mode==="fog"&&!plan.actor?"Select a square or opposite corners. Escape closes visibility.":mode==="add"?"Select a map cell to add an object or NPC.":mode==="place"?"Choose a destination cell.":plan.actor?"Choose a route on the map.":data.battle?.kind==="battle"?"Combat · use the Initiative tracker.":data.play.paused?"Paused · chat and tools remain available.":

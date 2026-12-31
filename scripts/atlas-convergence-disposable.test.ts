@@ -21,7 +21,7 @@ const pass4=process.env.SERRIAN_TABLETOP_PASS_FOUR==="1";
 const sessionOnly=["S","IMPROVOPT","REOPENOPT"].includes(stage);
 const pass6=process.env.SERRIAN_TABLETOP_PASS_SIX==="1";
 const pass8=pass6&&process.env.SERRIAN_TABLETOP_PASS_EIGHT==="1";
-const scenes=["QUEST","TRAP","VEIL","CLUE","LIGHT","FOG"];
+const scenes=["ASSIST","QUEST","TRAP","VEIL","CLUE","LIGHT","FOG"];
 const fights=[...scenes,"PACK","BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","TACTICCIRCLE","RULINGS","EXPOSURE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT","TOWNLIVE","TOWNLIVEOPT"].includes(stage);
@@ -64,9 +64,22 @@ async function main() {
   assert.ok(path.resolve(checkout).startsWith(path.resolve(tmpdir(), "serrian-atlas-convergence-")) && path.basename(checkout) === "runtime");
   await mkdir(checkout, { recursive: true });
   for(const name of [".env",".env.local",".env.development",".env.development.local",".env.production",".env.production.local"])assert.ok(!existsSync(path.join(checkout,name)),"Refuse inherited application environment");
-  const source = createHash("sha256");
   const inputs = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "data", "public", "scripts", "drizzle", "ops", "package.json", "package-lock.json", "next.config.ts", "tsconfig.json", "tsconfig.website.json", "postcss.config.mjs"], { encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).sort();
-  for (const file of inputs) {
+  // Bound filesystem work in both passes and retain the exact sorted byte
+  // stream. A failed read must settle every in-flight write before refusal.
+  async function hashInputs(copy:(file:string)=>Promise<Buffer>){
+    const hash=createHash("sha256");
+    for(let i=0;i<inputs.length;i+=8){
+      const batch=inputs.slice(i,i+8);
+      const results=await Promise.allSettled(batch.map(copy));
+      for(const [j,result] of results.entries()){
+        if(result.status==="rejected")throw result.reason;
+        hash.update(batch[j]+"\0").update(result.value);
+      }
+    }
+    return hash.digest("hex");
+  }
+  const sourceSha256=await hashInputs(async file=>{
     const bytes = await readFile(file), target = path.resolve(checkout, file);
     assert.ok(target.startsWith(checkout + path.sep));
     // Observer-only repairs may reuse a tested production build. All source,
@@ -80,10 +93,11 @@ async function main() {
     }
     await mkdir(path.dirname(target), { recursive: true }); // Write the captured bytes, so old checkout modification times do not
     // make the disposable files appear abandoned to temporary-file cleanup.
-    await writeFile(target,bytes); source.update(file + "\0").update(bytes);
-  }
+    await writeFile(target,bytes);
+    return bytes;
+  });
   await copyFile("next-env.d.ts", path.join(checkout, "next-env.d.ts"));
-  const sourceSha256 = source.digest("hex"), dist = production ? (rebuild ? ".next" : ".next-restoration-production") : ".next-restoration-development";
+  const dist = production ? (rebuild ? ".next" : ".next-restoration-production") : ".next-restoration-development";
   await writeFile(path.join(out, "owned-environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, sourceSha256 }, null, 2));
   const environment: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: production ? "production" : "development", DATABASE_URL: databaseUrl, BETTER_AUTH_URL: base, BETTER_AUTH_SECRET: "restoration-owned-session-secret-not-an-owner-credential", BETTER_AUTH_TRUSTED_ORIGINS: base, SERRIAN_TEST_NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1", SERRIAN_TERRAIN_ROOT: path.join(root, "terrain"), SERRIAN_RASTER_ROOT: path.join(root, "raster"), SERRIAN_ASSET_ROOT: path.join(root, "assets") };
   delete environment.NODE_TEST_CONTEXT; delete environment.SERRIAN_BUILD_SEQUENTIAL_CHECKS;
@@ -152,12 +166,8 @@ async function main() {
     await writeFile(path.join(out, "environment.json"), JSON.stringify({ root, data, dbPort, appPort, base, checkout, dist, fixture, retained, worldId, sourceSha256 }, null, 2));
     if (!existsSync(path.join(checkout, "node_modules/next/dist/bin/next"))) { const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"); await execute([npm, "ci", "--offline", "--include=dev", "--no-audit"]); }
     await writeFile(cacheFile, JSON.stringify({ checkout, packageLockSha256: createHash("sha256").update(await readFile(path.join(checkout,"package-lock.json"))).digest("hex") }));
-    const verifyInputs=createHash("sha256");
-    for(const file of inputs){
-      const bytes=await readFile(path.resolve(checkout,file));
-      verifyInputs.update(file+"\0").update(bytes);
-    }
-    assert.equal(verifyInputs.digest("hex"),sourceSha256,"Owned source changed during setup");
+    const verified=await hashInputs(file=>readFile(path.resolve(checkout,file)));
+    assert.equal(verified,sourceSha256,"Owned source changed during setup");
     if (production && !reuseProduction) {
       if (rebuild) {
         // Exercise the three required production phases from ops/build-website.mjs
@@ -206,7 +216,7 @@ async function main() {
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
     if(table&&stage.startsWith("MERCHANT"))await (await import("./tabletop-adventure-journey")).adventureJourney(harness);
-    else if(table&&battle&&scenes.some(stageName=>stage.startsWith(stageName)))await (await import("./tabletop-environment-journey")).environmentJourney(harness,table);
+    else if(table&&battle&&scenes.some(stageName=>stage.startsWith(stageName)))await (await import("./tabletop-environment-journey")).environmentJourney(harness,table,replaceOwnedServer);
     else if(table&&battle)await (await import("./tabletop-battle-journey")).battleJourney(harness,table,replaceOwnedServer);
     else if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
     else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table,replaceOwnedServer);

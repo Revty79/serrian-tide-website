@@ -1,4 +1,5 @@
 import "server-only";
+import {guardCharacter} from "@/features/tabletop-multiplayer/state";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { db } from "@/db";
 import { campaignSessionEncounter, campaignSessionEncounterParticipant, campaignSessionSceneMember, campaignSessionRoll } from "@/db/tabletop-operations-schema";
@@ -10,6 +11,7 @@ type Scope = { campaignId: number; sessionId?: number };
 /** Shared sheet/source-use boundary, including G.O.D. and multi-role callers. */
 export async function assertNoActiveCombatCharacters(tx: Transaction, characterIds: readonly number[]): Promise<void> {
   for (const id of [...new Set(characterIds)].sort((a, b) => a - b)) {
+    await guardCharacter(tx,id);
     const participants = tx.select({ id: campaignSessionEncounterParticipant.encounterId }).from(campaignSessionEncounterParticipant).where(eq(campaignSessionEncounterParticipant.characterId, id));
     const scenes = tx.select({ id: campaignSessionSceneMember.sceneId }).from(campaignSessionSceneMember).where(eq(campaignSessionSceneMember.characterId, id));
     const active = await tx.select({ id: campaignSessionEncounter.id }).from(campaignSessionEncounter).where(and(

@@ -26,10 +26,14 @@ export function LiveControls({scope}:{scope:AtTable}){
     <section><h3>Session controls</h3>
       <p>{paused?"Play is paused. Existing choices are preserved.":"Play is open."} Pausing stops new rolls, responses, visits, trades and live uses. You can still talk, read and manage access.</p>
       <Task scope={scope} guard={false} action={{kind:"pause",revision:stamp.revision,paused:!paused}} submit={paused?"Resume play":"Pause play"}/>
+      {scope.scene&&<Task scope={scope} guard={false} action={{kind:"pause",target:"scene",revision:stamp.revision,paused:!host.limits.scenes.includes(scope.scene)}} submit={host.limits.scenes.includes(scope.scene)?"Resume this Scene":"Pause this Scene"}/>}
+      {host.limits.characters.filter(id=>!people.some(p=>p.id===id)).map(id=><Task key={id} scope={scope} guard={false} action={{kind:"pause",target:"character",revision:stamp.revision,character:id,paused:false}} submit={"Release former participant "+id}/>)}
     </section>
     <section><h3>At the table</h3>
       <p>Connected means a table window is open. It doesn’t indicate readiness.</p>
-      <ul className="ct-list">{people.map(p=><li key={p.id}>{p.name}<span>{online===null?"Checking connection":online.includes(p.id)?"Connected":"No open connection"}</span></li>)}</ul>
+      <ul className="ct-list">{people.map(p=><li key={p.id}>{p.name}<span>{online===null?"Checking connection":online.includes(p.id)?"Connected":"No open connection"}</span>
+        <Task scope={scope} guard={false} action={{kind:"pause",target:"character",revision:stamp.revision,character:p.id,paused:!host.limits.characters.includes(p.id)}}
+          submit={(host.limits.characters.includes(p.id)?"Resume ":"Pause ")+p.name}/></li>)}</ul>
       {host.present.length>0 && host.scenes.length>0 && <Task scope={scope} disabled={paused} submit="Transfer participant"
         action={data=>({kind:"transfer",character:data.get("person"),destination:data.get("destination"),confirmed:data.get("confirmed")})}>
         <label className="st-field">From this Scene<select name="person" className="st-control">{host.present.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

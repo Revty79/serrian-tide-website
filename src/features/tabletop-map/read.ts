@@ -133,7 +133,7 @@ async function read(tx:Tx,user:string,login:string,input:Scope,image?:ImageReque
       }
     }
   }
-  const pause=await pauseState(tx,scope.session);
+  const pause=await pauseState(tx,scope.session,viewer);
   const play={...pause,paused:pause.paused||await combatLocked(tx,scope.session)};
   if(battle?.kind==="battle")for(const person of battle.participants){
     if(!person.at||person.player||person.state==="Away"||person.state==="Arriving"||!current.has(index(person.at,area.width)))continue;

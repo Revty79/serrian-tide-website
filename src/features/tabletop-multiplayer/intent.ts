@@ -43,7 +43,7 @@ export async function liveAction<T>(tx:Tx,intent:LiveIntent,user:string,role:"go
     ensure(prior.fingerprint===fingerprint,"That request is already attached to a different choice.");
     return prior.result.value;
   }
-  await guardPlay(tx,bound.session,intent);
+  await guardPlay(tx,bound.session,intent,player);
   if(!("session" in target))await requireExploration(tx,bound.session);
   const value=await work();
   await tx.execute(sql`insert into tabletop_receipt(campaign_id,actor,request,fingerprint,result)
@@ -60,8 +60,8 @@ export async function equipmentWindow(tx:Tx,character:number,stamp?:LiveStamp){
   for(const row of active)await requireExploration(tx,row.session);
   if(stamp){
     ensure(active.length===1);
-    await guardPlay(tx,active[0].session,stamp);
+    await guardPlay(tx,active[0].session,stamp,character);
     return;
   }
-  for(const row of active)ensure(!(await pauseState(tx,row.session)).paused,"The G.O.D. paused play.");
+  for(const row of active)ensure(!(await pauseState(tx,row.session,character)).paused,"The G.O.D. paused play.");
 }

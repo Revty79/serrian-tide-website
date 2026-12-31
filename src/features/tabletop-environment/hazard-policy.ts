@@ -59,5 +59,5 @@ export function canHandle(h:Hazard,m:Audience,verb:Action){
 }
 
 export function reset(h:Hazard){
-  h.state="Armed";h.bypassed=[];h.attempts=[];h.hits=0;
+  h.state="Armed";h.bypassed=[];h.noticed=[];h.attempts=[];h.hits=0;
 }

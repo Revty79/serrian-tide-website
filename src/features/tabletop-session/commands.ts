@@ -20,7 +20,7 @@ export const command = z.discriminatedUnion("kind",[
   battle,environment,hazard,
   z.object({kind:z.literal("interact"),operation:interaction}),
   z.object({kind:z.literal("atlas"),operation:mapOperation}),
-  z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount}),
+  z.object({kind:z.literal("pause"),paused:z.boolean(),revision:amount,target:z.enum(["table","scene","character"]).optional(),character:id.optional()}),
   z.object({kind:z.literal("physical"),character:id.optional(),mode:z.enum(["allow","confirm","website","inherit"]),revision:amount}),
   z.object({kind:z.literal("review"),key:z.string().regex(/^[a-f0-9]{64}$/),accept:z.boolean()}),
   z.object({kind:z.literal("sheetPolicy"),enabled:z.boolean(),revision:amount}),

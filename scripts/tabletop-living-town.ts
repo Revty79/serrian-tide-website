@@ -1,3 +1,4 @@
+import {configureInteractions} from "./tabletop-living-journey";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import type {Locator,Page,Request} from "playwright-core";
@@ -63,6 +64,10 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
     where:{map,pin:1,x:16,y:16},discoverAt:opening.targets.find(o=>o.name===config.name)!.id});
   await owner({...config,type:"chest",name:"Strongbox",where:{map:inn,pin:1,x:3,y:4},control:"default",take:true,deposit:true});
   await table(god,run);
+  // Enable direct travel before the first party member reaches an entrance.
+  await god.getByRole("button",{name:/^Assisted ·/}).click();
+  await configureInteractions(god,"automatic");
+  await click(panel(god),"Close panel");
   const clients=await Promise.all(players.map(async (p,i)=>{
     const id=chars[i],user=(await pool.query("select player_user_id u from campaign_character where id=$1",[id])).rows[0].u;
     const read=()=>get(p,"&player="+id);
@@ -172,13 +177,13 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
   await d.p.getByRole("button",{name:"Select Concealed stair"}).waitFor();
   await shot(d.p,"09-stair");
   complete("10–11 · Search by ruling and scoped discovery. No secret in another Player response or preview");
-  await click(tools,"Require G.O.D. approval");
-  await god.getByRole("button",{name:/^G.O.D. control · 0/}).waitFor();
+  await configureInteractions(god,"review");
+  await god.getByRole("button",{name:/^Assisted · 0/}).waitFor();
   await click(tools,"Close panel");
   await click(b.p,"Select Strongbox");await click(panel(b.p),"Request Open");
   await review();
   await panel(b.p).getByRole("button",{name:"Request Close",exact:true}).waitFor();
-  await click(tools,"Switch to automatic");await god.getByRole("button",{name:/^Automatic · 0/}).waitFor();
+  await configureInteractions(god,"automatic");await god.getByRole("button",{name:/^Automatic · 0/}).waitFor();
   await click(tools,"Close panel");
   await click(panel(b.p),"Close panel");await click(panel(a.p),"Close panel");
   complete("12–14 · Session-wide control, request to open chest, approval and return to free exploration");

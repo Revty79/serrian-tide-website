@@ -16,7 +16,7 @@ async function enter(p:Page,url:string){
   await click(p,"Map");
   await p.locator(".tt-viewport canvas").first().waitFor();
 }
-export async function environmentJourney(h:Harness,t:Table){
+export async function environmentJourney(h:Harness,t:Table,restart:()=>Promise<void>){
   const {fixture:f,base,out,complete}=h;
   const {session,first}=t;
   const pages:Page[]=[];
@@ -45,6 +45,10 @@ export async function environmentJourney(h:Harness,t:Table){
       assert.ok(!JSON.stringify(data).includes("PRIVATE-TABLETOP-BATTLE"));
       return data;
     }
+    if(h.stage.startsWith("ASSIST")){
+      await (await import("./tabletop-assisted-journey")).assisted(h,{session,scene:first,field,god,a,b,run,play,enter,read,restart});
+      return;
+    }
     if(h.stage.startsWith("QUEST")){
       const {passage}=await import("./tabletop-adventure");
       await passage(h,{god,field,origin:{x:16,y:12},scope:{campaign:f.campaignId,session,scene:first,playRevision:0},
@@ -52,12 +56,13 @@ export async function environmentJourney(h:Harness,t:Table){
       return;
     }
     if(h.stage.startsWith("TRAP")){
-      await god.getByRole("button",{name:/^Automatic ·/}).click();
+      await god.getByRole("button",{name:/^Assisted ·/}).click();
       const panel=god.locator(".tt-hazards");
       await panel.locator("summary").first().click();
       async function add(x:number,name:string,damage:boolean){
         await panel.getByText("Add a hazard",{exact:true}).click();
         const form=panel.locator("form").filter({hasText:"Private source"});
+        await form.locator("select[name=control]").selectOption("automatic");
         await form.getByLabel("Private source").fill("Secret "+name);
         await form.getByLabel("Name after discovery").fill(name);
         await form.getByLabel("What examination reveals").fill("There is a retaining pin");
@@ -116,6 +121,15 @@ export async function environmentJourney(h:Harness,t:Table){
       await shot(god,"03-traps");
       const {room}=await import("../src/features/tabletop-map/records");
       const {interactions}=await import("../src/features/tabletop-interaction/records");
+      const host={campaign:f.campaignId,session,scene:first,user:f.godId};
+      const hold=await db.transaction(async tx=>(await interactions(tx,host)).data.events![0]);
+      assert.equal(hold.trigger,"applied");
+      assert.ok((await read(a,f.heroId)).play.paused);
+      const {executeCommand}=await import("../src/features/tabletop-session/service");
+      await executeCommand(f.godId,{campaign:f.campaignId,session,scene:first,request:crypto.randomUUID(),playRevision:0,
+        action:{kind:"hazard",order:{op:"adjudicate",event:hold.id,choice:"resume",reason:"Check the affected area"}}});
+      assert.equal(await hp(),initial+damage);
+      assert.equal((await read(a,f.heroId)).play.paused,false);
       const {enterHazards}=await import("../src/features/tabletop-environment/danger");
       await db.transaction(async tx=>{
         const c={user:f.godId,campaign:f.campaignId,scene:first,session};
@@ -150,6 +164,7 @@ export async function environmentJourney(h:Harness,t:Table){
           assert.equal(arrived.stop,true);
         }
         assert.equal(trap.hits,1);
+        assert.equal(scene.events?.filter(e=>e.trigger==="applied").length,2);
         const after=await totals();
         before.forEach((prev,i)=>assert.equal(after[i].damage,prev.damage+prev.parts));
       });
@@ -259,7 +274,8 @@ export async function environmentJourney(h:Harness,t:Table){
     }
     if(h.stage.startsWith("CLUE")){
       const menu=god.locator(".tt-actions");
-      await god.getByRole("button",{name:/^Automatic ·/}).click();
+      await god.getByRole("button",{name:/^Assisted ·/}).click();
+      await (await import("./tabletop-living-journey")).configureInteractions(god,"review",true);
       await menu.getByText("Discoveries and sounds",{exact:true}).click();
       await menu.getByText("New discovery",{exact:true}).click();
       const form=menu.locator("form").filter({hasText:"Save discovery"});

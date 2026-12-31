@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {sql} from "drizzle-orm";
 import {issueCalledCheckInTransaction,answerCalledCheckInTransaction} from "@/features/tabletop-operations/called-check-service";
 import {ensure,one,type Context,type Tx} from "@/features/tabletop-session/authority";
-import {logEvent} from "@/features/tabletop-interaction/records";
+import {access,logEvent} from "@/features/tabletop-interaction/records";
 import {includes,type Audience,type Scene} from "@/features/tabletop-interaction/model";
 import {ownerOf} from "@/features/tabletop-map/records";
 import {index,type Room} from "@/features/tabletop-map/model";
@@ -82,7 +82,9 @@ async function check(tx:Tx,c:Context,data:Scene,s:Secret,who:Audience,place:Plac
 }
 export async function detect(tx:Tx,c:Context,data:Scene,place:Place,search?:Audience){
   let changed=false;
+  const passive=!search&&data.secrets?.some(s=>s.trigger==="passive")&&(await access(tx,c)).passive;
   for(const s of data.secrets??[]){
+    if(s.trigger==="passive"&&!passive)continue;
     if((s.trigger==="search")!==!!search)continue;
     for(const who of search?[search]:place.party){
       if(attempt(s,who)||!eligible(data,s,who,place))continue;
@@ -102,7 +104,7 @@ export async function discover(tx:Tx,c:Context,data:Scene,o:Detection,place:Plac
     ensure(who);
     const pos=room?.locations[who.id];
     ensure(room?pos&&pos.owner===who.owner&&pos.step===o.step&&field?.pin.revision===o.pin:o.pin===0&&o.step===0);
-    await detect(tx,c,data,place,who);
+    if(!o.area&&!o.ahead&&!o.target)await detect(tx,c,data,place,who);
     return "You search the area. Check your discoveries for anything new.";
   }
   ensure(!c.player);
