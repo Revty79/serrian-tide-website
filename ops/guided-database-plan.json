@@ -175,6 +175,12 @@
       "when": 1798732701910,
       "tag": "0196_private_adventures",
       "sha256": "edec83794efd779a595fd614a9cfca52330a66b3beefa46e85d11f8beb2f1619"
+    },
+    {
+      "idx": 197,
+      "when": 1798743705671,
+      "tag": "0197_game_rulings",
+      "sha256": "fefaa069e1a92a3dbe9a9f3f1d2927edc57834b0873d623932691bf5cb5d539e"
     }
   ]
 }
