@@ -22,16 +22,11 @@
 .tt-map footer.tt-bar{padding-block:.2rem}
 @media(max-width:650px){.tt-bar{padding:.23rem;gap:.3rem}.tt-bar select.st-control{width:100%}.tt-bar small{flex-basis:100%}.tt-map .tt-viewport{min-height:19rem}}
 
-.tt-token .tt-sprite{position:absolute;bottom:0;width:145%;height:145%;overflow:hidden;filter:drop-shadow(0 2px 1px var(--st-shadow))}
-.tt-token .tt-sprite img{width:300%;height:100%;max-width:none;image-rendering:pixelated}
+.tt-actors{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;image-rendering:pixelated}
+.tt-token[data-painted] b{visibility:hidden}
 .tt-token[data-own=true]{border-radius:50%;box-shadow:0 0 0 2px var(--st-primary)}
 .tt-token span{pointer-events:none}
 .tt-token[data-own=true] span{color:var(--st-primary)}
-@media(prefers-reduced-motion:no-preference){
-  .tt-token .tt-sprite img{animation:tt-stride .32s steps(1,end)}
-  @keyframes tt-stride{0%{transform:translateX(-33.333333%)}50%{transform:translateX(-66.666667%)}100%{transform:none}}
-}
-
 .tt-placement.tt-sight{left:.5rem;right:auto;width:min(20rem,95%);overscroll-behavior:contain}
 .tt-sight header{position:sticky;top:-.8rem;z-index:1;background:var(--st-surface);padding-block:.35rem;display:flex;align-items:center;justify-content:space-between}
 .tt-sight details,.tt-sight .stt-form{margin-block:.6rem}
