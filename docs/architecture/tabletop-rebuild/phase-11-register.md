@@ -60,3 +60,9 @@ Use independent temporary directories, empty private roots and fresh PostgreSQL 
 - Source cb6400fc integrates the application, deletion safeguards, browser journeys and same-schema fixture. Full typecheck covered all 3,338 roots. Full ESLint found a new test helper called use, interpreted as a React hook. Renamed it prepareCopy and verified the affected modules. Retain the independent warning about unused LoreFamily in scripts/worlds-stories-checks.ts. The final exact commit's hosted results and installed-command check belong to the handoff. A green local build cannot establish that an owner installation occurred.
 
 [Manual playtest](phase-11-playtest.md). Next, have the owner try the same saved revision in two groups. If separately authorized, design 11B around private per-instance facts and explicit replay protection. No 11B implementation here.
+
+## Recovery qualification correction
+
+The local full lint rerun passed with one pre-existing warning. Source 7f455c3f passed normal validation 53001934694. Recovery 53001934724 refused on the older populated 168 comparison, which still expected 47 added tables. Publisher 53001934708 refused. Keep that refusal. The corrected assertion checks all 50 names, including the three Adventure tables. The unchanged database inputs passed the local 168→197 upgrade, 409 preserved tables, paired PostgreSQL 18 dump/restore, exact populated gameplay comparison and independent restored upgrade via scripts/atlas-v2-upgrade-recovery-disposable.test.ts. No new SQL or application change. Requalify the corrected source.
+
+The owner requested removal of generated screenshots and verified stopped disposable database clusters. The screenshot names above describe the review that took place. Use the [walkthrough](phase-11-playtest.md) and retained text results for future checks.

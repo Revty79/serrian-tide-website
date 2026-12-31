@@ -77,8 +77,9 @@ async function main(){const report:Record<string,unknown>={};await withAtlasV2Da
    "public.tabletop_preparation",
    "public.tabletop_receipt"
  ];
- assert.equal(addedTables.length,47);
- assert.deepEqual([...addedTables].sort(),[...through0191,...preparation,"public.campaign_creature","public.campaign_creature_selection"].sort());
+ const adventures=["public.tabletop_adventure","public.tabletop_adventure_revision","public.tabletop_adventure_instance"];
+ assert.equal(addedTables.length,50);
+ assert.deepEqual([...addedTables].sort(),[...through0191,...preparation,...adventures,"public.campaign_creature","public.campaign_creature_selection"].sort());
  const mismatch=await pool.query(`with expected as (select a.id campaign_id,c.id creature_id from campaign a join creatures c
    on c.is_system_canon or c.created_by_user_id=a.created_by_user_id where c.archived_at is null)
    (select * from expected except select * from campaign_creature) union all
