@@ -39,3 +39,21 @@ Integration passed on the original private library, including the security corre
 - No open defect in the existing Blueprint path prevents assisted exploration. The older manual questions about Poison Resistance, recovery and fractional overload still apply. Keep campaign-specific roles and discretionary text under human review. No owner or Claude integration acceptance is implied.
 
 REOPENOPT passed six groups after a disposable app restart. The first assertion expected all Chronicle rows to remain identical. The corrected observer verifies every original row plus the Session and Scene reopening and exactly one entry per Scene member. Two Character profiles, prior audiences, XP, awards and private annotations were unchanged. A new message reached the other player. The first N run refused changed test inputs during this observer correction, before browser assertions. Keep that refusal separate. The five-worker feature run passed 3,426 tests with no skips. The 196-to-198 rehearsal also passed. See the [20-step playtest audit](launch-playtest-audit.md).
+
+## Owner stop at 11B
+
+The owner superseded the autonomous continuation instruction. Stop after 11B, the push and Larry’s handoff. Do not start 11C, 11D or Phase 12. Further work belongs in the separately managed site. Nobody should infer a release, migration, deployment or cross-repository transfer from a source push.
+
+### 11A review closeout
+
+Start 1016d757, end eff3106788a39acc9ad43f18d4cd68c07c0dd329. The earlier rulings tip passed its local checks but the hosted Ubuntu Atlas test timed out waiting for the first map’s saved revision. The publisher refused that source. This remains a separate recorded failure. The subsequent dependency and review tip passed validation and environment recovery. Those results do not qualify later source.
+
+### 11B · Assisted exploration
+
+Start eff3106788a39acc9ad43f18d4cd68c07c0dd329. The [handoff to Larry](larry-11b-handoff.md) records the implementation commit, tests, compatibility, rulings, open issues and a playtest script. Use that handoff as the closing report. Preserve the older roadmap as historical direction only.
+
+- [x] Keep assisted, manual and automatic control in existing Scene interactions. Extend personal search, shared warnings, visibility, area effects and the private event queue.
+- [x] Use the existing Session lock, play revision, actor ownership, exact step, request receipt and Initiative ledger. Keep free movement free.
+- [x] Store holds until adjudication. Distinguish warnings, pending effects and already-applied automatic stops. A new movement always has to be legal.
+- [x] Reuse the current schema and preserve Campaign settings. Exercise restart, two Players, owner preview, pause overlap and a live private decision.
+- [x] Preserve the old failed camera, stale Round, missing test weight, selector, incomplete isolated file set, changed build input and offline runs as distinct from later evidence. Keep generated images out of Git.

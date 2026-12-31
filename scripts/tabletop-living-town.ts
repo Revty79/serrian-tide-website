@@ -66,7 +66,7 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
   await table(god,run);
   // Enable direct travel before the first party member reaches an entrance.
   await god.getByRole("button",{name:/^Assisted ·/}).click();
-  await configureInteractions(god,"automatic");
+  await configureInteractions(god,"automatic",false,true);
   await click(panel(god),"Close panel");
   const clients=await Promise.all(players.map(async (p,i)=>{
     const id=chars[i],user=(await pool.query("select player_user_id u from campaign_character where id=$1",[id])).rows[0].u;
@@ -361,6 +361,7 @@ export async function townJourney(h:Harness,t:Table,{god,players,map,inn,smith,a
   const url=api.replace("session="+session,"session="+fresh.session).replace("scene="+scene,"scene="+fresh.scene);
   const data=await (await god.request.get(url)).json();
   assert.equal(data.kind,"mapless");assert.equal(data.activity.manager.targets.length,1);
+  assert.equal(data.activity.manager.control.mode,"automatic","The next Session inherits the Campaign default.");
   const ferryman=data.activity.manager.targets[0];
   const change=(operation:Command)=>executeCommand(f.godId,{...fresh,request:randomUUID(),action:{kind:"interact",operation}});
   await change({op:"merchant",id:ferryman.id,version:ferryman.version,shop:t.shop,name:""});

@@ -354,11 +354,12 @@ export async function market(h:Harness,t:Table,{god,player,api,mine,shot}:Game){
   complete("Stale stock refused, G.O.D. control during purchase, same request repeated once, suspension cancels pending purchase and preserves first receipt");
 }
 
-export async function configureInteractions(god:Page,mode:"automatic"|"review",passive=false){
+export async function configureInteractions(god:Page,mode:"automatic"|"review",passive=false,campaign=false){
   const settings=god.locator(".tt-actions details").filter({has:god.locator("form [name=mode]")}).last();
   if(!await settings.locator("select[name=mode]").isVisible())await settings.locator("summary").first().click();
   await settings.locator("select[name=mode]").selectOption(mode);
   await settings.locator("[name=passive]").setChecked(passive);
+  await settings.locator("[name=campaign]").setChecked(campaign);
   await settings.getByRole("button",{name:"Save interaction settings"}).click();
   await god.getByRole("button",{name:mode==="review"?/^Assisted ·/:/^Automatic ·/}).waitFor();
 }
