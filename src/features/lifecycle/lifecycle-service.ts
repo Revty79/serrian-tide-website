@@ -67,6 +67,7 @@ type CountRow = { value: number | string };
 type DependencySpecBase = {
   label: string;
   blocking: boolean;
+  requiresAdventures?: boolean;
 };
 
 type DependencySpec = DependencySpecBase & (
@@ -227,6 +228,8 @@ async function collectDependencies(
 ): Promise<LifecycleDependency[]> {
   const dependencies: LifecycleDependency[] = [];
   for (const spec of specs) {
+    // Earlier installations can still use ordinary Prep while the additive update is pending.
+    if (spec.requiresAdventures && !(await tx.execute(sql`select 1 where to_regclass('public.tabletop_adventure_instance') is not null`)).rows.length) continue;
     let value: number;
     if ("query" in spec) {
       const result = await tx.execute(spec.query);
@@ -293,6 +296,7 @@ function campaignDependencySpecs(campaignId: number): DependencySpec[] {
     { label: "campaign invitation records", blocking: false, query: sql`select count(*)::int as value from campaign_invitation where campaign_id = ${campaignId}` },
     { label: "session chat message records", blocking: false, query: sql`select count(*)::int as value from session_chat_message where campaign_id = ${campaignId}` },
     { label: "tabletop moment records", blocking: false, query: sql`select count(*)::int as value from tabletop_moment where campaign_id = ${campaignId}` },
+    { label: "Adventure playthroughs and local facts", requiresAdventures: true, blocking: false, query: sql`select count(*)::int as value from tabletop_adventure_instance where campaign_id = ${campaignId}` },
     { label: "tabletop preparation records", blocking: false, query: sql`select count(*)::int as value from tabletop_preparation where campaign_id = ${campaignId}` },
     { label: "live table decision records", blocking: false, query: sql`select count(*)::int as value from tabletop_live_decision where campaign_id = ${campaignId}` },
     { label: "Tabletop map state records", blocking: false, query: sql`select count(*)::int as value from tabletop_map_state where campaign_id = ${campaignId}` },

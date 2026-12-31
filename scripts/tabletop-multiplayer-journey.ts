@@ -239,6 +239,36 @@ export async function multiJourney(h:Harness,t:Table,restart:()=>Promise<void>){
     assert.equal((await pool.query("select limited_quantity from shop_offering where shop_id=$1",[t.shop])).rows[0].limited_quantity,0);
     assert.equal(Number((await pool.query("select balance_credits from shop where id=$1",[t.shop])).rows[0].balance_credits),107);
     h.complete("two signed-in shoppers contend for last copy, one visible stock refusal, one debit, one item, retry changes nothing");
+    if(h.stage==="N"){
+      // Include a real played-session sample in the extraction proof. Nothing derived
+      // from a buyer, check result or current state belongs in a new draft.
+      await pool.query("insert into campaign_character_active_health(character_id,total_damage) values($1,3) on conflict (character_id) do update set total_damage=excluded.total_damage",[f.heroId]);
+      const {adventureCommand}=await import("../src/features/tabletop-adventure/service");
+      const campaign=f.campaignId;
+      const source=await adventureCommand(f.godId,{campaign,action:{op:"sources",session}});
+      assert(source.kind==="sources");
+      const selected=source.entries.filter(p=>p.kind==="Shop"&&p.title==="Quay Market"||p.kind==="Scene"&&p.scene===first);
+      assert.equal(selected.length,2);
+      const imported=await adventureCommand(f.godId,{campaign,action:{op:"import",session,title:"Market encounter",select:selected.map(p=>p.key),proof:source.proof}});
+      assert(imported.kind==="open");
+      const d=imported.saved.document;
+      assert.deepEqual(d.scenes[0].cards.map(c=>[c.title,c.body]),[["Quay Market","Goods · One copy"]]);
+      assert.doesNotMatch(JSON.stringify(d),/Do not share|Rowan|Second Voyager|receipt|balance|total.damage|purchase|history|limited.quantity|private label/i);
+      assert.equal((await pool.query("select total_damage from campaign_character_active_health where character_id=$1",[f.heroId])).rows[0].total_damage,3);
+      const ref={id:imported.saved.id,revision:imported.saved.revision};
+      const result=await adventureCommand(f.godId,{campaign,action:{op:"review",...ref}});
+      assert(result.kind==="review"&&!result.review.blockers.length);
+      const request=crypto.randomUUID(),key=d.scenes[0].cards[0].id;
+      const applyShop=(id:number)=>adventureCommand(f.godId,{campaign,action:{op:"apply",...ref,request,again:false,confirm:true,stamp:result.review.stamp,links:{[key]:id}}});
+      await assert.rejects(applyShop(t.shop+10000));
+      const staged=await applyShop(t.shop);
+      assert(staged.kind==="applied");
+      assert.equal(await count("select 1 from campaign_session_prepared_shop where session_id=$1 and shop_id=$2",[staged.session,t.shop]),1);
+      assert.equal((await pool.query("select limited_quantity from shop_offering where shop_id=$1",[t.shop])).rows[0].limited_quantity,0);
+      assert.equal(Number((await pool.query("select balance_credits from shop where id=$1",[t.shop])).rows[0].balance_credits),107);
+      h.complete("Local shop selection refuses an unavailable shop, stages an eligible one and leaves stock and credits intact");
+      h.complete("Played Session extraction after private rolls, a recorded injury and checkout contains only selected authored setup");
+    }
     log.push("Open streams at checkout "+await connections());
   }catch(error){
     for(const [i,p] of pages.entries())if(!p.isClosed()){

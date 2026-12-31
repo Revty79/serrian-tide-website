@@ -41,6 +41,7 @@ type CountRow = { value: number | string };
 type DependencySpec = {
   label: string;
   blocking: boolean;
+  requiresAdventures?: boolean;
   query: SQL<CountRow>;
 };
 
@@ -263,6 +264,7 @@ function preparationDependencySpecs(
   const id = target.entityId;
   if (target.entityKind === "campaign-session") {
     return [
+      { label: "Adventure playthrough and local facts", requiresAdventures: true, blocking: true, query: countTables(["tabletop_adventure_instance"], "campaign-session", id) },
       { label: "Preparation, private material and handouts", blocking: true, query: countTables(["tabletop_preparation"], "campaign-session", id) },
       { label: "Session conversation, annotations, mapped play, live decisions and award adjustments", blocking: true, query: countTables(["session_chat_message","tabletop_moment","tabletop_award_supplement","tabletop_live_decision","tabletop_map_state"], "campaign-session", id) },
       { label: "Roster references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_roster", "session_id", id)]) },
@@ -281,6 +283,7 @@ function preparationDependencySpecs(
   }
   if (target.entityKind === "scene") {
     return [
+      { label: "Adventure plan references", requiresAdventures: true, blocking: true, query: sql<CountRow>`select count(*)::int as value from tabletop_adventure_instance i where exists (select 1 from jsonb_each_text(i.manifest->'scenes') entry where entry.value = ${id}::text)` },
       { label: "Scene preparation or conversation", blocking: true, query: countTables(["session_chat_message","tabletop_preparation"], "scene", id) },
       { label: "Scene member references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_scene_member", "scene_id", id)]) },
       { label: "Encounters", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter", "scene_id", id)]) },
@@ -292,6 +295,7 @@ function preparationDependencySpecs(
     ];
   }
   return [
+    { label: "Adventure plan references", requiresAdventures: true, blocking: true, query: sql<CountRow>`select count(*)::int as value from tabletop_adventure_instance i where exists (select 1 from jsonb_each_text(i.manifest->'encounters') entry where entry.value = ${id}::text)` },
     { label: "Encounter participant references", blocking: false, query: sumCountQuery([directCountPart("campaign_session_encounter_participant", "encounter_id", id)]) },
   ];
 }
@@ -355,6 +359,8 @@ async function collectDependencies(
 ): Promise<LifecycleDependency[]> {
   const dependencies: LifecycleDependency[] = [];
   for (const spec of specs) {
+    // Earlier installations can still use ordinary Prep while the additive update is pending.
+    if (spec.requiresAdventures && !(await tx.execute(sql`select 1 where to_regclass('public.tabletop_adventure_instance') is not null`)).rows.length) continue;
     const result = await tx.execute(spec.query);
     const count = Number((result.rows[0] as CountRow | undefined)?.value ?? 0);
     dependencies.push({

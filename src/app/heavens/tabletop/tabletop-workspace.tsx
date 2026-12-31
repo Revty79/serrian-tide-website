@@ -11,6 +11,7 @@ import { Conversation, Handouts, Hand } from "@/features/tabletop-session/story"
 import { Chronicle } from "@/features/tabletop-session/history";
 import type { Director } from "@/features/tabletop-session/read";
 import { useEffect, useRef, useState } from "react";
+import { Adventures } from "@/features/tabletop-adventure/editor";
 import { TableFrame, canLeaveTable, ContextPicker, usePanel } from "@/features/convergence/workspace/frame";
 import { Preparation, Party } from "@/features/convergence/workspace/preparation";
 import { PlayTable, type Tool } from "@/features/convergence/workspace/play-table";
@@ -620,7 +621,7 @@ export function TabletopWorkspace({
     <Preparation direction={direction} active={panel} select={select} session={session} prep={initialPrepData} scenes={initialSceneData}
       other={other} introduction={introduction} runHref={runHref} sceneHref={sceneHref}
       notes={draft.godNotes} encounters={encounterCount}
-      panels={{ record, prep: people, scenes: <>{session && <Opening {...host}/>}{scenes}</>,
+      panels={{ adventures: <Adventures active={panel==="adventures"} key={selectedCampaign.id} campaign={selectedCampaign.id} session={session?.id}/>,record, prep: people, scenes: <>{session && <Opening {...host}/>}{scenes}</>,
         encounters:<>{session && <CopyEncounter {...host}/>}{encounters}</>, npcs, maps, shops, notes:journal,chronicle:history,handouts }}/>
     {dialogs}
   </TableFrame>;

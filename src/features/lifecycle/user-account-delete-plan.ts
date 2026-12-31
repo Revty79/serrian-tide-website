@@ -23,6 +23,7 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "session_chat_message", columnName: "actor", constraintName: "session_chat_message_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "session chat message actor" },
   { tableName: "tabletop_award_supplement", columnName: "actor", constraintName: "tabletop_award_supplement_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop award supplement actor" },
   { tableName: "tabletop_moment", columnName: "actor", constraintName: "tabletop_moment_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop moment actor" },
+  { tableName: "tabletop_adventure", columnName: "owner", constraintName: "tabletop_adventure_owner_user_id_fk", onDelete: "restrict", disposition: "block", label: "private adventure owner" },
   { tableName: "tabletop_preparation", columnName: "actor", constraintName: "tabletop_preparation_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "tabletop preparation actor" },
   { tableName: "tabletop_live_decision", columnName: "actor", constraintName: "tabletop_live_decision_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "live table decision actor" },
   { tableName: "tabletop_map_state", columnName: "actor", constraintName: "tabletop_map_state_actor_user_id_fk", onDelete: "restrict", disposition: "block", label: "Tabletop map state actor" },
@@ -208,4 +209,4 @@ export const USER_ACCOUNT_FOREIGN_KEY_PLAN = [
   { tableName: "tabletop_closeout_award_decision", columnName: "awarded_by_user_id", constraintName: "tabletop_closeout_award_decision_awarded_by_user_id_user_id_fk", onDelete: "restrict", disposition: "block", label: "Scene and Session award decisions" },
 ] as const satisfies readonly UserAccountForeignKeyPlanEntry[];
 
-export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 188;
+export const USER_ACCOUNT_FOREIGN_KEY_COUNT = 189;

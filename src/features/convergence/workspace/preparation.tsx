@@ -9,7 +9,7 @@ import type { Director } from "@/features/tabletop-session/read";
 import { CardPanel } from "@/components/cards";
 
 const sections = [
-  ["overview","Overview",House], ["record","Session Record",BookOpen], ["prep","Players",Users],
+  ["overview","Overview",House], ["adventures","Adventures",Library], ["record","Session Record",BookOpen], ["prep","Players",Users],
   ["maps","Maps",Map], ["scenes","Scenes",Clapperboard], ["encounters","Encounters",Library],
   ["npcs","NPCs & Creatures",Contact], ["shops","Shops & Loot",Store], ["events","Events",Calendar],
   ["handouts","Handouts",BookOpen], ["chronicle","Chronicle",Library], ["automation","Automation",Settings2], ["notes","Notes",NotebookPen],
@@ -34,7 +34,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
   const scene = scenes?.selectedScene;
   const opening = session?.status==="planned" ? direction.opening : undefined;
   const selection = sections.find(([id]) => id === active) ?? sections[0];
-  const current = session || selection[0]==="prep" || selection[0]==="maps" ? selection[0] : "record";
+  const current = session || selection[0]==="adventures" || selection[0]==="prep" || selection[0]==="maps" ? selection[0] : "record";
   const state = session?.status === "active" ? "In progress" : session?.status === "completed" ? "Completed · read only"
     : other ? "Another Session is active" : "Ready for start review";
   const action = (id: string, label: string) => <button className="st-button is-secondary" onClick={() => select(id)}>{label}</button>;
@@ -42,12 +42,12 @@ export function Preparation({ direction,active, select, session, other, scenes, 
     <nav id="prep-workspaces" className="ct-glass ct-nav" aria-label="Session workspace">
       <strong className="ct-kicker">Preparation</strong>
       {sections.map(([id,label,Icon]) => <button key={id} className="st-button" aria-current={current === id ? "page" : undefined}
-        disabled={!session && id !== "record" && id !== "prep" && id !== "maps"} onClick={() => select(id)}>
+        disabled={!session && id !== "adventures" && id !== "record" && id !== "prep" && id !== "maps"} onClick={() => select(id)}>
         <Icon size={16}/>{label}{id === "scenes" && <small>{scenes?.scenes.length ?? 0}</small>}
       </button>)}
     </nav>
     <div className="ct-main">
-      {session && <header className="ct-heading"><h2>{current === "overview" ? "Session overview" : selection[1]}</h2><strong>{state}</strong></header>}
+      {(session||current==="adventures") && <header className="ct-heading"><h2>{current === "overview" ? "Session overview" : selection[1]}</h2>{current!=="adventures"&&<strong>{state}</strong>}</header>}
       {current === "overview" && session ? <>
         <div className="ct-summary">
           <CardPanel className="ct-card">
@@ -78,7 +78,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
           {introduction}
         </div>
       </> : null}
-      <div className={current === "overview" ? "" : "ct-details"}>
+      <div className={current === "overview" || current === "adventures" ? "" : "ct-details"}>
         <div className="ct-content">
           {Object.entries(panels).map(([key,body]) => <div key={key} hidden={current !== key}>{body}</div>)}
           {current === "events" && <CardPanel className="ct-card"><h3>Session schedule</h3><p>{session?.plannedFor || "No date chosen"}</p>
@@ -86,7 +86,7 @@ export function Preparation({ direction,active, select, session, other, scenes, 
           {current === "automation" && <CardPanel className="ct-card"><h3>Run manually</h3>
             <p>Choose Website or physical entry and the audience when rolling. Set permitted methods for each Called Check. Review proposed shop terms in the visit. The Session has no global automation or pause switch.</p>{action("notes","Open Notes")}</CardPanel>}
         </div>
-        {current !== "overview" && session && <aside className="ct-glass ct-inspect">
+        {current !== "overview" && current !== "adventures" && session && <aside className="ct-glass ct-inspect">
           <span className="ct-kicker">Session {session.sequenceNumber} · {session.status}</span><h3>{session.title}</h3>
           <p>{session.plannedFor || "No date chosen"}</p>
           {scene && <><hr/><span className="ct-kicker">Scene in focus</span><h3>{scene.title}</h3>

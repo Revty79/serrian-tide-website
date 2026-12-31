@@ -41,6 +41,7 @@ export const CAMPAIGN_GRAPH_DELETE_STEPS = [
   { tableName: "session_chat_message", scope: "campaign" },
   { tableName: "tabletop_award_supplement", scope: "campaign" },
   { tableName: "tabletop_moment", scope: "campaign" },
+  { tableName: "tabletop_adventure_instance", scope: "campaign" },
   { tableName: "tabletop_preparation", scope: "campaign" },
   { tableName: "tabletop_live_decision", scope: "campaign" },
   { tableName: "tabletop_map_state", scope: "campaign" },

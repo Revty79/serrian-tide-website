@@ -25,10 +25,10 @@ const scenes=["QUEST","TRAP","VEIL","CLUE","LIGHT","FOG"];
 const fights=[...scenes,"PACK","BATTLE","TACTIC","STRIKE","SWING","FIRE","LOAD","SPELL","CIRCLE","POWER","DELAY","CAST","AUTO","ADJUST","AWARD","BURST","ABANDON","CROSS","ARMOR","CLAIM","PACE","MASK","SENTRY"];
 const battle=pass8&&fights.some(name=>stage===name||stage===name+"OPT");
 const living=pass6&&["DOOR","PEOPLE","MARKET","TOWN","TOWNOPT","TOWNLIVE","TOWNLIVEOPT"].includes(stage);
-const mapped=living||pass6&&["A","B","WALK","WALKOPT","BIGOPT","CROWDOPT","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
+const mapped=living||pass6&&["MERCHANT","MERCHANTOPT","A","B","WALK","WALKOPT","BIGOPT","CROWDOPT","O","MAP194","CAMP","LINK","WORLDOPT","CREATURE","CRELOPT"].includes(stage);
 const multi=pass4 && (battle||mapped||["M","N","Q","R"].includes(stage));
 assert.ok(multi || ["C", "D", "E", "F"].includes(stage) || (sessionOnly && process.env.SERRIAN_TABLETOP_PASS_THREE==="1"));
-const production = stage==="IMPROVOPT" || (battle&&stage.endsWith("OPT")) || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["N","Q","O","WALKOPT","BIGOPT","CROWDOPT","WORLDOPT","CRELOPT","TOWNOPT","TOWNLIVEOPT"].includes(stage);
+const production = stage==="IMPROVOPT" || (battle&&stage.endsWith("OPT")) || stage === "F" || (living && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION==="1") || ["MERCHANTOPT","N","Q","O","WALKOPT","BIGOPT","CROWDOPT","WORLDOPT","CRELOPT","TOWNOPT","TOWNLIVEOPT"].includes(stage);
 const reuseProduction = production && process.env.SERRIAN_RESTORATION_REUSE_PRODUCTION === "1";
 // Keep the rebuild baseline separate from the historical restoration evidence
 // and the runtime used by the independent Atlas V2 browser fixtures.
@@ -142,7 +142,7 @@ async function main() {
       await pool.query("INSERT INTO campaign_character_active_health(character_id,total_damage) VALUES($1,0)",[peerCharacterId]);
       for (const [visibility,label] of [["table","Synthetic retained attack roll"],["god-only","HIDDEN HISTORICAL COMBAT RESULT"]]) await pool.query("INSERT INTO campaign_session_roll(campaign_id,session_id,scene_id,encounter_id,roller_character_id,recorded_by_user_id,method,visibility,purpose_kind,label,result_total) VALUES($1,$2,$3,$4,$5,$6,'entered',$7,'attack',$8,60)",[fixture.campaignId,fixture.sessionId,fixture.sceneId,fixture.encounterId,fixture.heroId,fixture.godId,visibility,label]);
     }
-    const table=multi?await (await import("./tabletop-multiplayer-journey")).seedTable(pool,fixture,peerCharacterId!,actors,hashed,stage.startsWith("TOWN")?4:stage.startsWith("CLAIM")?"split":stage==="Q"||stage==="BIGOPT"||stage==="CROWDOPT"):null;
+    const table=multi?await (await import("./tabletop-multiplayer-journey")).seedTable(pool,fixture,peerCharacterId!,actors,hashed,stage.startsWith("MERCHANT")?2:stage.startsWith("TOWN")?4:stage.startsWith("CLAIM")?"split":stage==="Q"||stage==="BIGOPT"||stage==="CROWDOPT"):null;
     const chat = await import("../src/features/chat/chat-service");
     for (const entry of [fixture, retained]) { const record = (await pool.query("SELECT name FROM campaign WHERE id=$1", [entry.campaignId])).rows[0]; await app.db.transaction(tx => chat.synchronizeCampaignGeneralChatRoomInTransaction(tx, { campaignId: entry.campaignId, campaignName: record.name })); }
     const worlds = await import("../src/features/worlds/world-service"), terrain = await import("../src/features/worlds/terrain-service");
@@ -193,7 +193,7 @@ async function main() {
     };
     browser = await chromium.launch({ executablePath: process.env.SERRIAN_TEST_CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
     const contexts = new Map<string, BrowserContext>();
-    for (const [name, id] of actors) { if(["CREATURE","CRELOPT"].includes(stage)&&!["god","player"].includes(name))continue; if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(sessionOnly && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>{
+    for (const [name, id] of actors) { if(stage.startsWith("MERCHANT")&&!["god","player","outsider"].includes(name))continue; if(["CREATURE","CRELOPT"].includes(stage)&&!["god","player"].includes(name))continue; if(multi && !["god","player","admin-player","outsider"].includes(name) && !name.startsWith("extra-"))continue; if(sessionOnly && !["god","player","admin-player","god-player"].includes(name))continue; const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); context.on("page",page=>page.on("pageerror",error=>{
       errors.push(error.message);
       transport.push({at:Date.now(),kind:"pageerror",path:new URL(page.url()).pathname,message:error.stack??error.message});
     })); const signIn = (): Promise<APIResponse> => context.request.post(`${base}/api/auth/sign-in/email`, { headers: { Origin: base }, data: { email: `${id}@example.invalid`, password } }); let result = await signIn(); for (let retries = 0; result.status() === 429 && retries < 5; retries++) { const seconds = Number(result.headers()["retry-after"] ?? 10); assert.ok(seconds >= 0 && seconds <= 60); await new Promise(resolve => setTimeout(resolve, seconds * 1000 + 100)); result = await signIn(); } assert.equal(result.status(), 200, await result.text()); contexts.set(name, context); }
@@ -205,7 +205,8 @@ async function main() {
     });
     const complete = (name: string) => { groups.push(name); console.log(`PASS ${name}`); };
     const harness: RestorationHarness = { stage, production, base, out, checkout, dist, pool, browser, contexts, fixture, retained, worldId, errors, complete, peerCharacterId };
-    if(table&&battle&&scenes.some(stageName=>stage.startsWith(stageName)))await (await import("./tabletop-environment-journey")).environmentJourney(harness,table);
+    if(table&&stage.startsWith("MERCHANT"))await (await import("./tabletop-adventure-journey")).adventureJourney(harness);
+    else if(table&&battle&&scenes.some(stageName=>stage.startsWith(stageName)))await (await import("./tabletop-environment-journey")).environmentJourney(harness,table);
     else if(table&&battle)await (await import("./tabletop-battle-journey")).battleJourney(harness,table,replaceOwnedServer);
     else if(table&&["CREATURE","CRELOPT"].includes(stage))await (await import("./tabletop-creature-journey")).creatureJourney(harness,table,replaceOwnedServer);
     else if(table&&mapped)await (await import("./tabletop-map-journey")).mapJourney(harness,table,replaceOwnedServer);
@@ -226,7 +227,7 @@ async function main() {
       harness.complete("Read-only catalog and repeatable contents of "+size+" public tables");
     }
     assert.deepEqual(errors, []);
-    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: stage==="MAP194"?2:pass6?4:pass4?3:pass3?2:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
+    await writeFile(path.join(out, "results.json"), JSON.stringify({ passed: true, stage, production, reuseProduction, buildId: production ? (await readFile(path.join(checkout,dist,"BUILD_ID"),"utf8")).trim() : null, sourceSha256, groups, errors, migrations: Number((await pool.query("SELECT count(*) n FROM drizzle.__drizzle_migrations")).rows[0].n), newMigrations: stage==="MAP194"?2:pass6?5:pass4?3:pass3?2:0, sharedDatabaseAccess: false, ownerServiceRestarted: false, physicalDeviceAcceptance: false }, null, 2));
     console.log(`PASS ${stage}: ${groups.length} groups; ${production ? "production" : "DEV StrictMode"}; ${sourceSha256}`);
   } catch(error) {
     await writeFile(path.join(out,"interrupted-results.json"),JSON.stringify({passed:false,stage,production,sourceSha256,groups,errors,error:String(error)},null,2));
