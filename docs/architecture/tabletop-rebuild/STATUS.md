@@ -4,7 +4,7 @@
 
 ## Current work
 
-- [Phase 11A · Private adventures](phase-11-register.md) follows the qualified Pass 10 source. Later phases remain closed.
+- [Phase 11A · Private adventures](phase-11-register.md) adds a private Adventures panel in Prepare, optional imports and independent Campaign copies. See [first adventure](phase-11-playtest.md). Requires migration 0196 for Adventures. Hosted qualification, installation and owner acceptance are separate. Later phases remain closed.
 
 [Run a playtest](pass-10-playtest.md) · [Functional reference](pass-10-reference.md) · [Mechanical matrix](pass-10-mechanics.md) · [Database catalog](pass-10-database.md) · [Rendering](pass-10-rendering.md) · [Screens](pass-10-gallery.md) · [Verification](pass-10-qualification.md)
 
