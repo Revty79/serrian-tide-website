@@ -156,6 +156,10 @@ async function main() {
     await create.locator("#confirmPassword").fill(originalPassword);
     await create.getByRole("button", { name: "Create Account" }).click();
     await create.getByRole("status").filter({ hasText: "Account created successfully" }).waitFor();
+    const newIdentity = await pool.query(
+      `select a.issuer,a.provider_id,a.account_id=a.user_id as own from account a
+        join "user" u on u.id=a.user_id where u.email=$1`, ["account-test@example.invalid"]);
+    assert.deepEqual(newIdentity.rows, [{ issuer: "local:credential", provider_id: "credential", own: true }]);
     await registration.close();
 
     const fresh = await browser.newContext();

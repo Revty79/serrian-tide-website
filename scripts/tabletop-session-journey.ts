@@ -311,6 +311,46 @@ export async function sessionJourney(h:RestorationHarness,restart:()=>Promise<vo
     assert.equal((await pool.query("select status from campaign_session where id=$1",[session])).rows[0].status,"completed");
     h.complete("historical Chronicle search and private canon bookmark linked to the Session, authorized conversation and duplicate-protected retrospective XP without reopening");
 
+    if(h.stage==="REOPENOPT"){
+      const progress=async()=>({
+        characters:(await pool.query("select * from campaign_character_profile where character_id in ($1,$2) order by character_id",[f.heroId,h.peerCharacterId])).rows,
+        messages:(await pool.query("select * from session_chat_message where session_id=$1 order by id",[session])).rows,
+        notes:(await pool.query("select * from tabletop_moment where session_id=$1 order by id",[session])).rows,
+        awards:(await pool.query("select * from tabletop_award_supplement where session_id=$1",[session])).rows,
+      });
+      const completed=await progress();
+      assert.equal(completed.characters.length,2);
+      assert.equal(completed.awards.length,1);
+      assert.ok(completed.notes.length && completed.messages.length);
+      for(const page of pages)await page.goto("about:blank");
+      await restart();
+      await close(run+"&workspace=closeout","Reopen Session");
+      await god.getByText(/Session reopened organizationally/).waitFor();
+      await close(run+"&workspace=scenes","Reopen Scene");
+      assert.deepEqual((await pool.query("select id from campaign_session where campaign_id=$1 and status='active'",[f.campaignId])).rows,[{id:session}]);
+      assert.deepEqual((await pool.query("select id from campaign_session_scene where session_id=$1 and status='active'",[session])).rows,[{id:scene}]);
+      await open(player,play+"&tab=conversation");
+      await tool(player,"conversation").getByText("Only the first watch sees the lantern.",{exact:true}).waitFor();
+      await open(peer,peerPlay+"&tab=conversation");
+      await tool(peer,"conversation").getByText("A second voice joins.",{exact:true}).waitFor();
+      assert.doesNotMatch(await peer.content(),/Only the first watch|follow the lantern|Keep to the path/);
+      for(const page of [player,peer])assert.doesNotMatch(await page.content(),/The lost flame|Private hook for next week|Missed objective|Buried private chart|Reopen Session/);
+      const restored=await progress();
+      const appended=restored.notes.slice(completed.notes.length);
+      assert.deepEqual({...restored,notes:restored.notes.slice(0,completed.notes.length)},completed);
+      assert.deepEqual(appended.slice(0,2).map(m=>m.anchor),["start-reopen:"+session,"scene-reopen:"+scene]);
+      const entries=appended.slice(2);
+      assert.ok(entries.every(m=>m.anchor==="scene:"+scene && m.caption==="Entered Scene"));
+      const roster=await pool.query("select character_id from campaign_session_scene_member where scene_id=$1 order by character_id",[scene]);
+      assert.deepEqual(entries.map(m=>m.character_id).sort((x,y)=>x-y),roster.rows.map(m=>m.character_id));
+      assert.equal(await balance(),before+7);
+      await say(player,play+"&tab=conversation","Back at the table.");
+      await tool(peer,"conversation").getByText("Back at the table.",{exact:true}).waitFor();
+      assert.equal((await progress()).messages.length,completed.messages.length+1);
+      h.complete("finalized Session and Scene reopened after server replacement, both Characters, XP, prior chat audiences, private notes and live delivery preserved");
+      return;
+    }
+
     await click(god,"New Session");
     await field(god,"Title").fill("The mountain road");
     await field(god,"Private G.O.D. Notes").fill("Protected route");

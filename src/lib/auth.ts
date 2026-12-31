@@ -25,6 +25,14 @@ export const auth = betterAuth({
     schema,
   }),
 
+  // Since 1.7.3 the provider is Better Auth's identifier. Our recovery
+  // service also requires the original issuer on local credentials.
+  account: {
+    additionalFields: {
+      issuer: { type: "string", required: true, input: false, returned: false },
+    },
+  },
+
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
@@ -44,6 +52,16 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => {
+          // Only local credentials are configured. A future provider must
+          // supply its own issuer mapping before it can create accounts.
+          if (account.providerId !== "credential") return false;
+          return { data: { ...account, issuer: "local:credential" } };
+        },
+      },
+    },
     user: {
       create: {
         after: async (user) => {

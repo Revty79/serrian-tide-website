@@ -2,6 +2,8 @@
 
 [Status](STATUS.md) · [Original qualification](pass-10-qualification.md) · [Tabletop plan §§14, 24–26](../../design/tabletop/serrian-tide-tabletop-master-plan-v2.md)
 
+See the [revised register](revised-phase-11-register.md) for later authorization and security changes. This report describes the original 11A release.
+
 ## Starting point and audit
 
 On December 31 the clean local and remote main tips agreed at d3e779e483832d7f84240171256e6c8e53ad8468. Validate conversion 52889496209, environment recovery 52889496241, Ubuntu 52889496253, publisher 52889496351 and installed updater 52914482843 concluded successfully. Retain that image, earlier failure records and 61add47a. Owner acceptance, installation and physical multiplayer playtesting remain separate. No shared service or database work. Only 11A is authorized.
@@ -59,7 +61,7 @@ Use independent temporary directories, empty private roots and fresh PostgreSQL 
 - IMPROVOPT passed 11 groups including mapless Quick Start over a dirty draft, reconnect, private check, combat, receipts and a second prepared Session. WALKOPT passed 13 groups including real PixiJS movement, equipment changes, independent observers, sharing and role loss. The 30-second eight-direction run recorded 16.8 ms p95 in this environment. The database catalog recorded 458 public tables. These are loopback browser checks, without owner acceptance or physical-device performance claims.
 - Source cb6400fc integrates the application, deletion safeguards, browser journeys and same-schema fixture. Full typecheck covered all 3,338 roots. Full ESLint found a new test helper called use, interpreted as a React hook. Renamed it prepareCopy and verified the affected modules. Retain the independent warning about unused LoreFamily in scripts/worlds-stories-checks.ts. The final exact commit's hosted results and installed-command check belong to the handoff. A green local build cannot establish that an owner installation occurred.
 
-[Manual playtest](phase-11-playtest.md). Next, have the owner try the same saved revision in two groups. If separately authorized, design 11B around private per-instance facts and explicit replay protection. No 11B implementation here.
+[Manual playtest](phase-11-playtest.md). Next, have the owner try the same saved revision in two groups. The revised 11B assignment covers assisted exploration.
 
 ## Recovery qualification correction
 
